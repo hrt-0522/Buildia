@@ -11,10 +11,15 @@
 
 | 読み手 | 場所 | 中身 |
 |---|---|---|
-| 人 | `docs/`（HTML。`docs/index.html` をブラウザで開く） | 要件定義書（確定 v1.5）、基本設計書（確定 v1.0） |
-| AI | `CLAUDE.md`、`notes/`（md） | 入口、実装計画と進み具合、スパイクの結果 |
+| 人と AI | `docs/*.md`（正本）→ `docs/site/*.html`（人が読むサイト。`docs/site/index.html` をブラウザで開く） | 要件定義書（確定 v1.6）、基本設計書（確定 v1.0） |
+| AI だけ | `CLAUDE.md`、`notes/`（md） | 入口、実装計画と進み具合、スパイクの結果 |
 
-HTML のサイドバーは `python3 tools/docs_nav.py` で各ページの見出しから作り直す。手で書き換えない。
+サイトは md からコードで作る。HTML を手で直さない。
+
+```bash
+uv run --group docs python tools/build_docs.py          # 作り直す
+uv run --group docs python tools/build_docs.py --check  # md とずれていないか確かめる
+```
 
 ## スパイク
 

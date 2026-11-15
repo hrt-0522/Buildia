@@ -6,8 +6,8 @@
 
 | もの | 場所 | 読み手 |
 |---|---|---|
-| 要件定義書 | `docs/requirements.html` | 人（確定 v1.5） |
-| 基本設計書 | `docs/basic-design.html` | 人（確定 v1.0） |
+| 要件定義書 | `docs/requirements.md` | 人と AI（確定 v1.6） |
+| 基本設計書 | `docs/basic-design.md` | 人と AI（確定 v1.0） |
 | 実装計画と進み具合 | `notes/plan.md` | AI |
 | スパイクの結果 | `notes/spikes.md` | AI |
 
@@ -15,9 +15,10 @@
 
 ## 文書の約束
 
-- **人が読む文書は HTML**（`docs/`）。共通の CSS は `docs/assets/docs.css`。サイドバーは `python3 tools/docs_nav.py` で作り直し、手で書かない。ページを足したら `tools/docs_nav.py` の `PAGES` に足す
-- **AI が読むだけの文書は md**（`notes/` と、このファイル）
-- **プログラムが検査するものは JSON**（JSON Schema 付き）。HTML と両方あるときは JSON が正本
+- **人と AI が読む文書は md が正本**（`docs/*.md`）。人が読む HTML（`docs/site/`）は `uv run --group docs python tools/build_docs.py` で作る。HTML を手で直さない。md を直したら必ず作り直して一緒にコミットする（`--check` で確かめられる）
+- md の書き方の約束（`{#id}`、`{.class}`、図と流れの書き方）は `tools/build_docs.py` の先頭にある。図の SVG は `docs/diagrams/`、CSS は `docs/assets/docs.css`。ページを足したら `tools/build_docs.py` の `PAGES` に足す
+- **AI が読むだけの文書は md だけ**（`notes/` と、このファイル）。HTML は作らない
+- **プログラムが検査するものは JSON**（JSON Schema 付き）。人に見せるときは JSON から HTML を作る
 - 人に見せる文書は平易な日本語で、1 文を短く
 
 ## 絶対に守ること（要件定義書より）

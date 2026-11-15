@@ -1,0 +1,14 @@
+[project]
+name = "baton"
+version = "0.0.0"
+description = "要求定義から main へのマージまでを、AI エージェントの自律的なループで回すオーケストレーションシステム"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+# 設計文書のサイトを md から作る（tools/build_docs.py）
+docs = [
+    "markdown-it-py>=4.0",
+    "mdit-py-plugins>=0.5",
+    "pyyaml>=6.0",
+]

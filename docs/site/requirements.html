@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>baton 要件定義書</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/requirements.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">baton<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li class="current"><a href="requirements.html" aria-current="page">要件定義書</a>
+        <ol class="page-toc">
+          <li><a href="#purpose">1. 目的</a></li>
+          <li><a href="#scope">2. 範囲</a></li>
+          <li><a href="#phases">3. フェーズと受け渡すもの</a></li>
+          <li><a href="#human">4. 人の関わり方</a></li>
+          <li><a href="#principles">5. エージェントの原則</a></li>
+          <li><a href="#orchestration">6. オーケストレーション</a></li>
+          <li><a href="#git">7. Git と GitHub</a></li>
+          <li><a href="#improvement">8. 継続的改善</a></li>
+          <li><a href="#runtime">9. 実行環境</a></li>
+          <li><a href="#sandbox">10. サンドボックス</a></li>
+          <li><a href="#ci">11. CI</a></li>
+          <li><a href="#ui">12. 可視化（UI）</a></li>
+          <li><a href="#open">13. 未決事項</a></li>
+        </ol>
+      </li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BATON · 要件定義書</div>
+  <h1>baton 要件定義書</h1>
+  <p class="lead">コーディングAIエージェントのオーケストレーションシステム。</p>
+  <dl class="meta">
+    <dt>版</dt><dd>v1.6（2026-11-16）</dd>
+    <dt>状態</dt><dd><span class="badge ok">確定</span> 次は基本設計</dd>
+    <dt>参考</dt><dd>textbook-creator（グラフの形と、フェーズ間で設計物だけを受け渡す方式だけを参考にする。コードの依存関係はない）</dd>
+    <dt>名前の由来</dt><dd>リレーのバトン。フェーズ間は設計物だけを手渡し、1 人の走者（エージェント）は 1 本のバトン（タスク）だけを持つ</dd>
+  </dl>
+</header>
+
+<section id="purpose">
+<h2><span class="num">1</span>目的</h2>
+<p>人が持ち込んだ新機能を、要求定義から main へのマージまで、AI エージェントが自律的なループで実装し続ける。</p>
+<p>加えて、運用で見つかった問題（E2E の失敗、本番のエラー、依存の更新、性能・品質の劣化）を、エージェントが自分で起票して直し続ける（継続的改善）。</p>
+<p>textbook-creator が「本」を作り、その過程を追跡できるのと同じように、baton は「ソフトウェア」を作り、その過程をすべて追跡できるようにする。</p>
+</section>
+
+<section id="scope">
+<h2><span class="num">2</span>範囲</h2>
+<table>
+<thead>
+<tr>
+<th>含む</th>
+<th>含まない</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>要求定義〜main へのマージ</td>
+<td>リリースブランチへのコピー（人が行う）</td>
+</tr>
+<tr>
+<td>改善項目の起票と修正</td>
+<td>デプロイと、デプロイの成否判定・ロールバック（人の側の CD で行う）</td>
+</tr>
+<tr>
+<td>CI（<code>.github/</code>）の実装</td>
+<td>新機能を決めること（人が行う）</td>
+</tr>
+<tr>
+<td>進み具合・ログ・トレース・メトリクスの可視化（UI）</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>対象のプロダクトの種類（Web アプリ、CLI など）は特定しない。</p>
+</section>
+
+<section id="phases">
+<h2><span class="num">3</span>フェーズと受け渡すもの</h2>
+<p>フェーズ同士は、互いのコードもセッションも知らない。受け渡すのは確定した設計物（ファイル）だけにする。</p>
+<div class="flow" aria-hidden="true"><span class="step human">要求定義</span><span class="arrow">→</span><span class="step">要件定義</span><span class="arrow">→</span><span class="step">基本設計</span><span class="arrow">→</span><span class="step">詳細設計</span><span class="arrow">→</span><span class="step">実装</span><span class="arrow">→</span><span class="step">テスト</span><span class="arrow">→</span><span class="step">運用</span></div>
+<table class="label-first">
+<thead>
+<tr>
+<th>フェーズ</th>
+<th>すること</th>
+<th>受け渡すもの（名前は仮）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>要求定義</td>
+<td>人が新機能を持ち込み、エージェントと対話して詰める。グラフの外で、人のペースで進む</td>
+<td>要求書</td>
+</tr>
+<tr>
+<td>要件定義</td>
+<td>要件を確定し、機能をサブ機能・サブタスクに分割する。タスク間の依存関係も決める</td>
+<td>要件定義書、依存関係付きのタスク一覧</td>
+</tr>
+<tr>
+<td>基本設計</td>
+<td>全体の構成を決める</td>
+<td>基本設計書</td>
+</tr>
+<tr>
+<td>詳細設計</td>
+<td>サブタスクごとに、アジャイルに回す</td>
+<td>詳細設計書（タスクごと）</td>
+</tr>
+<tr>
+<td>実装</td>
+<td>サブタスクごとに並列で実装する</td>
+<td>ブランチ、PR</td>
+</tr>
+<tr>
+<td>テスト</td>
+<td>CI で単体テスト・E2E などを機械的に判定する</td>
+<td>CI の結果</td>
+</tr>
+<tr>
+<td>運用</td>
+<td>運用のシグナルから改善項目を起票する</td>
+<td>改善項目</td>
+</tr>
+</tbody>
+</table>
+<p>要求定義の対話は、人と Claude がこの要件定義書を作ったときのやり取りの形を、システムの機能として持つ。要件定義には人は入らず、エージェントが要求書から要件定義書を作る（基本設計書 D1）。</p>
+<h3>受け渡すものの形</h3>
+<p>読み手で形を分ける。baton 自身の文書と、baton がプロダクトのために作る文書の、両方に当てはめる。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>読み手</th>
+<th>形</th>
+<th>例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>人と AI</td>
+<td>md が正本。人が読む HTML は、コードで md から作る。共通のスタイルで、目次付きの 1 つのサイトにまとめる</td>
+<td>要求書・要件定義書・基本設計書・詳細設計書</td>
+</tr>
+<tr>
+<td>AI だけ</td>
+<td>md（HTML は作らない）</td>
+<td>実装計画と進み具合、スパイクの結果、引き継ぎのメモ、エージェントへの作業メモ</td>
+</tr>
+<tr>
+<td>プログラム</td>
+<td>JSON（JSON Schema で形を検査する）</td>
+<td>タスク一覧と依存関係、受け入れ条件</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>HTML は手で書かない。必ずコードで正本（md または JSON）から作り、中身がずれないようにする</li>
+<li>正本を変えたのに HTML を作り直していなければ、CI で落とす</li>
+</ul>
+</section>
+
+<section id="human">
+<h2><span class="num">4</span>人の関わり方</h2>
+<p>基本的に、人は判断しない。人が関わるのは次の場面だけ。</p>
+<ul>
+<li>新機能を決めて持ち込む（要求定義の対話）</li>
+<li>規定回数を超えても合格しないタスクを確認する</li>
+<li>同じ失敗の繰り返しで止まった改善項目を確認する</li>
+<li>可視化された記録を見る</li>
+</ul>
+</section>
+
+<section id="principles">
+<h2><span class="num">5</span>エージェントの原則</h2>
+<p class="callout must"><strong>1エージェント = 1タスク</strong>（絶対に守る）</p>
+<ul>
+<li>推論が要る非決定的な処理だけをエージェントにやらせる。決定的な処理はプログラムで行う</li>
+<li>合否はエージェントに判断させない。CI が機械的に決める</li>
+<li>テストを書くエージェントと実装するエージェントは別にする</li>
+</ul>
+</section>
+
+<section id="orchestration">
+<h2><span class="num">6</span>オーケストレーション</h2>
+<p>判断と実行を分ける。</p>
+<table>
+<thead>
+<tr>
+<th>オーケストレーターエージェント（判断）</th>
+<th>プログラム（実行）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PR の順番、依存の向き、タスクの割り当てを決め、構造化したデータで出す</td>
+<td>同時に動かす数の管理、コンテナの起動と破棄、チェックポイントと再開、リトライ、push、スタックド PR の付け替え、CI の結果の取得、マージ</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>別々に実装されたタスク同士の整合確認やコンフリクトの解消は、それ自体を別のタスクとして、別のエージェントに振る</li>
+<li>同時に動かすエージェントは最大 2（動かす Mac のメモリが 8GB なので、3 から下げた。2026-11-15）</li>
+<li>規定回数を超えて人の確認待ちになったタスクや、止めたタスクがあっても、それに依存しないタスクは進め続ける</li>
+<li>途中で止まっても（利用枠の上限、Mac のスリープ、プロセスの停止など）、止まったところから再開できるようにする</li>
+<li>利用枠の上限に達したら、戻る時刻まで待って続きから動かす。モデルを下げるなど、待つ以外のことはしない</li>
+</ul>
+</section>
+
+<section id="git">
+<h2><span class="num">7</span>Git と GitHub</h2>
+<ul>
+<li>プロダクトのリポジトリは baton が GitHub に作る（private）</li>
+<li>サブタスクごとにブランチを切る。名前は Conventional Branch（<code>&lt;type&gt;/&lt;description&gt;</code>）にタスク ID を入れる（例：<code>feature/T012-add-login</code>）</li>
+<li>コミットは Conventional Commits に従う</li>
+<li>依存のあるタスクは、スタックド PR にする</li>
+<li>CI に合格したら、システムが main まで自動でマージする</li>
+<li>main はシステムが自由に使ってよい</li>
+</ul>
+</section>
+
+<section id="improvement">
+<h2><span class="num">8</span>継続的改善</h2>
+<ul>
+<li>起票の入力：E2E の失敗、本番のエラー、依存の更新、性能・品質の劣化</li>
+<li>起票して修正を回すのはエージェント</li>
+<li>同じ失敗が繰り返されたら止める。「同じかどうか」は、エラーの種類・発生箇所・失敗したテストなどから作るフィンガープリントで、機械的に判定する</li>
+<li>AWS Emulator が未実装の操作に返す HTTP 501 は、「エミュレーター未対応」という別の種類として機械的に分ける。コードを直す改善項目にはしない</li>
+<li>どんな失敗・エラーが出て、どういうアプローチで直したかを、すべて記録して可視化する</li>
+</ul>
+</section>
+
+<section id="runtime">
+<h2><span class="num">9</span>実行環境</h2>
+<ul>
+<li>baton は手元の Mac で動かす</li>
+<li>Claude はサブスクリプションの利用枠で使う</li>
+<li>Mac の蓋が開いている間は caffeinate でスリープさせず、動き続ける。蓋を閉じたら止まるのは受け入れ、開いたら止まったところから再開する</li>
+<li>GitHub への書き込みは PAT で行う。権限は、リポジトリの作成と、プロダクトのリポジトリへの push・PR・マージ。PAT はチャットや設定ファイルに書かず、Mac のキーチェーンか環境変数に置く</li>
+</ul>
+</section>
+
+<section id="sandbox">
+<h2><span class="num">10</span>サンドボックス</h2>
+<ul>
+<li>エージェントのコード実行は、コンテナ（Linux）で隔離する。コンテナの実行環境は Colima</li>
+<li>1 エージェントにつき 1 コンテナ。エージェントの仕事が終わったらコンテナを破棄する</li>
+<li>言語ランタイムやテストの道具は、対象リポジトリの devcontainer（または Dockerfile）で決める</li>
+<li>AWS の API は AWS Emulator を使う
+<ul>
+<li>サンドボックスのイメージに Linux 版を入れる</li>
+<li>サンドボックスの中で、タスクごとに 1 つずつ起動する（既定では localhost:9297 でしか待ち受けないため）</li>
+<li>起動の完了は <code>/__admin/health</code> で待つ</li>
+<li>利用データの送信は止める</li>
+<li>IAM とリソースポリシーは評価されないので、セキュリティのテストには使わない</li>
+</ul>
+</li>
+<li>サンドボックスには GitHub への書き込み権限を持たせない。push・PR・マージは、コンテナの外のプログラムが行う</li>
+</ul>
+</section>
+
+<section id="ci">
+<h2><span class="num">11</span>CI</h2>
+<ul>
+<li>baton 自身の CI と、baton が作るプロダクトのリポジトリの CI の、両方を GitHub Actions（<code>.github/</code>）で作る</li>
+<li>プロダクトのリポジトリの CI は、基本設計のエージェントが、基本設計で決めた言語・フレームワーク・テストの道具に合わせて書く</li>
+<li>単体テスト、lint、型検査、E2E（AWS Emulator を使う）、依存の脆弱性検査を行う</li>
+<li>CI は品質ゲートなので、<code>.github/</code> を変えてよいのは基本設計のフェーズだけにする。実装やテストを書くエージェントの PR が <code>.github/</code> を変えていたら、機械の検査で落とす</li>
+<li>後から追加する機能で新しい道具が要るときは、その機能の基本設計で CI を直す</li>
+</ul>
+</section>
+
+<section id="ui">
+<h2><span class="num">12</span>可視化（UI）</h2>
+<p>textbook-creator と同じ水準で、作る過程を追跡できるようにする。</p>
+<ul>
+<li>今どのエージェントが、どのタスクを実装しているか</li>
+<li>タスクの一覧と依存関係、PR の状態</li>
+<li>ログ、トレース、メトリクス（トークン・時間・利用枠を含む）</li>
+<li>失敗の記録：どんなエラーが出て、どう直したか、止めたフィンガープリント</li>
+<li>人の確認待ちの一覧</li>
+<li>要求定義の対話</li>
+</ul>
+</section>
+
+<section id="open">
+<h2><span class="num">13</span>未決事項</h2>
+<p>なし（要件定義はここで確定）。</p>
+</section>
+
+<footer class="doc-footer">baton · docs/requirements.md</footer>
+
+</main>
+</div>
+</body>
+</html>

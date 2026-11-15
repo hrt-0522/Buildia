@@ -1,0 +1,37 @@
+<svg aria-label="機能のグラフ" role="img" viewbox="0 0 860 230">
+<defs>
+<marker id="ar2" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10">
+<path class="d-arrow" d="M0,0 L10,5 L0,10 z"></path>
+</marker>
+</defs>
+<rect class="d-box group" height="54" rx="8" width="110" x="10" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="65" y="64">要求定義</text>
+<text class="d-text small" text-anchor="middle" x="65" y="82">人との対話</text>
+<rect class="d-box" height="54" rx="8" width="110" x="150" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="205" y="64">要件定義</text>
+<text class="d-text small" text-anchor="middle" x="205" y="82">タスクに分ける</text>
+<rect class="d-box" height="54" rx="8" width="110" x="290" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="345" y="64">基本設計</text>
+<text class="d-text small" text-anchor="middle" x="345" y="82">構成・CI・土台</text>
+<rect class="d-box host" height="54" rx="8" width="110" x="430" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="485" y="64">計画</text>
+<text class="d-text small" text-anchor="middle" x="485" y="82">オーケストレーター</text>
+<rect class="d-box agent" height="78" rx="8" width="140" x="570" y="28"></rect>
+<text class="d-text bold" text-anchor="middle" x="640" y="56">タスクのグラフ</text>
+<text class="d-text small" text-anchor="middle" x="640" y="74">× タスクの数</text>
+<text class="d-text small" text-anchor="middle" x="640" y="90">（同時に最大 2）</text>
+<rect class="d-box" height="54" rx="8" width="110" x="740" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="795" y="64">機能の完了</text>
+<text class="d-text small" text-anchor="middle" x="795" y="82">全タスクがマージ</text>
+<line class="d-line" marker-end="url(#ar2)" x1="120" x2="148" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar2)" x1="260" x2="288" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar2)" x1="400" x2="428" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar2)" x1="540" x2="568" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar2)" x1="710" x2="738" y1="67" y2="67"></line>
+<rect class="d-box" height="54" rx="8" width="140" x="430" y="150"></rect>
+<text class="d-text bold" text-anchor="middle" x="500" y="174">運用</text>
+<text class="d-text small" text-anchor="middle" x="500" y="192">改善項目を起票</text>
+<path class="d-line" d="M570,177 C620,177 640,140 640,108" marker-end="url(#ar2)"></path>
+<text class="d-text small" x="650" y="140">改善項目もタスクとして流す</text>
+<path class="d-line" d="M795,94 C795,177 680,177 572,177" marker-end="url(#ar2)"></path>
+</svg>

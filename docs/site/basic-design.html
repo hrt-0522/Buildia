@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>baton 基本設計書</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/basic-design.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">baton<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li class="current"><a href="basic-design.html" aria-current="page">基本設計書</a>
+        <ol class="page-toc">
+          <li><a href="#about">1. この文書について</a></li>
+          <li><a href="#overview">2. 全体の構成</a></li>
+          <li><a href="#stack">3. 技術の選定</a></li>
+          <li><a href="#data">4. 扱う単位とデータの置き場所</a></li>
+          <li><a href="#graph">5. フェーズのグラフ</a></li>
+          <li><a href="#roles">6. 役（エージェント）</a></li>
+          <li><a href="#gates">7. 品質ゲート（合否の決め方）</a></li>
+          <li><a href="#orchestration">8. オーケストレーション</a></li>
+          <li><a href="#sandbox">9. サンドボックス</a></li>
+          <li><a href="#github">10. GitHub との連携</a></li>
+          <li><a href="#improvement">11. 継続的改善</a></li>
+          <li><a href="#observability">12. 可視化</a></li>
+          <li><a href="#ci">13. CI</a></li>
+          <li><a href="#risks">14. リスクと先に確かめること</a></li>
+          <li><a href="#decisions">15. 決めたこと</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BATON · 基本設計書</div>
+  <h1>baton 基本設計書</h1>
+  <p class="lead">要件定義書 v1.6 を、どんな部品で、どう動かして満たすかを決める。</p>
+  <dl class="meta">
+    <dt>版</dt><dd>v1.0（2026-11-16）</dd>
+    <dt>状態</dt><dd><span class="badge ok">確定</span> 実装の順番は <code>notes/plan.md</code>（AI 向け）</dd>
+    <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.6</a></dd>
+  </dl>
+</header>
+
+<section id="about">
+<h2><span class="num">1</span>この文書について</h2>
+<p>要件定義書で決めた「何をするか」を、部品・データ・流れ・役に分けて決める。コードの細かい形（クラスや関数）は詳細設計で決める。</p>
+<p>この文書の前提になる、2026-11-15 時点で確かめた事実は次のとおり。</p>
+<ul>
+<li>Claude のプランでサインインしている場合、Agent SDK と <code>claude -p</code> はプランの利用枠から使う。2026-06-15 に予告された「別の月額クレジットに分ける」変更は止まっていて、2026-10-07 の更新でも、プランでサインインした使い方は変わらないとされている（<a href="https://support.claude.com/en/articles/15036540">Use the Claude Agent SDK with your Claude plan</a>）。ただし方針は今年何度も動いたので、認証の方法は差し替えられる作りにする（9.3 節）</li>
+<li>コンテナの中でプランを使う方法は、<code>claude setup-token</code> で作る長期トークンを <code>CLAUDE_CODE_OAUTH_TOKEN</code> で渡すもの（<a href="https://code.claude.com/docs/en/authentication">Authentication</a>）。このトークンが 401 で弾かれる不具合の報告が複数あるので、最初に確かめる（14 節）</li>
+<li>Agent SDK は Claude Code の CLI を動かしていて、OpenTelemetry のメトリクス・イベント・トレース（ベータ）を同じように出せる（<a href="https://code.claude.com/docs/en/agent-sdk/observability.md">Agent SDK Observability</a>）</li>
+</ul>
+</section>
+
+<section id="overview">
+<h2><span class="num">2</span>全体の構成</h2>
+<p>Mac の上で、常駐するサーバーとランナーが動き、エージェントは 1 つずつ別のコンテナで動く。GitHub への書き込みはコンテナの外（ランナー）だけが行う。</p>
+<figure class="diagram">
+<svg aria-label="baton の全体構成図" role="img" viewbox="0 0 860 420">
+<defs>
+<marker id="ar" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10">
+<path class="d-arrow" d="M0,0 L10,5 L0,10 z"></path>
+</marker>
+</defs>
+<!-- Mac -->
+<rect class="d-box group" height="400" rx="10" width="600" x="10" y="10"></rect>
+<text class="d-text bold" x="26" y="34">あなたの Mac</text>
+<rect class="d-box" height="56" rx="8" width="150" x="30" y="52"></rect>
+<text class="d-text bold" text-anchor="middle" x="105" y="76">ブラウザ</text>
+<text class="d-text small" text-anchor="middle" x="105" y="94">画面（UI）</text>
+<rect class="d-box host" height="56" rx="8" width="170" x="230" y="52"></rect>
+<text class="d-text bold" text-anchor="middle" x="315" y="76">baton サーバー</text>
+<text class="d-text small" text-anchor="middle" x="315" y="94">API・画面・見張り（launchd）</text>
+<rect class="d-box host" height="70" rx="8" width="170" x="230" y="150"></rect>
+<text class="d-text bold" text-anchor="middle" x="315" y="176">ランナー</text>
+<text class="d-text small" text-anchor="middle" x="315" y="194">グラフの実行・スケジューラ</text>
+<text class="d-text small" text-anchor="middle" x="315" y="210">GitHub 操作・再開</text>
+<rect class="d-box" height="56" rx="8" width="150" x="440" y="52"></rect>
+<text class="d-text bold" text-anchor="middle" x="515" y="76">状態と記録</text>
+<text class="d-text small" text-anchor="middle" x="515" y="94">SQLite・ファイル</text>
+<!-- Colima -->
+<rect class="d-box group" height="136" rx="10" width="560" x="30" y="258"></rect>
+<text class="d-text bold" x="46" y="280">Colima の VM（Linux）</text>
+<rect class="d-box agent" height="88" rx="8" width="230" x="60" y="292"></rect>
+<text class="d-text bold" text-anchor="middle" x="175" y="314">エージェント 1</text>
+<text class="d-text small" text-anchor="middle" x="175" y="332">Agent SDK・Claude Code</text>
+<text class="d-text small" text-anchor="middle" x="175" y="348">AWS Emulator（要るときだけ）</text>
+<text class="d-text small" text-anchor="middle" x="175" y="364">作業ツリー</text>
+<rect class="d-box agent" height="88" rx="8" width="230" x="330" y="292"></rect>
+<text class="d-text bold" text-anchor="middle" x="445" y="314">エージェント 2</text>
+<text class="d-text small" text-anchor="middle" x="445" y="332">（同じ作り）</text>
+<text class="d-text small" text-anchor="middle" x="445" y="350">同時に最大 2</text>
+<!-- External -->
+<rect class="d-box ext" height="76" rx="8" width="180" x="660" y="120"></rect>
+<text class="d-text bold" text-anchor="middle" x="750" y="148">GitHub</text>
+<text class="d-text small" text-anchor="middle" x="750" y="166">リポジトリ・PR</text>
+<text class="d-text small" text-anchor="middle" x="750" y="182">Actions（CI）・Issues</text>
+<rect class="d-box ext" height="64" rx="8" width="180" x="660" y="300"></rect>
+<text class="d-text bold" text-anchor="middle" x="750" y="328">Anthropic</text>
+<text class="d-text small" text-anchor="middle" x="750" y="346">Claude（プランの利用枠）</text>
+<!-- Lines -->
+<line class="d-line" marker-end="url(#ar)" x1="180" x2="228" y1="80" y2="80"></line>
+<line class="d-line" marker-end="url(#ar)" x1="400" x2="438" y1="80" y2="80"></line>
+<line class="d-line" marker-end="url(#ar)" x1="315" x2="315" y1="108" y2="148"></line>
+<text class="d-text small" x="322" y="132">起こす・見張る</text>
+<line class="d-line" marker-end="url(#ar)" x1="400" x2="470" y1="168" y2="110"></line>
+<line class="d-line" marker-end="url(#ar)" x1="315" x2="315" y1="220" y2="290"></line>
+<text class="d-text small" x="322" y="250">コンテナの起動・破棄</text>
+<line class="d-line" marker-end="url(#ar)" x1="400" x2="658" y1="180" y2="160"></line>
+<text class="d-text small" x="470" y="160">push・PR・マージ（PAT）</text>
+<line class="d-line" marker-end="url(#ar)" x1="560" x2="658" y1="336" y2="334"></line>
+<text class="d-text small" x="616" y="324">トークン</text>
+</svg>
+<figcaption>コンテナからは GitHub に書き込めない。push・PR・マージはランナーだけが行う</figcaption>
+</figure>
+<table class="label-first">
+<thead>
+<tr>
+<th>部品</th>
+<th>すること</th>
+<th>しないこと</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>baton サーバー</td>
+<td>画面と API を出す。要求定義の対話を受ける。ランナーが動いているかを見張り、落ちていたら起こし直す。launchd で常駐する</td>
+<td>グラフを動かさない（サーバーを再起動してもループは止まらない）</td>
+</tr>
+<tr>
+<td>ランナー</td>
+<td>フェーズのグラフを動かす。同時に動かすエージェントを 2 つまでに保つ。コンテナの起動と破棄、チェックポイント、利用枠の待ち、push・PR・CI の結果の取得・マージ</td>
+<td>推論しない。判断が要るところは、その役のエージェントを起こす</td>
+</tr>
+<tr>
+<td>エージェントのコンテナ</td>
+<td>1 つの役の 1 つのタスクだけをする。終わったら結果のファイルを残して破棄される</td>
+<td>GitHub に書き込まない。ほかのコンテナの作業を見ない</td>
+</tr>
+<tr>
+<td>状態と記録</td>
+<td>今の状態（SQLite）と、設計物・ログ・トレース（ファイル）</td>
+<td>―</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="stack">
+<h2><span class="num">3</span>技術の選定</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>用途</th>
+<th>選ぶもの</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>言語</td>
+<td>Python 3.12 以上、uv</td>
+<td>Agent SDK が Python で使える。JSON の形を pydantic のモデル 1 つから JSON Schema・検査・HTML の元データとして使い回せる</td>
+</tr>
+<tr>
+<td>エージェント</td>
+<td>Claude Agent SDK（Python）をコンテナの中で動かす</td>
+<td>構造化した出力、フック（書いてよい場所の制限に使う）、メッセージの流れ（記録に使う）がそろう</td>
+</tr>
+<tr>
+<td>サーバー</td>
+<td>FastAPI</td>
+<td>API と画面の配信。非同期でランナーの様子を流せる</td>
+</tr>
+<tr>
+<td>画面</td>
+<td>React + TypeScript + Vite + Tailwind</td>
+<td>タスクの依存関係の図、トレースの時間軸など、動きのある画面が要る</td>
+</tr>
+<tr>
+<td>状態</td>
+<td>SQLite（WAL）</td>
+<td>同時に動く状態の更新と、画面からの絞り込みに耐える。ファイル 1 つで、外のサービスが要らない</td>
+</tr>
+<tr>
+<td>設計物の HTML</td>
+<td>Jinja2 で JSON から作る</td>
+<td>要件どおり JSON を正本にし、HTML は決まった手順で作る</td>
+</tr>
+<tr>
+<td>コンテナ</td>
+<td>Colima と Docker の API（Python の docker ライブラリ）</td>
+<td>要件で決めた Colima。ランナーから起動・破棄・ログの取得をする</td>
+</tr>
+<tr>
+<td>GitHub</td>
+<td>REST API（httpx）と git</td>
+<td>リポジトリの作成、PR、CI の結果、マージ、Issues</td>
+</tr>
+<tr>
+<td>トレース</td>
+<td>OpenTelemetry の形で記録する（ファイルと SQLite）</td>
+<td>外のサービスなしで画面に出せて、あとで外の道具にも流せる</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="data">
+<h2><span class="num">4</span>扱う単位とデータの置き場所</h2>
+<h3>4.1 扱う単位</h3>
+<table class="label-first">
+<thead>
+<tr>
+<th>単位</th>
+<th>中身</th>
+<th>ID の例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>プロダクト</td>
+<td>baton が作る 1 つのソフトウェア。GitHub のリポジトリ 1 つに対応する</td>
+<td><code>weather-cli</code></td>
+</tr>
+<tr>
+<td>機能</td>
+<td>あなたが持ち込む新機能 1 つ。要求定義から始まる。最初の機能でリポジトリを作る</td>
+<td><code>F001</code></td>
+</tr>
+<tr>
+<td>タスク</td>
+<td>要件定義で機能を分けた 1 つ。ブランチと PR が 1 つずつ</td>
+<td><code>F001-T003</code></td>
+</tr>
+<tr>
+<td>改善項目</td>
+<td>運用から起票された直し 1 つ。タスクと同じ流れで直す</td>
+<td><code>I012</code></td>
+</tr>
+<tr>
+<td>エージェントの実行</td>
+<td>1 つの役が 1 つのタスクをした 1 回。コンテナ 1 つに対応する</td>
+<td><code>A-20261115-0042</code></td>
+</tr>
+</tbody>
+</table>
+<h3>4.2 置き場所</h3>
+<table class="label-first">
+<thead>
+<tr>
+<th>もの</th>
+<th>置き場所</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>設計物（JSON と HTML）</td>
+<td>プロダクトのリポジトリの <code>docs/baton/</code>。機能ごと、タスクごとのフォルダ</td>
+<td>コードと設計が同じ履歴に残る。あなたもプロダクトのリポジトリだけで設計を読める（15 節で確認）</td>
+</tr>
+<tr>
+<td>今の状態</td>
+<td><code>~/Library/Application Support/baton/state.db</code></td>
+<td>タスクの状態、試行の回数、PR との対応、人の確認待ち、フィンガープリント</td>
+</tr>
+<tr>
+<td>記録</td>
+<td><code>~/Library/Application Support/baton/runs/</code></td>
+<td>エージェントのメッセージ（JSONL）、トレース、コンテナのログ、CI のログの写し</td>
+</tr>
+<tr>
+<td>作業ツリー</td>
+<td><code>~/Library/Application Support/baton/work/</code></td>
+<td>プロダクトのリポジトリの clone と、エージェントの実行ごとの git worktree</td>
+</tr>
+<tr>
+<td>秘密</td>
+<td>Mac のキーチェーン</td>
+<td>GitHub の PAT と Claude のトークン。ファイルにも画面にも出さない</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="graph">
+<h2><span class="num">5</span>フェーズのグラフ</h2>
+<p>グラフは 2 段にする。機能 1 つを流す「機能のグラフ」と、タスク 1 つを流す「タスクのグラフ」。タスクのグラフは、依存関係が許す範囲で並べて動かす。</p>
+<figure class="diagram">
+<svg aria-label="機能のグラフ" role="img" viewbox="0 0 860 230">
+<defs>
+<marker id="ar2" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10">
+<path class="d-arrow" d="M0,0 L10,5 L0,10 z"></path>
+</marker>
+</defs>
+<rect class="d-box group" height="54" rx="8" width="110" x="10" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="65" y="64">要求定義</text>
+<text class="d-text small" text-anchor="middle" x="65" y="82">人との対話</text>
+<rect class="d-box" height="54" rx="8" width="110" x="150" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="205" y="64">要件定義</text>
+<text class="d-text small" text-anchor="middle" x="205" y="82">タスクに分ける</text>
+<rect class="d-box" height="54" rx="8" width="110" x="290" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="345" y="64">基本設計</text>
+<text class="d-text small" text-anchor="middle" x="345" y="82">構成・CI・土台</text>
+<rect class="d-box host" height="54" rx="8" width="110" x="430" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="485" y="64">計画</text>
+<text class="d-text small" text-anchor="middle" x="485" y="82">オーケストレーター</text>
+<rect class="d-box agent" height="78" rx="8" width="140" x="570" y="28"></rect>
+<text class="d-text bold" text-anchor="middle" x="640" y="56">タスクのグラフ</text>
+<text class="d-text small" text-anchor="middle" x="640" y="74">× タスクの数</text>
+<text class="d-text small" text-anchor="middle" x="640" y="90">（同時に最大 2）</text>
+<rect class="d-box" height="54" rx="8" width="110" x="740" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="795" y="64">機能の完了</text>
+<text class="d-text small" text-anchor="middle" x="795" y="82">全タスクがマージ</text>
+<line class="d-line" marker-end="url(#ar2)" x1="120" x2="148" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar2)" x1="260" x2="288" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar2)" x1="400" x2="428" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar2)" x1="540" x2="568" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar2)" x1="710" x2="738" y1="67" y2="67"></line>
+<rect class="d-box" height="54" rx="8" width="140" x="430" y="150"></rect>
+<text class="d-text bold" text-anchor="middle" x="500" y="174">運用</text>
+<text class="d-text small" text-anchor="middle" x="500" y="192">改善項目を起票</text>
+<path class="d-line" d="M570,177 C620,177 640,140 640,108" marker-end="url(#ar2)"></path>
+<text class="d-text small" x="650" y="140">改善項目もタスクとして流す</text>
+<path class="d-line" d="M795,94 C795,177 680,177 572,177" marker-end="url(#ar2)"></path>
+</svg>
+<figcaption>機能のグラフ。要求定義だけがグラフの外</figcaption>
+</figure>
+<figure class="diagram">
+<svg aria-label="タスクのグラフ" role="img" viewbox="0 0 860 250">
+<defs>
+<marker id="ar3" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10">
+<path class="d-arrow" d="M0,0 L10,5 L0,10 z"></path>
+</marker>
+</defs>
+<rect class="d-box agent" height="54" rx="8" width="100" x="10" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="60" y="64">詳細設計</text>
+<text class="d-text small" text-anchor="middle" x="60" y="82">受け入れ条件</text>
+<rect class="d-box agent" height="54" rx="8" width="100" x="135" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="185" y="64">テスト作成</text>
+<text class="d-text small" text-anchor="middle" x="185" y="82">落ちるのを確認</text>
+<rect class="d-box agent" height="54" rx="8" width="100" x="260" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="310" y="64">実装</text>
+<text class="d-text small" text-anchor="middle" x="310" y="82">テストは触らない</text>
+<rect class="d-box host" height="54" rx="8" width="110" x="385" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="440" y="64">push・PR</text>
+<text class="d-text small" text-anchor="middle" x="440" y="82">ランナー</text>
+<rect class="d-box ext" height="54" rx="8" width="100" x="520" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="570" y="64">CI</text>
+<text class="d-text small" text-anchor="middle" x="570" y="82">合否を決める</text>
+<rect class="d-box host" height="54" rx="8" width="100" x="645" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="695" y="64">マージ</text>
+<text class="d-text small" text-anchor="middle" x="695" y="82">スタックの順に</text>
+<rect class="d-box" height="54" rx="8" width="80" x="770" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="810" y="72">完了</text>
+<line class="d-line" marker-end="url(#ar3)" x1="110" x2="133" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar3)" x1="235" x2="258" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar3)" x1="360" x2="383" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar3)" x1="495" x2="518" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar3)" x1="620" x2="643" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar3)" x1="745" x2="768" y1="67" y2="67"></line>
+<rect class="d-box" height="54" rx="8" width="190" x="430" y="160"></rect>
+<text class="d-text bold" text-anchor="middle" x="525" y="184">フィンガープリント</text>
+<text class="d-text small" text-anchor="middle" x="525" y="202">同じ失敗の繰り返し・回数</text>
+<line class="d-line" marker-end="url(#ar3)" x1="570" x2="550" y1="94" y2="158"></line>
+<text class="d-text small" x="578" y="128">不合格</text>
+<path class="d-line" d="M430,187 C330,187 310,140 310,96" marker-end="url(#ar3)"></path>
+<text class="d-text small" x="250" y="150">CI のログを渡して直す</text>
+<rect class="d-box group" height="54" rx="8" width="160" x="660" y="160"></rect>
+<text class="d-text bold" text-anchor="middle" x="740" y="184">人の確認待ち</text>
+<text class="d-text small" text-anchor="middle" x="740" y="202">上限・同じ失敗</text>
+<line class="d-line" marker-end="url(#ar3)" x1="620" x2="658" y1="187" y2="187"></line>
+</svg>
+<figcaption>タスクのグラフ。黄色はエージェント、青はランナー、緑は外（GitHub）</figcaption>
+</figure>
+<h3>5.1 基本設計と詳細設計の分け方</h3>
+<p>詳細設計はタスクのグラフの中で、タスクごとに行う。ただし、タスクをまたいで共有するものを各タスクで決めると食い違うので、それは基本設計で先に決める。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>設計</th>
+<th>決めること</th>
+<th>いつ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>基本設計</td>
+<td>言語・フレームワーク・道具、モジュールの分け方とその間の約束（インターフェース）、共通のデータモデル（ER 図）、CI と土台</td>
+<td>機能ごとに 1 回</td>
+</tr>
+<tr>
+<td>詳細設計</td>
+<td>そのタスクのクラス、シーケンス図、データモデルの詳細（基本設計の ER 図の範囲の中で）、変えるファイル、受け入れ条件、テストの観点</td>
+<td>タスクごと</td>
+</tr>
+</tbody>
+</table>
+<p>詳細設計で共通のデータモデルやモジュールの約束を変える必要が出たら、詳細設計役は自分で変えずに戻り道を使う。図（クラス図・シーケンス図・ER 図）は Mermaid で JSON の中に持ち、HTML で図として描く。</p>
+<h3>5.2 戻り道と例外の流れ</h3>
+<ul>
+<li><strong>戻り道</strong>：詳細設計・実装のエージェントが「タスクの分け方や基本設計が誤っている」と判断したら、その理由を構造化した出力で返す。ランナーはそのタスクを止め、要件定義または基本設計のエージェントにやり直しを頼む（textbook-creator の「実行 → 計画」と同じ）</li>
+<li><strong>改善項目</strong>：詳細設計から入る。小さすぎて詳細設計が要らない種類（依存の更新など）は、実装から入る</li>
+<li><strong>機能をまたぐ整合</strong>：要件定義が、機能全体の E2E テストを書く「結合タスク」を最後に 1 つ作る。整合したかどうかは、その E2E が CI で通るかで決める</li>
+</ul>
+</section>
+
+<section id="roles">
+<h2><span class="num">6</span>役（エージェント）</h2>
+<p class="callout must">1 つの役は 1 つのことだけをする。1 回の実行は 1 つのタスクだけを扱い、1 つのコンテナで動く。</p>
+<table class="label-first nowrap-2">
+<thead>
+<tr>
+<th>役</th>
+<th>フェーズ</th>
+<th>受け取るもの → 出すもの</th>
+<th>書いてよい場所</th>
+<th>モデル（案）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>聞き手</td>
+<td>要求定義</td>
+<td>あなたとの対話 → 要求書</td>
+<td>要求書だけ</td>
+<td>Opus</td>
+</tr>
+<tr>
+<td>調査役</td>
+<td>要求定義</td>
+<td>聞き手の調べ物の依頼 → 調査メモ（Web 検索）</td>
+<td>なし（返すだけ）</td>
+<td>Sonnet</td>
+</tr>
+<tr>
+<td>要件定義役</td>
+<td>要件定義</td>
+<td>要求書 → 要件定義書、タスク一覧（依存関係・受け入れ条件）</td>
+<td><code>docs/baton/</code></td>
+<td>Opus</td>
+</tr>
+<tr>
+<td>要件レビュー役</td>
+<td>要件定義</td>
+<td>要件定義書・タスク一覧 → 指摘</td>
+<td>なし（読むだけ）</td>
+<td>Opus</td>
+</tr>
+<tr>
+<td>基本設計役</td>
+<td>基本設計</td>
+<td>要件定義書 → 基本設計書（言語・構成・道具、モジュールの分け方とその間の約束、共通のデータモデル）</td>
+<td><code>docs/baton/</code></td>
+<td>Opus</td>
+</tr>
+<tr>
+<td>基本設計レビュー役</td>
+<td>基本設計</td>
+<td>基本設計書 → 指摘</td>
+<td>なし</td>
+<td>Opus</td>
+</tr>
+<tr>
+<td>土台役</td>
+<td>基本設計</td>
+<td>基本設計書 → リポジトリの土台、devcontainer、<code>.github/</code> の CI</td>
+<td>リポジトリ全体（<code>.github/</code> を書けるのはこの役だけ）</td>
+<td>Opus</td>
+</tr>
+<tr>
+<td>オーケストレーター</td>
+<td>計画</td>
+<td>タスク一覧・基本設計書・今の状態 → 実行の計画（順番、スタック、割り当て）</td>
+<td>なし（構造化した出力だけ）</td>
+<td>Opus</td>
+</tr>
+<tr>
+<td>詳細設計役</td>
+<td>タスク</td>
+<td>タスク・基本設計書 → 詳細設計書（クラス、シーケンス図、データモデルの詳細、変えるファイル、受け入れ条件、テストの観点）</td>
+<td><code>docs/baton/</code> のそのタスクのフォルダ</td>
+<td>Opus</td>
+</tr>
+<tr>
+<td>テスト作成役</td>
+<td>タスク</td>
+<td>詳細設計書 → テストコード</td>
+<td>テストのフォルダだけ</td>
+<td>Opus</td>
+</tr>
+<tr>
+<td>実装役</td>
+<td>タスク</td>
+<td>詳細設計書・テスト・（2 回目から）CI のログ → 実装</td>
+<td>テストと <code>.github/</code> と <code>docs/baton/</code> 以外</td>
+<td>Opus</td>
+</tr>
+<tr>
+<td>コンフリクト解消役</td>
+<td>タスク</td>
+<td>rebase で起きたコンフリクト → 解消したコミット</td>
+<td>コンフリクトしたファイルだけ</td>
+<td>Opus</td>
+</tr>
+<tr>
+<td>起票役</td>
+<td>運用</td>
+<td>運用のシグナル（Issue・CI のログ）→ 改善項目（再現、期待、範囲）</td>
+<td>なし</td>
+<td>Sonnet</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>「書いてよい場所」は 3 重に守る（スパイク 1 で、フックだけでは Bash から素通りできると分かったため）
+<ul>
+<li><strong>OS の側</strong>：書いてはいけないフォルダ（実装役にとってのテストのフォルダ、<code>.github/</code>、<code>docs/baton/</code> など）を、作業ツリーの上に読み取り専用で重ねてマウントする。エージェントはふつうのユーザーで動くので、Bash からも書けない</li>
+<li><strong>道具の側</strong>：役ごとに使える道具を <code>tools</code> で絞る（Bash が要らない役には渡さない）。Write・Edit はフックでも範囲を確かめる</li>
+<li><strong>差分の側</strong>：PR を出す前に、ランナーが差分のファイルの一覧を検査して、範囲の外があれば落とす。最後の決め手はここ</li>
+</ul>
+</li>
+<li>モデルは役の設定ファイルで指定し、コードを変えずに入れ替えられるようにする。版を固定した名前で書く。利用枠が足りないときに自動で下のモデルに落とさない（要件 6 節）</li>
+</ul>
+</section>
+
+<section id="gates">
+<h2><span class="num">7</span>品質ゲート（合否の決め方）</h2>
+<p>合否はプログラムと CI が決める。エージェントの判断で合否を決めない。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>品質ゲート</th>
+<th>合格の条件</th>
+<th>落ちたら</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>設計物の形</td>
+<td>JSON が JSON Schema に合う。タスクの依存関係に輪がない。すべてのタスクに受け入れ条件がある。参照しているタスク・ファイルが存在する</td>
+<td>同じ役に、検査の結果を渡して直させる</td>
+</tr>
+<tr>
+<td>設計物のレビュー</td>
+<td>レビュー役の指摘のうち「必須」が 0 件</td>
+<td>書いた役に指摘を渡して直させる。2 周で直らなければ、残った指摘を記録して先へ進む（止めない）</td>
+</tr>
+<tr>
+<td>テストが先に落ちる</td>
+<td>テスト作成役のテストが、実装の前に落ちる（何も検査しないテストを防ぐ）</td>
+<td>テスト作成役に直させる</td>
+</tr>
+<tr>
+<td>差分の範囲</td>
+<td>変えたファイルが、その役の「書いてよい場所」に入っている</td>
+<td>その実行は不合格。範囲の外の変更を捨てて、同じ役をやり直す</td>
+</tr>
+<tr>
+<td>CI</td>
+<td>プロダクトの CI がすべて通る</td>
+<td>CI のログを実装役に渡して直させる。上限は 1 試行 2 周 × 2 試行</td>
+</tr>
+</tbody>
+</table>
+<p class="callout">「必須」の判定はレビュー役（モデル）が付けるので、厳密には合否の一部をモデルが決めている。そこで、レビューで止まるのは 2 周までにして、最後は CI（プログラム）だけが合否を決める形にした。</p>
+</section>
+
+<section id="orchestration">
+<h2><span class="num">8</span>オーケストレーション</h2>
+<h3>8.1 判断と実行の分け方</h3>
+<p>オーケストレーター（エージェント）は計画を構造化した出力で返す。ランナー（プログラム）は計画どおりに動かす。計画を出し直すのは次のときだけ。</p>
+<ul>
+<li>機能の計画を始めるとき</li>
+<li>タスクが止まった（人の確認待ち、戻り道）とき</li>
+<li>改善項目が入ってきたとき</li>
+</ul>
+<p>計画の中身は、タスクの順番、スタックの組み方（どのタスクのブランチの上にどれを積むか）、同時に動かしてよい組み合わせ。ランナーは、計画が依存関係と矛盾していないかを検査してから使う。</p>
+<h3>8.2 同時に動かす数</h3>
+<p>同時に動くエージェントのコンテナを 2 つまでにする（タスクの数ではなく、コンテナの数で数える）。空きができたら、計画の順で次の役を起こす。</p>
+<p>動かす Mac が MacBook Air（M3、メモリ 8GB）なので、要件の 3 から 2 に下げた（2026-11-15）。</p>
+<ul>
+<li>Colima の VM に割り当てるのは CPU 4、メモリ 4GB から始める（残りを macOS・ブラウザ・baton に残す）。スパイクで測って調整する</li>
+<li>コンテナ 1 つごとにメモリの上限を付ける。テストの道具やエミュレーターが暴れても、ほかのコンテナを巻き込まない</li>
+<li>ランナーは、VM の空きメモリが足りないときは、上限の 2 に届いていなくても次のコンテナを起こさずに待つ</li>
+<li>AWS Emulator は、AWS を使うタスクのコンテナでだけ起動する</li>
+</ul>
+<h3>8.3 止めない・再開する</h3>
+<ul>
+<li>状態はノードの切れ目ごとに SQLite に書く。ランナーが止まっても、起こし直せば途中から動く</li>
+<li>エージェントの実行は途中から再開しない。中断したら、コンテナを捨て、作業ツリーをその実行の前のコミットに戻して、最初からやり直す。前の回の記録は消さずに残す（<code>-2</code>、<code>-3</code> …）</li>
+<li>利用枠の上限の返事が来たら、ランナー全体で新しい実行を起こすのを止め、戻る時刻まで待つ。戻る時刻が分からないときは、間隔を延ばしながら確かめる</li>
+<li>Mac の蓋が開いている間は、ランナーが caffeinate を持ち続ける</li>
+</ul>
+</section>
+
+<section id="sandbox">
+<h2><span class="num">9</span>サンドボックス</h2>
+<h3>9.1 イメージ</h3>
+<ul>
+<li><strong>土台のイメージ</strong>：Linux、git、Claude Code、Agent SDK、baton のエージェント用の小さな起動プログラム、AWS Emulator（Linux 版）</li>
+<li><strong>プロダクトのイメージ</strong>：土台の上に、プロダクトの devcontainer（または Dockerfile）で言語と道具を足す。基本設計の土台役が書き、ランナーがビルドしてキャッシュする</li>
+</ul>
+<h3>9.2 コンテナに渡すもの</h3>
+<table class="label-first">
+<thead>
+<tr>
+<th>もの</th>
+<th>渡し方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>作業ツリー</td>
+<td>その実行用の git worktree を書き込みありでマウントし、その役が書いてはいけないフォルダだけを読み取り専用で上に重ねる</td>
+</tr>
+<tr>
+<td>入力（設計物、CI のログ）</td>
+<td>読み取り専用でマウント</td>
+</tr>
+<tr>
+<td>出力（結果の JSON、メッセージの記録）</td>
+<td>書き込み専用のフォルダをマウント</td>
+</tr>
+<tr>
+<td>Claude のトークン</td>
+<td>環境変数 <code>CLAUDE_CODE_OAUTH_TOKEN</code>（キーチェーンからランナーが取り出す）</td>
+</tr>
+<tr>
+<td>GitHub の権限</td>
+<td>渡さない</td>
+</tr>
+</tbody>
+</table>
+<h3>9.3 認証を差し替えられるようにする</h3>
+<p>コンテナに渡す認証は、設定 1 か所で「プランのトークン」と「API キー」を切り替えられるようにする。Anthropic の方針が変わったときに、コードを直さずに済ませるため。</p>
+<h3>9.4 AWS Emulator</h3>
+<p>要件定義書 10 節のとおり、コンテナの中で 1 つずつ起動し、<code>/__admin/health</code> で待ち、利用データの送信を止める（<code>--telemetry off</code>）。スパイク 2 で次のことが分かったので、そのとおりに作る。</p>
+<ul>
+<li>エミュレーターは起動のたびに認証情報・設定・証明書を <code>~/.aws/emulator/&lt;ポート&gt;/</code> に作り、止めると消す。SDK には <code>AWS_CONFIG_FILE</code> と <code>AWS_SHARED_CREDENTIALS_FILE</code> でそこを指す</li>
+<li>環境に本物の <code>AWS_ACCESS_KEY_ID</code> などがあると、そちらが優先されてすべて 403 になる。ランナーはコンテナを起こすときに、AWS の認証情報の環境変数を必ず消す。サンドボックスに本物の認証情報を持ち込まないことにもなる</li>
+<li>本物と同じく、DynamoDB のテーブルは作った直後は <code>CREATING</code>。テスト作成役の指示に「作った資源は waiter で使えるようになるのを待つ」を入れる</li>
+</ul>
+</section>
+
+<section id="github">
+<h2><span class="num">10</span>GitHub との連携</h2>
+<h3>10.1 PAT の権限</h3>
+<p>fine-grained PAT にする。baton が新しいリポジトリを作るので、対象は「All repositories」になる。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>権限</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Administration: write</td>
+<td>リポジトリの作成と、ブランチ保護の設定</td>
+</tr>
+<tr>
+<td>Contents: write</td>
+<td>push とマージ</td>
+</tr>
+<tr>
+<td>Pull requests: write</td>
+<td>PR の作成と、ベースの付け替え</td>
+</tr>
+<tr>
+<td>Workflows: write</td>
+<td><code>.github/workflows/</code> を push するのに要る</td>
+</tr>
+<tr>
+<td>Actions: read、Checks: read</td>
+<td>CI の結果とログの取得</td>
+</tr>
+<tr>
+<td>Issues: write</td>
+<td>改善項目の入口（11 節）</td>
+</tr>
+</tbody>
+</table>
+<h3>10.2 ブランチとマージ</h3>
+<ul>
+<li>ブランチ名：<code>&lt;type&gt;/&lt;タスク ID&gt;-&lt;説明&gt;</code>（例：<code>feature/F001-T003-add-login</code>）。type は要件定義役がタスクに付ける</li>
+<li>PR のタイトル：Conventional Commits の形（例：<code>feat(auth): add login</code>）。squash マージで、そのタイトルが main のコミットになる</li>
+<li>スタックド PR：依存するタスクの PR は、依存元のブランチをベースにする。依存元がマージされたら、ランナーが <code>git rebase --onto</code> で main の上に付け替え、PR のベースを main に変える。コンフリクトしたら、コンフリクト解消役を起こす</li>
+<li>main のブランチ保護：CI の合格を必須にする。マージはランナーが CI の合格を確かめてから API で行う</li>
+</ul>
+</section>
+
+<section id="improvement">
+<h2><span class="num">11</span>継続的改善</h2>
+<h3>11.1 入口を GitHub Issues にそろえる</h3>
+<p>運用のシグナルは、すべてプロダクトのリポジトリの Issue（ラベル <code>baton</code>）として入れる。baton は Issue を定期的に見て、起票役が改善項目に直す。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>シグナル</th>
+<th>誰が Issue を立てるか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E2E の失敗</td>
+<td>main で定期的に動く CI（土台役が書く）</td>
+</tr>
+<tr>
+<td>依存の更新</td>
+<td>Dependabot が PR を作る。CI が通ればランナーがマージし、落ちたら改善項目にする</td>
+</tr>
+<tr>
+<td>性能・品質の劣化</td>
+<td>CI のベンチマークが基準より悪くなったら、CI が立てる</td>
+</tr>
+<tr>
+<td>本番のエラー</td>
+<td>あなたの側の監視（デプロイは baton の外なので）。Issue を立てる口だけ用意する</td>
+</tr>
+</tbody>
+</table>
+<h3>11.2 フィンガープリント</h3>
+<p>失敗 1 つを、種類と中身を正規化したもののハッシュにする。</p>
+<ul>
+<li><strong>種類</strong>：テストの失敗、ビルド、lint、型、E2E、エミュレーター未対応、環境（コンテナ・ネットワーク）、エージェントのエラー。エミュレーター未対応は、HTTP 501 でコードが <code>NotImplemented</code>、メッセージに「scaffolded but not implemented in this emulator」を含むもの（スパイク 2 で確かめた形）</li>
+<li><strong>中身</strong>：テストの名前、エラーの型、発生したファイルと関数。行番号、時刻、一時ファイルのパス、数字は取り除く</li>
+<li><strong>止める規則</strong>：同じタスクで同じフィンガープリントが 2 回続いたら止めて、人の確認待ちにする。エミュレーター未対応はコードを直す対象にしない</li>
+</ul>
+</section>
+
+<section id="observability">
+<h2><span class="num">12</span>可視化</h2>
+<h3>12.1 記録するもの</h3>
+<table class="label-first">
+<thead>
+<tr>
+<th>もの</th>
+<th>取り方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>トレース</td>
+<td>プロダクト → 機能 → フェーズ → ノード → エージェントの実行 → ツールの呼び出し、を親子のスパンにする</td>
+</tr>
+<tr>
+<td>エージェントのログ</td>
+<td>Agent SDK のメッセージをそのまま JSONL に残す（考えたこと、ツールの呼び出しと結果、トークン）</td>
+</tr>
+<tr>
+<td>メトリクス</td>
+<td>役・モデルごとのトークン（キャッシュの作成と読みを分ける）・時間・API の定価に直した額、タスクごとの試行の回数、1 周目で合格した割合、利用枠の待ち時間、同時に動いている数、コンテナのメモリの最大</td>
+</tr>
+<tr>
+<td>失敗</td>
+<td>フィンガープリント、CI のログの写し、直したときの差分と実装役の説明</td>
+</tr>
+</tbody>
+</table>
+<h3>12.2 画面</h3>
+<table class="label-first">
+<thead>
+<tr>
+<th>画面</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>プロダクトの一覧</td>
+<td>プロダクトごとの機能、状態、確認待ちの数</td>
+</tr>
+<tr>
+<td>いま動いているもの</td>
+<td>2 つの枠に、どの役がどのタスクをしているか。ログが流れる</td>
+</tr>
+<tr>
+<td>機能</td>
+<td>フェーズの進み具合と、設計物（HTML）へのリンク</td>
+</tr>
+<tr>
+<td>タスクの図</td>
+<td>依存関係の図。タスクごとの状態、ブランチ、PR、CI</td>
+</tr>
+<tr>
+<td>トレース</td>
+<td>時間軸。スパンを開くと、エージェントのメッセージが読める</td>
+</tr>
+<tr>
+<td>メトリクス</td>
+<td>12.1 の数字のグラフ</td>
+</tr>
+<tr>
+<td>失敗</td>
+<td>フィンガープリントごとの一覧。何が起きて、どう直したか</td>
+</tr>
+<tr>
+<td>確認待ち</td>
+<td>上限に達したタスク、同じ失敗で止まった項目、戻り道</td>
+</tr>
+<tr>
+<td>要求定義</td>
+<td>聞き手との対話と、要求書の下書き</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="ci">
+<h2><span class="num">13</span>CI</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>対象</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>baton 自身</td>
+<td>pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査</td>
+</tr>
+<tr>
+<td>プロダクト</td>
+<td>土台役が基本設計に合わせて書く。単体テスト、lint、型、E2E（AWS Emulator）、依存の脆弱性検査、定期の E2E とベンチマーク（Issue を立てる）</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="risks">
+<h2><span class="num">14</span>リスクと先に確かめること</h2>
+<p>実装に入る前に、小さく試して確かめる（スパイク）。結果の細かい数字は <code>notes/spikes.md</code>（AI 向け）にある。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>項目</th>
+<th>状態</th>
+<th>分かったこと・対応</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>プランのトークンで動くか</td>
+<td><span class="badge ok">確認済み</span></td>
+<td>スパイク 1。コンテナの Agent SDK がプランの利用枠で動いた（心配した 401 は出なかった）。フックは Write を止めたが Bash は止められなかったので、6 節の 3 重の守りに直した</td>
+</tr>
+<tr>
+<td>AWS Emulator が arm64 で動くか</td>
+<td><span class="badge ok">確認済み</span></td>
+<td>スパイク 2。起動 0.5 秒、S3・DynamoDB・SQS をそのまま使えた。未実装の操作は 501・<code>NotImplemented</code>。本物の AWS の認証情報が環境にあると 403 になるので、コンテナでは消す（9.4 節）</td>
+</tr>
+<tr>
+<td>利用枠の情報の形</td>
+<td><span class="badge ok">確認済み</span></td>
+<td><code>RateLimitEvent</code> で状態・枠の種類・戻る時刻が届く。使った割合は届かないので、<code>rejected</code> を受けたら戻る時刻まで待つ</td>
+</tr>
+<tr>
+<td>メモリ 8GB で何個動くか</td>
+<td><span class="badge ok">決定</span></td>
+<td>同時に 2 つにした。Claude 側は小さな作業で約 190MB、エミュレーターは約 250〜330MB。実際のタスクで測って、コンテナごとの上限（まず 1.5GB）を決める</td>
+</tr>
+<tr>
+<td>実行ごとの前提の指示</td>
+<td><span class="badge draft">見張る</span></td>
+<td>コンテナを毎回捨てるので、毎回約 15,000 トークンをキャッシュに作る。メトリクスで見て、多すぎたら役ごとに道具を絞る</td>
+</tr>
+<tr>
+<td>Anthropic の方針の変化</td>
+<td><span class="badge draft">見張る</span></td>
+<td>今年何度も変わった。9.3 節の切り替えで対応する</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="decisions">
+<h2><span class="num">15</span>決めたこと</h2>
+<table class="decisions">
+<thead>
+<tr>
+<th>番号</th>
+<th>決めること</th>
+<th>決めたこと（2026-11-15）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D1</td>
+<td>要件定義に、あなたは入るか</td>
+<td>入らない。あなたとの対話は要求定義だけ。要件定義はエージェントが自律で行い、要件定義書を作る。あいまいな点は仮定して記録する</td>
+</tr>
+<tr>
+<td>D2</td>
+<td>設計物をプロダクトのリポジトリにも入れるか</td>
+<td>入れる（<code>docs/baton/</code>）。Docs as Code にそろえる</td>
+</tr>
+<tr>
+<td>D3</td>
+<td>運用の入口を GitHub Issues にそろえるか</td>
+<td>そろえる</td>
+</tr>
+<tr>
+<td>D4</td>
+<td>モデルの割り当て</td>
+<td>6 節の表のとおり</td>
+</tr>
+<tr>
+<td>D5</td>
+<td>Mac のスペック</td>
+<td>MacBook Air（M3、メモリ 8GB）。同時に動かす数は 2 にする（8.2 節）</td>
+</tr>
+<tr>
+<td>D6</td>
+<td>マージの方式</td>
+<td>squash マージ</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<footer class="doc-footer">baton · docs/basic-design.md</footer>
+
+</main>
+</div>
+</body>
+</html>

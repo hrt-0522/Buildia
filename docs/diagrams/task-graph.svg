@@ -1,0 +1,44 @@
+<svg aria-label="タスクのグラフ" role="img" viewbox="0 0 860 250">
+<defs>
+<marker id="ar3" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10">
+<path class="d-arrow" d="M0,0 L10,5 L0,10 z"></path>
+</marker>
+</defs>
+<rect class="d-box agent" height="54" rx="8" width="100" x="10" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="60" y="64">詳細設計</text>
+<text class="d-text small" text-anchor="middle" x="60" y="82">受け入れ条件</text>
+<rect class="d-box agent" height="54" rx="8" width="100" x="135" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="185" y="64">テスト作成</text>
+<text class="d-text small" text-anchor="middle" x="185" y="82">落ちるのを確認</text>
+<rect class="d-box agent" height="54" rx="8" width="100" x="260" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="310" y="64">実装</text>
+<text class="d-text small" text-anchor="middle" x="310" y="82">テストは触らない</text>
+<rect class="d-box host" height="54" rx="8" width="110" x="385" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="440" y="64">push・PR</text>
+<text class="d-text small" text-anchor="middle" x="440" y="82">ランナー</text>
+<rect class="d-box ext" height="54" rx="8" width="100" x="520" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="570" y="64">CI</text>
+<text class="d-text small" text-anchor="middle" x="570" y="82">合否を決める</text>
+<rect class="d-box host" height="54" rx="8" width="100" x="645" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="695" y="64">マージ</text>
+<text class="d-text small" text-anchor="middle" x="695" y="82">スタックの順に</text>
+<rect class="d-box" height="54" rx="8" width="80" x="770" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="810" y="72">完了</text>
+<line class="d-line" marker-end="url(#ar3)" x1="110" x2="133" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar3)" x1="235" x2="258" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar3)" x1="360" x2="383" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar3)" x1="495" x2="518" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar3)" x1="620" x2="643" y1="67" y2="67"></line>
+<line class="d-line" marker-end="url(#ar3)" x1="745" x2="768" y1="67" y2="67"></line>
+<rect class="d-box" height="54" rx="8" width="190" x="430" y="160"></rect>
+<text class="d-text bold" text-anchor="middle" x="525" y="184">フィンガープリント</text>
+<text class="d-text small" text-anchor="middle" x="525" y="202">同じ失敗の繰り返し・回数</text>
+<line class="d-line" marker-end="url(#ar3)" x1="570" x2="550" y1="94" y2="158"></line>
+<text class="d-text small" x="578" y="128">不合格</text>
+<path class="d-line" d="M430,187 C330,187 310,140 310,96" marker-end="url(#ar3)"></path>
+<text class="d-text small" x="250" y="150">CI のログを渡して直す</text>
+<rect class="d-box group" height="54" rx="8" width="160" x="660" y="160"></rect>
+<text class="d-text bold" text-anchor="middle" x="740" y="184">人の確認待ち</text>
+<text class="d-text small" text-anchor="middle" x="740" y="202">上限・同じ失敗</text>
+<line class="d-line" marker-end="url(#ar3)" x1="620" x2="658" y1="187" y2="187"></line>
+</svg>

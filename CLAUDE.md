@@ -11,7 +11,7 @@
 | 実装計画と進み具合 | `notes/plan.md` | AI |
 | スパイクの結果 | `notes/spikes.md` | AI |
 
-作業を始める前に `notes/plan.md` の「進み具合」を見て、今どの段かを確かめる。段を終えたら、そこを更新する。
+作業を始める前に、GitHub の Issue（ラベル `段`）で、今どの段が開いているかを確かめる。段と Issue の対応は `notes/plan.md` の「進み具合」にある。
 
 ## 文書の約束
 
@@ -30,7 +30,8 @@
 
 ## 開発の約束
 
-- ブランチ名は Conventional Branch（`feature/…`、`fix/…`、`docs/…`、`chore/…`）、コミットは Conventional Commits
+- 進め方：Issue → ブランチ → 手元で検査 → PR（`Closes #N`）→ CI → squash マージ。main に直接 push しない
+- ブランチ名は Conventional Branch（`feature/…`、`fix/…`、`docs/…`、`chore/…`）、コミットと PR のタイトルは Conventional Commits
 - 動かす Mac は MacBook Air（M3、メモリ 8GB）。コンテナは Colima。同時に動かすエージェントは 2 つまで
 - 利用枠（Claude のプラン）を使う確かめは最小限にする。先に作り物の役で確かめる
 

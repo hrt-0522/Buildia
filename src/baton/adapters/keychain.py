@@ -4,6 +4,7 @@ import getpass
 import subprocess
 
 CLAUDE_TOKEN_SERVICE = "baton-claude-oauth"
+GITHUB_PAT_SERVICE = "baton-github-pat"
 
 
 class SecretNotFoundError(RuntimeError):

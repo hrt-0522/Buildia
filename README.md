@@ -10,7 +10,7 @@
 | 文書 | 状態 |
 |---|---|
 | [docs/requirements.html](docs/requirements.html)（要件定義書） | 確定（v1.4） |
-| [docs/basic-design.html](docs/basic-design.html)（基本設計書） | たたき台（v0.4） |
+| [docs/basic-design.html](docs/basic-design.html)（基本設計書） | たたき台（v0.5） |
 
 文書は HTML なので、ブラウザで開いて読みます。
 
@@ -21,4 +21,4 @@
 | フォルダ | 確かめること |
 |---|---|
 | [spikes/01-agent-sdk-colima](spikes/01-agent-sdk-colima/README.md) | Colima のコンテナで、プランのトークンを使って Agent SDK が動くか（済み：[結果](spikes/01-agent-sdk-colima/RESULT.md)） |
-| [spikes/02-aws-emulator-arm64](spikes/02-aws-emulator-arm64/README.md) | AWS Emulator が arm64 のコンテナで動くか |
+| [spikes/02-aws-emulator-arm64](spikes/02-aws-emulator-arm64/README.md) | AWS Emulator が arm64 のコンテナで動くか（済み：[結果](spikes/02-aws-emulator-arm64/RESULT.md)） |

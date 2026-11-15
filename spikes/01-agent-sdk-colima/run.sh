@@ -43,5 +43,5 @@ status=$?
 set -e
 unset TOKEN
 
-echo "== 終了コード: $status（結果は $OUT_DIR/result.json）"
+echo "== 終了コード: ${status}（結果は $OUT_DIR/result.json）"
 exit "$status"

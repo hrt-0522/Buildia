@@ -37,8 +37,8 @@
   <h1>baton 基本設計書</h1>
   <p class="lead">要件定義書 v1.4 を、どんな部品で、どう動かして満たすかを決める。</p>
   <dl class="meta">
-    <dt>版</dt><dd>v0.4（2026-11-15）</dd>
-    <dt>状態</dt><dd><span class="badge draft">たたき台</span> 15 節の D1〜D6 は決定済み。14 節のスパイクの結果で確定する</dd>
+    <dt>版</dt><dd>v0.5（2026-11-16）</dd>
+    <dt>状態</dt><dd><span class="badge draft">たたき台</span> 15 節の D1〜D6 は決定済み。14 節のスパイク 1・2 は確認済み</dd>
     <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.4</a></dd>
   </dl>
 </header>
@@ -393,7 +393,12 @@
   <h3>9.3 認証を差し替えられるようにする</h3>
   <p>コンテナに渡す認証は、設定 1 か所で「プランのトークン」と「API キー」を切り替えられるようにする。Anthropic の方針が変わったときに、コードを直さずに済ませるため。</p>
   <h3>9.4 AWS Emulator</h3>
-  <p>要件定義書 10 節のとおり、コンテナの中で 1 つずつ起動し、<code>/__admin/health</code> で待ち、利用データの送信を止める。エミュレーターが作る認証情報と証明書は、コンテナの中だけで使う。</p>
+  <p>要件定義書 10 節のとおり、コンテナの中で 1 つずつ起動し、<code>/__admin/health</code> で待ち、利用データの送信を止める（<code>--telemetry off</code>）。スパイク 2 で次のことが分かったので、そのとおりに作る。</p>
+  <ul>
+    <li>エミュレーターは起動のたびに認証情報・設定・証明書を <code>~/.aws/emulator/&lt;ポート&gt;/</code> に作り、止めると消す。SDK には <code>AWS_CONFIG_FILE</code> と <code>AWS_SHARED_CREDENTIALS_FILE</code> でそこを指す</li>
+    <li>環境に本物の <code>AWS_ACCESS_KEY_ID</code> などがあると、そちらが優先されてすべて 403 になる。ランナーはコンテナを起こすときに、AWS の認証情報の環境変数を必ず消す。サンドボックスに本物の認証情報を持ち込まないことにもなる</li>
+    <li>本物と同じく、DynamoDB のテーブルは作った直後は <code>CREATING</code>。テスト作成役の指示に「作った資源は waiter で使えるようになるのを待つ」を入れる</li>
+  </ul>
 </section>
 
 <section id="github">
@@ -436,7 +441,7 @@
   <h3>11.2 フィンガープリント</h3>
   <p>失敗 1 つを、種類と中身を正規化したもののハッシュにする。</p>
   <ul>
-    <li><strong>種類</strong>：テストの失敗、ビルド、lint、型、E2E、エミュレーター未対応（HTTP 501）、環境（コンテナ・ネットワーク）、エージェントのエラー</li>
+    <li><strong>種類</strong>：テストの失敗、ビルド、lint、型、E2E、エミュレーター未対応、環境（コンテナ・ネットワーク）、エージェントのエラー。エミュレーター未対応は、HTTP 501 でコードが <code>NotImplemented</code>、メッセージに「scaffolded but not implemented in this emulator」を含むもの（スパイク 2 で確かめた形）</li>
     <li><strong>中身</strong>：テストの名前、エラーの型、発生したファイルと関数。行番号、時刻、一時ファイルのパス、数字は取り除く</li>
     <li><strong>止める規則</strong>：同じタスクで同じフィンガープリントが 2 回続いたら止めて、人の確認待ちにする。エミュレーター未対応はコードを直す対象にしない</li>
   </ul>
@@ -484,16 +489,16 @@
 
 <section id="risks">
   <h2><span class="num">14</span>リスクと先に確かめること</h2>
-  <p>実装に入る前に、小さく試して確かめる（スパイク）。</p>
+  <p>実装に入る前に、小さく試して確かめる（スパイク）。結果の細かい数字は各スパイクのフォルダの <code>RESULT.md</code> にある。</p>
   <table class="label-first">
-    <thead><tr><th>確かめること</th><th>なぜ</th><th>だめだったら</th></tr></thead>
+    <thead><tr><th>項目</th><th>状態</th><th>分かったこと・対応</th></tr></thead>
     <tbody>
-      <tr><td>Colima のコンテナで、<code>CLAUDE_CODE_OAUTH_TOKEN</code> を使って Agent SDK が動く。フックで書き込みを拒否できる。コンテナのメモリの使用量（スパイク 1：<code>spikes/01-agent-sdk-colima/</code>）</td><td>setup-token のトークンが 401 で弾かれる不具合の報告が、2026 年に複数ある</td><td><span class="badge ok">確認済み</span> プランの利用枠で動いた（401 なし）。メモリは小さな作業で 190MB。フックは Write は止めたが Bash は止められないので、6 節の 3 重の守りに直した（<code>spikes/01-agent-sdk-colima/RESULT.md</code>）</td></tr>
-      <tr><td>AWS Emulator の Linux 版が、Apple シリコンの Colima（arm64）で動く</td><td>配布物が arm64 に対応しているか未確認</td><td>ソースからビルドする</td></tr>
-      <tr><td>Agent SDK が利用枠の上限と戻る時刻を返す形</td><td>待ちの実装がこれに依存する</td><td><span class="badge ok">確認済み</span> <code>RateLimitEvent</code> で、状態・枠の種類・戻る時刻（<code>resets_at</code>）が届く。使った割合（<code>utilization</code>）は届かなかったので、<code>rejected</code> を受けたら戻る時刻まで待つ形にする</td></tr>
-      <tr><td>実行ごとにかかる前提の指示の量</td><td>コンテナを毎回捨てるので、Claude Code の前提の指示（約 15,000 トークン）を毎回キャッシュに作る（スパイク 1）</td><td>実行 1 回あたりのキャッシュ作成のトークンをメトリクスで見る。多すぎたら、役ごとに道具を絞って前提を小さくする</td></tr>
-      <tr><td>メモリ 8GB の MacBook Air で、コンテナを同時に何個動かせるか</td><td>コンテナごとに Claude Code、テストの道具、（要るときは）エミュレーターが動く。ファンがないので、長く負荷をかけると速度が落ちる</td><td>同時に動かす数は 2 に決めた。スパイク 1 では小さな作業で 190MB だった。テストやエミュレーターを動かす実際のタスクで測って、コンテナごとの上限（まず 1.5GB）を調整する</td></tr>
-      <tr><td>Anthropic の方針の変化</td><td>今年何度も変わった</td><td>9.3 節の切り替えで対応する</td></tr>
+      <tr><td>プランのトークンで動くか</td><td><span class="badge ok">確認済み</span></td><td>スパイク 1。コンテナの Agent SDK がプランの利用枠で動いた（心配した 401 は出なかった）。フックは Write を止めたが Bash は止められなかったので、6 節の 3 重の守りに直した</td></tr>
+      <tr><td>AWS Emulator が arm64 で動くか</td><td><span class="badge ok">確認済み</span></td><td>スパイク 2。起動 0.5 秒、S3・DynamoDB・SQS をそのまま使えた。未実装の操作は 501・<code>NotImplemented</code>。本物の AWS の認証情報が環境にあると 403 になるので、コンテナでは消す（9.4 節）</td></tr>
+      <tr><td>利用枠の情報の形</td><td><span class="badge ok">確認済み</span></td><td><code>RateLimitEvent</code> で状態・枠の種類・戻る時刻が届く。使った割合は届かないので、<code>rejected</code> を受けたら戻る時刻まで待つ</td></tr>
+      <tr><td>メモリ 8GB で何個動くか</td><td><span class="badge ok">決定</span></td><td>同時に 2 つにした。Claude 側は小さな作業で約 190MB、エミュレーターは約 250〜330MB。実際のタスクで測って、コンテナごとの上限（まず 1.5GB）を決める</td></tr>
+      <tr><td>実行ごとの前提の指示</td><td><span class="badge draft">見張る</span></td><td>コンテナを毎回捨てるので、毎回約 15,000 トークンをキャッシュに作る。メトリクスで見て、多すぎたら役ごとに道具を絞る</td></tr>
+      <tr><td>Anthropic の方針の変化</td><td><span class="badge draft">見張る</span></td><td>今年何度も変わった。9.3 節の切り替えで対応する</td></tr>
     </tbody>
   </table>
 </section>

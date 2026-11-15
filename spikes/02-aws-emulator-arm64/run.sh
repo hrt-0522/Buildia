@@ -23,5 +23,5 @@ set +e
 docker run --rm --memory 1536m -v "$OUT_DIR":/out "$IMAGE"
 status=$?
 set -e
-echo "== 終了コード: $status（結果は $OUT_DIR/result.json）"
+echo "== 終了コード: ${status}（結果は $OUT_DIR/result.json）"
 exit "$status"

@@ -119,6 +119,7 @@ dl.meta dd { margin: 0; }
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .badge.ok { background: var(--ok-soft); color: var(--ok); }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
@@ -206,6 +207,9 @@ footer.doc-footer {
 @media (max-width: 860px) {
   .layout { grid-template-columns: 1fr; gap: 16px; padding: 24px 18px 64px; }
   nav.toc { position: static; max-height: none; }
+  /* 狭い画面では、表の中だけを横に動かし、ページ全体ははみ出させない */
+  table { display: block; overflow-x: auto; }
+  table.label-first td:first-child, table.nowrap-2 td:nth-child(2) { white-space: normal; }
 }
 
 @media print {

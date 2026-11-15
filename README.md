@@ -21,3 +21,4 @@
 | フォルダ | 確かめること |
 |---|---|
 | [spikes/01-agent-sdk-colima](spikes/01-agent-sdk-colima/README.md) | Colima のコンテナで、プランのトークンを使って Agent SDK が動くか（済み：[結果](spikes/01-agent-sdk-colima/RESULT.md)） |
+| [spikes/02-aws-emulator-arm64](spikes/02-aws-emulator-arm64/README.md) | AWS Emulator が arm64 のコンテナで動くか |

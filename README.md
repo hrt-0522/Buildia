@@ -9,7 +9,15 @@
 
 | 文書 | 状態 |
 |---|---|
-| [docs/requirements.html](docs/requirements.html)（要件定義書） | 確定（v1.3） |
-| [docs/basic-design.html](docs/basic-design.html)（基本設計書） | たたき台（v0.2） |
+| [docs/requirements.html](docs/requirements.html)（要件定義書） | 確定（v1.4） |
+| [docs/basic-design.html](docs/basic-design.html)（基本設計書） | たたき台（v0.3） |
 
 文書は HTML なので、ブラウザで開いて読みます。
+
+## スパイク
+
+実装の前に、設計の前提を小さく試して確かめる。
+
+| フォルダ | 確かめること |
+|---|---|
+| [spikes/01-agent-sdk-colima](spikes/01-agent-sdk-colima/README.md) | Colima のコンテナで、プランのトークンを使って Agent SDK が動くか |

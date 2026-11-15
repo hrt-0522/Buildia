@@ -35,11 +35,11 @@
 <header class="doc-header">
   <div class="kicker">BATON · 基本設計書</div>
   <h1>baton 基本設計書</h1>
-  <p class="lead">要件定義書 v1.3 を、どんな部品で、どう動かして満たすかを決める。</p>
+  <p class="lead">要件定義書 v1.4 を、どんな部品で、どう動かして満たすかを決める。</p>
   <dl class="meta">
-    <dt>版</dt><dd>v0.2（2026-11-15）</dd>
+    <dt>版</dt><dd>v0.3（2026-11-15）</dd>
     <dt>状態</dt><dd><span class="badge draft">たたき台</span> 15 節の D1〜D6 は決定済み。14 節のスパイクの結果で確定する</dd>
-    <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.3</a></dd>
+    <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.4</a></dd>
   </dl>
 </header>
 
@@ -89,17 +89,15 @@
       <!-- Colima -->
       <rect x="30" y="258" width="560" height="136" rx="10" class="d-box group"/>
       <text x="46" y="280" class="d-text bold">Colima の VM（Linux）</text>
-      <rect x="50" y="292" width="160" height="88" rx="8" class="d-box agent"/>
-      <text x="130" y="314" text-anchor="middle" class="d-text bold">エージェント 1</text>
-      <text x="130" y="332" text-anchor="middle" class="d-text small">Agent SDK・Claude Code</text>
-      <text x="130" y="348" text-anchor="middle" class="d-text small">AWS Emulator</text>
-      <text x="130" y="364" text-anchor="middle" class="d-text small">作業ツリー</text>
-      <rect x="230" y="292" width="160" height="88" rx="8" class="d-box agent"/>
-      <text x="310" y="314" text-anchor="middle" class="d-text bold">エージェント 2</text>
-      <text x="310" y="340" text-anchor="middle" class="d-text small">（同じ作り）</text>
-      <rect x="410" y="292" width="160" height="88" rx="8" class="d-box agent"/>
-      <text x="490" y="314" text-anchor="middle" class="d-text bold">エージェント 3</text>
-      <text x="490" y="340" text-anchor="middle" class="d-text small">同時に最大 3</text>
+      <rect x="60" y="292" width="230" height="88" rx="8" class="d-box agent"/>
+      <text x="175" y="314" text-anchor="middle" class="d-text bold">エージェント 1</text>
+      <text x="175" y="332" text-anchor="middle" class="d-text small">Agent SDK・Claude Code</text>
+      <text x="175" y="348" text-anchor="middle" class="d-text small">AWS Emulator（要るときだけ）</text>
+      <text x="175" y="364" text-anchor="middle" class="d-text small">作業ツリー</text>
+      <rect x="330" y="292" width="230" height="88" rx="8" class="d-box agent"/>
+      <text x="445" y="314" text-anchor="middle" class="d-text bold">エージェント 2</text>
+      <text x="445" y="332" text-anchor="middle" class="d-text small">（同じ作り）</text>
+      <text x="445" y="350" text-anchor="middle" class="d-text small">同時に最大 2</text>
 
       <!-- External -->
       <rect x="660" y="120" width="180" height="76" rx="8" class="d-box ext"/>
@@ -120,7 +118,7 @@
       <text x="322" y="250" class="d-text small">コンテナの起動・破棄</text>
       <line x1="400" y1="180" x2="658" y2="160" class="d-line" marker-end="url(#ar)"/>
       <text x="470" y="160" class="d-text small">push・PR・マージ（PAT）</text>
-      <line x1="590" y1="336" x2="658" y2="334" class="d-line" marker-end="url(#ar)"/>
+      <line x1="560" y1="336" x2="658" y2="334" class="d-line" marker-end="url(#ar)"/>
       <text x="616" y="324" class="d-text small">トークン</text>
     </svg>
     <figcaption>コンテナからは GitHub に書き込めない。push・PR・マージはランナーだけが行う</figcaption>
@@ -130,7 +128,7 @@
     <thead><tr><th>部品</th><th>すること</th><th>しないこと</th></tr></thead>
     <tbody>
       <tr><td>baton サーバー</td><td>画面と API を出す。要求定義の対話を受ける。ランナーが動いているかを見張り、落ちていたら起こし直す。launchd で常駐する</td><td>グラフを動かさない（サーバーを再起動してもループは止まらない）</td></tr>
-      <tr><td>ランナー</td><td>フェーズのグラフを動かす。同時に動かすエージェントを 3 つまでに保つ。コンテナの起動と破棄、チェックポイント、利用枠の待ち、push・PR・CI の結果の取得・マージ</td><td>推論しない。判断が要るところは、その役のエージェントを起こす</td></tr>
+      <tr><td>ランナー</td><td>フェーズのグラフを動かす。同時に動かすエージェントを 2 つまでに保つ。コンテナの起動と破棄、チェックポイント、利用枠の待ち、push・PR・CI の結果の取得・マージ</td><td>推論しない。判断が要るところは、その役のエージェントを起こす</td></tr>
       <tr><td>エージェントのコンテナ</td><td>1 つの役の 1 つのタスクだけをする。終わったら結果のファイルを残して破棄される</td><td>GitHub に書き込まない。ほかのコンテナの作業を見ない</td></tr>
       <tr><td>状態と記録</td><td>今の状態（SQLite）と、設計物・ログ・トレース（ファイル）</td><td>―</td></tr>
     </tbody>
@@ -146,7 +144,7 @@
       <tr><td>エージェント</td><td>Claude Agent SDK（Python）をコンテナの中で動かす</td><td>構造化した出力、フック（書いてよい場所の制限に使う）、メッセージの流れ（記録に使う）がそろう</td></tr>
       <tr><td>サーバー</td><td>FastAPI</td><td>API と画面の配信。非同期でランナーの様子を流せる</td></tr>
       <tr><td>画面</td><td>React + TypeScript + Vite + Tailwind</td><td>タスクの依存関係の図、トレースの時間軸など、動きのある画面が要る</td></tr>
-      <tr><td>状態</td><td>SQLite（WAL）</td><td>同時に 3 つ動く状態の更新と、画面からの絞り込みに耐える。ファイル 1 つで、外のサービスが要らない</td></tr>
+      <tr><td>状態</td><td>SQLite（WAL）</td><td>同時に動く状態の更新と、画面からの絞り込みに耐える。ファイル 1 つで、外のサービスが要らない</td></tr>
       <tr><td>設計物の HTML</td><td>Jinja2 で JSON から作る</td><td>要件どおり JSON を正本にし、HTML は決まった手順で作る</td></tr>
       <tr><td>コンテナ</td><td>Colima と Docker の API（Python の docker ライブラリ）</td><td>要件で決めた Colima。ランナーから起動・破棄・ログの取得をする</td></tr>
       <tr><td>GitHub</td><td>REST API（httpx）と git</td><td>リポジトリの作成、PR、CI の結果、マージ、Issues</td></tr>
@@ -208,7 +206,7 @@
       <rect x="570" y="28" width="140" height="78" rx="8" class="d-box agent"/>
       <text x="640" y="56" text-anchor="middle" class="d-text bold">タスクのグラフ</text>
       <text x="640" y="74" text-anchor="middle" class="d-text small">× タスクの数</text>
-      <text x="640" y="90" text-anchor="middle" class="d-text small">（同時に最大 3）</text>
+      <text x="640" y="90" text-anchor="middle" class="d-text small">（同時に最大 2）</text>
       <rect x="740" y="40" width="110" height="54" rx="8" class="d-box"/>
       <text x="795" y="64" text-anchor="middle" class="d-text bold">機能の完了</text>
       <text x="795" y="82" text-anchor="middle" class="d-text small">全タスクがマージ</text>
@@ -350,12 +348,12 @@
   <p>計画の中身は、タスクの順番、スタックの組み方（どのタスクのブランチの上にどれを積むか）、同時に動かしてよい組み合わせ。ランナーは、計画が依存関係と矛盾していないかを検査してから使う。</p>
 
   <h3>8.2 同時に動かす数</h3>
-  <p>同時に動くエージェントのコンテナを 3 つまでにする（タスクの数ではなく、コンテナの数で数える）。空きができたら、計画の順で次の役を起こす。</p>
-  <p>動かす Mac は MacBook Air（M3、メモリ 8GB）なので、3 は上限で、実際の数はメモリで決まる。</p>
+  <p>同時に動くエージェントのコンテナを 2 つまでにする（タスクの数ではなく、コンテナの数で数える）。空きができたら、計画の順で次の役を起こす。</p>
+  <p>動かす Mac が MacBook Air（M3、メモリ 8GB）なので、要件の 3 から 2 に下げた（2026-11-15）。</p>
   <ul>
     <li>Colima の VM に割り当てるのは CPU 4、メモリ 4GB から始める（残りを macOS・ブラウザ・baton に残す）。スパイクで測って調整する</li>
     <li>コンテナ 1 つごとにメモリの上限を付ける。テストの道具やエミュレーターが暴れても、ほかのコンテナを巻き込まない</li>
-    <li>ランナーは、VM の空きメモリが足りないときは次のコンテナを起こさずに待つ。上限 3 でも、実際は 2 で動く時間が多くなる見込み</li>
+    <li>ランナーは、VM の空きメモリが足りないときは、上限の 2 に届いていなくても次のコンテナを起こさずに待つ</li>
     <li>AWS Emulator は、AWS を使うタスクのコンテナでだけ起動する</li>
   </ul>
 
@@ -455,7 +453,7 @@
     <thead><tr><th>画面</th><th>中身</th></tr></thead>
     <tbody>
       <tr><td>プロダクトの一覧</td><td>プロダクトごとの機能、状態、確認待ちの数</td></tr>
-      <tr><td>いま動いているもの</td><td>3 つの枠に、どの役がどのタスクをしているか。ログが流れる</td></tr>
+      <tr><td>いま動いているもの</td><td>2 つの枠に、どの役がどのタスクをしているか。ログが流れる</td></tr>
       <tr><td>機能</td><td>フェーズの進み具合と、設計物（HTML）へのリンク</td></tr>
       <tr><td>タスクの図</td><td>依存関係の図。タスクごとの状態、ブランチ、PR、CI</td></tr>
       <tr><td>トレース</td><td>時間軸。スパンを開くと、エージェントのメッセージが読める</td></tr>
@@ -484,10 +482,10 @@
   <table class="label-first">
     <thead><tr><th>確かめること</th><th>なぜ</th><th>だめだったら</th></tr></thead>
     <tbody>
-      <tr><td>Colima のコンテナで、<code>CLAUDE_CODE_OAUTH_TOKEN</code> を使って Agent SDK が動く</td><td>setup-token のトークンが 401 で弾かれる不具合の報告が、2026 年に複数ある</td><td>Claude Code の版を変える。それでもだめなら API キーに切り替える（9.3 節）</td></tr>
+      <tr><td>Colima のコンテナで、<code>CLAUDE_CODE_OAUTH_TOKEN</code> を使って Agent SDK が動く。フックで書き込みを拒否できる。コンテナのメモリの使用量（スパイク 1：<code>spikes/01-agent-sdk-colima/</code>）</td><td>setup-token のトークンが 401 で弾かれる不具合の報告が、2026 年に複数ある</td><td>Claude Code の版を変える。それでもだめなら API キーに切り替える（9.3 節）</td></tr>
       <tr><td>AWS Emulator の Linux 版が、Apple シリコンの Colima（arm64）で動く</td><td>配布物が arm64 に対応しているか未確認</td><td>ソースからビルドする</td></tr>
-      <tr><td>Agent SDK が利用枠の上限と戻る時刻を返す形</td><td>待ちの実装がこれに依存する</td><td>エラーの文面から読み取る。読めなければ間隔を延ばしながら待つ</td></tr>
-      <tr><td>メモリ 8GB の MacBook Air で、コンテナを同時に何個動かせるか</td><td>コンテナごとに Claude Code、テストの道具、（要るときは）エミュレーターが動く。ファンがないので、長く負荷をかけると速度が落ちる</td><td>VM の割り当てとコンテナごとの上限を調整する。どうしても足りなければ、同時に動かす数の上限を 2 に下げる相談をする</td></tr>
+      <tr><td>Agent SDK が利用枠の上限と戻る時刻を返す形</td><td>待ちの実装がこれに依存する</td><td><span class="badge ok">確認済み</span> Agent SDK 0.2.182 の <code>RateLimitEvent</code> が、状態（allowed・allowed_warning・rejected）、枠の種類（5 時間・7 日など）、戻る時刻（<code>resets_at</code>）、使った割合を返す。実際の値はスパイク 1 で見る</td></tr>
+      <tr><td>メモリ 8GB の MacBook Air で、コンテナを同時に何個動かせるか</td><td>コンテナごとに Claude Code、テストの道具、（要るときは）エミュレーターが動く。ファンがないので、長く負荷をかけると速度が落ちる</td><td>同時に動かす数は 2 に決めた。VM の割り当てとコンテナごとの上限（まず 1.5GB）を、スパイク 1 の数字で調整する</td></tr>
       <tr><td>Anthropic の方針の変化</td><td>今年何度も変わった</td><td>9.3 節の切り替えで対応する</td></tr>
     </tbody>
   </table>
@@ -502,7 +500,7 @@
       <tr><td>D2</td><td>設計物をプロダクトのリポジトリにも入れるか</td><td>入れる（<code>docs/baton/</code>）。Docs as Code にそろえる</td></tr>
       <tr><td>D3</td><td>運用の入口を GitHub Issues にそろえるか</td><td>そろえる</td></tr>
       <tr><td>D4</td><td>モデルの割り当て</td><td>6 節の表のとおり</td></tr>
-      <tr><td>D5</td><td>Mac のスペック</td><td>MacBook Air（M3、メモリ 8GB）。8.2 節の形で、メモリを見て動かす数を決める</td></tr>
+      <tr><td>D5</td><td>Mac のスペック</td><td>MacBook Air（M3、メモリ 8GB）。同時に動かす数は 2 にする（8.2 節）</td></tr>
       <tr><td>D6</td><td>マージの方式</td><td>squash マージ</td></tr>
     </tbody>
   </table>

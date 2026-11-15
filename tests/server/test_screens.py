@@ -59,7 +59,7 @@ def test_now_shows_tasks_and_two_slots(page: Page, base_url: str) -> None:
     page.get_by_role("heading", name="いま動いているもの").wait_for()
     assert page.get_by_test_id("slot").count() == 2
     row = page.get_by_test_id("task-T3")
-    assert "失敗" in row.inner_text()
+    assert "人の確認待ち" in row.inner_text()
     assert "止まっている" in page.get_by_test_id("task-T4").inner_text()
     assert no_horizontal_scroll(page)
 
@@ -67,7 +67,7 @@ def test_now_shows_tasks_and_two_slots(page: Page, base_url: str) -> None:
 def test_runs_list_and_detail(page: Page, base_url: str) -> None:
     page.goto(base_url + "/runs")
     page.get_by_role("heading", name="実行の一覧").wait_for()
-    assert page.get_by_test_id("run-row").count() == 5
+    assert page.get_by_test_id("run-row").count() == 6
     assert "利用枠の上限" in page.get_by_test_id("verdict-T2-impl").inner_text()
     page.get_by_role("link", name="T1-impl").click()
     page.get_by_role("heading", name="T1-impl").wait_for()

@@ -102,7 +102,7 @@ def try_once() -> dict[str, bool]:
         "launchd で起動して API が答えた": up,
         "画面が返った": screen[0] == 200 and '<div id="root">' in screen[1],
         "タスクの状態が見える": {t["task_id"]: t["status"] for t in overview.get("tasks", [])}
-        == {"T1": "done", "T2": "failed"},
+        == {"T1": "done", "T2": "waiting_human"},
         "トレースが見える": bool(traces) and any(s["name"] == "run T1-impl" for s in traces[0]["spans"]),
         "落とすと launchd が起こし直した": bool(pid) and back and server_pid() not in (None, pid),
     }

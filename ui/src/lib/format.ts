@@ -2,7 +2,7 @@ export const TASK_STATUS: Record<string, string> = {
   pending: "待ち",
   running: "動いている",
   done: "終わった",
-  failed: "失敗",
+  waiting_human: "人の確認待ち",
 };
 
 export const VERDICT: Record<string, string> = {

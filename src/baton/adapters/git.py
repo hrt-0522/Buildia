@@ -44,3 +44,22 @@ def commit_all(worktree: Path, message: str) -> None:
     _git(worktree, "add", "-A")
     ident = ["-c", "user.name=baton", "-c", "user.email=baton@localhost"]
     _git(worktree, *ident, "commit", "-q", "--allow-empty", "--no-verify", "-m", message)
+
+
+def head(worktree: Path) -> str:
+    return _git(worktree, "rev-parse", "HEAD").strip()
+
+
+def reset_hard(worktree: Path, commit: str) -> None:
+    """コミットまで戻す（そのあとの変更とコミットを捨てる）。"""
+    _git(worktree, "reset", "-q", "--hard", commit)
+    _git(worktree, "clean", "-q", "-fd")
+
+
+def remote_url(repo: Path, name: str) -> str:
+    done = subprocess.run(["git", "remote", "get-url", name], cwd=repo, capture_output=True, text=True, check=False)
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def fetch(repo: Path, remote: str) -> None:
+    _git(repo, "fetch", "-q", remote)

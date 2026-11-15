@@ -21,7 +21,7 @@ numbered: false
 | 文書 | 状態 | 中身 |
 |---|---|---|
 | [要件定義書](requirements.md) | <span class="badge ok">確定 v1.7</span> | 何をするか。範囲、フェーズ、人の関わり方、オーケストレーション、Git、継続的改善、実行環境、サンドボックス、CI、可視化 |
-| [基本設計書](basic-design.md) | <span class="badge ok">確定 v1.3</span> | どう作るか。全体の構成、技術、データ、フェーズのグラフ、役、品質ゲート、サンドボックス、GitHub、可視化 |
+| [基本設計書](basic-design.md) | <span class="badge ok">確定 v1.4</span> | どう作るか。全体の構成、技術、データ、フェーズのグラフ、役、品質ゲート、サンドボックス、GitHub、可視化 |
 
 {#flow}
 ## 流れ

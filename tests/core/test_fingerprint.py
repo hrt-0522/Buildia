@@ -1,0 +1,70 @@
+"""フィンガープリント（基本設計書 11.2 節）：失敗を、種類と、正規化した中身のハッシュにする。"""
+
+from baton.core.fingerprint import fingerprint
+
+PYTEST = """
+============================= test session starts ==============================
+collected 3 items
+tests/test_calc.py .F.                                                   [100%]
+=================================== FAILURES ===================================
+____________________________ test_add_negative ____________________________
+    def test_add_negative():
+>       assert add(-1, -2) == -3
+E       assert 1 == -3
+tests/test_calc.py:12: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_calc.py::test_add_negative - AssertionError: assert 1 == -3
+========================= 1 failed, 2 passed in 0.04s ==========================
+"""
+
+
+def test_pytest_failures_by_test_and_error_type() -> None:
+    f = fingerprint("ci", PYTEST)
+    assert f.kind == "test"
+    assert f.signature == ["tests/test_calc.py::test_add_negative AssertionError"]
+
+
+def test_same_failure_with_different_numbers_and_times_is_the_same() -> None:
+    other = PYTEST.replace("assert 1 == -3", "assert 7 == -3").replace("0.04s", "1.93s").replace(":12:", ":40:")
+    assert fingerprint("ci", PYTEST).id == fingerprint("ci", other).id
+
+
+def test_a_different_test_is_a_different_failure() -> None:
+    other = PYTEST.replace("test_add_negative", "test_add_zero")
+    assert fingerprint("ci", PYTEST).id != fingerprint("ci", other).id
+
+
+def test_lint_and_type_errors() -> None:
+    ruff = (
+        "src/calc.py:10:5: E501 Line too long (130 > 120)\n"
+        "src/calc.py:3:1: F401 `os` imported but unused\n"
+        "Found 2 errors.\n"
+    )
+    assert fingerprint("ci", ruff).kind == "lint"
+    assert fingerprint("ci", ruff).signature == ["src/calc.py E501", "src/calc.py F401"]
+    error = 'src/calc.py:4: error: Incompatible return value type (got "str", expected "int")  [return-value]'
+    mypy = error + "\nFound 1 error in 1 file\n"
+    assert fingerprint("ci", mypy).kind == "type"
+    assert fingerprint("ci", mypy).signature == ["src/calc.py return-value"]
+
+
+def test_emulator_unsupported_is_its_own_kind() -> None:
+    log = (
+        "botocore.exceptions.ClientError: An error occurred (NotImplemented) when calling the ListConnectorEntities "
+        "operation: operation ListConnectorEntities is scaffolded but not implemented in this emulator\n"
+    )
+    f = fingerprint("ci", log)
+    assert f.kind == "emulator_unsupported"
+    assert f.signature == ["ListConnectorEntities"]
+
+
+def test_anything_else_uses_the_normalised_tail() -> None:
+    a = fingerprint(
+        "agent_error", "2026-11-16T02:00:00 run A-20261116-0042 failed at /tmp/tmpab12cd/x.py: boom 0x7ffde4\n"
+    )
+    b = fingerprint(
+        "agent_error", "2026-11-17T09:13:55 run A-20261117-0007 failed at /tmp/tmpzz99yy/x.py: boom 0x1234ab\n"
+    )
+    assert a.kind == "agent_error"
+    assert a.id == b.id
+    assert fingerprint("agent_error", "something else entirely").id != a.id

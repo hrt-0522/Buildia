@@ -59,3 +59,11 @@ def test_sleep_only_runs_until_the_given_attempt(tmp_path: Path) -> None:
     outcomes = run_fake(script, tmp_path, attempt=2).outcomes
     assert outcomes[0].ok is True
     assert outcomes[0].output == "飛ばした"
+
+
+def test_from_attempt_skips_earlier_runs(tmp_path: Path) -> None:
+    script = [FakeAction(kind="write", path="a.txt", content="新しい", from_attempt=2)]
+    assert run_fake(script, tmp_path, attempt=1).outcomes[0].output == "飛ばした"
+    assert not (tmp_path / "a.txt").exists()
+    run_fake(script, tmp_path, attempt=2)
+    assert (tmp_path / "a.txt").read_text() == "新しい"

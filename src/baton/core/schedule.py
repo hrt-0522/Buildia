@@ -4,7 +4,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-TaskStatus = Literal["pending", "running", "done", "failed"]
+TaskStatus = Literal["pending", "running", "done", "waiting_human"]
+
+# 依存先がこの状態なら、そのタスクは進めない（人が見るまで止まっている）
+STOPPED = ("waiting_human",)
 
 
 @dataclass(frozen=True)
@@ -16,14 +19,14 @@ class TaskState:
 
 
 def blocked(tasks: Sequence[TaskState]) -> list[str]:
-    """失敗したタスクに（間接にでも）依存していて、もう進めないタスク。"""
+    """人の確認待ちのタスクに（間接にでも）依存していて、今は進めないタスク。"""
     by_id = {t.task_id: t for t in tasks}
     memo: dict[str, bool] = {}
 
     def stuck(task_id: str) -> bool:
         if task_id not in memo:
             memo[task_id] = False
-            memo[task_id] = any(by_id[d].status == "failed" or stuck(d) for d in by_id[task_id].deps)
+            memo[task_id] = any(by_id[d].status in STOPPED or stuck(d) for d in by_id[task_id].deps)
         return memo[task_id]
 
     return [t.task_id for t in tasks if t.status == "pending" and stuck(t.task_id)]

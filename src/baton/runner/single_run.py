@@ -93,6 +93,25 @@ def finalize(spec: RunSpec, worktree: Path, run_dir: Path, outcome: ContainerOut
     return record
 
 
+def run_check(run_id: str, command: str, worktree: Path, run_dir: Path, *, image: str) -> tuple[int, str]:
+    """作業ツリーを読み取り専用でマウントしてコマンドを動かす（テストのゲート）。ネットワークは使わない。"""
+    run_dir.mkdir(parents=True, exist_ok=True)
+    outcome = DockerContainers().run(
+        ContainerSpec(
+            image=image,
+            mounts=[Mount(worktree, layout.WORK, read_only=True)],
+            env=container_env(run_id, None),
+            network=False,
+            labels={"baton.run_id": run_id},
+            entrypoint=["bash", "-c", command],
+        ),
+        DEFAULT_TIMEOUT_S,
+    )
+    (run_dir / "check.log").write_text(outcome.logs, encoding="utf-8")
+    code = -1 if outcome.timed_out or outcome.exit_code is None else outcome.exit_code
+    return code, outcome.logs
+
+
 def run_once(
     spec: RunSpec,
     worktree: Path,

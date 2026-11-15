@@ -75,7 +75,7 @@ def test_at_most_two_run_at_once(tmp_path: Path, home: Path) -> None:
     assert overlap == 2
 
 
-def test_failure_stops_dependents_but_not_others(tmp_path: Path, home: Path) -> None:
+def test_a_task_that_cannot_be_fixed_stops_dependents_but_not_others(tmp_path: Path, home: Path) -> None:
     repo = make_repo(tmp_path / "repo")
     plan = Plan(
         plan_id="F001",
@@ -88,8 +88,9 @@ def test_failure_stops_dependents_but_not_others(tmp_path: Path, home: Path) -> 
     r = runner(home, repo)
     r.store.load_plan(plan)
     r.run()
-    assert {t.task_id: t.status for t in r.store.tasks()} == {"T1": "failed", "T2": "pending", "T3": "done"}
-    assert r.store.runs("T1")[0].verdict == "out_of_scope"
+    # 範囲の外は同じ役をやり直す。同じ失敗が 2 回続いたので、人の確認待ちで止まる
+    assert {t.task_id: t.status for t in r.store.tasks()} == {"T1": "waiting_human", "T2": "pending", "T3": "done"}
+    assert [x.verdict for x in r.store.runs("T1")] == ["out_of_scope", "out_of_scope"]
 
 
 def test_rate_limit_pauses_everything_until_reset_then_retries(tmp_path: Path, home: Path) -> None:

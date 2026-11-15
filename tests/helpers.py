@@ -1,5 +1,6 @@
 """テストだけで使う道具。"""
 
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -8,6 +9,7 @@ from baton.adapters.containers import ContainerOutcome
 from baton.agent.__main__ import run as agent_run
 from baton.core import layout
 from baton.core.models import RunRecord, RunSpec
+from baton.runner.forge import CiState
 from baton.runner.single_run import finalize
 
 
@@ -34,3 +36,116 @@ def make_repo(path: Path) -> Path:
     for args in (["init", "-q", "-b", "main"], [*ident, "add", "-A"], [*ident, "commit", "-q", "-m", "init"]):
         subprocess.run(["git", *args], cwd=path, check=True, capture_output=True)
     return path
+
+
+def run_command(command: str, cwd: Path) -> tuple[int, str]:
+    # 本物のゲートは作業ツリーを読み取り専用で動かすので、ここでも何も書き残さない（__pycache__ など）
+    env = os.environ | {"PYTHONDONTWRITEBYTECODE": "1"}
+    done = subprocess.run(["bash", "-c", command], cwd=cwd, capture_output=True, text=True, check=False, env=env)
+    return done.returncode, done.stdout + done.stderr
+
+
+class InlineChecker(InlineExecutor):
+    """テストのゲート（tests_must_fail）も、このプロセスの中で動かす。"""
+
+    def check(self, run_id: str, command: str, worktree: Path, run_dir: Path) -> tuple[int, str]:
+        run_dir.mkdir(parents=True, exist_ok=True)
+        code, log = run_command(command, worktree)
+        (run_dir / "check.log").write_text(log, encoding="utf-8")
+        return code, log
+
+
+def make_origin(path: Path, files: dict[str, str]) -> tuple[Path, Path]:
+    """GitHub の代わりの裸のリポジトリ（origin）と、その clone（ランナーが使う手元のリポジトリ）。"""
+    seed = path / "seed"
+    seed.mkdir(parents=True)
+    for rel, text in files.items():
+        (seed / rel).parent.mkdir(parents=True, exist_ok=True)
+        (seed / rel).write_text(text)
+    ident = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+    for args in (["init", "-q", "-b", "main"], [*ident, "add", "-A"], [*ident, "commit", "-q", "-m", "init"]):
+        subprocess.run(["git", *args], cwd=seed, check=True, capture_output=True)
+    origin = path / "origin.git"
+    subprocess.run(["git", "clone", "-q", "--bare", str(seed), str(origin)], check=True)
+    repo = path / "repo"
+    subprocess.run(["git", "clone", "-q", str(origin), str(repo)], check=True)
+    return origin, repo
+
+
+class FakeForge:
+    """GitHub の代わり。push は裸のリポジトリへ、CI は push されたコミットで ci_command を本当に動かす。"""
+
+    def __init__(self, origin: Path, ci_command: str) -> None:
+        self.origin = origin
+        self.ci_command = ci_command
+        self.issues: dict[int, dict[str, object]] = {}
+        self.prs: dict[int, dict[str, object]] = {}
+        self.ci_runs: list[str] = []
+        self._ci: dict[str, tuple[bool, str]] = {}
+        self.pending_polls = 1  # CI は最初の 1 回は「動いている途中」と答える
+
+    def push(self, worktree: Path, branch: str) -> str:
+        subprocess.run(
+            ["git", "push", "-q", "--force", str(self.origin), f"HEAD:refs/heads/{branch}"], cwd=worktree, check=True
+        )
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=worktree, capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    def ensure_issue(self, title: str, body: str) -> int:
+        for n, issue in self.issues.items():
+            if issue["title"] == title:
+                return n
+        n = len(self.issues) + len(self.prs) + 1
+        self.issues[n] = {"title": title, "body": body, "comments": [], "open": True}
+        return n
+
+    def comment(self, issue: int, body: str) -> None:
+        comments = self.issues[issue]["comments"]
+        assert isinstance(comments, list)
+        comments.append(body)
+
+    def ensure_pr(self, branch: str, title: str, body: str) -> int:
+        for n, pr in self.prs.items():
+            if pr["branch"] == branch and not pr["merged"]:
+                return n
+        n = len(self.issues) + len(self.prs) + 1
+        self.prs[n] = {"branch": branch, "title": title, "body": body, "merged": False}
+        return n
+
+    def ci_status(self, sha: str) -> tuple[CiState, str]:
+        if self.pending_polls > 0:
+            self.pending_polls -= 1
+            return "pending", ""
+        if sha not in self._ci:
+            self.ci_runs.append(sha)
+            checkout = self.origin.parent / f"ci-{sha[:8]}-{len(self.ci_runs)}"
+            subprocess.run(["git", "clone", "-q", str(self.origin), str(checkout)], check=True)
+            subprocess.run(["git", "checkout", "-q", sha], cwd=checkout, check=True)
+            code, log = run_command(self.ci_command, checkout)
+            self._ci[sha] = (code == 0, log)
+            self.pending_polls = 1
+        ok, log = self._ci[sha]
+        return ("success" if ok else "failure"), log
+
+    def merge(self, pr: int, sha: str) -> None:
+        """CI の合格を確かめてから、そのコミットを指定して squash マージする（基本設計書 10.2 節）。"""
+        info = self.prs[pr]
+        branch = str(info["branch"])
+        head = subprocess.run(
+            ["git", "rev-parse", branch], cwd=self.origin, capture_output=True, text=True, check=True
+        ).stdout.strip()
+        if head != sha:
+            raise RuntimeError("PR の先端が、確かめたコミットと違う")
+        if not self._ci.get(sha, (False, ""))[0]:
+            raise RuntimeError("CI が合格していない")
+        work = self.origin.parent / f"merge-{pr}"
+        subprocess.run(["git", "clone", "-q", str(self.origin), str(work)], check=True)
+        ident = ["-c", "user.name=baton", "-c", "user.email=baton@localhost"]
+        subprocess.run(["git", "merge", "-q", "--squash", sha], cwd=work, check=True, capture_output=True)
+        subprocess.run(["git", *ident, "commit", "-q", "-m", str(info["title"])], cwd=work, check=True)
+        subprocess.run(["git", "push", "-q", "origin", "main"], cwd=work, check=True)
+        info["merged"] = True
+        for n, issue in self.issues.items():
+            if f"Closes #{n}" in str(info["body"]):
+                issue["open"] = False

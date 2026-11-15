@@ -54,7 +54,12 @@ def run_fake(script: list[FakeAction], workdir: Path, attempt: int = 1) -> FakeR
     """操作を順に行う。失敗しても止めずに次へ進む。利用枠の上限（rate_limit）だけは、そこで止める。"""
     outcomes: list[ActionOutcome] = []
     for action in script:
-        active = action.until_attempt is None or attempt <= action.until_attempt
+        active = (action.until_attempt is None or attempt <= action.until_attempt) and (
+            action.from_attempt is None or attempt >= action.from_attempt
+        )
+        if action.kind in ("write", "bash") and not active:
+            outcomes.append(ActionOutcome(ok=True, output="飛ばした"))
+            continue
         if action.kind == "rate_limit":
             if active:
                 return FakeRun(outcomes, rate_limited=True, resets_in_s=action.resets_in_s)

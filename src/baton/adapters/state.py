@@ -6,10 +6,11 @@
 import json
 import sqlite3
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from baton.core.flow import Progress
 from baton.core.models import RunRecord
 from baton.core.plan import Plan, TaskSpec
 from baton.core.schedule import TaskState
@@ -21,7 +22,8 @@ CREATE TABLE IF NOT EXISTS plans (
 );
 CREATE TABLE IF NOT EXISTS tasks (
   task_id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, position INTEGER NOT NULL, deps TEXT NOT NULL,
-  spec TEXT NOT NULL, status TEXT NOT NULL, next_node INTEGER NOT NULL, span_id TEXT NOT NULL
+  spec TEXT NOT NULL, status TEXT NOT NULL, next_node INTEGER NOT NULL, span_id TEXT NOT NULL,
+  progress TEXT NOT NULL DEFAULT '{}'
 );
 CREATE TABLE IF NOT EXISTS runs (
   run_id TEXT PRIMARY KEY, task_id TEXT NOT NULL, node_index INTEGER NOT NULL, node_name TEXT NOT NULL,
@@ -81,7 +83,7 @@ class StateStore:
             )
             for position, task in enumerate(plan.tasks):
                 self._db.execute(
-                    "INSERT INTO tasks VALUES (?, ?, ?, ?, ?, 'pending', 0, ?)",
+                    "INSERT INTO tasks VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, '{}')",
                     (
                         task.task_id,
                         plan.plan_id,
@@ -106,6 +108,18 @@ class StateStore:
 
     def set_task_status(self, task_id: str, status: str) -> None:
         self._db.execute("UPDATE tasks SET status=? WHERE task_id=?", (status, task_id))
+
+    def progress(self, task_id: str) -> Progress:
+        row = self._db.execute("SELECT progress FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+        return Progress(**json.loads(row[0]))
+
+    def set_progress(self, task_id: str, progress: Progress) -> None:
+        self._db.execute(
+            "UPDATE tasks SET progress=? WHERE task_id=?", (json.dumps(asdict(progress), ensure_ascii=False), task_id)
+        )
+
+    def go_to(self, task_id: str, node_index: int, status: str = "pending") -> None:
+        self._db.execute("UPDATE tasks SET next_node=?, status=? WHERE task_id=?", (node_index, status, task_id))
 
     def advance(self, task_id: str) -> bool:
         """次のノードへ進める。最後のノードを終えたら done にして True を返す。"""
@@ -140,7 +154,7 @@ class StateStore:
             ).fetchone()[0]
         )
         run_id = f"{task_id}-{node_name}" + (f"-{attempt}" if attempt > 1 else "")
-        role = self.task_spec(task_id).nodes[node_index].role.name
+        role = self.task_spec(task_id).role_name(node_index)
         with self._db:
             self._db.execute("BEGIN")
             self._db.execute(

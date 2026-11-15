@@ -7,6 +7,7 @@
 結果はすべて runs/M3-try/ に残す（checks.json・error.txt・home/）。確かめたあとも、サーバーは動かしたままにする
 （http://127.0.0.1:8765 をブラウザで開くと、この確かめの実行が見える）。外すときは：
   uv run python -m baton.server uninstall-launchd
+8765 をほかのアプリが使っていたら、空いている次のポートを使う（checks.json の url）。
 """
 
 import json
@@ -28,7 +29,6 @@ from baton.server import launchd
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M3-try"
-PORT = 8765
 ROLE = RoleSpec(name="実装役（作り物）", writable=["src/*"])
 PLAN = Plan(
     plan_id="M3-try",
@@ -52,6 +52,17 @@ PLAN = Plan(
 )
 
 
+def free_port() -> int:
+    """8765 から順に、空いているポートを探す（ほかのアプリが使っていることがある）。"""
+    for port in range(8765, 8800):
+        if not launchd.port_in_use(port):
+            return port
+    raise RuntimeError("8765〜8799 に空いているポートが無い")
+
+
+PORT = 0
+
+
 def get(path: str) -> tuple[int, str]:
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{PORT}{path}", timeout=5) as res:
@@ -60,11 +71,17 @@ def get(path: str) -> tuple[int, str]:
         return 0, str(exc)
 
 
-def wait_health(seconds: float) -> bool:
+def wait_health(home: Path, seconds: float) -> bool:
+    """返事が、この home の baton のものになるまで待つ（ほかのアプリの 200 を取り違えない）。"""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
-        if get("/api/health")[0] == 200:
-            return True
+        status, body = get("/api/health")
+        if status == 200:
+            try:
+                if launchd.is_baton_health(json.loads(body), home):
+                    return True
+            except json.JSONDecodeError:
+                pass
         time.sleep(0.5)
     return False
 
@@ -88,8 +105,10 @@ def try_once() -> dict[str, bool]:
     store.load_plan(PLAN)
     Runner(store=store, repo=repo, home=home, executor=DockerExecutor("baton-agent:dev")).run()
 
-    launchd.install(home, PORT)
-    up = wait_health(30)
+    global PORT  # noqa: PLW0603 - この確かめの中だけで使うポート
+    PORT = free_port()
+    launchd.install(home.resolve(), PORT)
+    up = wait_health(home.resolve(), 30)
     overview = json.loads(get("/api/overview")[1]) if up else {}
     traces = json.loads(get("/api/traces")[1]) if up else []
     screen = get("/")
@@ -97,7 +116,7 @@ def try_once() -> dict[str, bool]:
     if pid:
         os.kill(pid, signal.SIGKILL)
         time.sleep(1)
-    back = wait_health(30)
+    back = wait_health(home.resolve(), 30)
     return {
         "launchd で起動して API が答えた": up,
         "画面が返った": screen[0] == 200 and '<div id="root">' in screen[1],
@@ -119,7 +138,12 @@ def main() -> int:
             json.dumps({"passed": False, "stopped": "error.txt を見る"}, ensure_ascii=False)
         )
         return 1
-    result = {"passed": all(checks.values()), "checks": checks, "url": f"http://127.0.0.1:{PORT}"}
+    result = {
+        "passed": all(checks.values()),
+        "checks": checks,
+        "url": f"http://127.0.0.1:{PORT}",
+        "port_8765_in_use": launchd.port_in_use(8765),
+    }
     (OUT / "checks.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0 if result["passed"] else 1
 

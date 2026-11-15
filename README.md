@@ -7,4 +7,9 @@
 - 1 エージェント = 1 タスク
 - 合否は CI が機械的に決める
 
-要件定義は確定しました（v1.2）。要件定義書は [docs/requirements.html](docs/requirements.html) をブラウザで開いて読みます。次は基本設計です。
+| 文書 | 状態 |
+|---|---|
+| [docs/requirements.html](docs/requirements.html)（要件定義書） | 確定（v1.2） |
+| [docs/basic-design.html](docs/basic-design.html)（基本設計書） | たたき台（v0.1） |
+
+文書は HTML なので、ブラウザで開いて読みます。

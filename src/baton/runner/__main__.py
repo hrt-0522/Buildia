@@ -10,8 +10,10 @@ import logging
 import sys
 from pathlib import Path
 
+from baton.adapters import git
+from baton.adapters.github import GitHub
 from baton.adapters.images import build_agent_image
-from baton.adapters.keychain import CLAUDE_TOKEN_SERVICE, read_secret
+from baton.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from baton.adapters.state import StateStore
 from baton.core.plan import Plan
 from baton.runner.executors import DockerExecutor, Executor
@@ -41,6 +43,7 @@ def main(argv: list[str]) -> int:
     run.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
     run.add_argument("--image", default="baton-agent:dev")
     run.add_argument("--max-parallel", type=int, default=2)
+    run.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（PAT はキーチェーン）")
     args = parser.parse_args(argv)
 
     args.home.mkdir(parents=True, exist_ok=True)
@@ -52,11 +55,16 @@ def main(argv: list[str]) -> int:
     plan = Plan.model_validate_json(args.plan.read_text(encoding="utf-8"))
     store = StateStore(args.home / "state.db")
     store.load_plan(plan)
+    forge = None
+    if args.github:
+        owner, name = GitHub.parse_remote(git.remote_url(args.repo, "origin"))
+        forge = GitHub(owner, name, read_secret(GITHUB_PAT_SERVICE))
     runner = Runner(
         store=store,
         repo=args.repo.resolve(),
         home=args.home.resolve(),
         executor=make_executor(args.executor, plan, args.image),
+        forge=forge,
         max_parallel=args.max_parallel,
     )
     runner.run()

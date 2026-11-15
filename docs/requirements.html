@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>baton 要件書</title>
+<title>baton 要件定義書</title>
 <link rel="stylesheet" href="assets/docs.css">
 </head>
 <body>
 <div class="layout">
 
 <nav class="toc" aria-label="目次">
-  <div class="doc-name">baton 要件書</div>
+  <div class="doc-name">baton 要件定義書</div>
   <ol>
     <li><a href="#purpose">1. 目的</a></li>
     <li><a href="#scope">2. 範囲</a></li>
@@ -31,11 +31,11 @@
 <main>
 
 <header class="doc-header">
-  <div class="kicker">BATON · 要件書</div>
-  <h1>baton 要件書</h1>
+  <div class="kicker">BATON · 要件定義書</div>
+  <h1>baton 要件定義書</h1>
   <p class="lead">コーディングAIエージェントのオーケストレーションシステム。</p>
   <dl class="meta">
-    <dt>版</dt><dd>v1.0（2026-11-15）</dd>
+    <dt>版</dt><dd>v1.1（2026-11-15）</dd>
     <dt>状態</dt><dd><span class="badge ok">確定</span> 次は基本設計</dd>
     <dt>参考</dt><dd>textbook-creator（グラフの形と、フェーズ間で設計物だけを受け渡す方式だけを参考にする。コードの依存関係はない）</dd>
     <dt>名前の由来</dt><dd>リレーのバトン。フェーズ間は設計物だけを手渡し、1 人の走者（エージェント）は 1 本のバトン（タスク）だけを持つ</dd>
@@ -79,7 +79,7 @@
     <thead><tr><th>フェーズ</th><th>すること</th><th>受け渡すもの（名前は仮）</th></tr></thead>
     <tbody>
       <tr><td>要求定義</td><td>人が新機能を持ち込み、エージェントと対話して詰める。グラフの外で、人のペースで進む</td><td>要求書</td></tr>
-      <tr><td>要件定義</td><td>要件を確定し、機能をサブ機能・サブタスクに分割する。タスク間の依存関係も決める</td><td>要件書、依存関係付きのタスク一覧</td></tr>
+      <tr><td>要件定義</td><td>要件を確定し、機能をサブ機能・サブタスクに分割する。タスク間の依存関係も決める</td><td>要件定義書、依存関係付きのタスク一覧</td></tr>
       <tr><td>基本設計</td><td>全体の構成を決める</td><td>基本設計書</td></tr>
       <tr><td>詳細設計</td><td>サブタスクごとに、アジャイルに回す</td><td>詳細設計書（タスクごと）</td></tr>
       <tr><td>実装</td><td>サブタスクごとに並列で実装する</td><td>ブランチ、PR</td></tr>
@@ -87,7 +87,12 @@
       <tr><td>運用</td><td>運用のシグナルから改善項目を起票する</td><td>改善項目</td></tr>
     </tbody>
   </table>
-  <p>要求定義・要件定義の対話は、人と Claude がこの要件書を作ったときのやり取りの形を、システムの機能として持つ。</p>
+  <p>要求定義・要件定義の対話は、人と Claude がこの要件定義書を作ったときのやり取りの形を、システムの機能として持つ。</p>
+  <h3>受け渡すものの形</h3>
+  <ul>
+    <li>人が読む文書（要求書・要件定義書・基本設計書・詳細設計書）は HTML にする。どの文書も共通のスタイルで、目次付きの 1 枚の文書として読めるようにする</li>
+    <li>エージェントやプログラムが機械的に検査・処理する部分（タスク一覧と依存関係、受け入れ条件など）は、形（スキーマ）を持つ構造化データを正本にする。HTML はそこからプログラムで作り、人が読む文書と機械が使うデータの中身がずれないようにする</li>
+  </ul>
 </section>
 
 <section id="human">

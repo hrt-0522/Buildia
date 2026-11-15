@@ -45,7 +45,7 @@
   <h1>baton 基本設計書</h1>
   <p class="lead">要件定義書 v1.7 を、どんな部品で、どう動かして満たすかを決める。</p>
   <dl class="meta">
-    <dt>版</dt><dd>v1.2（2026-11-16）</dd>
+    <dt>版</dt><dd>v1.3（2026-11-16）</dd>
     <dt>状態</dt><dd><span class="badge ok">確定</span> 実装の順番は <code>notes/plan.md</code>（AI 向け）</dd>
     <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.7</a></dd>
   </dl>
@@ -668,7 +668,7 @@
 <tbody>
 <tr>
 <td>Administration: write</td>
-<td>リポジトリの作成と、ブランチ保護の設定</td>
+<td>リポジトリの作成</td>
 </tr>
 <tr>
 <td>Contents: write</td>
@@ -698,7 +698,14 @@
 <li>PR のタイトル：Conventional Commits の形（例：<code>feat(auth): add login</code>）。squash マージで、そのタイトルが main のコミットになる</li>
 <li>スタックド PR：依存するタスクの PR は、依存元のブランチをベースにする。依存元がマージされたら、ランナーが <code>git rebase --onto</code> で main の上に付け替え、PR のベースを main に変える。コンフリクトしたら、コンフリクト解消役を起こす</li>
 <li>Issue：タスク一覧が確定したら、ランナーがタスクごとに Issue（ラベル <code>baton-task</code>）を作る。状態の正本は SQLite で、Issue はランナーだけが書く写し（人が GitHub で進み具合を追えるようにするため）。PR の本文に <code>Closes #番号</code> を入れ、マージで閉じる。改善項目は、入口の Issue（11.1）をそのまま使う</li>
-<li>main のブランチ保護：CI の合格を必須にする。マージはランナーが CI の合格を確かめてから API で行う。main に直接 push しない（ランナーも含めて、変更はすべて PR を通す）</li>
+<li>マージの関門はランナーが持つ：GitHub Free のプライベートリポジトリでは、ブランチ保護（CI の合格を必須にする設定）が使えない。そこで GitHub の設定に頼らず、ランナーが関門になる
+<ul>
+<li>main に書けるのはランナーだけ（エージェントのコンテナには GitHub の書き込み権限が無い）</li>
+<li>ランナーは、PR の先端のコミットで CI のチェックがすべて成功したことを API で確かめてから、そのコミットを指定してマージする（確かめたあとに積まれたコミットを混ぜない）</li>
+<li>確かめた結果（コミット、チェックの名前と結論）を、その実行の記録に残す</li>
+<li>main に直接 push しない（ランナーも含めて、変更はすべて PR を通す）</li>
+</ul>
+</li>
 </ul>
 </section>
 

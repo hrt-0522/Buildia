@@ -2,9 +2,12 @@
 
 import os
 import plistlib
+import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
+from typing import Any
 
 LABEL = "dev.baton.server"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
@@ -25,14 +28,42 @@ def plist_bytes(python: str, home: Path, workdir: Path, port: int) -> bytes:
     )
 
 
+class PortInUseError(RuntimeError):
+    pass
+
+
+def port_in_use(port: int) -> bool:
+    with socket.socket() as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("127.0.0.1", port))
+        except OSError:
+            return True
+    return False
+
+
+def is_baton_health(body: Any, home: Path) -> bool:
+    """/api/health の返事が、この home の baton のものか（同じポートにほかのアプリがいても、取り違えない）。"""
+    return isinstance(body, dict) and body.get("ok") is True and body.get("home") == str(home)
+
+
 def install(home: Path, port: int) -> Path:
-    """plist を置き、launchd に読ませる（置き直すときは、先に外す）。"""
+    """plist を置き、launchd に読ませる（置き直すときは、先に外す）。
+
+    ポートをほかのものが使っていたら断る。そのまま置くと、起動に失敗し続け、launchd が起こし直し続けるため。
+    """
     if sys.platform != "darwin":
         raise RuntimeError("launchd は Mac だけ")
+    uninstall()  # 前の baton が動いていたら止める（そのポートが空くまで少し待つ）
+    for _ in range(10):
+        if not port_in_use(port):
+            break
+        time.sleep(0.5)
+    else:
+        raise PortInUseError(f"ポート {port} はほかのものが使っている。--port で別のポートにする")
     home.mkdir(parents=True, exist_ok=True)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     domain = f"gui/{os.getuid()}"
-    subprocess.run(["launchctl", "bootout", domain, str(PLIST)], capture_output=True, check=False)
     PLIST.write_bytes(plist_bytes(sys.executable, home, Path.cwd(), port))
     subprocess.run(["launchctl", "bootstrap", domain, str(PLIST)], check=True)
     return PLIST

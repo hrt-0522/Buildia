@@ -1,9 +1,13 @@
 """baton サーバーを launchd で常駐させる（基本設計書 2 節）。plist の中身を確かめる。"""
 
 import plistlib
+import socket
+import sys
 from pathlib import Path
 
-from baton.server.launchd import LABEL, plist_bytes
+import pytest
+
+from baton.server.launchd import LABEL, PortInUseError, install, is_baton_health, plist_bytes
 
 
 def test_plist_runs_the_server_and_keeps_it_alive(tmp_path: Path) -> None:
@@ -27,3 +31,20 @@ def test_plist_runs_the_server_and_keeps_it_alive(tmp_path: Path) -> None:
     # 出力はファイルに残す（画面に出しても誰も見ない）
     assert data["StandardOutPath"] == str(tmp_path / "home" / "server.log")
     assert data["StandardErrorPath"] == str(tmp_path / "home" / "server.log")
+
+
+def test_install_refuses_a_port_someone_else_uses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """ほかのものが使っているポートで常駐させると、起動に失敗し続けて launchd が起こし直し続ける。先に断る。"""
+    monkeypatch.setattr(sys, "platform", "darwin")
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = busy.getsockname()[1]
+        with pytest.raises(PortInUseError, match=str(port)):
+            install(tmp_path / "home", port)
+
+
+def test_health_proves_it_is_this_baton(tmp_path: Path) -> None:
+    assert is_baton_health({"ok": True, "home": str(tmp_path)}, tmp_path)
+    assert not is_baton_health({"ok": True, "home": "/somewhere/else"}, tmp_path)
+    assert not is_baton_health("<html>ほかのアプリ</html>", tmp_path)

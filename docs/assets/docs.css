@@ -189,6 +189,7 @@ th { background: var(--accent-soft); font-weight: 700; white-space: nowrap; }
 tr:last-child td { border-bottom: none; }
 table.label-first td:first-child { white-space: nowrap; font-weight: 700; }
 table.nowrap-2 td:nth-child(2) { white-space: nowrap; }
+table.nowrap-last td:last-child { white-space: nowrap; }
 
 .callout {
   background: var(--accent-soft);
@@ -233,7 +234,7 @@ footer.doc-footer {
   main.content { padding: 24px 18px 64px; }
   /* 狭い画面では、表の中だけを横に動かし、ページ全体ははみ出させない */
   table { display: block; overflow-x: auto; }
-  table.label-first td:first-child, table.nowrap-2 td:nth-child(2) { white-space: normal; }
+  table.label-first td:first-child, table.nowrap-2 td:nth-child(2), table.nowrap-last td:last-child { white-space: normal; }
 }
 
 @media print {

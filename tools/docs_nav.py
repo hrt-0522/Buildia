@@ -22,6 +22,7 @@ PAGES: list[tuple[str, str]] = [
     ("requirements.html", "要件定義書"),
     ("basic-design.html", "基本設計書"),
     ("spikes.html", "スパイクの結果"),
+    ("plan.html", "実装計画"),
 ]
 
 START = "<!-- nav:start -->"

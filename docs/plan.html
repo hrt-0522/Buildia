@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>baton 実装計画</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="site">
+<!-- nav:start -->
+<aside class="sidebar">
+  <a class="site-title" href="index.html">baton<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="spikes.html">スパイクの結果</a></li>
+      <li class="current"><a href="plan.html" aria-current="page">実装計画</a>
+        <ol class="page-toc">
+          <li><a href="#policy">1. 進め方</a></li>
+          <li><a href="#milestones">2. 段の一覧</a></li>
+          <li><a href="#before">3. 始める前に用意してもらうもの</a></li>
+          <li><a href="#risks">4. この順番の弱いところ</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+<!-- nav:end -->
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BATON · 実装計画</div>
+  <h1>実装計画</h1>
+  <p class="lead">基本設計書 v1.0 を、どの順で作るか。小さく動くものを先に作り、1 段ずつ広げる。</p>
+  <dl class="meta">
+    <dt>版</dt><dd>v0.1（2026-11-16）</dd>
+    <dt>状態</dt><dd><span class="badge draft">案</span> 順番の合意待ち</dd>
+    <dt>入力</dt><dd><a href="basic-design.html">基本設計書 v1.0</a></dd>
+  </dl>
+</header>
+
+<section id="policy">
+  <h2><span class="num">1</span>進め方</h2>
+  <ul>
+    <li><strong>縦に細く通す</strong>：部品を 1 つずつ完成させるのではなく、端から端まで動く細い道を先に通し、それを太くする</li>
+    <li><strong>作り物のエージェントで先に動かす</strong>：Claude を呼ばずに決まった結果を返す「作り物の役」を用意し、ランナー・状態・再開・画面は作り物で確かめる。利用枠を使うのは、役の中身を確かめる段だけにする（textbook-creator と同じ考え方）</li>
+    <li><strong>段ごとに完了の条件を決める</strong>：条件はテストか、手で 1 回動かして確かめられるものにする</li>
+    <li><strong>見えるようにするのは最後ではない</strong>：記録（トレース・ログ）は 2 段目から入れ、画面も早めに最小のものを出す。以降の段は、画面で動きを見ながら作る</li>
+    <li><strong>1 段ごとに PR</strong>：baton 自身も、ブランチと PR と CI で進める。CI が通ったら main にマージする</li>
+  </ul>
+</section>
+
+<section id="milestones">
+  <h2><span class="num">2</span>段の一覧</h2>
+  <table class="label-first nowrap-last">
+    <thead><tr><th>段</th><th>作るもの</th><th>完了の条件</th><th>利用枠</th></tr></thead>
+    <tbody>
+      <tr><td>M0 土台</td><td>Python のひな形（uv）、層の分け方、ruff・型検査・pytest・import の向きの検査、baton 自身の CI（<code>.github/</code>）、<code>docs_nav.py --check</code> を CI に</td><td>空の PR で CI が全部通る</td><td>使わない</td></tr>
+      <tr><td>M1 1 つの役を 1 つのコンテナで</td><td>エージェントの土台のイメージ、コンテナの起動と破棄、マウント（書いてはいけないフォルダの読み取り専用の重ね）、AWS の認証情報を消す、メッセージの記録（JSONL）、結果の JSON、差分の範囲の検査、作り物の役</td><td>作り物の役で、範囲の外への書き込み（Write と Bash の両方）が OS の側で止まるテストが通る。本物の役で 1 回動く</td><td>確かめに少し</td></tr>
+      <tr><td>M2 状態・再開・記録</td><td>SQLite の状態、ノードの切れ目のチェックポイント、再開、利用枠の待ち（<code>RateLimitEvent</code>）、同時に 2 つまでのスケジューラ、トレースとメトリクスの記録、caffeinate</td><td>作り物の役でグラフを動かし、途中でランナーを止めて起こし直すと続きから動く。利用枠の上限を作り物で返すと、戻る時刻まで待つ</td><td>使わない</td></tr>
+      <tr><td>M3 画面の最小</td><td>baton サーバー（FastAPI・launchd）、いま動いているもの・実行の一覧・トレース・ログの画面</td><td>M2 の作り物の実行が、画面で時間軸とログとして見える</td><td>使わない</td></tr>
+      <tr><td>M4 タスクのグラフ</td><td>詳細設計役・テスト作成役・実装役、テストが先に落ちる検査、push・PR・CI の結果の取得・マージ（PAT）、フィンガープリント、人の確認待ち</td><td>手で書いたタスク 1 つ（試しのプロダクトのリポジトリ）が、詳細設計から main へのマージまで自動で通る。わざと直せない失敗を入れると、同じ失敗 2 回で止まる</td><td>使う</td></tr>
+      <tr><td>M5 機能のグラフ</td><td>要件定義役・基本設計役・土台役（リポジトリの作成と CI）・レビュー役・オーケストレーター、スタックド PR とコンフリクト解消役、設計物の JSON Schema と HTML の書き出し</td><td>手で書いた要求書 1 つから、リポジトリの作成・複数タスク（依存あり）・main へのマージまで自動で通る</td><td>使う</td></tr>
+      <tr><td>M6 要求定義と画面の残り</td><td>聞き手と調査役の対話の画面、タスクの図、メトリクス、失敗、確認待ちの画面</td><td>画面の対話で要求書を作り、そのまま M5 の流れが始まる</td><td>使う</td></tr>
+      <tr><td>M7 継続的改善</td><td>Issues の取り込みと起票役、Dependabot の PR の扱い、定期の E2E とベンチマークの CI（土台役のひな形）、エミュレーター未対応の見分け</td><td>main の E2E をわざと壊すと、Issue → 改善項目 → 修正 → マージまで自動で回る</td><td>使う</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="before">
+  <h2><span class="num">3</span>始める前に用意してもらうもの</h2>
+  <table class="label-first">
+    <thead><tr><th>いつまでに</th><th>もの</th></tr></thead>
+    <tbody>
+      <tr><td>M0</td><td>なし（baton のリポジトリはある）</td></tr>
+      <tr><td>M1</td><td>なし（Colima と Claude のトークンはスパイクで用意済み）</td></tr>
+      <tr><td>M4</td><td>GitHub の fine-grained PAT（基本設計書 10.1 節の権限）をキーチェーンに入れる。試しのプロダクトのリポジトリ 1 つ</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="risks">
+  <h2><span class="num">4</span>この順番の弱いところ</h2>
+  <ul>
+    <li>役の指示（プロンプト）の出来は、M4 まで本物で確かめられない。M1 で本物の役を 1 回だけ動かして、形（構造化した出力・記録）に問題がないことは先に見る</li>
+    <li>画面の作り込みは M6 まで後回しにする。M3 の最小の画面で足りない場合は、M4 の途中で足す</li>
+  </ul>
+</section>
+
+<footer class="doc-footer">baton · docs/plan.html</footer>
+
+</main>
+</div>
+</body>
+</html>

@@ -13,7 +13,8 @@
 |---|---|
 | ホーム（docs/index.html） | 概要と文書の一覧 |
 | 要件定義書（docs/requirements.html） | 確定（v1.4） |
-| 基本設計書（docs/basic-design.html） | たたき台（v0.5） |
+| 基本設計書（docs/basic-design.html） | 確定（v1.0） |
+| 実装計画（docs/plan.html） | 案（v0.1） |
 | スパイクの結果（docs/spikes.html） | 2 件とも確認済み |
 
 サイドバーは `python3 tools/docs_nav.py` で各ページの見出しから作り直す。手で書き換えない。

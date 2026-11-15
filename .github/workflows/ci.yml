@@ -1,0 +1,52 @@
+# baton 自身の CI（基本設計書 13 節）。合否はここが決める。
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: 依存を入れる（uv.lock どおり）
+        run: uv sync --locked
+
+      - name: 書き方（ruff）
+        run: uv run ruff check --output-format=github .
+
+      - name: 整形（ruff format）
+        run: uv run ruff format --check .
+
+      - name: 型（mypy）
+        run: uv run mypy
+
+      - name: import の向き（import-linter）
+        run: uv run lint-imports
+
+      - name: テスト（pytest）
+        run: uv run pytest
+
+      - name: 設計文書のサイトが md と合っているか
+        run: uv run python tools/build_docs.py --check
+
+      - name: ワークフローの検査（actionlint）
+        run: uv run actionlint

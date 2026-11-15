@@ -37,4 +37,5 @@
 
 | 段 | 状態 |
 |---|---|
-| M0 | これから |
+| M0 | 完了（2026-11-16）。層は core・agent・adapters・runner・server。CI は ruff・mypy（strict）・import-linter・pytest・build_docs --check・actionlint |
+| M1 | これから |

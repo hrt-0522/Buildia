@@ -1,7 +1,7 @@
 """docs/*.md（正本）から docs/site/*.html（人が読むサイト）を作る。
 
-  uv run --group docs python tools/build_docs.py          # 作り直す
-  uv run --group docs python tools/build_docs.py --check  # 作り直しが要るなら 1 で終わる（CI 用）
+  uv run python tools/build_docs.py          # 作り直す
+  uv run python tools/build_docs.py --check  # 作り直しが要るなら 1 で終わる（CI 用）
 
 md の書き方（ふつうの md に、次の約束を足す）
   - 先頭の front matter：title、kicker、lead、meta（[見出し, 値] の並び。値は md）、numbered（h2 に番号を振るか）
@@ -26,9 +26,6 @@ from mdit_py_plugins.attrs import attrs_block_plugin, attrs_plugin
 from mdit_py_plugins.front_matter import front_matter_plugin
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCS = ROOT / "docs"
-SITE = DOCS / "site"
-CSS_SRC = DOCS / "assets" / "docs.css"
 
 # サイトに並べるページ（この順でサイドバーに出る）：(md の名前, サイドバーの見出し)
 PAGES: list[tuple[str, str]] = [
@@ -61,8 +58,13 @@ def front_matter(md: MarkdownIt, text: str) -> dict[str, Any]:
     raise SystemExit("front matter がない")
 
 
-def figure(match: re.Match[str]) -> str:
-    svg = (DOCS / match.group(1)).read_text(encoding="utf-8").strip()
+def doc_links(text: str) -> str:
+    """別の文書への xxx.md のリンクを xxx.html にする。"""
+    return DOC_LINK.sub(lambda m: f'href="{m.group(1)}.html{m.group(2) or ""}"', text)
+
+
+def figure(docs: Path, match: re.Match[str]) -> str:
+    svg = (docs / match.group(1)).read_text(encoding="utf-8").strip()
     caption = html.escape(match.group(2))
     return f'<figure class="diagram">\n{svg}\n<figcaption>{caption}</figcaption>\n</figure>'
 
@@ -103,7 +105,8 @@ def sidebar(current: str, toc: list[tuple[str, str]]) -> str:
     ]
     for name, title in PAGES:
         if name == current:
-            lines.append(f'      <li class="current"><a href="{name}.html" aria-current="page">{html.escape(title)}</a>')
+            link = f'<a href="{name}.html" aria-current="page">{html.escape(title)}</a>'
+            lines.append(f'      <li class="current">{link}')
             if toc:
                 lines.append('        <ol class="page-toc">')
                 lines += [f'          <li><a href="#{sid}">{html.escape(label)}</a></li>' for sid, label in toc]
@@ -115,20 +118,19 @@ def sidebar(current: str, toc: list[tuple[str, str]]) -> str:
     return "\n".join(lines)
 
 
-def build_page(md: MarkdownIt, name: str) -> str:
-    text = (DOCS / f"{name}.md").read_text(encoding="utf-8")
+def build_page(md: MarkdownIt, docs: Path, name: str) -> str:
+    text = (docs / f"{name}.md").read_text(encoding="utf-8")
     fm = front_matter(md, text)
     body = md.render(text)
-    body = FIGURE.sub(figure, body)
+    body = FIGURE.sub(lambda m: figure(docs, m), body)
     body = FLOW.sub(flow, body)
-    body = DOC_LINK.sub(lambda m: f'href="{m.group(1)}.html{m.group(2) or ""}"', body)
+    body = doc_links(body)
     body, toc = sections(body, bool(fm.get("numbered")))
 
     meta = ""
     if fm.get("meta"):
         rows = "\n".join(
-            f"    <dt>{html.escape(str(k))}</dt><dd>{DOC_LINK.sub(lambda m: f'href=\"{m.group(1)}.html\"', md.renderInline(str(v)))}</dd>"
-            for k, v in fm["meta"]
+            f"    <dt>{html.escape(str(k))}</dt><dd>{doc_links(md.renderInline(str(v)))}</dd>" for k, v in fm["meta"]
         )
         meta = f'\n  <dl class="meta">\n{rows}\n  </dl>'
     lead = f'\n  <p class="lead">{md.renderInline(fm["lead"])}</p>' if fm.get("lead") else ""
@@ -164,31 +166,45 @@ def build_page(md: MarkdownIt, name: str) -> str:
 """
 
 
-def main() -> int:
-    check = "--check" in sys.argv
+def build(docs: Path) -> dict[Path, str]:
+    """作るべきファイル（docs/site の下の絶対パス）と中身。"""
     md = markdown()
-    outputs = {SITE / f"{name}.html": build_page(md, name) for name, _ in PAGES}
-    outputs[SITE / "assets" / "docs.css"] = CSS_SRC.read_text(encoding="utf-8")
+    site = docs / "site"
+    outputs = {site / f"{name}.html": build_page(md, docs, name) for name, _ in PAGES}
+    outputs[site / "assets" / "docs.css"] = (docs / "assets" / "docs.css").read_text(encoding="utf-8")
+    return outputs
 
-    expected = set(outputs)
-    present = {p for p in SITE.rglob("*") if p.is_file()} if SITE.exists() else set()
-    stale = sorted(str(p.relative_to(ROOT)) for p, text in outputs.items() if not p.exists() or p.read_text(encoding="utf-8") != text)
-    extra = sorted(str(p.relative_to(ROOT)) for p in present - expected)
 
-    if check:
-        if stale or extra:
-            print("docs/site が md と合っていない：" + ", ".join(stale + extra), file=sys.stderr)
-            print("uv run --group docs python tools/build_docs.py で作り直す", file=sys.stderr)
-            return 1
-        return 0
+def drift(docs: Path, outputs: dict[Path, str]) -> list[Path]:
+    """docs/site のうち、作り直しで変わる・増える・消えるファイル。"""
+    site = docs / "site"
+    present = {p for p in site.rglob("*") if p.is_file()} if site.exists() else set()
+    changed = [p for p, text in outputs.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
+    return sorted(changed + list(present - set(outputs)))
 
-    for p in present - expected:
-        p.unlink()
+
+def write(docs: Path, outputs: dict[Path, str]) -> None:
+    for p in drift(docs, outputs):
+        if p not in outputs:
+            p.unlink()
     for p, text in outputs.items():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding="utf-8")
+
+
+def main(argv: list[str], docs: Path = ROOT / "docs") -> int:
+    outputs = build(docs)
+    if "--check" in argv:
+        stale = drift(docs, outputs)
+        if stale:
+            names = ", ".join(str(p.relative_to(docs.parent)) for p in stale)
+            print(f"docs/site が md と合っていない：{names}", file=sys.stderr)
+            print("uv run python tools/build_docs.py で作り直す", file=sys.stderr)
+            return 1
+        return 0
+    write(docs, outputs)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

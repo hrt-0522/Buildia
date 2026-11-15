@@ -15,7 +15,7 @@
 
 ## 文書の約束
 
-- **人と AI が読む文書は md が正本**（`docs/*.md`）。人が読む HTML（`docs/site/`）は `uv run --group docs python tools/build_docs.py` で作る。HTML を手で直さない。md を直したら必ず作り直して一緒にコミットする（`--check` で確かめられる）
+- **人と AI が読む文書は md が正本**（`docs/*.md`）。人が読む HTML（`docs/site/`）は `uv run python tools/build_docs.py` で作る。HTML を手で直さない。md を直したら必ず作り直して一緒にコミットする（`--check` で確かめられる）
 - md の書き方の約束（`{#id}`、`{.class}`、図と流れの書き方）は `tools/build_docs.py` の先頭にある。図の SVG は `docs/diagrams/`、CSS は `docs/assets/docs.css`。ページを足したら `tools/build_docs.py` の `PAGES` に足す
 - **AI が読むだけの文書は md だけ**（`notes/` と、このファイル）。HTML は作らない
 - **プログラムが検査するものは JSON**（JSON Schema 付き）。人に見せるときは JSON から HTML を作る
@@ -33,3 +33,13 @@
 - ブランチ名は Conventional Branch（`feature/…`、`fix/…`、`docs/…`、`chore/…`）、コミットは Conventional Commits
 - 動かす Mac は MacBook Air（M3、メモリ 8GB）。コンテナは Colima。同時に動かすエージェントは 2 つまで
 - 利用枠（Claude のプラン）を使う確かめは最小限にする。先に作り物の役で確かめる
+
+## コードの約束
+
+- `src/baton/` は層に分ける。`core`（ほかに依存しない）、`agent`（コンテナの中。core だけ）、`adapters`（外の世界とのつなぎ。core だけ）、`runner`、`server`（runner と server は互いを import しない）。向きは `pyproject.toml` の import-linter の約束で検査する
+- コミットの前に、CI と同じ検査を手元で通す：
+
+```bash
+uv sync
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports && uv run pytest && uv run python tools/build_docs.py --check && uv run actionlint
+```

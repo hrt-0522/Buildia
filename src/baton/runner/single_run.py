@@ -77,7 +77,8 @@ def run_once(
     if leaked := forbidden_keys(env):
         raise RuntimeError(f"コンテナに渡してはいけない環境変数がある：{leaked}")
 
-    with tempfile.TemporaryDirectory(prefix="baton-input-") as tmp:
+    # 入力は実行の記録の隣に置く。Colima がコンテナに見せるのはホームの下だけで、macOS の一時フォルダは見えないため
+    with tempfile.TemporaryDirectory(prefix=f".{spec.run_id}-input-", dir=run_dir.parent) as tmp:
         input_dir = Path(tmp)
         (input_dir / layout.RUN_FILE).write_text(spec.model_dump_json(), encoding="utf-8")
         input_dir.chmod(0o755)

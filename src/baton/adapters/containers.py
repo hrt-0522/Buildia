@@ -1,5 +1,7 @@
 """エージェントのコンテナを起こして、終わるまで待ち、必ず破棄する（Docker の API。Mac では Colima）。"""
 
+import os
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -34,9 +36,34 @@ class ContainerOutcome:
     timed_out: bool
 
 
+def docker_host() -> str | None:
+    """Docker の接続先。DOCKER_HOST があればそれ、なければ docker の今の context（Colima はここに持つ）。
+
+    Python の docker ライブラリは context を読まないので、docker コマンドに聞く。
+    どちらも無ければ None（ライブラリの既定）。
+    """
+    if host := os.environ.get("DOCKER_HOST"):
+        return host
+    try:
+        done = subprocess.run(
+            ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=20,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    host = done.stdout.strip()
+    return host if done.returncode == 0 and host else None
+
+
 class DockerContainers:
     def __init__(self, client: docker.DockerClient | None = None) -> None:
-        self.client = client or docker.from_env()
+        if client is None:
+            host = docker_host()
+            client = docker.DockerClient(base_url=host) if host else docker.from_env()
+        self.client = client
 
     def run(self, spec: ContainerSpec, timeout_s: float) -> ContainerOutcome:
         container = self.client.containers.create(

@@ -36,6 +36,8 @@
 - ブランチ名は Conventional Branch（`feature/…`、`fix/…`、`docs/…`、`chore/…`）、コミットと PR のタイトルは Conventional Commits
 - 動かす Mac は MacBook Air（M3、メモリ 8GB）。コンテナは Colima。同時に動かすエージェントは 2 つまで
 - 利用枠（Claude のプラン）を使う確かめは最小限にする。先に作り物の役で確かめる
+- 人に Mac で動かしてもらうもの（Colima・キーチェーン・本物の役）は、結果も止まった場所（traceback）も、すべて接続済みのフォルダ（リポジトリの `runs/`）のファイルに残す。人に画面の出力を写してもらわない。人に頼むのは「動かすこと」だけ
+- Mac の Colima がコンテナに見せるのはホームの下だけ。マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（`/var/folders/…`）に置かない
 
 ## コードの約束
 

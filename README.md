@@ -17,8 +17,8 @@
 サイトは md からコードで作る。HTML を手で直さない。
 
 ```bash
-uv run --group docs python tools/build_docs.py          # 作り直す
-uv run --group docs python tools/build_docs.py --check  # md とずれていないか確かめる
+uv run python tools/build_docs.py          # 作り直す
+uv run python tools/build_docs.py --check  # md とずれていないか確かめる
 ```
 
 ## スパイク

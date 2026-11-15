@@ -7,6 +7,8 @@ requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.14",
     "docker>=7.2",
+    "fastapi>=0.163",
+    "uvicorn>=0.54",
 ]
 
 [project.optional-dependencies]
@@ -30,6 +32,8 @@ dev = [
     "types-pyyaml>=6.0",
     "types-docker>=7.2",
     "claude-agent-sdk==0.2.182",
+    "httpx>=0.28",
+    "playwright>=1.65",
     { include-group = "docs" },
 ]
 # 設計文書のサイトを md から作る（tools/build_docs.py）

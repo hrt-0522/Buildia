@@ -1,0 +1,103 @@
+"""baton サーバーの API。状態（SQLite）と記録（runs/）を読むだけで、グラフは動かさない。"""
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from baton.server.app import create_app
+
+
+@pytest.fixture
+def client(home: Path) -> TestClient:
+    return TestClient(create_app(home))
+
+
+def test_health(client: TestClient, home: Path) -> None:
+    assert client.get("/api/health").json() == {"ok": True, "home": str(home)}
+
+
+def test_overview_shows_tasks_and_waiting(client: TestClient) -> None:
+    body = client.get("/api/overview").json()
+    assert {t["task_id"]: t["status"] for t in body["tasks"]} == {
+        "T1": "done",
+        "T2": "done",
+        "T3": "failed",
+        "T4": "pending",
+    }
+    t1 = next(t for t in body["tasks"] if t["task_id"] == "T1")
+    assert t1["nodes"] == ["design", "impl"]
+    assert next(t for t in body["tasks"] if t["task_id"] == "T4")["blocked"] is True
+    assert body["running"] == []
+    assert body["blocked_until"] is None
+    assert body["max_parallel"] == 2
+
+
+def test_runs_list_has_verdicts_and_numbers(client: TestClient) -> None:
+    runs = client.get("/api/runs").json()
+    by_id = {r["run_id"]: r for r in runs}
+    assert set(by_id) == {"T1-design", "T1-impl", "T2-impl", "T2-impl-2", "T3-impl"}
+    assert by_id["T2-impl"]["verdict"] == "rate_limited"
+    assert by_id["T3-impl"]["verdict"] == "out_of_scope"
+    assert by_id["T1-impl"]["duration_s"] is not None
+    assert by_id["T1-impl"]["role"] == "実装役"
+
+
+def test_run_detail_has_record_messages_and_log(client: TestClient) -> None:
+    body = client.get("/api/runs/T1-impl").json()
+    assert body["run"]["run_id"] == "T1-impl"
+    assert body["record"]["verdict"] == "passed"
+    kinds = [m["type"] for m in body["messages"]]
+    assert kinds[0] == "start"
+    assert "fake_action" in kinds
+    assert "実装した" in str(body["messages"])
+    assert body["container_log"] == ""
+
+
+def test_unknown_run_is_404(client: TestClient) -> None:
+    assert client.get("/api/runs/NOPE").status_code == 404
+
+
+def test_run_id_cannot_escape_the_runs_folder(client: TestClient) -> None:
+    assert client.get("/api/runs/..%2F..%2Fetc").status_code == 404
+
+
+def test_traces_are_trees(client: TestClient) -> None:
+    traces = client.get("/api/traces").json()
+    assert len(traces) == 1
+    spans = traces[0]["spans"]
+    names = {s["name"] for s in spans}
+    assert {"plan F001", "task T1", "run T1-design", "run T1-impl"} <= names
+    plan = next(s for s in spans if s["name"] == "plan F001")
+    assert traces[0]["name"] == "plan F001"
+    assert all(s["parent_span_id"] in {None, *{x["span_id"] for x in spans}} for s in spans)
+    assert plan["parent_span_id"] is None
+
+
+def test_metrics_by_role(client: TestClient) -> None:
+    metrics = client.get("/api/metrics").json()
+    assert metrics["実装役"]["runs"] == 5
+    assert metrics["実装役"]["passed"] == 3
+
+
+def test_runner_log_is_read_incrementally(client: TestClient, home: Path) -> None:
+    first = client.get("/api/log").json()
+    assert "T1-design を起こす" in first["text"]
+    with (home / "runner.log").open("a", encoding="utf-8") as f:
+        f.write("2026-11-16 02:00:01,000 INFO 足した行\n")
+    second = client.get("/api/log", params={"offset": first["offset"]}).json()
+    assert second["text"] == "2026-11-16 02:00:01,000 INFO 足した行\n"
+
+
+def test_screen_is_served(client: TestClient) -> None:
+    res = client.get("/")
+    assert res.status_code == 200
+    assert '<div id="root">' in res.text
+    # 画面の中の道（/runs/T1-impl など）も同じページを返す
+    assert client.get("/runs/T1-impl").status_code == 200
+
+
+def test_plan_span_tells_if_every_task_finished(client: TestClient) -> None:
+    """計画のスパンは、終えたら結果を持つ。タスクが 1 つでも失敗していれば error。"""
+    spans = client.get("/api/traces").json()[0]["spans"]
+    assert next(s for s in spans if s["name"] == "plan F001")["status"] == "error"

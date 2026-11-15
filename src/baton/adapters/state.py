@@ -51,6 +51,12 @@ class RunRow:
     started_at: float
     ended_at: float | None
     resets_at: float | None
+    duration_s: float | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cache_creation_input_tokens: int | None = None
+    cache_read_input_tokens: int | None = None
+    cost_usd: float | None = None
 
 
 class StateStore:
@@ -169,7 +175,10 @@ class StateStore:
         )
 
     def runs(self, task_id: str | None = None) -> list[RunRow]:
-        cols = "run_id, task_id, node_index, node_name, role, attempt, status, verdict, started_at, ended_at, resets_at"
+        cols = (
+            "run_id, task_id, node_index, node_name, role, attempt, status, verdict, started_at, ended_at, resets_at, "
+            "duration_s, input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens, cost_usd"
+        )
         if task_id is None:
             rows = self._db.execute(f"SELECT {cols} FROM runs ORDER BY rowid")
         else:
@@ -178,6 +187,12 @@ class StateStore:
 
     def running_run_ids(self) -> list[str]:
         return [r[0] for r in self._db.execute("SELECT run_id FROM runs WHERE status='running' ORDER BY rowid")]
+
+    def run(self, run_id: str) -> RunRow | None:
+        return next((r for r in self.runs() if r.run_id == run_id), None)
+
+    def blocked_reason(self) -> str | None:
+        return self._get("blocked_reason")
 
     def recover(self) -> list[str]:
         """落ちたランナーが残した「実行中」を片付ける。実行は中断にし、タスクは待ちに戻す。戻したタスクを返す。"""

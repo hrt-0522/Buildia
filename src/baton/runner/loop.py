@@ -85,7 +85,10 @@ class Runner:
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
             base = self.base
-            if self._has_origin():
+            if self.forge is not None:
+                self.forge.fetch(self.repo)
+                base = f"origin/{self.base}"
+            elif self._has_origin():
                 git.fetch(self.repo, "origin")
                 base = f"origin/{self.base}"
             git.add_worktree(self.repo, path, branch=task.branch(), base=base)

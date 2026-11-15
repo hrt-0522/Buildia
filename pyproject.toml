@@ -94,6 +94,12 @@ source_modules = ["baton.adapters"]
 forbidden_modules = ["baton.agent", "baton.runner", "baton.server"]
 
 [[tool.importlinter.contracts]]
+name = "役の定義は core だけを使う"
+type = "forbidden"
+source_modules = ["baton.roles"]
+forbidden_modules = ["baton.agent", "baton.adapters", "baton.runner", "baton.server"]
+
+[[tool.importlinter.contracts]]
 name = "サーバーとランナーは互いを import しない（サーバーはグラフを動かさない）"
 type = "independence"
 modules = ["baton.runner", "baton.server"]

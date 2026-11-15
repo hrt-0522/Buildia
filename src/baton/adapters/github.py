@@ -67,20 +67,35 @@ class GitHub:
 
     # git
 
-    def push(self, worktree: Path, branch: str) -> str:
-        """HEAD を branch に push する（上書き）。トークンはコマンドの引数に出さず、環境変数で git に渡す。"""
+    @property
+    def url(self) -> str:
+        return f"https://github.com/{self.owner}/{self.repo}.git"
+
+    def git_env(self) -> dict[str, str]:
+        """トークンはコマンドの引数に出さず、環境変数で git に認証のヘッダーとして渡す。"""
         basic = base64.b64encode(f"x-access-token:{self._token}".encode()).decode()
-        env = os.environ | {
+        return os.environ | {
             "GIT_CONFIG_COUNT": "1",
             "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
             "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}",
             "GIT_TERMINAL_PROMPT": "0",
         }
-        url = f"https://github.com/{self.owner}/{self.repo}.git"
+
+    def fetch(self, repo: Path) -> None:
         subprocess.run(
-            ["git", "push", "-q", "--force", url, f"HEAD:refs/heads/{branch}"],
+            ["git", "fetch", "-q", self.url, "+refs/heads/*:refs/remotes/origin/*"],
+            cwd=repo,
+            env=self.git_env(),
+            check=True,
+            capture_output=True,
+        )
+
+    def push(self, worktree: Path, branch: str) -> str:
+        """HEAD を branch に push する（上書き）。"""
+        subprocess.run(
+            ["git", "push", "-q", "--force", self.url, f"HEAD:refs/heads/{branch}"],
             cwd=worktree,
-            env=env,
+            env=self.git_env(),
             check=True,
             capture_output=True,
         )
@@ -131,6 +146,24 @@ class GitHub:
             raise MergeRefusedError(f"CI が合格していない（{state}）")
         res = self._http.put(self._path(f"/pulls/{pr}/merge"), json={"merge_method": "squash", "sha": sha})
         res.raise_for_status()
+
+    def login(self) -> str:
+        """この PAT の持ち主（リポジトリを作る先）。"""
+        res = self._http.get("/user")
+        res.raise_for_status()
+        return str(res.json()["login"])
+
+    def issue(self, number: int) -> dict[str, Any]:
+        result: dict[str, Any] = self._get(f"/issues/{number}")
+        return result
+
+    def comments(self, number: int) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._get(f"/issues/{number}/comments", per_page=100)
+        return result
+
+    def pull(self, number: int) -> dict[str, Any]:
+        result: dict[str, Any] = self._get(f"/pulls/{number}")
+        return result
 
     def create_repo(self, name: str, description: str) -> None:
         """プロダクトのリポジトリを作る（private）。"""

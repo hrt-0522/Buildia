@@ -3,6 +3,7 @@
 依存の版は uv.lock から書き出して入れる（手元とコンテナで版がずれないように）。
 """
 
+import hashlib
 import os
 import subprocess
 import tempfile
@@ -24,3 +25,20 @@ def build_agent_image(tag: str, install_sdk: bool = True) -> None:
         if ca := os.environ.get("BATON_EXTRA_CA_CERT"):
             build += ["--secret", f"id=extra_ca,src={ca}"]
         subprocess.run([*build, "--tag", tag, str(ROOT)], check=True, stdout=subprocess.DEVNULL)
+
+
+def build_product_image(repo: Path, base: str) -> str:
+    """プロダクトの .baton/Dockerfile（ARG BASE、FROM ${BASE}）でイメージを作り、その名前を返す。無ければ base を使う。
+
+    名前には Dockerfile と base の中身のハッシュを入れる（変わらなければ作り直しは速い）。
+    """
+    dockerfile = repo / ".baton" / "Dockerfile"
+    if not dockerfile.exists():
+        return base
+    digest = hashlib.sha256(dockerfile.read_bytes() + base.encode()).hexdigest()[:12]
+    tag = f"baton-product-{repo.name.lower()}:{digest}"
+    build = ["docker", "build", "--quiet", "--file", str(dockerfile), "--build-arg", f"BASE={base}"]
+    if ca := os.environ.get("BATON_EXTRA_CA_CERT"):
+        build += ["--secret", f"id=extra_ca,src={ca}"]
+    subprocess.run([*build, "--tag", tag, str(dockerfile.parent)], check=True, stdout=subprocess.DEVNULL)
+    return tag

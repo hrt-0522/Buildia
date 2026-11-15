@@ -50,6 +50,8 @@ export function RunPage({ runId }: { runId: string }) {
           入力 {tokens(run.input_tokens)}・出力 {tokens(run.output_tokens)}・キャッシュ作成 {tokens(run.cache_creation_input_tokens)}・キャッシュ読み{" "}
           {tokens(run.cache_read_input_tokens)}・{usd(run.cost_usd)}
         </dd>
+        <dt className="text-slate-600">メモリの最大</dt>
+        <dd>{run.memory_peak_mb == null ? "—" : `${run.memory_peak_mb.toFixed(0)} MB`}</dd>
         {record && (
           <>
             <dt className="text-slate-600">変えたファイル</dt>

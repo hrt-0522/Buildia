@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from baton.adapters import git
+from baton.adapters.containers import vm_available_mb
 from baton.adapters.github import GitHub
 from baton.adapters.images import build_agent_image
 from baton.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
@@ -66,6 +67,7 @@ def main(argv: list[str]) -> int:
         executor=make_executor(args.executor, plan, args.image),
         forge=forge,
         max_parallel=args.max_parallel,
+        memory_probe=(lambda: vm_available_mb(args.image)) if args.executor == "docker" else None,
     )
     runner.run()
     left = [t.task_id for t in store.tasks() if t.status != "done"]

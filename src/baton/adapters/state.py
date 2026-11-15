@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS runs (
   role TEXT NOT NULL, attempt INTEGER NOT NULL, status TEXT NOT NULL, verdict TEXT,
   started_at REAL NOT NULL, ended_at REAL, resets_at REAL, duration_s REAL,
   input_tokens INTEGER, output_tokens INTEGER, cache_creation_input_tokens INTEGER,
-  cache_read_input_tokens INTEGER, cost_usd REAL
+  cache_read_input_tokens INTEGER, cost_usd REAL, memory_peak_mb REAL
 );
 CREATE TABLE IF NOT EXISTS spans (
   span_id TEXT PRIMARY KEY, trace_id TEXT NOT NULL, parent_span_id TEXT, name TEXT NOT NULL,
@@ -59,6 +59,7 @@ class RunRow:
     cache_creation_input_tokens: int | None = None
     cache_read_input_tokens: int | None = None
     cost_usd: float | None = None
+    memory_peak_mb: float | None = None
 
 
 class StateStore:
@@ -172,8 +173,8 @@ class StateStore:
         u = record.usage
         self._db.execute(
             "UPDATE runs SET status='finished', verdict=?, ended_at=?, resets_at=?, duration_s=?, "
-            "input_tokens=?, output_tokens=?, cache_creation_input_tokens=?, cache_read_input_tokens=?, cost_usd=? "
-            "WHERE run_id=?",
+            "input_tokens=?, output_tokens=?, cache_creation_input_tokens=?, cache_read_input_tokens=?, cost_usd=?, "
+            "memory_peak_mb=? WHERE run_id=?",
             (
                 record.verdict,
                 time.time(),
@@ -184,6 +185,7 @@ class StateStore:
                 u.cache_creation_input_tokens if u else None,
                 u.cache_read_input_tokens if u else None,
                 u.cost_usd if u else None,
+                record.memory_peak_mb,
                 run_id,
             ),
         )
@@ -191,7 +193,8 @@ class StateStore:
     def runs(self, task_id: str | None = None) -> list[RunRow]:
         cols = (
             "run_id, task_id, node_index, node_name, role, attempt, status, verdict, started_at, ended_at, resets_at, "
-            "duration_s, input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens, cost_usd"
+            "duration_s, input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens, cost_usd, "
+            "memory_peak_mb"
         )
         if task_id is None:
             rows = self._db.execute(f"SELECT {cols} FROM runs ORDER BY rowid")
@@ -286,7 +289,7 @@ class StateStore:
             "SELECT role, COUNT(*), SUM(verdict='passed'), SUM(COALESCE(duration_s, 0)), "
             "SUM(COALESCE(input_tokens, 0)), SUM(COALESCE(output_tokens, 0)), "
             "SUM(COALESCE(cache_creation_input_tokens, 0)), SUM(COALESCE(cache_read_input_tokens, 0)), "
-            "SUM(COALESCE(cost_usd, 0)) FROM runs WHERE status='finished' GROUP BY role"
+            "SUM(COALESCE(cost_usd, 0)), MAX(memory_peak_mb) FROM runs WHERE status='finished' GROUP BY role"
         )
         keys = (
             "runs",
@@ -297,5 +300,6 @@ class StateStore:
             "cache_creation_input_tokens",
             "cache_read_input_tokens",
             "cost_usd",
+            "max_memory_peak_mb",
         )
         return {r[0]: dict(zip(keys, r[1:], strict=True)) for r in rows}

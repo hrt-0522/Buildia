@@ -37,6 +37,23 @@ class ContainerOutcome:
     timed_out: bool
 
 
+def vm_available_mb(image: str) -> float | None:
+    """Docker が動く VM（Mac では Colima）の空きメモリ（MemAvailable）。
+
+    /proc/meminfo は、コンテナの中でも VM のものが見える。
+    """
+    try:
+        out = DockerContainers().client.containers.run(
+            image, entrypoint=["cat", "/proc/meminfo"], remove=True, network_disabled=True, user="agent"
+        )
+    except docker.errors.DockerException:
+        return None
+    for line in out.decode("utf-8", errors="replace").splitlines():
+        if line.startswith("MemAvailable:"):
+            return round(int(line.split()[1]) / 1024, 1)
+    return None
+
+
 def docker_host() -> str | None:
     """Docker の接続先。DOCKER_HOST があればそれ、なければ docker の今の context（Colima はここに持つ）。
 

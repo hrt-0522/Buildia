@@ -42,8 +42,10 @@ jobs:
       - name: import の向き（import-linter）
         run: uv run lint-imports
 
-      - name: テスト（pytest）
+      - name: テスト（pytest。コンテナのテストも飛ばさずに動かす）
         run: uv run pytest
+        env:
+          BATON_REQUIRE_DOCKER: "1"
 
       - name: 設計文書のサイトが md と合っているか
         run: uv run python tools/build_docs.py --check

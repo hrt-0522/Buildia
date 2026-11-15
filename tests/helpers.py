@@ -92,6 +92,9 @@ class FakeForge:
             ["git", "rev-parse", "HEAD"], cwd=worktree, capture_output=True, text=True, check=True
         ).stdout.strip()
 
+    def fetch(self, repo: Path) -> None:
+        subprocess.run(["git", "fetch", "-q", "origin"], cwd=repo, check=True)
+
     def ensure_issue(self, title: str, body: str) -> int:
         for n, issue in self.issues.items():
             if issue["title"] == title:

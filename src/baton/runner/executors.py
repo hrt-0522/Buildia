@@ -14,7 +14,7 @@ class Executor(Protocol):
 
 @runtime_checkable
 class Checker(Protocol):
-    def check(self, run_id: str, command: str, worktree: Path, run_dir: Path) -> tuple[int, str]:
+    def check(self, run_id: str, command: str, worktree: Path, run_dir: Path, aws: bool = False) -> tuple[int, str]:
         """作業ツリーでコマンドを動かし（書き込みなし）、終了コードと出力を返す（テストのゲート）。"""
         ...
 
@@ -35,8 +35,8 @@ class DockerExecutor:
     def __call__(self, spec: RunSpec, worktree: Path, run_dir: Path) -> RunRecord:
         return run_once(spec, worktree, run_dir, image=self.image, claude_token=self.claude_token)
 
-    def check(self, run_id: str, command: str, worktree: Path, run_dir: Path) -> tuple[int, str]:
-        return run_check(run_id, command, worktree, run_dir, image=self.image)
+    def check(self, run_id: str, command: str, worktree: Path, run_dir: Path, aws: bool = False) -> tuple[int, str]:
+        return run_check(run_id, command, worktree, run_dir, image=self.image, aws=aws)
 
     def cleanup(self, run_ids: list[str]) -> None:
         DockerContainers().remove_labeled("baton.run_id", run_ids)

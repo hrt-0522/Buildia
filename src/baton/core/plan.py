@@ -53,6 +53,7 @@ class TaskSpec(Model):
     nodes: list[NodeSpec] = Field(min_length=1)
     max_rounds: int = Field(default=2, ge=1, description="1 試行で、CI のログを渡して直す周の上限")
     max_attempts: int = Field(default=2, ge=1, description="実装の前からやり直す試行の上限")
+    aws: bool = Field(default=False, description="AWS を使う。役とテストのゲートのコンテナで AWS Emulator を起動する")
 
     @model_validator(mode="after")
     def _check_back_to(self) -> "TaskSpec":

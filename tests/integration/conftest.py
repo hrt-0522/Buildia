@@ -25,7 +25,7 @@ def agent_image() -> str:
         if os.environ.get("BATON_REQUIRE_DOCKER") == "1":
             pytest.fail("Docker が使えない（BATON_REQUIRE_DOCKER=1）")
         pytest.skip("Docker が使えない")
-    build_agent_image(TEST_IMAGE, install_sdk=False)
+    build_agent_image(TEST_IMAGE, install_sdk=False, install_emulator=False)
     return TEST_IMAGE
 
 

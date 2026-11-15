@@ -286,6 +286,12 @@
           "minimum": 1,
           "title": "Max Attempts",
           "type": "integer"
+        },
+        "aws": {
+          "default": false,
+          "description": "AWS を使う。役とテストのゲートのコンテナで AWS Emulator を起動する",
+          "title": "Aws",
+          "type": "boolean"
         }
       },
       "required": [

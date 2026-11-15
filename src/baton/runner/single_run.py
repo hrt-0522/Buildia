@@ -94,8 +94,14 @@ def finalize(spec: RunSpec, worktree: Path, run_dir: Path, outcome: ContainerOut
     return record
 
 
-def run_check(run_id: str, command: str, worktree: Path, run_dir: Path, *, image: str) -> tuple[int, str]:
-    """作業ツリーを読み取り専用でマウントしてコマンドを動かす（テストのゲート）。ネットワークは使わない。"""
+def run_check(
+    run_id: str, command: str, worktree: Path, run_dir: Path, *, image: str, aws: bool = False
+) -> tuple[int, str]:
+    """作業ツリーを読み取り専用でマウントしてコマンドを動かす（テストのゲート）。ネットワークは使わない。
+
+    aws なら、AWS Emulator を起動してから動かす。
+    """
+    shell = ["bash", "-c", command]
     run_dir.mkdir(parents=True, exist_ok=True)
     outcome = DockerContainers().run(
         ContainerSpec(
@@ -104,7 +110,7 @@ def run_check(run_id: str, command: str, worktree: Path, run_dir: Path, *, image
             env=container_env(run_id, None),
             network=False,
             labels={"baton.run_id": run_id},
-            entrypoint=["bash", "-c", command],
+            entrypoint=["python", "-m", "baton.agent.emulator", *shell] if aws else shell,
         ),
         DEFAULT_TIMEOUT_S,
     )

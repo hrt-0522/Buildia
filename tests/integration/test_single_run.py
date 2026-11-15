@@ -150,3 +150,19 @@ def test_cleanup_removes_containers_left_by_a_dead_runner(agent_image: str) -> N
         check=True,
     )
     assert out.stdout.strip() == ""
+
+
+def test_free_memory_of_the_vm_can_be_read(agent_image: str) -> None:
+    from baton.adapters.containers import vm_available_mb  # noqa: PLC0415
+
+    free = vm_available_mb(agent_image)
+    assert free is not None
+    assert free > 0
+
+
+def test_memory_peak_is_recorded(agent_image: str, worktree: Path, tmp_path: Path) -> None:
+    record = run_once(
+        spec(FakeAction(kind="write", path="src/x.py", content="x")), worktree, tmp_path / "run", image=agent_image
+    )
+    assert record.memory_peak_mb is not None
+    assert record.memory_peak_mb > 0

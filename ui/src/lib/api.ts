@@ -20,6 +20,7 @@ export type Run = {
   cache_creation_input_tokens: number | null;
   cache_read_input_tokens: number | null;
   cost_usd: number | null;
+  memory_peak_mb: number | null;
 };
 
 export type Overview = {

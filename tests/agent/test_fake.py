@@ -67,3 +67,11 @@ def test_from_attempt_skips_earlier_runs(tmp_path: Path) -> None:
     assert not (tmp_path / "a.txt").exists()
     run_fake(script, tmp_path, attempt=2)
     assert (tmp_path / "a.txt").read_text() == "新しい"
+
+
+def test_memory_peak_is_read_from_the_cgroup(tmp_path: Path) -> None:
+    from baton.agent.__main__ import memory_peak_mb  # noqa: PLC0415
+
+    (tmp_path / "memory.peak").write_text(str(256 * 1024 * 1024))
+    assert memory_peak_mb(tmp_path) == 256.0
+    assert memory_peak_mb(tmp_path / "無い") is None

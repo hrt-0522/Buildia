@@ -8,6 +8,7 @@
 - 失敗したら、決まった規則（core.flow）で、やり直す・戻る・新しい試行・人の確認待ちを決める
 """
 
+import functools
 import logging
 import time
 from collections.abc import Callable
@@ -63,6 +64,9 @@ class Runner:
         backoff: Callable[[int], float] = backoff_s,
         sleep: Callable[[float], None] = time.sleep,
         poll_s: float = 20.0,
+        memory_probe: Callable[[], float | None] | None = None,
+        min_free_mb: float = 2048,
+        memory_wait_s: float = 10.0,
     ) -> None:
         self.store = store
         self.repo = repo
@@ -74,6 +78,9 @@ class Runner:
         self.backoff = backoff
         self.sleep = sleep
         self.poll_s = poll_s
+        self.memory_probe = memory_probe
+        self.min_free_mb = min_free_mb
+        self.memory_wait_s = memory_wait_s
 
     # 準備と片付け
 
@@ -367,6 +374,35 @@ class Runner:
             self._run_span(task.task_id, f"{node.kind} {task.task_id}", started, False, {"error": str(exc)})
             self._failed(task, node_index, node.kind, f"{type(exc).__name__}: {exc}")
 
+    def _memory_ok(self) -> bool:
+        """VM の空きメモリが、次のコンテナに足りるか（基本設計書 8.2 節）。測れなければ、足りるとみなす。"""
+        if self.memory_probe is None:
+            return True
+        free = self.memory_probe()
+        if free is not None and free < self.min_free_mb:
+            log.info("VM の空きメモリが %.0f MB（%.0f MB 要る）。次のコンテナを待たせる", free, self.min_free_mb)
+            return False
+        return True
+
+    def _launch_or_wait(
+        self,
+        task_id: str,
+        running: dict[Future[RunRecord], Launched],
+        pool: ThreadPoolExecutor,
+        blocked_until: float | None,
+        memory_ok: Callable[[], bool],
+    ) -> float | None:
+        """コンテナを使うノードを起こす。起こせないなら、いつ見直すかを返す（枠が空くのを待つときは None）。"""
+        if blocked_until is not None:
+            return blocked_until
+        if len(running) >= self.max_parallel:
+            return None
+        if not memory_ok():
+            return time.time() + self.memory_wait_s
+        launched = self._launch(task_id)
+        running[pool.submit(self._run, launched)] = launched
+        return None
+
     # ループ
 
     def run(self) -> None:
@@ -389,16 +425,14 @@ class Runner:
                     until = None
                 wake: list[float] = []
                 progressed = False
+                memory_ok = functools.cache(self._memory_ok)  # 1 周に 1 回だけ測る
                 for task_id in ready(self.store.tasks(), capacity=10**6):
                     task = self.store.task_spec(task_id)
                     index = self.store.task_state(task_id).next_node
                     node = task.nodes[index]
                     if node.kind in SLOT_KINDS:
-                        if until is not None:
-                            wake.append(until)
-                        elif len(running) < self.max_parallel:
-                            launched = self._launch(task_id)
-                            running[pool.submit(self._run, launched)] = launched
+                        if (at := self._launch_or_wait(task_id, running, pool, until, memory_ok)) is not None:
+                            wake.append(at)
                         continue
                     poll_at = self.store.progress(task_id).poll_at
                     if poll_at is not None and poll_at > now:

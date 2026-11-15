@@ -77,6 +77,7 @@ class AgentResult(Model):
     outcomes: list[ActionOutcome] = Field(default_factory=list)
     resets_at: float | None = Field(default=None, description="利用枠が戻る時刻（UNIX 秒）。分からなければ None")
     usage: Usage | None = None
+    memory_peak_mb: float | None = Field(default=None, description="コンテナ（cgroup）のメモリの最大")
 
 
 Verdict = Literal["passed", "out_of_scope", "agent_error", "container_error", "rate_limited"]
@@ -97,3 +98,4 @@ class RunRecord(Model):
     duration_s: float
     resets_at: float | None = None
     usage: Usage | None = None
+    memory_peak_mb: float | None = None

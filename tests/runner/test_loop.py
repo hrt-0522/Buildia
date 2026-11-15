@@ -4,6 +4,7 @@
 """
 
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -199,3 +200,28 @@ def test_recovery_cleans_up_what_the_interrupted_runs_left(tmp_path: Path, home:
     Runner(store=StateStore(home / "state.db"), repo=repo, home=home, executor=executor).run()
     assert executor.cleaned == [["T1-a"]]
     assert [r.run_id for r in store.runs("T1")] == ["T1-a", "T1-a-2"]
+
+
+def test_low_memory_holds_new_containers_back(tmp_path: Path, home: Path) -> None:
+    """VM の空きメモリが足りないうちは、上限に届いていなくても次のコンテナを起こさない（基本設計書 8.2 節、#15）。"""
+    repo = make_repo(tmp_path / "repo")
+    readings = iter([500.0, 600.0, 4000.0, 4000.0, 4000.0])
+    probes: list[float] = []
+
+    def probe() -> float:
+        value = next(readings, 4000.0)
+        probes.append(value)
+        return value
+
+    waits: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        time.sleep(seconds)
+
+    r = runner(home, repo, memory_probe=probe, min_free_mb=2048, memory_wait_s=0.05, sleep=sleep)
+    r.store.load_plan(Plan(plan_id="F001", tasks=[TaskSpec(task_id="T1", nodes=[node("a", write("src/a.py"))])]))
+    r.run()
+    assert probes[:3] == [500.0, 600.0, 4000.0]
+    assert len(waits) >= 2
+    assert r.store.tasks()[0].status == "done"

@@ -51,6 +51,17 @@ def run(spec: RunSpec, workdir: Path, output: Path) -> AgentResult:
     return run_claude(spec, workdir, record)
 
 
+def memory_peak_mb(cgroup: Path = Path("/sys/fs/cgroup")) -> float | None:
+    """このコンテナのメモリの最大（cgroup v2 は memory.peak、v1 は memory/memory.max_usage_in_bytes）。"""
+    for name in ("memory.peak", "memory.max_usage_in_bytes", "memory/memory.max_usage_in_bytes"):
+        path = cgroup / name
+        try:
+            return round(int(path.read_text().strip()) / 1024 / 1024, 1)
+        except (OSError, ValueError):
+            continue
+    return None
+
+
 def main() -> int:
     output = Path(layout.OUTPUT)
     spec = RunSpec.model_validate_json((Path(layout.INPUT) / layout.RUN_FILE).read_text(encoding="utf-8"))
@@ -58,6 +69,7 @@ def main() -> int:
         result = run(spec, Path(layout.WORK), output)
     except Exception as exc:  # 何が起きても結果を残して終わる（合否はランナーが決める）
         result = AgentResult(run_id=spec.run_id, status="error", summary=f"{type(exc).__name__}: {exc}")
+    result = result.model_copy(update={"memory_peak_mb": memory_peak_mb()})
     (output / layout.RESULT_FILE).write_text(result.model_dump_json(indent=2), encoding="utf-8")
     return 0 if result.status == "completed" else 1
 

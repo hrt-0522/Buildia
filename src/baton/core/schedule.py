@@ -1,0 +1,43 @@
+"""次に動かすタスクの選び方。決まった手順なのでプログラムで行う（並べ方の判断はオーケストレーターが計画で出す）。"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+TaskStatus = Literal["pending", "running", "done", "failed"]
+
+
+@dataclass(frozen=True)
+class TaskState:
+    task_id: str
+    deps: tuple[str, ...]
+    status: TaskStatus
+    next_node: int
+
+
+def blocked(tasks: Sequence[TaskState]) -> list[str]:
+    """失敗したタスクに（間接にでも）依存していて、もう進めないタスク。"""
+    by_id = {t.task_id: t for t in tasks}
+    memo: dict[str, bool] = {}
+
+    def stuck(task_id: str) -> bool:
+        if task_id not in memo:
+            memo[task_id] = False
+            memo[task_id] = any(by_id[d].status == "failed" or stuck(d) for d in by_id[task_id].deps)
+        return memo[task_id]
+
+    return [t.task_id for t in tasks if t.status == "pending" and stuck(t.task_id)]
+
+
+def ready(tasks: Sequence[TaskState], capacity: int) -> list[str]:
+    """今すぐ動かせるタスク（計画の順に、capacity 個まで）。依存先がすべて終わった pending のもの。"""
+    if capacity <= 0:
+        return []
+    done = {t.task_id for t in tasks if t.status == "done"}
+    out = [t.task_id for t in tasks if t.status == "pending" and all(d in done for d in t.deps)]
+    return out[:capacity]
+
+
+def backoff_s(attempts: int) -> float:
+    """利用枠の戻る時刻が分からないときの待ち時間。1 分から倍々にのばし、30 分で止める。"""
+    return float(min(60 * 2**attempts, 1800))

@@ -37,3 +37,10 @@ def discard_changes(worktree: Path) -> None:
     """最後のコミットの状態に戻す（無視しているファイルは残す）。"""
     _git(worktree, "reset", "-q", "--hard")
     _git(worktree, "clean", "-q", "-fd")
+
+
+def commit_all(worktree: Path, message: str) -> None:
+    """変更をすべてコミットする。変更が無くても、ノードの切れ目として空のコミットを残す。"""
+    _git(worktree, "add", "-A")
+    ident = ["-c", "user.name=baton", "-c", "user.email=baton@localhost"]
+    _git(worktree, *ident, "commit", "-q", "--allow-empty", "--no-verify", "-m", message)

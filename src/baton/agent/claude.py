@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Any
 
 import anyio
-from claude_agent_sdk import ClaudeAgentOptions, HookContext, HookMatcher, ResultMessage, query
+from claude_agent_sdk import ClaudeAgentOptions, HookContext, HookMatcher, RateLimitEvent, ResultMessage, query
 from claude_agent_sdk.types import HookInput, SyncHookJSONOutput
 
-from baton.core.models import AgentResult, RunSpec
+from baton.core.models import AgentResult, RunSpec, Usage
 from baton.core.scope import out_of_scope
 
 WRITE_TOOLS = "Write|Edit|MultiEdit|NotebookEdit"
@@ -57,6 +57,29 @@ def _as_record(message: object) -> dict[str, Any]:
     return {"type": type(message).__name__, **data}
 
 
+def epoch_seconds(value: object) -> float | None:
+    """戻る時刻を UNIX 秒にする（ミリ秒で来ても受ける）。"""
+    if not isinstance(value, int | float) or value <= 0:
+        return None
+    return float(value) / 1000 if value > 10**11 else float(value)
+
+
+def usage_of(message: ResultMessage) -> Usage:
+    raw = message.usage or {}
+
+    def n(key: str) -> int:
+        value = raw.get(key)
+        return int(value) if isinstance(value, int | float) else 0
+
+    return Usage(
+        input_tokens=n("input_tokens"),
+        output_tokens=n("output_tokens"),
+        cache_creation_input_tokens=n("cache_creation_input_tokens"),
+        cache_read_input_tokens=n("cache_read_input_tokens"),
+        cost_usd=float(message.total_cost_usd or 0),
+    )
+
+
 def run_claude(spec: RunSpec, workdir: Path, record: Callable[[dict[str, Any]], None]) -> AgentResult:
     options = ClaudeAgentOptions(
         model=spec.role.model,
@@ -70,14 +93,26 @@ def run_claude(spec: RunSpec, workdir: Path, record: Callable[[dict[str, Any]], 
 
     async def go() -> AgentResult:
         final: ResultMessage | None = None
-        async for message in query(prompt=spec.prompt, options=options):
-            record(_as_record(message))
-            if isinstance(message, ResultMessage):
-                final = message
+        rejected_until: list[float | None] = []  # 利用枠の上限の返事（rejected）を受けたら、戻る時刻を入れる
+        try:
+            async for message in query(prompt=spec.prompt, options=options):
+                record(_as_record(message))
+                if isinstance(message, RateLimitEvent) and message.rate_limit_info.status == "rejected":
+                    rejected_until.append(epoch_seconds(message.rate_limit_info.resets_at))
+                if isinstance(message, ResultMessage):
+                    final = message
+        except Exception:
+            if not rejected_until:
+                raise
+        if rejected_until:
+            return AgentResult(
+                run_id=spec.run_id, status="rate_limited", summary="利用枠の上限", resets_at=rejected_until[-1]
+            )
         if final is None:
             return AgentResult(run_id=spec.run_id, status="error", summary="ResultMessage が届かなかった")
+        usage = usage_of(final)
         if final.is_error:
-            return AgentResult(run_id=spec.run_id, status="error", summary=final.result or "")
-        return AgentResult(run_id=spec.run_id, status="completed", summary=final.result or "")
+            return AgentResult(run_id=spec.run_id, status="error", summary=final.result or "", usage=usage)
+        return AgentResult(run_id=spec.run_id, status="completed", summary=final.result or "", usage=usage)
 
     return anyio.run(go)

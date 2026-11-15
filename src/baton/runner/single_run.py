@@ -52,11 +52,45 @@ def _read_result(run_dir: Path) -> AgentResult | None:
 def _verdict(outcome: ContainerOutcome, result: AgentResult | None, bad: list[str]) -> Verdict:
     if outcome.timed_out or result is None:
         return "container_error"
+    if result.status == "rate_limited":
+        return "rate_limited"
     if bad:
         return "out_of_scope"
     if result.status != "completed":
         return "agent_error"
     return "passed"
+
+
+def finalize(spec: RunSpec, worktree: Path, run_dir: Path, outcome: ContainerOutcome, started: float) -> RunRecord:
+    """エージェントが終わったあとの、決まった手順：記録を残し、差分を検査し、合否を決める。合格でなければ変更を捨てる。"""
+    (run_dir / "run.json").write_text(spec.model_dump_json(indent=2), encoding="utf-8")
+    (run_dir / "container.log").write_text(outcome.logs, encoding="utf-8")
+    result = _read_result(run_dir)
+    changed = git.changed_files(worktree)
+    bad = out_of_scope(changed, spec.role.writable, spec.role.protected)
+    verdict = _verdict(outcome, result, bad)
+    if verdict != "passed":
+        # 実行は途中から再開しない。変更を捨てて、やり直すときは最初から（基本設計書 8.3 節）
+        git.discard_changes(worktree)
+
+    record = RunRecord(
+        run_id=spec.run_id,
+        task_id=spec.task_id,
+        role=spec.role.name,
+        verdict=verdict,
+        exit_code=outcome.exit_code,
+        changed_files=changed,
+        out_of_scope=bad,
+        outcomes=result.outcomes if result else [],
+        summary=result.summary if result else "",
+        duration_s=round(time.monotonic() - started, 2),
+        resets_at=result.resets_at if result else None,
+        usage=result.usage if result else None,
+    )
+    (run_dir / "record.json").write_text(
+        json.dumps(record.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return record
 
 
 def run_once(
@@ -92,30 +126,4 @@ def run_once(
             ),
             timeout_s,
         )
-
-    (run_dir / "run.json").write_text(spec.model_dump_json(indent=2), encoding="utf-8")
-    (run_dir / "container.log").write_text(outcome.logs, encoding="utf-8")
-    result = _read_result(run_dir)
-    changed = git.changed_files(worktree)
-    bad = out_of_scope(changed, spec.role.writable, spec.role.protected)
-    verdict = _verdict(outcome, result, bad)
-    if verdict != "passed":
-        # 実行は途中から再開しない。変更を捨てて、やり直すときは最初から（基本設計書 8.3 節）
-        git.discard_changes(worktree)
-
-    record = RunRecord(
-        run_id=spec.run_id,
-        task_id=spec.task_id,
-        role=spec.role.name,
-        verdict=verdict,
-        exit_code=outcome.exit_code,
-        changed_files=changed,
-        out_of_scope=bad,
-        outcomes=result.outcomes if result else [],
-        summary=result.summary if result else "",
-        duration_s=round(time.monotonic() - started, 2),
-    )
-    (run_dir / "record.json").write_text(
-        json.dumps(record.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    return record
+    return finalize(spec, worktree, run_dir, outcome, started)

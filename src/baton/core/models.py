@@ -23,12 +23,19 @@ class RoleSpec(Model):
 
 
 class FakeAction(Model):
-    """作り物の役が行う 1 つの操作。"""
+    """作り物の役が行う 1 つの操作。
 
-    kind: Literal["write", "bash"]
+    write・bash はふつうの操作。rate_limit は利用枠の上限の返事を、sleep は時間のかかる作業を真似る。
+    until_attempt があれば、その回（試行）までだけ行う（再開や利用枠の待ちのあとに、違う振る舞いをさせるため）。
+    """
+
+    kind: Literal["write", "bash", "rate_limit", "sleep"]
     path: str | None = None
     content: str = ""
     command: str | None = None
+    seconds: float = 0
+    resets_in_s: float | None = None
+    until_attempt: int | None = None
 
 
 class RunSpec(Model):
@@ -38,6 +45,8 @@ class RunSpec(Model):
     task_id: str
     role: RoleSpec
     prompt: str
+    node: str = ""
+    attempt: int = 1
     fake_script: list[FakeAction] | None = Field(default=None, description="あれば Claude を呼ばずにこれを行う")
 
 
@@ -47,16 +56,28 @@ class ActionOutcome(Model):
     error: str | None = None
 
 
+class Usage(Model):
+    """1 回の実行で使ったトークンと、API の定価に直した額（プランでは実際の支払いはない）。"""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_creation_input_tokens: int = 0
+    cache_read_input_tokens: int = 0
+    cost_usd: float = 0.0
+
+
 class AgentResult(Model):
     """コンテナの中の起動プログラムが残す結果（/baton/output/result.json）。合否ではない。"""
 
     run_id: str
-    status: Literal["completed", "error"]
+    status: Literal["completed", "error", "rate_limited"]
     summary: str = ""
     outcomes: list[ActionOutcome] = Field(default_factory=list)
+    resets_at: float | None = Field(default=None, description="利用枠が戻る時刻（UNIX 秒）。分からなければ None")
+    usage: Usage | None = None
 
 
-Verdict = Literal["passed", "out_of_scope", "agent_error", "container_error"]
+Verdict = Literal["passed", "out_of_scope", "agent_error", "container_error", "rate_limited"]
 
 
 class RunRecord(Model):
@@ -72,3 +93,5 @@ class RunRecord(Model):
     outcomes: list[ActionOutcome]
     summary: str = ""
     duration_s: float
+    resets_at: float | None = None
+    usage: Usage | None = None

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from baton.core.models import FakeAction, RoleSpec, RunSpec
+from baton.runner.executors import DockerExecutor
 from baton.runner.single_run import run_once
 
 IMPLEMENTER = RoleSpec(
@@ -128,6 +129,22 @@ def test_container_is_removed(agent_image: str, worktree: Path, tmp_path: Path) 
     run_once(spec(run_id="A-test-remove"), worktree, tmp_path / "run", image=agent_image)
     out = subprocess.run(
         ["docker", "ps", "-a", "--filter", "label=baton.run_id=A-test-remove", "-q"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert out.stdout.strip() == ""
+
+
+def test_cleanup_removes_containers_left_by_a_dead_runner(agent_image: str) -> None:
+    subprocess.run(
+        ["docker", "run", "-d", "--label", "baton.run_id=A-orphan", "--entrypoint", "sleep", agent_image, "300"],
+        capture_output=True,
+        check=True,
+    )
+    DockerExecutor(agent_image).cleanup(["A-orphan"])
+    out = subprocess.run(
+        ["docker", "ps", "-a", "-q", "--filter", "label=baton.run_id=A-orphan"],
         capture_output=True,
         text=True,
         check=True,

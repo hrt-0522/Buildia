@@ -1,12 +1,21 @@
-"""作り物の役：Claude を呼ばずに、決まった書き込みとコマンドを順に行う。ランナーと守りを確かめるのに使う。"""
+"""作り物の役：Claude を呼ばずに、決まった操作を順に行う。ランナーと守りを確かめるのに使う。"""
 
 import subprocess
+import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from baton.core.models import ActionOutcome, FakeAction
 
 LIMIT = 10_000
 TIMEOUT_S = 120
+
+
+@dataclass(frozen=True)
+class FakeRun:
+    outcomes: list[ActionOutcome]
+    rate_limited: bool = False
+    resets_in_s: float | None = None
 
 
 def _write(action: FakeAction, workdir: Path) -> ActionOutcome:
@@ -41,6 +50,21 @@ def _bash(action: FakeAction, workdir: Path) -> ActionOutcome:
     return ActionOutcome(ok=True, output=output)
 
 
-def run_fake(script: list[FakeAction], workdir: Path) -> list[ActionOutcome]:
-    """操作を順に行う。失敗しても止めずに次へ進み、結果をすべて返す。"""
-    return [_write(a, workdir) if a.kind == "write" else _bash(a, workdir) for a in script]
+def run_fake(script: list[FakeAction], workdir: Path, attempt: int = 1) -> FakeRun:
+    """操作を順に行う。失敗しても止めずに次へ進む。利用枠の上限（rate_limit）だけは、そこで止める。"""
+    outcomes: list[ActionOutcome] = []
+    for action in script:
+        active = action.until_attempt is None or attempt <= action.until_attempt
+        if action.kind == "rate_limit":
+            if active:
+                return FakeRun(outcomes, rate_limited=True, resets_in_s=action.resets_in_s)
+            outcomes.append(ActionOutcome(ok=True, output="飛ばした"))
+        elif action.kind == "sleep":
+            if active:
+                time.sleep(action.seconds)
+            outcomes.append(ActionOutcome(ok=True, output="" if active else "飛ばした"))
+        elif action.kind == "write":
+            outcomes.append(_write(action, workdir))
+        else:
+            outcomes.append(_bash(action, workdir))
+    return FakeRun(outcomes)

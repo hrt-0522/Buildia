@@ -37,7 +37,7 @@
   <h1>baton 基本設計書</h1>
   <p class="lead">要件定義書 v1.4 を、どんな部品で、どう動かして満たすかを決める。</p>
   <dl class="meta">
-    <dt>版</dt><dd>v0.3（2026-11-15）</dd>
+    <dt>版</dt><dd>v0.4（2026-11-15）</dd>
     <dt>状態</dt><dd><span class="badge draft">たたき台</span> 15 節の D1〜D6 は決定済み。14 節のスパイクの結果で確定する</dd>
     <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.4</a></dd>
   </dl>
@@ -315,7 +315,13 @@
     </tbody>
   </table>
   <ul>
-    <li>「書いてよい場所」は 2 重に守る。コンテナの中では Agent SDK のフックで、範囲の外への書き込みを拒否する。PR を出す前には、ランナーが差分のファイルの一覧を検査して、範囲の外があれば落とす</li>
+    <li>「書いてよい場所」は 3 重に守る（スパイク 1 で、フックだけでは Bash から素通りできると分かったため）
+      <ul>
+        <li><strong>OS の側</strong>：書いてはいけないフォルダ（実装役にとってのテストのフォルダ、<code>.github/</code>、<code>docs/baton/</code> など）を、作業ツリーの上に読み取り専用で重ねてマウントする。エージェントはふつうのユーザーで動くので、Bash からも書けない</li>
+        <li><strong>道具の側</strong>：役ごとに使える道具を <code>tools</code> で絞る（Bash が要らない役には渡さない）。Write・Edit はフックでも範囲を確かめる</li>
+        <li><strong>差分の側</strong>：PR を出す前に、ランナーが差分のファイルの一覧を検査して、範囲の外があれば落とす。最後の決め手はここ</li>
+      </ul>
+    </li>
     <li>モデルは役の設定ファイルで指定し、コードを変えずに入れ替えられるようにする。版を固定した名前で書く。利用枠が足りないときに自動で下のモデルに落とさない（要件 6 節）</li>
   </ul>
 </section>
@@ -377,7 +383,7 @@
   <table class="label-first">
     <thead><tr><th>もの</th><th>渡し方</th></tr></thead>
     <tbody>
-      <tr><td>作業ツリー</td><td>その実行用の git worktree を書き込みありでマウント</td></tr>
+      <tr><td>作業ツリー</td><td>その実行用の git worktree を書き込みありでマウントし、その役が書いてはいけないフォルダだけを読み取り専用で上に重ねる</td></tr>
       <tr><td>入力（設計物、CI のログ）</td><td>読み取り専用でマウント</td></tr>
       <tr><td>出力（結果の JSON、メッセージの記録）</td><td>書き込み専用のフォルダをマウント</td></tr>
       <tr><td>Claude のトークン</td><td>環境変数 <code>CLAUDE_CODE_OAUTH_TOKEN</code>（キーチェーンからランナーが取り出す）</td></tr>
@@ -444,7 +450,7 @@
     <tbody>
       <tr><td>トレース</td><td>プロダクト → 機能 → フェーズ → ノード → エージェントの実行 → ツールの呼び出し、を親子のスパンにする</td></tr>
       <tr><td>エージェントのログ</td><td>Agent SDK のメッセージをそのまま JSONL に残す（考えたこと、ツールの呼び出しと結果、トークン）</td></tr>
-      <tr><td>メトリクス</td><td>役・モデルごとのトークン・時間、タスクごとの試行の回数、1 周目で合格した割合、利用枠の待ち時間、同時に動いている数</td></tr>
+      <tr><td>メトリクス</td><td>役・モデルごとのトークン（キャッシュの作成と読みを分ける）・時間・API の定価に直した額、タスクごとの試行の回数、1 周目で合格した割合、利用枠の待ち時間、同時に動いている数、コンテナのメモリの最大</td></tr>
       <tr><td>失敗</td><td>フィンガープリント、CI のログの写し、直したときの差分と実装役の説明</td></tr>
     </tbody>
   </table>
@@ -482,10 +488,11 @@
   <table class="label-first">
     <thead><tr><th>確かめること</th><th>なぜ</th><th>だめだったら</th></tr></thead>
     <tbody>
-      <tr><td>Colima のコンテナで、<code>CLAUDE_CODE_OAUTH_TOKEN</code> を使って Agent SDK が動く。フックで書き込みを拒否できる。コンテナのメモリの使用量（スパイク 1：<code>spikes/01-agent-sdk-colima/</code>）</td><td>setup-token のトークンが 401 で弾かれる不具合の報告が、2026 年に複数ある</td><td>Claude Code の版を変える。それでもだめなら API キーに切り替える（9.3 節）</td></tr>
+      <tr><td>Colima のコンテナで、<code>CLAUDE_CODE_OAUTH_TOKEN</code> を使って Agent SDK が動く。フックで書き込みを拒否できる。コンテナのメモリの使用量（スパイク 1：<code>spikes/01-agent-sdk-colima/</code>）</td><td>setup-token のトークンが 401 で弾かれる不具合の報告が、2026 年に複数ある</td><td><span class="badge ok">確認済み</span> プランの利用枠で動いた（401 なし）。メモリは小さな作業で 190MB。フックは Write は止めたが Bash は止められないので、6 節の 3 重の守りに直した（<code>spikes/01-agent-sdk-colima/RESULT.md</code>）</td></tr>
       <tr><td>AWS Emulator の Linux 版が、Apple シリコンの Colima（arm64）で動く</td><td>配布物が arm64 に対応しているか未確認</td><td>ソースからビルドする</td></tr>
-      <tr><td>Agent SDK が利用枠の上限と戻る時刻を返す形</td><td>待ちの実装がこれに依存する</td><td><span class="badge ok">確認済み</span> Agent SDK 0.2.182 の <code>RateLimitEvent</code> が、状態（allowed・allowed_warning・rejected）、枠の種類（5 時間・7 日など）、戻る時刻（<code>resets_at</code>）、使った割合を返す。実際の値はスパイク 1 で見る</td></tr>
-      <tr><td>メモリ 8GB の MacBook Air で、コンテナを同時に何個動かせるか</td><td>コンテナごとに Claude Code、テストの道具、（要るときは）エミュレーターが動く。ファンがないので、長く負荷をかけると速度が落ちる</td><td>同時に動かす数は 2 に決めた。VM の割り当てとコンテナごとの上限（まず 1.5GB）を、スパイク 1 の数字で調整する</td></tr>
+      <tr><td>Agent SDK が利用枠の上限と戻る時刻を返す形</td><td>待ちの実装がこれに依存する</td><td><span class="badge ok">確認済み</span> <code>RateLimitEvent</code> で、状態・枠の種類・戻る時刻（<code>resets_at</code>）が届く。使った割合（<code>utilization</code>）は届かなかったので、<code>rejected</code> を受けたら戻る時刻まで待つ形にする</td></tr>
+      <tr><td>実行ごとにかかる前提の指示の量</td><td>コンテナを毎回捨てるので、Claude Code の前提の指示（約 15,000 トークン）を毎回キャッシュに作る（スパイク 1）</td><td>実行 1 回あたりのキャッシュ作成のトークンをメトリクスで見る。多すぎたら、役ごとに道具を絞って前提を小さくする</td></tr>
+      <tr><td>メモリ 8GB の MacBook Air で、コンテナを同時に何個動かせるか</td><td>コンテナごとに Claude Code、テストの道具、（要るときは）エミュレーターが動く。ファンがないので、長く負荷をかけると速度が落ちる</td><td>同時に動かす数は 2 に決めた。スパイク 1 では小さな作業で 190MB だった。テストやエミュレーターを動かす実際のタスクで測って、コンテナごとの上限（まず 1.5GB）を調整する</td></tr>
       <tr><td>Anthropic の方針の変化</td><td>今年何度も変わった</td><td>9.3 節の切り替えで対応する</td></tr>
     </tbody>
   </table>

@@ -7,7 +7,7 @@
 | もの | 場所 | 読み手 |
 |---|---|---|
 | 要件定義書 | `docs/requirements.md` | 人と AI（確定 v1.6） |
-| 基本設計書 | `docs/basic-design.md` | 人と AI（確定 v1.0） |
+| 基本設計書 | `docs/basic-design.md` | 人と AI（確定 v1.1） |
 | 実装計画と進み具合 | `notes/plan.md` | AI |
 | スパイクの結果 | `notes/spikes.md` | AI |
 

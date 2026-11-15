@@ -1,0 +1,4 @@
+# イメージに入れるのは src/ だけ（依存は build_agent_image が別に渡す）
+*
+!src/
+src/**/__pycache__

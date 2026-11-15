@@ -4,7 +4,14 @@ version = "0.0.0"
 description = "要求定義から main へのマージまでを、AI エージェントの自律的なループで回すオーケストレーションシステム"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pydantic>=2.14",
+    "docker>=7.2",
+]
+
+[project.optional-dependencies]
+# エージェントのコンテナの中だけで使う（Claude Code の CLI を同梱していて大きい）
+agent = ["claude-agent-sdk==0.2.182"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -21,6 +28,8 @@ dev = [
     "import-linter>=2.16",
     "actionlint-py>=1.7.12",
     "types-pyyaml>=6.0",
+    "types-docker>=7.2",
+    "claude-agent-sdk==0.2.182",
     { include-group = "docs" },
 ]
 # 設計文書のサイトを md から作る（tools/build_docs.py）
@@ -43,6 +52,9 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "PT"]
 # 日本語の文書・コメントで全角の記号を使うため
 ignore = ["RUF001", "RUF002", "RUF003", "PLR2004"]
 
+[tool.ruff.lint.pylint]
+max-args = 8
+
 [tool.mypy]
 strict = true
 python_version = "3.12"
@@ -52,6 +64,7 @@ mypy_path = "src"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--strict-markers", "--import-mode=importlib"]
+markers = ["container: Docker でコンテナを動かすテスト"]
 pythonpath = ["tools"]
 
 # import の向き（基本設計書 2 節）。lint-imports で検査する

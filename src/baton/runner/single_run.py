@@ -1,0 +1,120 @@
+"""エージェントの実行 1 回：1 つの役の 1 つのタスクを、1 つのコンテナで動かし、合否を決める。
+
+書いてよい場所は 3 重に守る（基本設計書 6 節）。
+  1. OS の側：守るフォルダと .git を、作業ツリーの上に読み取り専用で重ねてマウントする
+  2. 道具の側：コンテナの中の起動プログラム（baton.agent.claude）が行う
+  3. 差分の側：終わったあと、変わったファイルが書いてよい場所に入っているかを確かめる。外があれば変更を捨てる
+"""
+
+import json
+import tempfile
+import time
+from pathlib import Path
+from typing import Protocol
+
+from baton.adapters import git
+from baton.adapters.containers import ContainerOutcome, ContainerSpec, DockerContainers, Mount
+from baton.core import layout
+from baton.core.env import container_env, forbidden_keys
+from baton.core.models import AgentResult, RunRecord, RunSpec, Verdict
+from baton.core.scope import ALWAYS_PROTECTED, out_of_scope
+
+DEFAULT_TIMEOUT_S = 30 * 60
+
+
+class Containers(Protocol):
+    def run(self, spec: ContainerSpec, timeout_s: float) -> ContainerOutcome: ...
+
+
+def _mounts(spec: RunSpec, worktree: Path, input_dir: Path, run_dir: Path) -> list[Mount]:
+    mounts = [Mount(worktree, layout.WORK, read_only=False)]
+    for rel in (*ALWAYS_PROTECTED, *spec.role.protected):
+        source = worktree / rel
+        if not source.exists():
+            # 無いフォルダは作ってから読み取り専用で重ねる（エージェントに作らせない）
+            source.mkdir(parents=True)
+        mounts.append(Mount(source, f"{layout.WORK}/{rel}", read_only=True))
+    mounts.append(Mount(input_dir, layout.INPUT, read_only=True))
+    mounts.append(Mount(run_dir, layout.OUTPUT, read_only=False))
+    return mounts
+
+
+def _read_result(run_dir: Path) -> AgentResult | None:
+    path = run_dir / layout.RESULT_FILE
+    if not path.exists():
+        return None
+    try:
+        return AgentResult.model_validate_json(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
+
+
+def _verdict(outcome: ContainerOutcome, result: AgentResult | None, bad: list[str]) -> Verdict:
+    if outcome.timed_out or result is None:
+        return "container_error"
+    if bad:
+        return "out_of_scope"
+    if result.status != "completed":
+        return "agent_error"
+    return "passed"
+
+
+def run_once(
+    spec: RunSpec,
+    worktree: Path,
+    run_dir: Path,
+    *,
+    image: str,
+    claude_token: str | None = None,
+    containers: Containers | None = None,
+    timeout_s: float = DEFAULT_TIMEOUT_S,
+) -> RunRecord:
+    started = time.monotonic()
+    run_dir.mkdir(parents=True, exist_ok=True)
+    run_dir.chmod(0o777)  # コンテナのふつうのユーザーが結果を書けるように
+
+    env = container_env(spec.run_id, claude_token)
+    if leaked := forbidden_keys(env):
+        raise RuntimeError(f"コンテナに渡してはいけない環境変数がある：{leaked}")
+
+    with tempfile.TemporaryDirectory(prefix="baton-input-") as tmp:
+        input_dir = Path(tmp)
+        (input_dir / layout.RUN_FILE).write_text(spec.model_dump_json(), encoding="utf-8")
+        input_dir.chmod(0o755)
+        outcome = (containers or DockerContainers()).run(
+            ContainerSpec(
+                image=image,
+                mounts=_mounts(spec, worktree, input_dir, run_dir),
+                env=env,
+                network=spec.fake_script is None,  # 作り物の役はネットワークを使わない
+                labels={"baton.run_id": spec.run_id, "baton.task_id": spec.task_id},
+            ),
+            timeout_s,
+        )
+
+    (run_dir / "run.json").write_text(spec.model_dump_json(indent=2), encoding="utf-8")
+    (run_dir / "container.log").write_text(outcome.logs, encoding="utf-8")
+    result = _read_result(run_dir)
+    changed = git.changed_files(worktree)
+    bad = out_of_scope(changed, spec.role.writable, spec.role.protected)
+    verdict = _verdict(outcome, result, bad)
+    if verdict != "passed":
+        # 実行は途中から再開しない。変更を捨てて、やり直すときは最初から（基本設計書 8.3 節）
+        git.discard_changes(worktree)
+
+    record = RunRecord(
+        run_id=spec.run_id,
+        task_id=spec.task_id,
+        role=spec.role.name,
+        verdict=verdict,
+        exit_code=outcome.exit_code,
+        changed_files=changed,
+        out_of_scope=bad,
+        outcomes=result.outcomes if result else [],
+        summary=result.summary if result else "",
+        duration_s=round(time.monotonic() - started, 2),
+    )
+    (run_dir / "record.json").write_text(
+        json.dumps(record.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return record

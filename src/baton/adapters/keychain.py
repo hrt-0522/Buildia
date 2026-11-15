@@ -1,0 +1,22 @@
+"""Mac のキーチェーンから秘密を取り出す。画面にもファイルにも出さない。"""
+
+import getpass
+import subprocess
+
+CLAUDE_TOKEN_SERVICE = "baton-claude-oauth"
+
+
+class SecretNotFoundError(RuntimeError):
+    pass
+
+
+def read_secret(service: str) -> str:
+    done = subprocess.run(
+        ["security", "find-generic-password", "-a", getpass.getuser(), "-s", service, "-w"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0 or not done.stdout.strip():
+        raise SecretNotFoundError(f"キーチェーンに {service} がない")
+    return done.stdout.strip()

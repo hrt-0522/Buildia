@@ -40,6 +40,7 @@
 ## コードの約束
 
 - `src/baton/` は層に分ける。`core`（ほかに依存しない）、`agent`（コンテナの中。core だけ）、`adapters`（外の世界とのつなぎ。core だけ）、`runner`、`server`（runner と server は互いを import しない）。向きは `pyproject.toml` の import-linter の約束で検査する
+- コンテナを使うテスト（`tests/integration/`）は Docker が要る。無ければ飛ばす（CI では `BATON_REQUIRE_DOCKER=1` で飛ばさない）。TLS を検査するプロキシの内側でイメージを作るときは、`BATON_EXTRA_CA_CERT` に証明書のパスを入れる
 - コミットの前に、CI と同じ検査を手元で通す：
 
 ```bash

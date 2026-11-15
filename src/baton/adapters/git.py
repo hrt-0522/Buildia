@@ -1,0 +1,39 @@
+"""git の操作（作業ツリーの作成、変わったファイルの一覧、変更を捨てる）。"""
+
+import subprocess
+from pathlib import Path
+
+
+def _git(cwd: Path, *args: str) -> str:
+    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)
+    return done.stdout
+
+
+def add_worktree(repo: Path, path: Path, branch: str, base: str) -> None:
+    """repo の base から branch を切り、path に作業ツリーを作る。"""
+    _git(repo, "worktree", "add", "-q", "-b", branch, str(path), base)
+
+
+def changed_files(worktree: Path) -> list[str]:
+    """最後のコミットから変わったファイル（追跡していない新しいファイルも含む）。名前の変更は元と先の両方。"""
+    out = _git(worktree, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    entries = out.split("\0")
+    files: set[str] = set()
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        status, path = entry[:2], entry[3:]
+        files.add(path)
+        if "R" in status or "C" in status:
+            files.add(entries[i])
+            i += 1
+    return sorted(files)
+
+
+def discard_changes(worktree: Path) -> None:
+    """最後のコミットの状態に戻す（無視しているファイルは残す）。"""
+    _git(worktree, "reset", "-q", "--hard")
+    _git(worktree, "clean", "-q", "-fd")

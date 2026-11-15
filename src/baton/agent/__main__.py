@@ -6,6 +6,7 @@
 
 import json
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -29,10 +30,20 @@ def run(spec: RunSpec, workdir: Path, output: Path) -> AgentResult:
     record = Recorder(output / layout.MESSAGES_FILE)
     record({"type": "start", "run_id": spec.run_id, "task_id": spec.task_id, "role": spec.role.name})
     if spec.fake_script is not None:
-        outcomes = run_fake(spec.fake_script, workdir)
-        for i, (action, outcome) in enumerate(zip(spec.fake_script, outcomes, strict=True)):
+        fake = run_fake(spec.fake_script, workdir, spec.attempt)
+        for i, (action, outcome) in enumerate(zip(spec.fake_script, fake.outcomes, strict=False)):
             record({"type": "fake_action", "index": i, "action": action.model_dump(), "outcome": outcome.model_dump()})
-        return AgentResult(run_id=spec.run_id, status="completed", summary="作り物の役", outcomes=outcomes)
+        if fake.rate_limited:
+            resets_at = time.time() + fake.resets_in_s if fake.resets_in_s is not None else None
+            record({"type": "rate_limit", "status": "rejected", "resets_at": resets_at})
+            return AgentResult(
+                run_id=spec.run_id,
+                status="rate_limited",
+                summary="作り物の役（利用枠の上限）",
+                outcomes=fake.outcomes,
+                resets_at=resets_at,
+            )
+        return AgentResult(run_id=spec.run_id, status="completed", summary="作り物の役", outcomes=fake.outcomes)
 
     # Agent SDK は本物の役のイメージにだけ入っている（作り物の役のイメージには無い）ので、ここで読み込む
     from baton.agent.claude import run_claude  # noqa: PLC0415

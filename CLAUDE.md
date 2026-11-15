@@ -18,7 +18,7 @@
 - **人と AI が読む文書は md が正本**（`docs/*.md`）。人が読む HTML（`docs/site/`）は `uv run python tools/build_docs.py` で作る。HTML を手で直さない。md を直したら必ず作り直して一緒にコミットする（`--check` で確かめられる）
 - md の書き方の約束（`{#id}`、`{.class}`、図と流れの書き方）は `tools/build_docs.py` の先頭にある。図の SVG は `docs/diagrams/`、CSS は `docs/assets/docs.css`。ページを足したら `tools/build_docs.py` の `PAGES` に足す
 - **AI が読むだけの文書は md だけ**（`notes/` と、このファイル）。HTML は作らない
-- **プログラムが検査するものは JSON**（JSON Schema 付き）。人に見せるときは JSON から HTML を作る
+- **プログラムが検査するものは JSON**（JSON Schema 付き）。JSON Schema は `schemas/` に、pydantic のモデルから `tools/build_schemas.py` で作る。人に見せるときは JSON から HTML を作る
 - 人に見せる文書は平易な日本語で、1 文を短く
 
 ## 絶対に守ること（要件定義書より）
@@ -35,8 +35,8 @@
 - この約束は baton 自身にも、baton が作るプロダクトにも当てはめる（要件定義書 5・7 節）
 - ブランチ名は Conventional Branch（`feature/…`、`fix/…`、`docs/…`、`chore/…`）、コミットと PR のタイトルは Conventional Commits
 - 動かす Mac は MacBook Air（M3、メモリ 8GB）。コンテナは Colima。同時に動かすエージェントは 2 つまで
-- 利用枠（Claude のプラン）を使う確かめは最小限にする。先に作り物の役で確かめる
-- 人に Mac で動かしてもらうもの（Colima・キーチェーン・本物の役）は、結果も止まった場所（traceback）も、すべて接続済みのフォルダ（リポジトリの `runs/`）のファイルに残す。人に画面の出力を写してもらわない。人に頼むのは「動かすこと」だけ
+- 品質を最優先にする。品質を確かめるのに要るなら、利用枠（Claude のプラン）を使ってよい。ただし作り物の役で確かめられることは、先に作り物で確かめる
+- 人に Mac で動かしてもらうもの（Colima・キーチェーン・本物の役）は、結果も止まった場所（traceback）も、すべて接続済みのフォルダ（リポジトリの `runs/`）のファイルに残す。人に画面の出力を写してもらわない。人に頼むのは「動かすこと」だけ。頼むコマンドには必ず `> runs/<名前>.log 2>&1` を付け、スクリプトが動き出す前の失敗（`uv sync` など）もファイルに残す
 - Mac の Colima がコンテナに見せるのはホームの下だけ。マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（`/var/folders/…`）に置かない
 
 ## コードの約束
@@ -47,5 +47,5 @@
 
 ```bash
 uv sync
-uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports && uv run pytest && uv run python tools/build_docs.py --check && uv run actionlint
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports && uv run pytest && uv run python tools/build_docs.py --check && uv run python tools/build_schemas.py --check && uv run actionlint
 ```

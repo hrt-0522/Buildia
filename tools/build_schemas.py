@@ -1,0 +1,39 @@
+"""プログラムが検査する JSON の形（JSON Schema）を、pydantic のモデルから作る。手で直さない。
+
+uv run python tools/build_schemas.py          # 作り直す
+uv run python tools/build_schemas.py --check  # モデルとずれていたら 1 で終わる（CI 用）
+"""
+
+import json
+import sys
+from pathlib import Path
+
+from pydantic import BaseModel
+
+from baton.core.plan import Plan
+
+ROOT = Path(__file__).resolve().parent.parent
+SCHEMAS: dict[str, type[BaseModel]] = {"plan.schema.json": Plan}
+
+
+def render(model: type[BaseModel]) -> str:
+    return json.dumps(model.model_json_schema(), ensure_ascii=False, indent=2) + "\n"
+
+
+def main(argv: list[str]) -> int:
+    stale = []
+    for name, model in SCHEMAS.items():
+        path = ROOT / "schemas" / name
+        text = render(model)
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            stale.append(name)
+            if "--check" not in argv:
+                path.write_text(text, encoding="utf-8")
+    if "--check" in argv and stale:
+        print(f"schemas がモデルと合っていない：{', '.join(stale)}。uv run python tools/build_schemas.py で作り直す")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -50,5 +50,8 @@ jobs:
       - name: 設計文書のサイトが md と合っているか
         run: uv run python tools/build_docs.py --check
 
+      - name: JSON Schema がモデルと合っているか
+        run: uv run python tools/build_schemas.py --check
+
       - name: ワークフローの検査（actionlint）
         run: uv run actionlint

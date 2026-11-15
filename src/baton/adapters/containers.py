@@ -65,6 +65,12 @@ class DockerContainers:
             client = docker.DockerClient(base_url=host) if host else docker.from_env()
         self.client = client
 
+    def remove_labeled(self, key: str, values: list[str]) -> None:
+        """ラベルが合うコンテナを止めて消す（落ちたランナーが残したもの）。"""
+        for value in values:
+            for container in self.client.containers.list(all=True, filters={"label": f"{key}={value}"}):
+                container.remove(force=True)
+
     def run(self, spec: ContainerSpec, timeout_s: float) -> ContainerOutcome:
         container = self.client.containers.create(
             spec.image,

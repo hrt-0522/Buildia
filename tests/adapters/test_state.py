@@ -1,0 +1,97 @@
+"""今の状態（SQLite）。ノードの切れ目ごとに書き、ランナーが止まっても続きから動けるようにする。"""
+
+import sqlite3
+from pathlib import Path
+
+from baton.adapters.state import StateStore
+from baton.core.models import RoleSpec, RunRecord, Usage
+from baton.core.plan import NodeSpec, Plan, TaskSpec
+
+ROLE = RoleSpec(name="実装役", writable=["*"])
+
+
+def plan() -> Plan:
+    nodes = [NodeSpec(name="n1", role=ROLE, fake_script=[]), NodeSpec(name="n2", role=ROLE, fake_script=[])]
+    return Plan(
+        plan_id="F001", tasks=[TaskSpec(task_id="T1", nodes=nodes), TaskSpec(task_id="T2", deps=["T1"], nodes=nodes)]
+    )
+
+
+def record(run_id: str, verdict: str = "passed", **kw: object) -> RunRecord:
+    base: dict[str, object] = {
+        "run_id": run_id,
+        "task_id": "T1",
+        "role": "実装役",
+        "verdict": verdict,
+        "exit_code": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "outcomes": [],
+        "duration_s": 1.5,
+    }
+    return RunRecord.model_validate(base | kw)
+
+
+def test_uses_wal(tmp_path: Path) -> None:
+    StateStore(tmp_path / "state.db")
+    mode = sqlite3.connect(tmp_path / "state.db").execute("PRAGMA journal_mode").fetchone()[0]
+    assert mode == "wal"
+
+
+def test_loading_the_same_plan_twice_keeps_progress(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.db")
+    assert store.load_plan(plan()) is True
+    run_id = store.start_run("T1", node_index=0, node_name="n1")
+    store.finish_run(run_id, record(run_id))
+    store.advance("T1")
+    again = StateStore(tmp_path / "state.db")
+    assert again.load_plan(plan()) is False
+    assert {t.task_id: t.next_node for t in again.tasks()} == {"T1": 1, "T2": 0}
+
+
+def test_run_ids_count_up_per_node_and_old_runs_are_kept(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.db")
+    store.load_plan(plan())
+    first = store.start_run("T1", 0, "n1")
+    store.finish_run(first, record(first, "rate_limited"))
+    second = store.start_run("T1", 0, "n1")
+    assert (first, second) == ("T1-n1", "T1-n1-2")
+    assert [r.run_id for r in store.runs("T1")] == ["T1-n1", "T1-n1-2"]
+    assert store.attempt_of(second) == 2
+
+
+def test_recover_marks_unfinished_runs_interrupted(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.db")
+    store.load_plan(plan())
+    run_id = store.start_run("T1", 0, "n1")
+    assert store.tasks()[0].status == "running"
+    # ランナーが落ちたあと、新しいランナーが開く
+    again = StateStore(tmp_path / "state.db")
+    assert again.recover() == ["T1"]
+    assert again.tasks()[0].status == "pending"
+    assert again.runs("T1")[0].status == "interrupted"
+    assert again.runs("T1")[0].run_id == run_id
+
+
+def test_blocked_until_is_persisted(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.db")
+    store.set_blocked_until(1234.5, "five_hour")
+    assert StateStore(tmp_path / "state.db").blocked_until() == 1234.5
+    store.set_blocked_until(None, None)
+    assert store.blocked_until() is None
+
+
+def test_metrics_by_role(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.db")
+    store.load_plan(plan())
+    for verdict in ("out_of_scope", "passed"):
+        run_id = store.start_run("T1", 0, "n1")
+        usage = Usage(input_tokens=10, output_tokens=5, cache_creation_input_tokens=100, cost_usd=0.01)
+        store.finish_run(run_id, record(run_id, verdict, usage=usage.model_dump()))
+    m = store.metrics_by_role()["実装役"]
+    assert m["runs"] == 2
+    assert m["passed"] == 1
+    assert m["output_tokens"] == 10
+    assert m["cache_creation_input_tokens"] == 200
+    assert abs(m["cost_usd"] - 0.02) < 1e-9
+    assert m["duration_s"] == 3.0

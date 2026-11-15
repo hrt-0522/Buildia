@@ -1,0 +1,232 @@
+{
+  "$defs": {
+    "FakeAction": {
+      "additionalProperties": false,
+      "description": "作り物の役が行う 1 つの操作。\n\nwrite・bash はふつうの操作。rate_limit は利用枠の上限の返事を、sleep は時間のかかる作業を真似る。\nuntil_attempt があれば、その回（試行）までだけ行う（再開や利用枠の待ちのあとに、違う振る舞いをさせるため）。",
+      "properties": {
+        "kind": {
+          "enum": [
+            "write",
+            "bash",
+            "rate_limit",
+            "sleep"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "content": {
+          "default": "",
+          "title": "Content",
+          "type": "string"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Command"
+        },
+        "seconds": {
+          "default": 0,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "resets_in_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resets In S"
+        },
+        "until_attempt": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until Attempt"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "FakeAction",
+      "type": "object"
+    },
+    "NodeSpec": {
+      "additionalProperties": false,
+      "description": "タスクのグラフのノード 1 つ。1 つの役が 1 回動く。",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/RoleSpec"
+        },
+        "prompt": {
+          "default": "",
+          "title": "Prompt",
+          "type": "string"
+        },
+        "fake_script": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FakeAction"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fake Script"
+        }
+      },
+      "required": [
+        "name",
+        "role"
+      ],
+      "title": "NodeSpec",
+      "type": "object"
+    },
+    "RoleSpec": {
+      "additionalProperties": false,
+      "description": "役 1 つ。基本設計書 6 節の表の 1 行にあたる。",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "writable": {
+          "description": "書いてよい場所。作業ツリーからの相対パスの glob（* はフォルダもまたぐ）",
+          "items": {
+            "type": "string"
+          },
+          "title": "Writable",
+          "type": "array"
+        },
+        "protected": {
+          "description": "読み取り専用で重ねてマウントするフォルダ（作業ツリーからの相対パス）",
+          "items": {
+            "type": "string"
+          },
+          "title": "Protected",
+          "type": "array"
+        },
+        "tools": {
+          "description": "使える道具（Agent SDK の tools）",
+          "items": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "array"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "版を固定したモデルの名前。作り物の役では使わない",
+          "title": "Model"
+        },
+        "max_turns": {
+          "default": 30,
+          "title": "Max Turns",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "writable"
+      ],
+      "title": "RoleSpec",
+      "type": "object"
+    },
+    "TaskSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "task_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "deps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Deps",
+          "type": "array"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/NodeSpec"
+          },
+          "minItems": 1,
+          "title": "Nodes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "task_id",
+        "nodes"
+      ],
+      "title": "TaskSpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "plan_id": {
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "tasks": {
+      "items": {
+        "$ref": "#/$defs/TaskSpec"
+      },
+      "title": "Tasks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "plan_id",
+    "tasks"
+  ],
+  "title": "Plan",
+  "type": "object"
+}

@@ -1,0 +1,272 @@
+"""今の状態（SQLite、WAL）。ノードの切れ目ごとに書き、ランナーが止まっても続きから動けるようにする。
+
+書くのはランナーのメインのスレッドだけ（エージェントを動かすスレッドは書かない）。
+"""
+
+import json
+import sqlite3
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from baton.core.models import RunRecord
+from baton.core.plan import Plan, TaskSpec
+from baton.core.schedule import TaskState
+from baton.core.trace import Span, new_span_id, new_trace_id
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS plans (
+  plan_id TEXT PRIMARY KEY, spec TEXT NOT NULL, trace_id TEXT NOT NULL, span_id TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tasks (
+  task_id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, position INTEGER NOT NULL, deps TEXT NOT NULL,
+  spec TEXT NOT NULL, status TEXT NOT NULL, next_node INTEGER NOT NULL, span_id TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS runs (
+  run_id TEXT PRIMARY KEY, task_id TEXT NOT NULL, node_index INTEGER NOT NULL, node_name TEXT NOT NULL,
+  role TEXT NOT NULL, attempt INTEGER NOT NULL, status TEXT NOT NULL, verdict TEXT,
+  started_at REAL NOT NULL, ended_at REAL, resets_at REAL, duration_s REAL,
+  input_tokens INTEGER, output_tokens INTEGER, cache_creation_input_tokens INTEGER,
+  cache_read_input_tokens INTEGER, cost_usd REAL
+);
+CREATE TABLE IF NOT EXISTS spans (
+  span_id TEXT PRIMARY KEY, trace_id TEXT NOT NULL, parent_span_id TEXT, name TEXT NOT NULL,
+  start_ns INTEGER NOT NULL, end_ns INTEGER, status TEXT NOT NULL, attributes TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+"""
+
+
+@dataclass(frozen=True)
+class RunRow:
+    run_id: str
+    task_id: str
+    node_index: int
+    node_name: str
+    role: str
+    attempt: int
+    status: str  # running・finished・interrupted
+    verdict: str | None
+    started_at: float
+    ended_at: float | None
+    resets_at: float | None
+
+
+class StateStore:
+    def __init__(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA busy_timeout=5000")
+        self._db.executescript(SCHEMA)
+
+    # 計画とタスク
+
+    def load_plan(self, plan: Plan) -> bool:
+        """計画を入れる。もう入っていれば何もしない（進み具合を消さない）。新しく入れたら True。"""
+        if self._db.execute("SELECT 1 FROM plans WHERE plan_id=?", (plan.plan_id,)).fetchone():
+            return False
+        with self._db:
+            self._db.execute("BEGIN")
+            self._db.execute(
+                "INSERT INTO plans VALUES (?, ?, ?, ?)",
+                (plan.plan_id, plan.model_dump_json(), new_trace_id(), new_span_id()),
+            )
+            for position, task in enumerate(plan.tasks):
+                self._db.execute(
+                    "INSERT INTO tasks VALUES (?, ?, ?, ?, ?, 'pending', 0, ?)",
+                    (
+                        task.task_id,
+                        plan.plan_id,
+                        position,
+                        json.dumps(task.deps),
+                        task.model_dump_json(),
+                        new_span_id(),
+                    ),
+                )
+        return True
+
+    def tasks(self) -> list[TaskState]:
+        rows = self._db.execute("SELECT task_id, deps, status, next_node FROM tasks ORDER BY plan_id, position")
+        return [TaskState(r[0], tuple(json.loads(r[1])), r[2], r[3]) for r in rows]
+
+    def task_spec(self, task_id: str) -> TaskSpec:
+        row = self._db.execute("SELECT spec FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+        return TaskSpec.model_validate_json(row[0])
+
+    def task_state(self, task_id: str) -> TaskState:
+        return next(t for t in self.tasks() if t.task_id == task_id)
+
+    def set_task_status(self, task_id: str, status: str) -> None:
+        self._db.execute("UPDATE tasks SET status=? WHERE task_id=?", (status, task_id))
+
+    def advance(self, task_id: str) -> bool:
+        """次のノードへ進める。最後のノードを終えたら done にして True を返す。"""
+        spec = self.task_spec(task_id)
+        next_node = self.task_state(task_id).next_node + 1
+        done = next_node >= len(spec.nodes)
+        self._db.execute(
+            "UPDATE tasks SET next_node=?, status=? WHERE task_id=?",
+            (next_node, "done" if done else "pending", task_id),
+        )
+        return done
+
+    def plan_trace(self, task_id: str) -> tuple[str, str, str]:
+        """(trace_id, 計画のスパン, タスクのスパン)"""
+        row = self._db.execute(
+            "SELECT p.trace_id, p.span_id, t.span_id FROM tasks t JOIN plans p USING (plan_id) WHERE t.task_id=?",
+            (task_id,),
+        ).fetchone()
+        return row[0], row[1], row[2]
+
+    def plans(self) -> list[tuple[str, str, str]]:
+        """(plan_id, trace_id, span_id)"""
+        return [tuple(r) for r in self._db.execute("SELECT plan_id, trace_id, span_id FROM plans")]
+
+    # 実行
+
+    def start_run(self, task_id: str, node_index: int, node_name: str) -> str:
+        attempt = (
+            1
+            + self._db.execute(
+                "SELECT COUNT(*) FROM runs WHERE task_id=? AND node_index=?", (task_id, node_index)
+            ).fetchone()[0]
+        )
+        run_id = f"{task_id}-{node_name}" + (f"-{attempt}" if attempt > 1 else "")
+        role = self.task_spec(task_id).nodes[node_index].role.name
+        with self._db:
+            self._db.execute("BEGIN")
+            self._db.execute(
+                "INSERT INTO runs (run_id, task_id, node_index, node_name, role, attempt, status, started_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, 'running', ?)",
+                (run_id, task_id, node_index, node_name, role, attempt, time.time()),
+            )
+            self._db.execute("UPDATE tasks SET status='running' WHERE task_id=?", (task_id,))
+        return run_id
+
+    def attempt_of(self, run_id: str) -> int:
+        return int(self._db.execute("SELECT attempt FROM runs WHERE run_id=?", (run_id,)).fetchone()[0])
+
+    def finish_run(self, run_id: str, record: RunRecord) -> None:
+        u = record.usage
+        self._db.execute(
+            "UPDATE runs SET status='finished', verdict=?, ended_at=?, resets_at=?, duration_s=?, "
+            "input_tokens=?, output_tokens=?, cache_creation_input_tokens=?, cache_read_input_tokens=?, cost_usd=? "
+            "WHERE run_id=?",
+            (
+                record.verdict,
+                time.time(),
+                record.resets_at,
+                record.duration_s,
+                u.input_tokens if u else None,
+                u.output_tokens if u else None,
+                u.cache_creation_input_tokens if u else None,
+                u.cache_read_input_tokens if u else None,
+                u.cost_usd if u else None,
+                run_id,
+            ),
+        )
+
+    def runs(self, task_id: str | None = None) -> list[RunRow]:
+        cols = "run_id, task_id, node_index, node_name, role, attempt, status, verdict, started_at, ended_at, resets_at"
+        if task_id is None:
+            rows = self._db.execute(f"SELECT {cols} FROM runs ORDER BY rowid")
+        else:
+            rows = self._db.execute(f"SELECT {cols} FROM runs WHERE task_id=? ORDER BY rowid", (task_id,))
+        return [RunRow(*r) for r in rows]
+
+    def running_run_ids(self) -> list[str]:
+        return [r[0] for r in self._db.execute("SELECT run_id FROM runs WHERE status='running' ORDER BY rowid")]
+
+    def recover(self) -> list[str]:
+        """落ちたランナーが残した「実行中」を片付ける。実行は中断にし、タスクは待ちに戻す。戻したタスクを返す。"""
+        task_ids = [
+            r[0] for r in self._db.execute("SELECT task_id FROM tasks WHERE status='running' ORDER BY position")
+        ]
+        with self._db:
+            self._db.execute("BEGIN")
+            self._db.execute("UPDATE runs SET status='interrupted', ended_at=? WHERE status='running'", (time.time(),))
+            self._db.execute("UPDATE tasks SET status='pending' WHERE status='running'")
+        return task_ids
+
+    # 利用枠の待ち
+
+    def _get(self, key: str) -> str | None:
+        row = self._db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def _set(self, key: str, value: str | None) -> None:
+        self._db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, value))
+
+    def blocked_until(self) -> float | None:
+        value = self._get("blocked_until")
+        return float(value) if value else None
+
+    def set_blocked_until(self, until: float | None, reason: str | None) -> None:
+        self._set("blocked_until", None if until is None else repr(until))
+        self._set("blocked_reason", reason)
+
+    def unknown_reset_count(self) -> int:
+        return int(self._get("unknown_reset_count") or 0)
+
+    def set_unknown_reset_count(self, n: int) -> None:
+        self._set("unknown_reset_count", str(n))
+
+    # トレースとメトリクス
+
+    def put_span(self, span: Span) -> None:
+        self._db.execute(
+            "INSERT OR REPLACE INTO spans VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                span.span_id,
+                span.trace_id,
+                span.parent_span_id,
+                span.name,
+                span.start_ns,
+                span.end_ns,
+                span.status,
+                json.dumps(span.attributes, ensure_ascii=False),
+            ),
+        )
+
+    def span(self, span_id: str) -> Span | None:
+        return next((s for s in self.spans() if s.span_id == span_id), None)
+
+    def spans(self) -> list[Span]:
+        rows = self._db.execute(
+            "SELECT trace_id, span_id, parent_span_id, name, start_ns, end_ns, status, attributes FROM spans "
+            "ORDER BY start_ns"
+        )
+        return [
+            Span(
+                trace_id=r[0],
+                span_id=r[1],
+                parent_span_id=r[2],
+                name=r[3],
+                start_ns=r[4],
+                end_ns=r[5],
+                status=r[6],
+                attributes=json.loads(r[7]),
+            )
+            for r in rows
+        ]
+
+    def metrics_by_role(self) -> dict[str, dict[str, Any]]:
+        rows = self._db.execute(
+            "SELECT role, COUNT(*), SUM(verdict='passed'), SUM(COALESCE(duration_s, 0)), "
+            "SUM(COALESCE(input_tokens, 0)), SUM(COALESCE(output_tokens, 0)), "
+            "SUM(COALESCE(cache_creation_input_tokens, 0)), SUM(COALESCE(cache_read_input_tokens, 0)), "
+            "SUM(COALESCE(cost_usd, 0)) FROM runs WHERE status='finished' GROUP BY role"
+        )
+        keys = (
+            "runs",
+            "passed",
+            "duration_s",
+            "input_tokens",
+            "output_tokens",
+            "cache_creation_input_tokens",
+            "cache_read_input_tokens",
+            "cost_usd",
+        )
+        return {r[0]: dict(zip(keys, r[1:], strict=True)) for r in rows}

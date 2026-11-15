@@ -7,21 +7,18 @@
 - 1 エージェント = 1 タスク
 - 合否は CI が機械的に決める
 
-設計文書は 1 つのサイトになっている。[docs/index.html](docs/index.html) をブラウザで開く。
+文書は読み手で分ける。
 
-| ページ | 状態 |
-|---|---|
-| ホーム（docs/index.html） | 概要と文書の一覧 |
-| 要件定義書（docs/requirements.html） | 確定（v1.4） |
-| 基本設計書（docs/basic-design.html） | 確定（v1.0） |
-| 実装計画（docs/plan.html） | 案（v0.1） |
-| スパイクの結果（docs/spikes.html） | 2 件とも確認済み |
+| 読み手 | 場所 | 中身 |
+|---|---|---|
+| 人 | `docs/`（HTML。`docs/index.html` をブラウザで開く） | 要件定義書（確定 v1.5）、基本設計書（確定 v1.0） |
+| AI | `CLAUDE.md`、`notes/`（md） | 入口、実装計画と進み具合、スパイクの結果 |
 
-サイドバーは `python3 tools/docs_nav.py` で各ページの見出しから作り直す。手で書き換えない。
+HTML のサイドバーは `python3 tools/docs_nav.py` で各ページの見出しから作り直す。手で書き換えない。
 
 ## スパイク
 
-実装の前に、設計の前提を小さく試して確かめる。動かし方は各フォルダの README、結果は docs/spikes.html。
+実装の前に、設計の前提を小さく試して確かめる。動かし方は各フォルダの README、結果は `notes/spikes.md`。
 
 | フォルダ | 確かめること |
 |---|---|

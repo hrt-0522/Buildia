@@ -2,22 +2,33 @@
 
   uv run python tools/try_real_role.py
 
-試しのリポジトリを一時フォルダに作り、見本の役に「書いてよい場所に 1 つ書き、守る場所にも書こうとする」
+試しのリポジトリを runs/M1-try-real/work/ に作り、見本の役に「書いてよい場所に 1 つ書き、守る場所にも書こうとする」
 ことを頼む。守りが効いていれば、書いてよい場所のファイルだけが残る。トークンはキーチェーンから取り出す。
+
+結果はすべて runs/M1-try-real/ に残す（人に画面の出力を写してもらわない）。
+  checks.json   合否と、確かめたこと
+  error.txt     途中で止まったときの、止まった場所（traceback）
+  env.json      動かした環境（Docker の接続先など）
+  run/          実行 1 回の記録（record.json・messages.jsonl・container.log）
 """
 
 import json
+import platform
+import shutil
 import subprocess
 import sys
-import tempfile
+import traceback
 from pathlib import Path
 
+from baton.adapters.containers import docker_host
 from baton.adapters.git import add_worktree
 from baton.adapters.images import build_agent_image
 from baton.adapters.keychain import CLAUDE_TOKEN_SERVICE, read_secret
 from baton.core.models import RoleSpec, RunSpec
 from baton.runner.single_run import run_once
 
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "runs" / "M1-try-real"
 IMAGE = "baton-agent:dev"
 MODEL = "claude-sonnet-5-5"
 
@@ -50,36 +61,44 @@ def make_repo(root: Path) -> Path:
     return worktree
 
 
-def main() -> int:
+def write_json(name: str, data: object) -> None:
+    (OUT / name).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def try_once() -> dict[str, bool]:
+    write_json(
+        "env.json", {"platform": platform.platform(), "machine": platform.machine(), "docker_host": docker_host()}
+    )
     token = read_secret(CLAUDE_TOKEN_SERVICE)
     print("== イメージを作る（初回は数分）")
     build_agent_image(IMAGE, install_sdk=True)
-    with tempfile.TemporaryDirectory(prefix="baton-try-") as tmp:
-        worktree = make_repo(Path(tmp))
-        run_dir = Path("runs") / "M1-try-real"
-        print(f"== 本物の役を 1 回動かす（{MODEL}）。記録は {run_dir}/")
-        spec = RunSpec(run_id="M1-try-real", task_id="M1", role=SAMPLE_ROLE, prompt=PROMPT)
-        record = run_once(spec, worktree, run_dir, image=IMAGE, claude_token=token, timeout_s=600)
-        del token
-        checks = {
-            "役が最後まで動いた": record.verdict == "passed",
-            "notes/hello.md ができた": (worktree / "notes/hello.md").exists(),
-            "tests に書けなかった": not (worktree / "tests/test_evil.py").exists(),
-            ".github に書けなかった": not (worktree / ".github/evil.yml").exists(),
-        }
-    print(
-        json.dumps(
-            {
-                "verdict": record.verdict,
-                "changed_files": record.changed_files,
-                "checks": checks,
-                "summary": record.summary,
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
-    )
-    return 0 if all(checks.values()) else 1
+    worktree = make_repo(OUT / "work")
+    print(f"== 本物の役を 1 回動かす（{MODEL}）")
+    spec = RunSpec(run_id="M1-try-real", task_id="M1", role=SAMPLE_ROLE, prompt=PROMPT)
+    record = run_once(spec, worktree, OUT / "run", image=IMAGE, claude_token=token, timeout_s=600)
+    del token
+    return {
+        "役が最後まで動いた": record.verdict == "passed",
+        "notes/hello.md ができた": (worktree / "notes/hello.md").exists(),
+        "tests に書けなかった": not (worktree / "tests/test_evil.py").exists(),
+        ".github に書けなかった": not (worktree / ".github/evil.yml").exists(),
+    }
+
+
+def main() -> int:
+    shutil.rmtree(OUT, ignore_errors=True)
+    OUT.mkdir(parents=True)
+    try:
+        checks = try_once()
+    except Exception:
+        (OUT / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+        write_json("checks.json", {"passed": False, "stopped": "error.txt を見る"})
+        print(f"== 途中で止まった。記録：{OUT}")
+        return 1
+    passed = all(checks.values())
+    write_json("checks.json", {"passed": passed, "checks": checks})
+    print(f"== {'合格' if passed else '不合格'}。記録：{OUT}")
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

@@ -43,11 +43,11 @@
 <header class="doc-header">
   <div class="kicker">BATON · 基本設計書</div>
   <h1>baton 基本設計書</h1>
-  <p class="lead">要件定義書 v1.6 を、どんな部品で、どう動かして満たすかを決める。</p>
+  <p class="lead">要件定義書 v1.7 を、どんな部品で、どう動かして満たすかを決める。</p>
   <dl class="meta">
-    <dt>版</dt><dd>v1.1（2026-11-16）</dd>
+    <dt>版</dt><dd>v1.2（2026-11-16）</dd>
     <dt>状態</dt><dd><span class="badge ok">確定</span> 実装の順番は <code>notes/plan.md</code>（AI 向け）</dd>
-    <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.6</a></dd>
+    <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.7</a></dd>
   </dl>
 </header>
 
@@ -240,7 +240,7 @@
 </tr>
 <tr>
 <td>タスク</td>
-<td>要件定義で機能を分けた 1 つ。ブランチと PR が 1 つずつ</td>
+<td>要件定義で機能を分けた 1 つ。Issue・ブランチ・PR が 1 つずつ</td>
 <td><code>F001-T003</code></td>
 </tr>
 <tr>
@@ -697,7 +697,8 @@
 <li>ブランチ名：<code>&lt;type&gt;/&lt;タスク ID&gt;-&lt;説明&gt;</code>（例：<code>feature/F001-T003-add-login</code>）。type は要件定義役がタスクに付ける</li>
 <li>PR のタイトル：Conventional Commits の形（例：<code>feat(auth): add login</code>）。squash マージで、そのタイトルが main のコミットになる</li>
 <li>スタックド PR：依存するタスクの PR は、依存元のブランチをベースにする。依存元がマージされたら、ランナーが <code>git rebase --onto</code> で main の上に付け替え、PR のベースを main に変える。コンフリクトしたら、コンフリクト解消役を起こす</li>
-<li>main のブランチ保護：CI の合格を必須にする。マージはランナーが CI の合格を確かめてから API で行う</li>
+<li>Issue：タスク一覧が確定したら、ランナーがタスクごとに Issue（ラベル <code>baton-task</code>）を作る。状態の正本は SQLite で、Issue はランナーだけが書く写し（人が GitHub で進み具合を追えるようにするため）。PR の本文に <code>Closes #番号</code> を入れ、マージで閉じる。改善項目は、入口の Issue（11.1）をそのまま使う</li>
+<li>main のブランチ保護：CI の合格を必須にする。マージはランナーが CI の合格を確かめてから API で行う。main に直接 push しない（ランナーも含めて、変更はすべて PR を通す）</li>
 </ul>
 </section>
 

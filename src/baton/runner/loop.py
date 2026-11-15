@@ -1,27 +1,36 @@
-"""ランナーのループ：計画のタスクを、依存の順に、同時に max_parallel 個まで動かす。推論はしない。
+"""ランナーのループ：計画のタスクを、依存の順に動かす。推論はしない（基本設計書 2・5・8 節）。
 
-- 状態はノードの切れ目ごとに SQLite に書く。落ちても、起こし直せば続きから動く（基本設計書 8.3 節）
-- 中断した実行は途中から再開しない。作業ツリーを最後のコミットに戻し、そのノードを最初からやり直す
-- 利用枠の上限の返事が来たら、新しい実行を起こすのを止め、戻る時刻まで待つ。時刻が分からなければ、間隔をのばして待つ
-- 失敗したタスクに依存するタスクは動かさない。依存しないタスクは進め続ける
+- コンテナを使うノード（agent・tests_must_fail）は、同時に max_parallel 個まで。数えるのはコンテナ
+- コンテナを使わないノード（pull_request・ci・merge）は、ランナーがその場で行う。CI は時間をおいて見に行く
+- 状態はノードの切れ目ごとに SQLite に書く。落ちても、起こし直せば続きから動く
+- 中断した実行は途中から再開しない。残ったコンテナを消し、作業ツリーを最後のコミットに戻し、そのノードを最初から
+- 利用枠の上限の返事が来たら、新しいコンテナを起こすのを止め、戻る時刻まで待つ（CI を見に行くのは続ける）
+- 失敗したら、決まった規則（core.flow）で、やり直す・戻る・新しい試行・人の確認待ちを決める
 """
 
 import logging
 import time
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from baton.adapters import git
 from baton.adapters.power import keep_awake
 from baton.adapters.state import StateStore
-from baton.core.models import RunRecord, RunSpec
+from baton.core.fingerprint import fingerprint
+from baton.core.flow import Decision, Progress, on_failure, on_success
+from baton.core.models import RoleSpec, RunRecord, RunSpec
+from baton.core.plan import NodeSpec, TaskSpec
 from baton.core.schedule import backoff_s, ready
 from baton.core.trace import Span, new_span_id
-from baton.runner.executors import Cleanable, Executor
+from baton.runner.executors import Checker, Cleanable, Executor
+from baton.runner.forge import Forge
 
 log = logging.getLogger("baton.runner")
+
+SLOT_KINDS = ("agent", "tests_must_fail")
+FEEDBACK_LIMIT = 20_000
 
 
 @dataclass(frozen=True)
@@ -29,42 +38,57 @@ class Launched:
     task_id: str
     run_id: str
     spec: RunSpec
+    node: NodeSpec
     worktree: Path
     started_ns: int
 
 
-def _ns(seconds: float) -> int:
-    return int(seconds * 1e9)
+def _with_feedback(prompt: str, feedback: str) -> str:
+    if not feedback:
+        return prompt
+    return f"{prompt}\n\n## 前の回からの知らせ（直してほしいこと）\n\n{feedback[-FEEDBACK_LIMIT:]}"
 
 
 class Runner:
-    def __init__(
+    def __init__(  # noqa: PLR0913 - 差し替えられる部品を受け取るため
         self,
         store: StateStore,
         repo: Path,
         home: Path,
         executor: Executor,
+        *,
+        forge: Forge | None = None,
         max_parallel: int = 2,
         base: str = "main",
         backoff: Callable[[int], float] = backoff_s,
         sleep: Callable[[float], None] = time.sleep,
+        poll_s: float = 20.0,
     ) -> None:
         self.store = store
         self.repo = repo
         self.home = home
         self.executor = executor
+        self.forge = forge
         self.max_parallel = max_parallel
         self.base = base
         self.backoff = backoff
         self.sleep = sleep
+        self.poll_s = poll_s
 
-    # 準備
+    # 準備と片付け
 
-    def _worktree(self, task_id: str) -> Path:
-        path = self.home / "work" / task_id
+    def _has_origin(self) -> bool:
+        return bool(git.remote_url(self.repo, "origin"))
+
+    def _worktree(self, task: TaskSpec) -> Path:
+        path = self.home / "work" / task.task_id
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
-            git.add_worktree(self.repo, path, branch=f"feature/{task_id}", base=self.base)
+            base = self.base
+            if self._has_origin():
+                git.fetch(self.repo, "origin")
+                base = f"origin/{self.base}"
+            git.add_worktree(self.repo, path, branch=task.branch(), base=base)
         return path
 
     def _recover(self) -> None:
@@ -76,6 +100,8 @@ class Runner:
             if worktree.exists():
                 git.discard_changes(worktree)
             log.info("中断していた %s を、最後のノードの切れ目から動かし直す", task_id)
+
+    # トレース
 
     def _open_spans(self) -> None:
         for plan_id, trace_id, span_id in self.store.plans():
@@ -102,12 +128,7 @@ class Runner:
             if span is not None and span.end_ns is None:
                 self.store.put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}))
 
-    # 動かす
-
-    def _launch(self, task_id: str) -> Launched:
-        state = self.store.task_state(task_id)
-        node = self.store.task_spec(task_id).nodes[state.next_node]
-        worktree = self._worktree(task_id)
+    def _task_span(self, task_id: str) -> None:
         trace_id, plan_span, task_span = self.store.plan_trace(task_id)
         if self.store.span(task_span) is None:
             self.store.put_span(
@@ -119,21 +140,111 @@ class Runner:
                     start_ns=time.time_ns(),
                 )
             )
+
+    def _end_task(self, task_id: str, status: str) -> None:
+        _, _, task_span = self.store.plan_trace(task_id)
+        span = self.store.span(task_span)
+        if span is not None:
+            self.store.put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}))
+
+    def _run_span(
+        self, task_id: str, name: str, start_ns: int, ok: bool, attrs: dict[str, str | int | float | bool]
+    ) -> None:
+        trace_id, _, task_span = self.store.plan_trace(task_id)
+        self.store.put_span(
+            Span(
+                trace_id=trace_id,
+                span_id=new_span_id(),
+                parent_span_id=task_span,
+                name=name,
+                start_ns=start_ns,
+                end_ns=time.time_ns(),
+                status="ok" if ok else "error",
+                attributes=attrs,
+            )
+        )
+
+    # 進み方
+
+    def _passed(self, task_id: str, progress: Progress) -> None:
+        task = self.store.task_spec(task_id)
+        node = task.nodes[self.store.task_state(task_id).next_node].name
+        self.store.set_progress(task_id, on_success(progress, node))
+        self.store.set_unknown_reset_count(0)
+        if self.store.advance(task_id):
+            self._end_task(task_id, "ok")
+            log.info("%s：終わった", task_id)
+
+    def _failed(self, task: TaskSpec, node_index: int, kind: str, detail: str) -> Decision:
+        progress = self.store.progress(task.task_id)
+        decision = on_failure(task, node_index, progress, fingerprint(kind, detail), detail)
+        log.info("%s：%s", task.task_id, decision.reason)
+        worktree = self.home / "work" / task.task_id
+        if decision.action == "new_attempt" and decision.progress.attempt_base and worktree.exists():
+            git.reset_hard(worktree, decision.progress.attempt_base)
+        self.store.set_progress(task.task_id, decision.progress)
+        if decision.action == "human":
+            self.store.go_to(task.task_id, decision.node_index, "waiting_human")
+            self._end_task(task.task_id, "error")
+            if self.forge and decision.progress.issue_number:
+                self.forge.comment(
+                    decision.progress.issue_number, f"人の確認待ち：{decision.reason}\n\n```\n{detail[-3000:]}\n```"
+                )
+        else:
+            self.store.go_to(task.task_id, decision.node_index)
+        return decision
+
+    # コンテナを使うノード
+
+    def _launch(self, task_id: str) -> Launched:
+        state = self.store.task_state(task_id)
+        task = self.store.task_spec(task_id)
+        node = task.nodes[state.next_node]
+        worktree = self._worktree(task)
+        self._task_span(task_id)
+        progress = self.store.progress(task_id)
+        if (
+            node.kind == "agent"
+            and progress.attempt_base is None
+            and any(n.kind == "ci" and n.back_to == node.name for n in task.nodes)
+        ):
+            # 実装の前のコミットを覚えておく（新しい試行は、ここからやり直す）
+            self.store.set_progress(task_id, replace(progress, attempt_base=git.head(worktree)))
         run_id = self.store.start_run(task_id, state.next_node, node.name)
+        role = node.role or RoleSpec(name=task.role_name(state.next_node), writable=[])
         spec = RunSpec(
             run_id=run_id,
             task_id=task_id,
-            role=node.role,
-            prompt=node.prompt,
+            role=role,
+            prompt=_with_feedback(node.prompt, progress.feedback),
             fake_script=node.fake_script,
             node=node.name,
             attempt=self.store.attempt_of(run_id),
         )
-        log.info("%s を起こす（%s）", run_id, node.role.name)
-        return Launched(task_id, run_id, spec, worktree, time.time_ns())
+        log.info("%s を起こす（%s）", run_id, role.name if node.kind == "agent" else node.kind)
+        return Launched(task_id, run_id, spec, node, worktree, time.time_ns())
 
     def _run(self, launched: Launched) -> RunRecord:
-        return self.executor(launched.spec, launched.worktree, self.home / "runs" / launched.run_id)
+        run_dir = self.home / "runs" / launched.run_id
+        if launched.node.kind == "tests_must_fail":
+            assert isinstance(self.executor, Checker)
+            assert launched.node.command
+            started = time.monotonic()
+            code, output = self.executor.check(launched.run_id, launched.node.command, launched.worktree, run_dir)
+            # 実装の前なので、テストは落ちるのが正しい（何も検査しないテストを防ぐ）
+            return RunRecord(
+                run_id=launched.run_id,
+                task_id=launched.task_id,
+                role=launched.spec.role.name,
+                verdict="passed" if code != 0 else "agent_error",
+                exit_code=code,
+                changed_files=[],
+                out_of_scope=[],
+                outcomes=[],
+                summary=output,
+                duration_s=round(time.monotonic() - started, 2),
+            )
+        return self.executor(launched.spec, launched.worktree, run_dir)
 
     def _crashed(self, launched: Launched, exc: BaseException) -> RunRecord:
         git.discard_changes(launched.worktree)
@@ -157,7 +268,6 @@ class Runner:
             log.exception("%s の実行でランナーの側が失敗した", launched.run_id)
             record = self._crashed(launched, exc)
         self.store.finish_run(launched.run_id, record)
-        trace_id, _, task_span = self.store.plan_trace(launched.task_id)
         attrs: dict[str, str | int | float | bool] = {
             "verdict": record.verdict,
             "role": record.role,
@@ -167,45 +277,94 @@ class Runner:
         }
         if record.usage:
             attrs |= {f"tokens.{k}": v for k, v in record.usage.model_dump().items()}
-        self.store.put_span(
-            Span(
-                trace_id=trace_id,
-                span_id=new_span_id(),
-                parent_span_id=task_span,
-                name=f"run {launched.run_id}",
-                start_ns=launched.started_ns,
-                end_ns=time.time_ns(),
-                status="ok" if record.verdict == "passed" else "error",
-                attributes=attrs,
-            )
+        self._run_span(
+            launched.task_id, f"run {launched.run_id}", launched.started_ns, record.verdict == "passed", attrs
         )
         log.info("%s：%s", launched.run_id, record.verdict)
 
+        task = self.store.task_spec(launched.task_id)
+        index = task.index_of(launched.node.name)
         if record.verdict == "passed":
-            git.commit_all(launched.worktree, f"chore(baton): {launched.task_id} {launched.spec.node}")
-            self.store.set_unknown_reset_count(0)
-            if self.store.advance(launched.task_id):
-                self._end_task(launched.task_id, "ok")
+            if launched.node.kind == "agent":
+                git.commit_all(launched.worktree, f"chore(baton): {launched.task_id} {launched.spec.node}")
+            self._passed(launched.task_id, self.store.progress(launched.task_id))
         elif record.verdict == "rate_limited":
-            if record.resets_at is not None:
-                until, reason = record.resets_at, "利用枠の上限（戻る時刻つき）"
-            else:
-                n = self.store.unknown_reset_count()
-                until, reason = time.time() + self.backoff(n), "利用枠の上限（戻る時刻が分からない）"
-                self.store.set_unknown_reset_count(n + 1)
-            current = self.store.blocked_until() or 0
-            self.store.set_blocked_until(max(until, current), reason)
+            self._rate_limited(record)
             self.store.set_task_status(launched.task_id, "pending")
-            log.info("利用枠の上限。%.1f 秒待つ", max(until, current) - time.time())
+        elif launched.node.kind == "tests_must_fail":
+            detail = "テストが、実装の前に通ってしまった。何も検査していないテストかもしれない。\n\n" + record.summary
+            self._failed(task, index, "tests_passed", detail)
         else:
-            self.store.set_task_status(launched.task_id, "failed")
-            self._end_task(launched.task_id, "error")
+            detail = "\n".join(
+                [record.summary]
+                + [
+                    f"範囲の外のファイル（変更は捨てた）：{', '.join(record.out_of_scope)}"
+                    if record.out_of_scope
+                    else ""
+                ]
+                + [o.error or "" for o in record.outcomes if not o.ok]
+            ).strip()
+            self._failed(task, index, record.verdict, detail or record.verdict)
 
-    def _end_task(self, task_id: str, status: str) -> None:
-        _, _, task_span = self.store.plan_trace(task_id)
-        span = self.store.span(task_span)
-        if span is not None:
-            self.store.put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}))
+    def _rate_limited(self, record: RunRecord) -> None:
+        if record.resets_at is not None:
+            until, reason = record.resets_at, "利用枠の上限（戻る時刻つき）"
+        else:
+            n = self.store.unknown_reset_count()
+            until, reason = time.time() + self.backoff(n), "利用枠の上限（戻る時刻が分からない）"
+            self.store.set_unknown_reset_count(n + 1)
+        current = self.store.blocked_until() or 0
+        self.store.set_blocked_until(max(until, current), reason)
+        log.info("利用枠の上限。%.1f 秒待つ", max(until, current) - time.time())
+
+    # コンテナを使わないノード（GitHub）
+
+    def _program(self, task: TaskSpec, node_index: int) -> None:
+        node = task.nodes[node_index]
+        progress = self.store.progress(task.task_id)
+        if self.forge is None:
+            raise RuntimeError(f"{node.kind} のノードには GitHub（forge）が要る")
+        started = time.time_ns()
+        self._task_span(task.task_id)
+        try:
+            if node.kind == "pull_request":
+                worktree = self._worktree(task)
+                title = f"{task.task_id} {task.title}".strip()
+                issue = progress.issue_number or self.forge.ensure_issue(title, f"baton のタスク {task.task_id}。")
+                sha = self.forge.push(worktree, task.branch())
+                body = f"baton のタスク {task.task_id}：{task.title}\n\nCloses #{issue}"
+                pr = self.forge.ensure_pr(task.branch(), f"{task.branch_type}: {title}", body)
+                self.store.set_progress(
+                    task.task_id, replace(progress, issue_number=issue, pr_number=pr, head_sha=sha, poll_at=None)
+                )
+                self._run_span(task.task_id, f"pr {task.task_id}", started, True, {"pr": pr, "sha": sha})
+                self._passed(task.task_id, self.store.progress(task.task_id))
+            elif node.kind == "ci":
+                assert progress.head_sha
+                state, ci_log = self.forge.ci_status(progress.head_sha)
+                if state == "pending":
+                    self.store.set_progress(task.task_id, replace(progress, poll_at=time.time() + self.poll_s))
+                    return
+                self.store.set_progress(task.task_id, replace(progress, poll_at=None))
+                self._run_span(
+                    task.task_id, f"ci {task.task_id}", started, state == "success", {"sha": progress.head_sha}
+                )
+                if state == "success":
+                    self._passed(task.task_id, self.store.progress(task.task_id))
+                else:
+                    self._failed(task, node_index, "ci", ci_log)
+            elif node.kind == "merge":
+                assert progress.pr_number
+                assert progress.head_sha
+                self.forge.merge(progress.pr_number, progress.head_sha)
+                self._run_span(task.task_id, f"merge {task.task_id}", started, True, {"pr": progress.pr_number})
+                self._passed(task.task_id, self.store.progress(task.task_id))
+        except Exception as exc:
+            log.exception("%s の %s で失敗した", task.task_id, node.kind)
+            self._run_span(task.task_id, f"{node.kind} {task.task_id}", started, False, {"error": str(exc)})
+            self._failed(task, node_index, node.kind, f"{type(exc).__name__}: {exc}")
+
+    # ループ
 
     def run(self) -> None:
         """動かせるタスクが無くなるまで動かす。"""
@@ -220,20 +379,36 @@ class Runner:
                     self._settle(running.pop(future), future)
 
             while True:
+                now = time.time()
                 until = self.store.blocked_until()
-                if until is not None:
-                    wait_s = until - time.time()
-                    if wait_s > 0:
-                        if running:
-                            settle(wait_s)
-                        else:
-                            self.sleep(wait_s)
-                        continue
+                if until is not None and until <= now:
                     self.store.set_blocked_until(None, None)
-                for task_id in ready(self.store.tasks(), self.max_parallel - len(running)):
-                    launched = self._launch(task_id)
-                    running[pool.submit(self._run, launched)] = launched
-                if not running:
+                    until = None
+                wake: list[float] = []
+                progressed = False
+                for task_id in ready(self.store.tasks(), capacity=10**6):
+                    task = self.store.task_spec(task_id)
+                    index = self.store.task_state(task_id).next_node
+                    node = task.nodes[index]
+                    if node.kind in SLOT_KINDS:
+                        if until is not None:
+                            wake.append(until)
+                        elif len(running) < self.max_parallel:
+                            launched = self._launch(task_id)
+                            running[pool.submit(self._run, launched)] = launched
+                        continue
+                    poll_at = self.store.progress(task_id).poll_at
+                    if poll_at is not None and poll_at > now:
+                        wake.append(poll_at)
+                        continue
+                    self._program(task, index)
+                    progressed = True
+                if progressed:
+                    continue
+                if running:
+                    settle(max(0.0, min(wake) - time.time()) if wake else None)
+                elif wake:
+                    self.sleep(max(0.0, min(wake) - time.time()))
+                else:
                     break
-                settle(None)
             self._close_spans()

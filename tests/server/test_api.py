@@ -22,7 +22,7 @@ def test_overview_shows_tasks_and_waiting(client: TestClient) -> None:
     assert {t["task_id"]: t["status"] for t in body["tasks"]} == {
         "T1": "done",
         "T2": "done",
-        "T3": "failed",
+        "T3": "waiting_human",
         "T4": "pending",
     }
     t1 = next(t for t in body["tasks"] if t["task_id"] == "T1")
@@ -36,7 +36,7 @@ def test_overview_shows_tasks_and_waiting(client: TestClient) -> None:
 def test_runs_list_has_verdicts_and_numbers(client: TestClient) -> None:
     runs = client.get("/api/runs").json()
     by_id = {r["run_id"]: r for r in runs}
-    assert set(by_id) == {"T1-design", "T1-impl", "T2-impl", "T2-impl-2", "T3-impl"}
+    assert set(by_id) == {"T1-design", "T1-impl", "T2-impl", "T2-impl-2", "T3-impl", "T3-impl-2"}
     assert by_id["T2-impl"]["verdict"] == "rate_limited"
     assert by_id["T3-impl"]["verdict"] == "out_of_scope"
     assert by_id["T1-impl"]["duration_s"] is not None
@@ -76,7 +76,7 @@ def test_traces_are_trees(client: TestClient) -> None:
 
 def test_metrics_by_role(client: TestClient) -> None:
     metrics = client.get("/api/metrics").json()
-    assert metrics["実装役"]["runs"] == 5
+    assert metrics["実装役"]["runs"] == 6
     assert metrics["実装役"]["passed"] == 3
 
 

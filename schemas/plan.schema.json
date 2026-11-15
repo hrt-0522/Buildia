@@ -2,7 +2,7 @@
   "$defs": {
     "FakeAction": {
       "additionalProperties": false,
-      "description": "作り物の役が行う 1 つの操作。\n\nwrite・bash はふつうの操作。rate_limit は利用枠の上限の返事を、sleep は時間のかかる作業を真似る。\nuntil_attempt があれば、その回（試行）までだけ行う（再開や利用枠の待ちのあとに、違う振る舞いをさせるため）。",
+      "description": "作り物の役が行う 1 つの操作。\n\nwrite・bash はふつうの操作。rate_limit は利用枠の上限の返事を、sleep は時間のかかる作業を真似る。\nuntil_attempt・from_attempt があれば、その回（このノードの何回目の実行か）の範囲でだけ行う\n（再開・利用枠の待ち・直しのあとに、違う振る舞いをさせるため）。",
       "properties": {
         "kind": {
           "enum": [
@@ -71,6 +71,18 @@
           ],
           "default": null,
           "title": "Until Attempt"
+        },
+        "from_attempt": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Attempt"
         }
       },
       "required": [
@@ -81,15 +93,35 @@
     },
     "NodeSpec": {
       "additionalProperties": false,
-      "description": "タスクのグラフのノード 1 つ。1 つの役が 1 回動く。",
+      "description": "タスクのグラフのノード 1 つ（基本設計書 5 節の図）。\n\n- agent：1 つの役が 1 回動く（コンテナ 1 つ）\n- tests_must_fail：テストが実装の前に落ちることを確かめる（command をコンテナで動かす。品質ゲート）\n- pull_request：push して、Issue と PR を用意する\n- ci：PR の先端のコミットの CI を待つ\n- merge：CI の合格を確かめてから、そのコミットを指定して squash マージする\nback_to は、そのノードが落ちたときに戻る先のノード（前にあるもの）。",
       "properties": {
         "name": {
           "pattern": "^[a-z0-9][a-z0-9-]*$",
           "title": "Name",
           "type": "string"
         },
+        "kind": {
+          "default": "agent",
+          "enum": [
+            "agent",
+            "tests_must_fail",
+            "pull_request",
+            "ci",
+            "merge"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
         "role": {
-          "$ref": "#/$defs/RoleSpec"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoleSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "prompt": {
           "default": "",
@@ -110,11 +142,34 @@
           ],
           "default": null,
           "title": "Fake Script"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Command"
+        },
+        "back_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Back To"
         }
       },
       "required": [
-        "name",
-        "role"
+        "name"
       ],
       "title": "NodeSpec",
       "type": "object"
@@ -185,6 +240,24 @@
           "title": "Task Id",
           "type": "string"
         },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        },
+        "branch_type": {
+          "default": "feature",
+          "enum": [
+            "feature",
+            "fix",
+            "docs",
+            "chore",
+            "refactor",
+            "test"
+          ],
+          "title": "Branch Type",
+          "type": "string"
+        },
         "deps": {
           "items": {
             "type": "string"
@@ -199,6 +272,20 @@
           "minItems": 1,
           "title": "Nodes",
           "type": "array"
+        },
+        "max_rounds": {
+          "default": 2,
+          "description": "1 試行で、CI のログを渡して直す周の上限",
+          "minimum": 1,
+          "title": "Max Rounds",
+          "type": "integer"
+        },
+        "max_attempts": {
+          "default": 2,
+          "description": "実装の前からやり直す試行の上限",
+          "minimum": 1,
+          "title": "Max Attempts",
+          "type": "integer"
         }
       },
       "required": [

@@ -27,6 +27,7 @@ class ContainerSpec:
     labels: dict[str, str] = field(default_factory=dict)
     memory: str = "1536m"
     user: str = "agent"
+    entrypoint: list[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,7 @@ class DockerContainers:
             mem_limit=spec.memory,
             labels=spec.labels,
             user=spec.user,
+            entrypoint=spec.entrypoint,
             cap_drop=["ALL"],
             security_opt=["no-new-privileges"],
         )

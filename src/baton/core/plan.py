@@ -3,24 +3,77 @@
 プログラムが検査するので JSON で持ち、形は JSON Schema（schemas/plan.schema.json）で決める。
 """
 
+from typing import Literal
+
 from pydantic import Field, model_validator
 
 from baton.core.models import FakeAction, Model, RoleSpec
 
+NodeKind = Literal["agent", "tests_must_fail", "pull_request", "ci", "merge"]
+
+# 役の無いノードを、記録や画面でどう呼ぶか
+KIND_NAMES = {"tests_must_fail": "テストのゲート", "pull_request": "PR", "ci": "CI", "merge": "マージ"}
+
 
 class NodeSpec(Model):
-    """タスクのグラフのノード 1 つ。1 つの役が 1 回動く。"""
+    """タスクのグラフのノード 1 つ（基本設計書 5 節の図）。
+
+    - agent：1 つの役が 1 回動く（コンテナ 1 つ）
+    - tests_must_fail：テストが実装の前に落ちることを確かめる（command をコンテナで動かす。品質ゲート）
+    - pull_request：push して、Issue と PR を用意する
+    - ci：PR の先端のコミットの CI を待つ
+    - merge：CI の合格を確かめてから、そのコミットを指定して squash マージする
+    back_to は、そのノードが落ちたときに戻る先のノード（前にあるもの）。
+    """
 
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
-    role: RoleSpec
+    kind: NodeKind = "agent"
+    role: RoleSpec | None = None
     prompt: str = ""
     fake_script: list[FakeAction] | None = None
+    command: str | None = None
+    back_to: str | None = None
+
+    @model_validator(mode="after")
+    def _check_kind(self) -> "NodeSpec":
+        if self.kind == "agent" and self.role is None:
+            raise ValueError(f"{self.name}：agent のノードには role が要る")
+        if self.kind == "tests_must_fail" and not self.command:
+            raise ValueError(f"{self.name}：tests_must_fail のノードには command が要る")
+        if self.kind in ("tests_must_fail", "ci", "merge") and not self.back_to:
+            raise ValueError(f"{self.name}：{self.kind} のノードには back_to が要る")
+        return self
 
 
 class TaskSpec(Model):
     task_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9-]*$")
+    title: str = ""
+    branch_type: Literal["feature", "fix", "docs", "chore", "refactor", "test"] = "feature"
     deps: list[str] = Field(default_factory=list)
     nodes: list[NodeSpec] = Field(min_length=1)
+    max_rounds: int = Field(default=2, ge=1, description="1 試行で、CI のログを渡して直す周の上限")
+    max_attempts: int = Field(default=2, ge=1, description="実装の前からやり直す試行の上限")
+
+    @model_validator(mode="after")
+    def _check_back_to(self) -> "TaskSpec":
+        names = [n.name for n in self.nodes]
+        for i, node in enumerate(self.nodes):
+            if node.back_to is not None and node.back_to not in names[:i]:
+                raise ValueError(
+                    f"{self.task_id} の {node.name}：back_to（{node.back_to}）は前にあるノードの名前にする"
+                )
+        return self
+
+    def branch(self) -> str:
+        """Conventional Branch：<type>/<タスク ID>"""
+        return f"{self.branch_type}/{self.task_id}"
+
+    def role_name(self, index: int) -> str:
+        node = self.nodes[index]
+        return node.role.name if node.role else KIND_NAMES.get(node.kind, node.kind)
+
+    def index_of(self, name: str) -> int:
+        return next(i for i, n in enumerate(self.nodes) if n.name == name)
 
 
 class Plan(Model):

@@ -4,8 +4,8 @@ import { Link } from "../lib/router";
 import { Badge, Loading, Section, Title } from "./ui";
 
 function statusOf(t: Overview["tasks"][number]) {
-  if (t.blocked) return <Badge tone="plain">止まっている（依存先が失敗）</Badge>;
-  const tone = t.status === "done" ? "good" : t.status === "failed" ? "bad" : t.status === "running" ? "busy" : "plain";
+  if (t.blocked) return <Badge tone="plain">止まっている（依存先が人の確認待ち）</Badge>;
+  const tone = t.status === "done" ? "good" : t.status === "waiting_human" ? "bad" : t.status === "running" ? "busy" : "plain";
   return <Badge tone={tone}>{TASK_STATUS[t.status] ?? t.status}</Badge>;
 }
 

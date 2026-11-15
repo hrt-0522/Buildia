@@ -17,8 +17,8 @@ def test_running_tasks_are_not_ready_again() -> None:
     assert ready([t("T1", "running"), t("T2")], capacity=2) == ["T2"]
 
 
-def test_tasks_behind_a_failed_task_are_blocked_transitively() -> None:
-    tasks = [t("T1", "failed"), t("T2", "pending", "T1"), t("T3", "pending", "T2"), t("T4")]
+def test_tasks_behind_a_stopped_task_are_blocked_transitively() -> None:
+    tasks = [t("T1", "waiting_human"), t("T2", "pending", "T1"), t("T3", "pending", "T2"), t("T4")]
     assert blocked(tasks) == ["T2", "T3"]
     assert ready(tasks, capacity=2) == ["T4"]
 

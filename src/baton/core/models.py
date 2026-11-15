@@ -26,7 +26,8 @@ class FakeAction(Model):
     """作り物の役が行う 1 つの操作。
 
     write・bash はふつうの操作。rate_limit は利用枠の上限の返事を、sleep は時間のかかる作業を真似る。
-    until_attempt があれば、その回（試行）までだけ行う（再開や利用枠の待ちのあとに、違う振る舞いをさせるため）。
+    until_attempt・from_attempt があれば、その回（このノードの何回目の実行か）の範囲でだけ行う
+    （再開・利用枠の待ち・直しのあとに、違う振る舞いをさせるため）。
     """
 
     kind: Literal["write", "bash", "rate_limit", "sleep"]
@@ -36,6 +37,7 @@ class FakeAction(Model):
     seconds: float = 0
     resets_in_s: float | None = None
     until_attempt: int | None = None
+    from_attempt: int | None = None
 
 
 class RunSpec(Model):

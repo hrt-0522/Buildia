@@ -43,10 +43,12 @@
 ## コードの約束
 
 - `src/baton/` は層に分ける。`core`（ほかに依存しない）、`agent`（コンテナの中。core だけ）、`adapters`（外の世界とのつなぎ。core だけ）、`runner`、`server`（runner と server は互いを import しない）。向きは `pyproject.toml` の import-linter の約束で検査する
+- 画面は `ui/`（React・TypeScript・Vite・Tailwind）。`npm run build` で `src/baton/server/static/` に書き出し、それもコミットする（Mac では Node なしで動かすため。CI で作り直して食い違いを検査する）。画面のテストは本物のブラウザ（Playwright の Chromium）で、`tests/server/test_screens.py`。無ければ飛ばす（CI では `BATON_REQUIRE_BROWSER=1` で飛ばさない）
 - コンテナを使うテスト（`tests/integration/`）は Docker が要る。無ければ飛ばす（CI では `BATON_REQUIRE_DOCKER=1` で飛ばさない）。TLS を検査するプロキシの内側でイメージを作るときは、`BATON_EXTRA_CA_CERT` に証明書のパスを入れる
 - コミットの前に、CI と同じ検査を手元で通す：
 
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports && uv run pytest && uv run python tools/build_docs.py --check && uv run python tools/build_schemas.py --check && uv run actionlint
+(cd ui && npm ci && npm run typecheck && npm test && npm run build && git diff --exit-code -- ../src/baton/server/static)
 ```

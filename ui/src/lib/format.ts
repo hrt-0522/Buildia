@@ -1,0 +1,35 @@
+export const TASK_STATUS: Record<string, string> = {
+  pending: "待ち",
+  running: "動いている",
+  done: "終わった",
+  failed: "失敗",
+};
+
+export const VERDICT: Record<string, string> = {
+  passed: "合格",
+  out_of_scope: "範囲の外",
+  agent_error: "エージェントの失敗",
+  container_error: "コンテナの失敗",
+  rate_limited: "利用枠の上限",
+};
+
+export const RUN_STATUS: Record<string, string> = { running: "実行中", finished: "終了", interrupted: "中断" };
+
+export function clock(epochSeconds: number | null | undefined): string {
+  if (epochSeconds == null) return "—";
+  return new Date(epochSeconds * 1000).toLocaleTimeString("ja-JP", { hour12: false });
+}
+
+export function seconds(value: number | null | undefined): string {
+  if (value == null) return "—";
+  if (value < 60) return `${value.toFixed(1)} 秒`;
+  return `${Math.floor(value / 60)} 分 ${Math.round(value % 60)} 秒`;
+}
+
+export function tokens(value: number | null | undefined): string {
+  return value == null ? "—" : value.toLocaleString("ja-JP");
+}
+
+export function usd(value: number | null | undefined): string {
+  return value == null ? "—" : `$${value.toFixed(3)}`;
+}

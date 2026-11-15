@@ -1,0 +1,165 @@
+"""baton サーバー：画面と API。状態（SQLite）と記録（runs/、runner.log）を読むだけで、グラフは動かさない。"""
+
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+from baton.adapters.state import StateStore
+from baton.core.schedule import blocked
+
+STATIC = Path(__file__).resolve().parent / "static"
+MAX_PARALLEL = 2
+LOG_CHUNK = 256 * 1024
+
+
+def _read_jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            out.append({"type": "unreadable", "line": line})
+    return out
+
+
+def state_api(home: Path, store: StateStore) -> APIRouter:
+    """状態（SQLite）と実行の記録（runs/）を読む API。"""
+    api = APIRouter(prefix="/api")
+    runs_dir = (home / "runs").resolve()
+
+    @api.get("/health")
+    def health() -> dict[str, Any]:
+        return {"ok": True, "home": str(home)}
+
+    @api.get("/overview")
+    def overview() -> dict[str, Any]:
+        tasks = store.tasks()
+        stuck = set(blocked(tasks))
+        out = []
+        for t in tasks:
+            spec = store.task_spec(t.task_id)
+            out.append(
+                {
+                    "task_id": t.task_id,
+                    "status": t.status,
+                    "next_node": t.next_node,
+                    "nodes": [n.name for n in spec.nodes],
+                    "deps": list(t.deps),
+                    "blocked": t.task_id in stuck,
+                }
+            )
+        running = [asdict(r) for r in store.runs() if r.status == "running"]
+        return {
+            "tasks": out,
+            "running": running,
+            "blocked_until": store.blocked_until(),
+            "blocked_reason": store.blocked_reason(),
+            "max_parallel": MAX_PARALLEL,
+        }
+
+    @api.get("/runs")
+    def runs() -> list[dict[str, Any]]:
+        return [asdict(r) for r in reversed(store.runs())]
+
+    @api.get("/runs/{run_id}")
+    def run_detail(run_id: str) -> dict[str, Any]:
+        row = store.run(run_id)
+        run_dir = (runs_dir / run_id).resolve()
+        if row is None or run_dir.parent != runs_dir:
+            raise HTTPException(status_code=404, detail="その実行は無い")
+        record_path = run_dir / "record.json"
+        log = run_dir / "container.log"
+        return {
+            "run": asdict(row),
+            "record": json.loads(record_path.read_text(encoding="utf-8")) if record_path.exists() else None,
+            "messages": _read_jsonl(run_dir / "messages.jsonl"),
+            "container_log": log.read_text(encoding="utf-8", errors="replace") if log.exists() else "",
+        }
+
+    @api.get("/traces")
+    def traces() -> list[dict[str, Any]]:
+        spans = store.spans()
+        out = []
+        for trace_id in dict.fromkeys(s.trace_id for s in spans):
+            members = [s.model_dump() for s in spans if s.trace_id == trace_id]
+            root = next((s for s in members if s["parent_span_id"] is None), members[0])
+            out.append({"trace_id": trace_id, "name": root["name"], "spans": members})
+        return out
+
+    @api.get("/metrics")
+    def metrics() -> dict[str, dict[str, Any]]:
+        return store.metrics_by_role()
+
+    return api
+
+
+def stream_api(home: Path) -> APIRouter:
+    """ランナーのログと、変わったことの知らせ。"""
+    api = APIRouter(prefix="/api")
+    log_path = home / "runner.log"
+
+    @api.get("/log")
+    def runner_log(offset: int = 0) -> dict[str, Any]:
+        if not log_path.exists():
+            return {"text": "", "offset": 0}
+        size = log_path.stat().st_size
+        start = offset if 0 <= offset <= size else max(0, size - LOG_CHUNK)
+        with log_path.open("rb") as f:
+            f.seek(start)
+            data = f.read(LOG_CHUNK)
+        return {"text": data.decode("utf-8", errors="replace"), "offset": start + len(data)}
+
+    @api.get("/events")
+    async def events() -> StreamingResponse:
+        """状態か記録が変わったら changed を送る（画面はそれを受けて読み直す）。"""
+
+        def stamp() -> tuple[float, ...]:
+            paths = [home / "state.db", home / "state.db-wal", log_path]
+            return tuple(p.stat().st_mtime_ns if p.exists() else 0 for p in paths)
+
+        async def stream() -> AsyncIterator[str]:
+            last = stamp()
+            yield "event: hello\ndata: {}\n\n"
+            ticks = 0
+            while True:
+                await asyncio.sleep(0.5)
+                now = stamp()
+                ticks += 1
+                if now != last:
+                    last = now
+                    yield "event: changed\ndata: {}\n\n"
+                elif ticks % 30 == 0:
+                    yield ": keep-alive\n\n"
+
+        return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
+    return api
+
+
+def create_app(home: Path) -> FastAPI:
+    app = FastAPI(title="baton")
+    app.include_router(state_api(home, StateStore(home / "state.db")))
+    app.include_router(stream_api(home))
+
+    if (STATIC / "assets").exists():
+        app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def screen(path: str) -> FileResponse:
+        if path.startswith("api/"):
+            raise HTTPException(status_code=404)
+        index = STATIC / "index.html"
+        if not index.exists():
+            raise HTTPException(status_code=503, detail="画面がまだ作られていない（ui/ で npm run build）")
+        return FileResponse(index, headers={"Cache-Control": "no-store"})
+
+    return app

@@ -94,10 +94,13 @@ class Runner:
                 self.store.put_span(span.model_copy(update={"end_ns": None, "status": "unset"}))
 
     def _close_spans(self) -> None:
+        """動かせるものが無くなったら、計画のスパンを閉じる。すべて終わっていれば ok、残りがあれば error。"""
+        statuses = {t.status for t in self.store.tasks()}
+        status = "ok" if statuses <= {"done"} else "error"
         for _, _, span_id in self.store.plans():
             span = self.store.span(span_id)
             if span is not None and span.end_ns is None:
-                self.store.put_span(span.model_copy(update={"end_ns": time.time_ns()}))
+                self.store.put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}))
 
     # 動かす
 

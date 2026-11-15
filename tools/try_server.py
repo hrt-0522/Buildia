@@ -1,0 +1,128 @@
+"""M3 の確かめ：Mac で baton サーバーを launchd で常駐させ、作り物の実行が画面と API で見えるかを確かめる。
+
+利用枠は使わない。
+
+  uv run python tools/try_server.py > runs/M3-try.log 2>&1
+
+結果はすべて runs/M3-try/ に残す（checks.json・error.txt・home/）。確かめたあとも、サーバーは動かしたままにする
+（http://127.0.0.1:8765 をブラウザで開くと、この確かめの実行が見える）。外すときは：
+  uv run python -m baton.server uninstall-launchd
+"""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import traceback
+import urllib.request
+from pathlib import Path
+
+from baton.adapters.state import StateStore
+from baton.core.models import FakeAction, RoleSpec
+from baton.core.plan import NodeSpec, Plan, TaskSpec
+from baton.runner.executors import DockerExecutor
+from baton.runner.loop import Runner
+from baton.server import launchd
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "runs" / "M3-try"
+PORT = 8765
+ROLE = RoleSpec(name="実装役（作り物）", writable=["src/*"])
+PLAN = Plan(
+    plan_id="M3-try",
+    tasks=[
+        TaskSpec(
+            task_id="T1",
+            nodes=[
+                NodeSpec(
+                    name="design", role=ROLE, fake_script=[FakeAction(kind="write", path="src/a.py", content="a")]
+                ),
+                NodeSpec(
+                    name="impl", role=ROLE, fake_script=[FakeAction(kind="bash", command="echo 実装した; sleep 1")]
+                ),
+            ],
+        ),
+        TaskSpec(
+            task_id="T2",
+            nodes=[NodeSpec(name="impl", role=ROLE, fake_script=[FakeAction(kind="write", path="README.md")])],
+        ),
+    ],
+)
+
+
+def get(path: str) -> tuple[int, str]:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}{path}", timeout=5) as res:
+            return res.status, res.read().decode("utf-8")
+    except Exception as exc:
+        return 0, str(exc)
+
+
+def wait_health(seconds: float) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if get("/api/health")[0] == 200:
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def server_pid() -> int | None:
+    out = subprocess.run(["launchctl", "list", launchd.LABEL], capture_output=True, text=True, check=False).stdout
+    for line in out.splitlines():
+        if '"PID"' in line:
+            return int(line.split("=")[1].strip().rstrip(";"))
+    return None
+
+
+def try_once() -> dict[str, bool]:
+    repo, home = OUT / "repo", OUT / "home"
+    repo.mkdir(parents=True)
+    (repo / "README.md").write_text("# M3 の確かめ\n")
+    ident = ["-c", "user.name=baton", "-c", "user.email=baton@example.com"]
+    for args in (["init", "-q", "-b", "main"], [*ident, "add", "-A"], [*ident, "commit", "-q", "-m", "init"]):
+        subprocess.run(["git", *args], cwd=repo, check=True)
+    store = StateStore(home / "state.db")
+    store.load_plan(PLAN)
+    Runner(store=store, repo=repo, home=home, executor=DockerExecutor("baton-agent:dev")).run()
+
+    launchd.install(home, PORT)
+    up = wait_health(30)
+    overview = json.loads(get("/api/overview")[1]) if up else {}
+    traces = json.loads(get("/api/traces")[1]) if up else []
+    screen = get("/")
+    pid = server_pid()
+    if pid:
+        os.kill(pid, signal.SIGKILL)
+        time.sleep(1)
+    back = wait_health(30)
+    return {
+        "launchd で起動して API が答えた": up,
+        "画面が返った": screen[0] == 200 and '<div id="root">' in screen[1],
+        "タスクの状態が見える": {t["task_id"]: t["status"] for t in overview.get("tasks", [])}
+        == {"T1": "done", "T2": "failed"},
+        "トレースが見える": bool(traces) and any(s["name"] == "run T1-impl" for s in traces[0]["spans"]),
+        "落とすと launchd が起こし直した": bool(pid) and back and server_pid() not in (None, pid),
+    }
+
+
+def main() -> int:
+    subprocess.run(["rm", "-rf", str(OUT)], check=True)
+    OUT.mkdir(parents=True)
+    try:
+        checks = try_once()
+    except Exception:
+        (OUT / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+        (OUT / "checks.json").write_text(
+            json.dumps({"passed": False, "stopped": "error.txt を見る"}, ensure_ascii=False)
+        )
+        return 1
+    result = {"passed": all(checks.values()), "checks": checks, "url": f"http://127.0.0.1:{PORT}"}
+    (OUT / "checks.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 0 if result["passed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

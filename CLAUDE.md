@@ -6,8 +6,8 @@
 
 | もの | 場所 | 読み手 |
 |---|---|---|
-| 要件定義書 | `docs/requirements.md` | 人と AI（確定 v1.6） |
-| 基本設計書 | `docs/basic-design.md` | 人と AI（確定 v1.1） |
+| 要件定義書 | `docs/requirements.md` | 人と AI（確定 v1.7） |
+| 基本設計書 | `docs/basic-design.md` | 人と AI（確定 v1.2） |
 | 実装計画と進み具合 | `notes/plan.md` | AI |
 | スパイクの結果 | `notes/spikes.md` | AI |
 
@@ -30,7 +30,9 @@
 
 ## 開発の約束
 
-- 進め方：Issue → ブランチ → 手元で検査 → PR（`Closes #N`）→ CI → squash マージ。main に直接 push しない
+- 進め方：Issue → ブランチ → テストを書いて落ちることを確かめる → 実装 → 手元で検査 → PR（`Closes #N`）→ CI → squash マージ。main に直接 push しない
+- テストを先に書く。完了の条件をテストにし、実装の前に落ちることを確かめる。コミットも `test:` を先、`feat:` を後に分け、PR の説明に「先に落ちたこと」を書く
+- この約束は baton 自身にも、baton が作るプロダクトにも当てはめる（要件定義書 5・7 節）
 - ブランチ名は Conventional Branch（`feature/…`、`fix/…`、`docs/…`、`chore/…`）、コミットと PR のタイトルは Conventional Commits
 - 動かす Mac は MacBook Air（M3、メモリ 8GB）。コンテナは Colima。同時に動かすエージェントは 2 つまで
 - 利用枠（Claude のプラン）を使う確かめは最小限にする。先に作り物の役で確かめる

@@ -43,7 +43,7 @@
   <h1>baton 要件定義書</h1>
   <p class="lead">コーディングAIエージェントのオーケストレーションシステム。</p>
   <dl class="meta">
-    <dt>版</dt><dd>v1.6（2026-11-16）</dd>
+    <dt>版</dt><dd>v1.7（2026-11-16）</dd>
     <dt>状態</dt><dd><span class="badge ok">確定</span> 次は基本設計</dd>
     <dt>参考</dt><dd>textbook-creator（グラフの形と、フェーズ間で設計物だけを受け渡す方式だけを参考にする。コードの依存関係はない）</dd>
     <dt>名前の由来</dt><dd>リレーのバトン。フェーズ間は設計物だけを手渡し、1 人の走者（エージェント）は 1 本のバトン（タスク）だけを持つ</dd>
@@ -191,6 +191,7 @@
 <li>推論が要る非決定的な処理だけをエージェントにやらせる。決定的な処理はプログラムで行う</li>
 <li>合否はエージェントに判断させない。CI が機械的に決める</li>
 <li>テストを書くエージェントと実装するエージェントは別にする</li>
+<li>テストを先に書く。実装の前にそのテストが落ちることを確かめてから、実装する</li>
 </ul>
 </section>
 
@@ -227,8 +228,10 @@
 <li>サブタスクごとにブランチを切る。名前は Conventional Branch（<code>&lt;type&gt;/&lt;description&gt;</code>）にタスク ID を入れる（例：<code>feature/T012-add-login</code>）</li>
 <li>コミットは Conventional Commits に従う</li>
 <li>依存のあるタスクは、スタックド PR にする</li>
-<li>CI に合格したら、システムが main まで自動でマージする</li>
-<li>main はシステムが自由に使ってよい</li>
+<li>タスクと改善項目は、1 つずつ GitHub の Issue にする。PR に <code>Closes #番号</code> を書いて Issue とつなぎ、マージで閉じる</li>
+<li>CI に合格したら、システムが main まで自動でマージする（squash マージ）</li>
+<li>main への変更は、すべて PR と CI を通す。main に直接 push しない</li>
+<li>baton 自身の開発も、この節と 5 節の約束（Issue・ブランチ・PR・CI・テストを先に書く）で進める</li>
 </ul>
 </section>
 

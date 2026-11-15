@@ -7,28 +7,38 @@
 <link rel="stylesheet" href="assets/docs.css">
 </head>
 <body>
-<div class="layout">
+<div class="site">
+<!-- nav:start -->
+<aside class="sidebar">
+  <a class="site-title" href="index.html">baton<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li class="current"><a href="requirements.html" aria-current="page">要件定義書</a>
+        <ol class="page-toc">
+          <li><a href="#purpose">1. 目的</a></li>
+          <li><a href="#scope">2. 範囲</a></li>
+          <li><a href="#phases">3. フェーズと受け渡すもの</a></li>
+          <li><a href="#human">4. 人の関わり方</a></li>
+          <li><a href="#principles">5. エージェントの原則</a></li>
+          <li><a href="#orchestration">6. オーケストレーション</a></li>
+          <li><a href="#git">7. Git と GitHub</a></li>
+          <li><a href="#improvement">8. 継続的改善</a></li>
+          <li><a href="#runtime">9. 実行環境</a></li>
+          <li><a href="#sandbox">10. サンドボックス</a></li>
+          <li><a href="#ci">11. CI</a></li>
+          <li><a href="#ui">12. 可視化（UI）</a></li>
+          <li><a href="#open">13. 未決事項</a></li>
+        </ol>
+      </li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="spikes.html">スパイクの結果</a></li>
+    </ol>
+  </nav>
+</aside>
+<!-- nav:end -->
 
-<nav class="toc" aria-label="目次">
-  <div class="doc-name">baton 要件定義書</div>
-  <ol>
-    <li><a href="#purpose">1. 目的</a></li>
-    <li><a href="#scope">2. 範囲</a></li>
-    <li><a href="#phases">3. フェーズと受け渡すもの</a></li>
-    <li><a href="#human">4. 人の関わり方</a></li>
-    <li><a href="#principles">5. エージェントの原則</a></li>
-    <li><a href="#orchestration">6. オーケストレーション</a></li>
-    <li><a href="#git">7. Git と GitHub</a></li>
-    <li><a href="#improvement">8. 継続的改善</a></li>
-    <li><a href="#runtime">9. 実行環境</a></li>
-    <li><a href="#sandbox">10. サンドボックス</a></li>
-    <li><a href="#ci">11. CI</a></li>
-    <li><a href="#ui">12. 可視化（UI）</a></li>
-    <li><a href="#open">13. 未決事項</a></li>
-  </ol>
-</nav>
-
-<main>
+<main class="content">
 
 <header class="doc-header">
   <div class="kicker">BATON · 要件定義書</div>

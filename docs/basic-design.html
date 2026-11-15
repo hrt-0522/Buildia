@@ -7,30 +7,40 @@
 <link rel="stylesheet" href="assets/docs.css">
 </head>
 <body>
-<div class="layout">
+<div class="site">
+<!-- nav:start -->
+<aside class="sidebar">
+  <a class="site-title" href="index.html">baton<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li class="current"><a href="basic-design.html" aria-current="page">基本設計書</a>
+        <ol class="page-toc">
+          <li><a href="#about">1. この文書について</a></li>
+          <li><a href="#overview">2. 全体の構成</a></li>
+          <li><a href="#stack">3. 技術の選定</a></li>
+          <li><a href="#data">4. 扱う単位とデータの置き場所</a></li>
+          <li><a href="#graph">5. フェーズのグラフ</a></li>
+          <li><a href="#roles">6. 役（エージェント）</a></li>
+          <li><a href="#gates">7. 品質ゲート（合否の決め方）</a></li>
+          <li><a href="#orchestration">8. オーケストレーション</a></li>
+          <li><a href="#sandbox">9. サンドボックス</a></li>
+          <li><a href="#github">10. GitHub との連携</a></li>
+          <li><a href="#improvement">11. 継続的改善</a></li>
+          <li><a href="#observability">12. 可視化</a></li>
+          <li><a href="#ci">13. CI</a></li>
+          <li><a href="#risks">14. リスクと先に確かめること</a></li>
+          <li><a href="#decisions">15. 決めたこと</a></li>
+        </ol>
+      </li>
+      <li><a href="spikes.html">スパイクの結果</a></li>
+    </ol>
+  </nav>
+</aside>
+<!-- nav:end -->
 
-<nav class="toc" aria-label="目次">
-  <div class="doc-name">baton 基本設計書</div>
-  <ol>
-    <li><a href="#about">1. この文書について</a></li>
-    <li><a href="#overview">2. 全体の構成</a></li>
-    <li><a href="#stack">3. 技術の選定</a></li>
-    <li><a href="#data">4. 扱う単位とデータの置き場所</a></li>
-    <li><a href="#graph">5. フェーズのグラフ</a></li>
-    <li><a href="#roles">6. 役（エージェント）</a></li>
-    <li><a href="#gates">7. 品質ゲート（合否の決め方）</a></li>
-    <li><a href="#orchestration">8. オーケストレーション</a></li>
-    <li><a href="#sandbox">9. サンドボックス</a></li>
-    <li><a href="#github">10. GitHub との連携</a></li>
-    <li><a href="#improvement">11. 継続的改善</a></li>
-    <li><a href="#observability">12. 可視化</a></li>
-    <li><a href="#ci">13. CI</a></li>
-    <li><a href="#risks">14. リスクと先に確かめること</a></li>
-    <li><a href="#decisions">15. 決めたこと</a></li>
-  </ol>
-</nav>
-
-<main>
+<main class="content">
 
 <header class="doc-header">
   <div class="kicker">BATON · 基本設計書</div>
@@ -489,7 +499,7 @@
 
 <section id="risks">
   <h2><span class="num">14</span>リスクと先に確かめること</h2>
-  <p>実装に入る前に、小さく試して確かめる（スパイク）。結果の細かい数字は各スパイクのフォルダの <code>RESULT.md</code> にある。</p>
+  <p>実装に入る前に、小さく試して確かめる（スパイク）。結果の細かい数字は <a href="spikes.html">スパイクの結果</a> にある。</p>
   <table class="label-first">
     <thead><tr><th>項目</th><th>状態</th><th>分かったこと・対応</th></tr></thead>
     <tbody>

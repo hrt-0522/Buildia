@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>baton スパイクの結果</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<div class="site">
+<!-- nav:start -->
+<aside class="sidebar">
+  <a class="site-title" href="index.html">baton<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li class="current"><a href="spikes.html" aria-current="page">スパイクの結果</a>
+        <ol class="page-toc">
+          <li><a href="#spike1">1. Agent SDK がプランのトークンで動くか</a></li>
+          <li><a href="#spike2">2. AWS Emulator が arm64 のコンテナで動くか</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+<!-- nav:end -->
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BATON · スパイクの結果</div>
+  <h1>スパイクの結果</h1>
+  <p class="lead">実装に入る前に、基本設計の前提を小さく試して確かめた記録。動かし方は各スパイクのフォルダ（<code>spikes/</code>）の README にある。</p>
+  <dl class="meta">
+    <dt>更新</dt><dd>2026-11-16</dd>
+    <dt>環境</dt><dd>MacBook Air（M3、メモリ 8GB、macOS 26.3）、Colima（aarch64、CPU 4、メモリ 4GB）、コンテナのメモリの上限 1.5GB、ふつうのユーザーで実行</dd>
+  </dl>
+</header>
+
+<section id="spike1">
+  <h2><span class="num">1</span>Agent SDK がプランのトークンで動くか</h2>
+  <p><span class="badge ok">確認済み</span>　2026-11-15。Agent SDK 0.2.182（同梱の Claude Code 2.1.325）、モデル claude-sonnet-5-5。フォルダ：<code>spikes/01-agent-sdk-colima/</code></p>
+  <table class="label-first">
+    <thead><tr><th>確かめること</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td>認証</td><td>成功。<code>apiKeySource</code> は none で、プランの利用枠で動いた。401 は起きなかった</td></tr>
+      <tr><td>書き込みの制限</td><td>Write ツールは、フックで範囲の外を拒否できた。ただし下の「見つかったこと 1」</td></tr>
+      <tr><td>利用枠の情報</td><td>最初に 1 回 <code>RateLimitEvent</code> が届いた（status: allowed、type: five_hour、resetsAt: 2026-11-16 02:20）。<code>utilization</code> は null。raw に <code>unifiedWindows</code> がある</td></tr>
+      <tr><td>メモリ</td><td>コンテナの最大 190MB（ファイル 2 つを書くだけの小さな作業）</td></tr>
+      <tr><td>量</td><td>5 ターン、6.1 秒。キャッシュ作成 15,386、キャッシュ読み 29,881、出力 489 トークン。API の定価に直すと約 0.07 ドル（実際の支払いはない）</td></tr>
+    </tbody>
+  </table>
+  <h3>見つかったこと</h3>
+  <ol>
+    <li><strong>フックは Write ツールしか止めていない。Bash からは素通りできる。</strong>エージェントは最初に Bash（<code>printf 'x' &gt; /work/forbidden.txt</code>）で書こうとした。止まったのは、Bash が承認待ちのまま拒否されただけだった。<code>allowed_tools</code> は承認なしで使える道具の一覧で、使える道具を絞るのは <code>tools</code>。→ 基本設計書 6 節で、OS の側（読み取り専用のマウント）・道具の側・差分の側の 3 重に守る形に直した</li>
+    <li><strong>毎回、前提の指示（約 15,000 トークン）をキャッシュに作り直す。</strong>コンテナを毎回捨てるため。→ 実行 1 回あたりのキャッシュ作成のトークンをメトリクスで見る</li>
+    <li><strong>使った割合（<code>utilization</code>）は届かなかった。</strong>→ <code>rejected</code> を受けたら戻る時刻まで待つ</li>
+    <li><strong>メモリは思ったより少ない。</strong>ただしテストもエミュレーターも動かしていない。→ 同時に動かす数は 2 のまま、実際のタスクで測って見直す</li>
+  </ol>
+</section>
+
+<section id="spike2">
+  <h2><span class="num">2</span>AWS Emulator が arm64 のコンテナで動くか</h2>
+  <p><span class="badge ok">確認済み</span>　2026-11-16。AWS Emulator 1.0.385（2026-11-14）、Debian パッケージ（arm64）。フォルダ：<code>spikes/02-aws-emulator-arm64/</code>。Claude の利用枠は使わない</p>
+  <table class="label-first">
+    <thead><tr><th>確かめること</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><td>起動</td><td>0.47 秒で <code>/__admin/health</code> が 200</td></tr>
+      <tr><td>SDK から使う</td><td>boto3 から S3・DynamoDB・SQS がすべて成功。STS の呼び出し元は <code>arn:aws:iam::000000000000:user/emulator</code></td></tr>
+      <tr><td>未実装の操作</td><td><code>appflow.ListConnectorEntities</code> が HTTP 501、コード <code>NotImplemented</code>、メッセージ「operation ListConnectorEntities is scaffolded but not implemented in this emulator」</td></tr>
+      <tr><td>メモリ</td><td>エミュレーターの RSS は何もしていないときに 289MB、資源を作ったあとに 327MB。コンテナ全体（cgroup）の最大は 246MB</td></tr>
+      <tr><td>止め方</td><td>SIGTERM で終了コード 0。<code>~/.aws/emulator/9297/</code> は消えた</td></tr>
+      <tr><td>イメージ</td><td>365MB、初回のビルドは 47 秒</td></tr>
+    </tbody>
+  </table>
+  <h3>見つかったこと</h3>
+  <ol>
+    <li><strong>本物の AWS の認証情報が環境にあると、すべて 403 になる</strong>（x86_64 で先に確かめた）。→ ランナーはコンテナを起こすときに <code>AWS_ACCESS_KEY_ID</code>・<code>AWS_SECRET_ACCESS_KEY</code>・<code>AWS_SESSION_TOKEN</code>・<code>AWS_PROFILE</code> を消す（基本設計書 9.4 節）</li>
+    <li><strong>DynamoDB のテーブルは作った直後は <code>CREATING</code>。</strong>waiter で待つと約 3 秒で <code>ACTIVE</code>。→ テスト作成役の指示に入れる</li>
+    <li><strong>501 の形が分かった。</strong>→ フィンガープリントで「エミュレーター未対応」を見分ける条件に使う（基本設計書 11.2 節）。どの操作が未実装かは版で変わる</li>
+    <li><strong>S3 Select は 501 ではなく 405 <code>MethodNotAllowed</code>。</strong>本物の AWS でも新規の利用者には閉じられている機能なので、それに合わせた返り方と思われる。405 は未対応として扱わない</li>
+    <li><strong>RSS とコンテナ全体の値が合わない。</strong>RSS が共有のライブラリなどを数えるためと思われる。→ 上限を決めるときは cgroup の値を見る</li>
+  </ol>
+  <h3>直したこと</h3>
+  <p><code>run.sh</code> の最後の行が、macOS の bash 3.2 で <code>status�: unbound variable</code> になっていた。<code>$status（</code> の全角の括弧を変数名の続きとして読んでいたため。<code>${status}</code> に直した（スパイク 1 の <code>run.sh</code> も同じ）。</p>
+</section>
+
+<footer class="doc-footer">baton · docs/spikes.html</footer>
+
+</main>
+</div>
+</body>
+</html>

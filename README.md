@@ -7,18 +7,22 @@
 - 1 エージェント = 1 タスク
 - 合否は CI が機械的に決める
 
-| 文書 | 状態 |
-|---|---|
-| [docs/requirements.html](docs/requirements.html)（要件定義書） | 確定（v1.4） |
-| [docs/basic-design.html](docs/basic-design.html)（基本設計書） | たたき台（v0.5） |
+設計文書は 1 つのサイトになっている。[docs/index.html](docs/index.html) をブラウザで開く。
 
-文書は HTML なので、ブラウザで開いて読みます。
+| ページ | 状態 |
+|---|---|
+| ホーム（docs/index.html） | 概要と文書の一覧 |
+| 要件定義書（docs/requirements.html） | 確定（v1.4） |
+| 基本設計書（docs/basic-design.html） | たたき台（v0.5） |
+| スパイクの結果（docs/spikes.html） | 2 件とも確認済み |
+
+サイドバーは `python3 tools/docs_nav.py` で各ページの見出しから作り直す。手で書き換えない。
 
 ## スパイク
 
-実装の前に、設計の前提を小さく試して確かめる。
+実装の前に、設計の前提を小さく試して確かめる。動かし方は各フォルダの README、結果は docs/spikes.html。
 
 | フォルダ | 確かめること |
 |---|---|
-| [spikes/01-agent-sdk-colima](spikes/01-agent-sdk-colima/README.md) | Colima のコンテナで、プランのトークンを使って Agent SDK が動くか（済み：[結果](spikes/01-agent-sdk-colima/RESULT.md)） |
-| [spikes/02-aws-emulator-arm64](spikes/02-aws-emulator-arm64/README.md) | AWS Emulator が arm64 のコンテナで動くか（済み：[結果](spikes/02-aws-emulator-arm64/RESULT.md)） |
+| [spikes/01-agent-sdk-colima](spikes/01-agent-sdk-colima/README.md) | Colima のコンテナで、プランのトークンを使って Agent SDK が動くか |
+| [spikes/02-aws-emulator-arm64](spikes/02-aws-emulator-arm64/README.md) | AWS Emulator が arm64 のコンテナで動くか |

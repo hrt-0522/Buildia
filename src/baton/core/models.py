@@ -49,6 +49,7 @@ class RunSpec(Model):
     prompt: str
     node: str = ""
     attempt: int = 1
+    aws: bool = Field(default=False, description="AWS を使うタスク。コンテナの中で AWS Emulator を起動する")
     fake_script: list[FakeAction] | None = Field(default=None, description="あれば Claude を呼ばずにこれを行う")
 
 

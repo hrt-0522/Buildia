@@ -13,8 +13,11 @@ ROOT = Path(__file__).resolve().parents[3]
 DOCKERFILE = ROOT / "images" / "agent" / "Dockerfile"
 
 
-def build_agent_image(tag: str, install_sdk: bool = True) -> None:
-    """install_sdk=False は作り物の役だけを動かす軽いイメージ（Agent SDK を入れない）。"""
+def build_agent_image(tag: str, install_sdk: bool = True, install_emulator: bool = True) -> None:
+    """install_sdk=False は作り物の役だけを動かす軽いイメージ（Agent SDK を入れない）。
+
+    install_emulator=False は AWS Emulator を入れない（AWS を使わないテストを速くするため）。
+    """
     with tempfile.TemporaryDirectory() as reqs:
         export = ["uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--no-hashes", "--quiet"]
         if install_sdk:
@@ -22,6 +25,7 @@ def build_agent_image(tag: str, install_sdk: bool = True) -> None:
         export += ["--output-file", str(Path(reqs) / "requirements.txt")]
         subprocess.run(export, cwd=ROOT, check=True)
         build = ["docker", "build", "--quiet", "--file", str(DOCKERFILE), "--build-context", f"reqs={reqs}"]
+        build += ["--build-arg", f"INSTALL_EMULATOR={1 if install_emulator else 0}"]
         if ca := os.environ.get("BATON_EXTRA_CA_CERT"):
             build += ["--secret", f"id=extra_ca,src={ca}"]
         subprocess.run([*build, "--tag", tag, str(ROOT)], check=True, stdout=subprocess.DEVNULL)

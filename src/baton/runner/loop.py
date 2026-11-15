@@ -230,6 +230,7 @@ class Runner:
             fake_script=node.fake_script,
             node=node.name,
             attempt=self.store.attempt_of(run_id),
+            aws=task.aws,
         )
         log.info("%s を起こす（%s）", run_id, role.name if node.kind == "agent" else node.kind)
         return Launched(task_id, run_id, spec, node, worktree, time.time_ns())
@@ -240,7 +241,9 @@ class Runner:
             assert isinstance(self.executor, Checker)
             assert launched.node.command
             started = time.monotonic()
-            code, output = self.executor.check(launched.run_id, launched.node.command, launched.worktree, run_dir)
+            code, output = self.executor.check(
+                launched.run_id, launched.node.command, launched.worktree, run_dir, aws=launched.spec.aws
+            )
             # 実装の前なので、テストは落ちるのが正しい（何も検査しないテストを防ぐ）
             return RunRecord(
                 run_id=launched.run_id,

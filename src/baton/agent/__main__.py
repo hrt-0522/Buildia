@@ -5,6 +5,7 @@
 """
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -27,6 +28,16 @@ class Recorder:
 
 
 def run(spec: RunSpec, workdir: Path, output: Path) -> AgentResult:
+    if spec.aws:
+        from baton.agent.emulator import running  # noqa: PLC0415 - AWS を使うタスクのときだけ
+
+        with running() as env:
+            os.environ.update(env)  # 役（Claude Code）や、役が動かすコマンドが受け継ぐ
+            return _run(spec, workdir, output)
+    return _run(spec, workdir, output)
+
+
+def _run(spec: RunSpec, workdir: Path, output: Path) -> AgentResult:
     record = Recorder(output / layout.MESSAGES_FILE)
     record({"type": "start", "run_id": spec.run_id, "task_id": spec.task_id, "role": spec.role.name})
     if spec.fake_script is not None:

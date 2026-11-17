@@ -17,6 +17,20 @@ export function NowPage() {
   return (
     <>
       <Title note="同時に動かすエージェントは 2 つまで。画面は記録が変わると読み直す。">いま動いているもの</Title>
+      <p data-testid="runner" className="mb-4 text-sm">
+        {data.runner.alive ? (
+          <Badge tone="good">ランナーは動いている</Badge>
+        ) : (
+          <Badge tone="bad">ランナーは止まっている</Badge>
+        )}
+        <span className="ml-2 text-slate-600">
+          {data.runner.heartbeat === null
+            ? "まだ一度も動いていない。"
+            : data.runner.alive
+              ? `最後の印 ${clock(data.runner.heartbeat)}。`
+              : `最後の印 ${clock(data.runner.heartbeat)}。サーバーが起こし直す。`}
+        </span>
+      </p>
       {waiting && (
         <p className="mb-6 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm">
           {data.blocked_reason ?? "利用枠の上限"}。{clock(data.blocked_until)} まで新しい実行を起こさずに待っています。

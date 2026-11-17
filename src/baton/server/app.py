@@ -1,7 +1,11 @@
-"""baton サーバー：画面と API。状態（SQLite）と記録（runs/、runner.log）を読むだけで、グラフは動かさない。"""
+"""baton サーバー：画面と API。状態（SQLite）と記録（runs/、runner.log）を読むだけで、グラフは動かさない。
+
+ランナーを見張って起こし直すのは supervisor（serve のときに別のスレッドで動かす）。
+"""
 
 import asyncio
 import json
+import time
 from collections.abc import AsyncIterator
 from dataclasses import asdict
 from pathlib import Path
@@ -12,6 +16,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from baton.adapters.state import StateStore
+from baton.core.liveness import alive
 from baton.core.schedule import blocked
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -58,12 +63,18 @@ def state_api(home: Path, store: StateStore) -> APIRouter:
                 }
             )
         running = [asdict(r) for r in store.runs() if r.status == "running"]
+        beat = store.heartbeat()
         return {
             "tasks": out,
             "running": running,
             "blocked_until": store.blocked_until(),
             "blocked_reason": store.blocked_reason(),
             "max_parallel": MAX_PARALLEL,
+            "runner": {
+                "alive": alive(beat[0] if beat else None, time.time()),
+                "heartbeat": beat[0] if beat else None,
+                "pid": beat[1] if beat else None,
+            },
         }
 
     @api.get("/runs")

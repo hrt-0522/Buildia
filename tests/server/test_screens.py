@@ -61,6 +61,7 @@ def test_now_shows_tasks_and_two_slots(page: Page, base_url: str) -> None:
     row = page.get_by_test_id("task-T3")
     assert "人の確認待ち" in row.inner_text()
     assert "止まっている" in page.get_by_test_id("task-T4").inner_text()
+    assert "ランナーは止まっている" in page.get_by_test_id("runner").inner_text()
     assert no_horizontal_scroll(page)
 
 

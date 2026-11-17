@@ -4,6 +4,9 @@
 - python -m baton.runner feature --request 要求書.md --id F001 --title 名前 --repo <プロダクト> [--new] --github
   要求書 1 つから、機能のグラフ（要件定義 → … → 計画）と、展開したタスクを最後まで動かす。
   --new は、GitHub にリポジトリを作り、--repo のフォルダ（まだ無いもの）に置く
+- python -m baton.runner daemon --repo <プロダクト> --home <状態の置き場所> --github
+  常駐して、home/inbox/*.json の計画を拾って動かす（#21）。起こし方を home/runner.json に残し、
+  サーバーは生きている印が古くなったら、それで起こし直す。home ごとに 1 つだけ動く
 
 記録はすべて home の下に残す（state.db、runs/、runner.log）。画面にも同じものを出す。
 終了コード：すべてのタスクが終わったら 0、終わらないタスクが残ったら 1。
@@ -11,6 +14,7 @@
 
 import argparse
 import importlib
+import json
 import logging
 import sys
 from pathlib import Path
@@ -21,8 +25,10 @@ from baton.adapters.github import GitHub
 from baton.adapters.images import build_product_image, ensure_agent_image
 from baton.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from baton.adapters.state import StateStore
+from baton.core.liveness import HEARTBEAT_S
 from baton.core.plan import Plan
 from baton.roles import feature_flow
+from baton.runner.daemon import Heartbeat, acquire_lock
 from baton.runner.executors import DockerExecutor, Executor
 from baton.runner.loop import Runner
 from baton.runner.product import init_product_repo
@@ -34,15 +40,19 @@ def feature_plan(request: Path, feature_id: str, title: str) -> Plan:
     return Plan(plan_id=feature_id, tasks=[feature_flow(feature_id, title, request.read_text(encoding="utf-8"))])
 
 
-def make_executor(name: str, plan: Plan, repo: Path, feature: bool = False) -> tuple[Executor, str | None]:
+def make_executor(name: str, plan: Plan | None, repo: Path, feature: bool = False) -> tuple[Executor, str | None]:
     """ノードを動かす道具と、使うイメージ。イメージはコードの版に合わせ、プロダクトの道具を足す。
 
-    機能（feature）では、プロダクトの道具は土台役が途中で足し、AWS を使うタスクもあとで分かる。そこで AWS Emulator を
-    入れておき、プロダクトのイメージは実行ごとに作業ツリーの .baton/Dockerfile から作る（中身が同じなら作り直さない）。
+    機能（feature）と常駐（plan が None）では、プロダクトの道具は土台役が途中で足し、AWS を使うタスクもあとで分かる。
+    そこで Agent SDK と AWS Emulator を入れておき、プロダクトのイメージは実行ごとに作業ツリーの .baton/Dockerfile
+    から作る（中身が同じなら作り直さない）。
     """
     if name == "docker":
-        real = any(node.kind == "agent" and node.fake_script is None for task in plan.tasks for node in task.nodes)
-        aws = feature or any(task.aws for task in plan.tasks)
+        if plan is None:
+            feature = True
+        tasks = plan.tasks if plan else []
+        real = plan is None or any(n.kind == "agent" and n.fake_script is None for t in tasks for n in t.nodes)
+        aws = feature or any(task.aws for task in tasks)
         base = ensure_agent_image(install_sdk=real, install_emulator=aws)
         token = read_secret(CLAUDE_TOKEN_SERVICE) if real else None
         if feature:
@@ -55,7 +65,7 @@ def make_executor(name: str, plan: Plan, repo: Path, feature: bool = False) -> t
     return executor, None
 
 
-def main(argv: list[str]) -> int:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m baton.runner")
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="計画を最後まで（または止まるところまで）動かす")
@@ -75,6 +85,18 @@ def main(argv: list[str]) -> int:
     feat.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
     feat.add_argument("--max-parallel", type=int, default=2)
     feat.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（機能では必須）")
+    dmn = sub.add_parser("daemon", help="常駐して、home/inbox の計画を拾って動かす")
+    dmn.add_argument("--repo", type=Path, required=True)
+    dmn.add_argument("--home", type=Path, default=DEFAULT_HOME)
+    dmn.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
+    dmn.add_argument("--max-parallel", type=int, default=2)
+    dmn.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（PAT はキーチェーン）")
+    dmn.add_argument("--heartbeat-s", type=float, default=HEARTBEAT_S, help="生きている印を書く間隔（秒）")
+    return parser
+
+
+def main(argv: list[str]) -> int:
+    parser = _parser()
     args = parser.parse_args(argv)
     if args.command == "feature":
         if not args.github:
@@ -88,17 +110,29 @@ def main(argv: list[str]) -> int:
         format="%(asctime)s %(levelname)s %(message)s",
         handlers=[logging.FileHandler(args.home / "runner.log", encoding="utf-8"), logging.StreamHandler()],
     )
+    lock = None
+    if args.command == "daemon":
+        lock = acquire_lock(args.home)
+        if lock is None:
+            logging.getLogger("baton.runner").info("この home では、もうランナーが動いている。何もしないで終わる")
+            return 0
+        # サーバーが同じ形で起こし直せるように、起こし方を残す
+        (args.home / "runner.json").write_text(
+            json.dumps({"argv": argv, "cwd": str(Path.cwd())}, ensure_ascii=False), encoding="utf-8"
+        )
     feature = args.command == "feature"
+    plan: Plan | None = None
     if feature:
         plan = feature_plan(args.request, args.id, args.title)
         if args.new:
             pat = read_secret(GITHUB_PAT_SERVICE)
             owner = GitHub("-", "-", pat).login()
             init_product_repo(GitHub(owner, args.repo.name, pat), args.repo, args.title)
-    else:
+    elif args.command == "run":
         plan = Plan.model_validate_json(args.plan.read_text(encoding="utf-8"))
     store = StateStore(args.home / "state.db")
-    store.load_plan(plan)
+    if plan is not None:
+        store.load_plan(plan)
     executor, image = make_executor(args.executor, plan, args.repo.resolve(), feature=feature)
     forge = None
     if args.github:
@@ -113,6 +147,10 @@ def main(argv: list[str]) -> int:
         max_parallel=args.max_parallel,
         memory_probe=(lambda: vm_available_mb(image)) if image else None,
     )
+    if args.command == "daemon":
+        with Heartbeat(store, args.heartbeat_s):
+            runner.run(forever=True)
+        return 0
     runner.run()
     left = [t.task_id for t in store.tasks() if t.status != "done"]
     if left:

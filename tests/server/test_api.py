@@ -101,3 +101,8 @@ def test_plan_span_tells_if_every_task_finished(client: TestClient) -> None:
     """計画のスパンは、終えたら結果を持つ。タスクが 1 つでも失敗していれば error。"""
     spans = client.get("/api/traces").json()[0]["spans"]
     assert next(s for s in spans if s["name"] == "plan F001")["status"] == "error"
+
+
+def test_overview_says_whether_the_runner_is_alive(client: TestClient) -> None:
+    runner = client.get("/api/overview").json()["runner"]
+    assert runner == {"alive": False, "heartbeat": None, "pid": None}

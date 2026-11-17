@@ -29,6 +29,7 @@ export type Overview = {
   blocked_until: number | null;
   blocked_reason: string | null;
   max_parallel: number;
+  runner: { alive: boolean; heartbeat: number | null; pid: number | null };
 };
 
 // 状態か記録が変わったら増える数。画面はこれを見て読み直す（/api/events）

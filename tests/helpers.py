@@ -49,7 +49,9 @@ def run_command(command: str, cwd: Path) -> tuple[int, str]:
 class InlineChecker(InlineExecutor):
     """テストのゲート（tests_must_fail）も、このプロセスの中で動かす。"""
 
-    def check(self, run_id: str, command: str, worktree: Path, run_dir: Path, aws: bool = False) -> tuple[int, str]:
+    def check(
+        self, run_id: str, command: str, worktree: Path, run_dir: Path, aws: bool = False, writable: bool = False
+    ) -> tuple[int, str]:
         run_dir.mkdir(parents=True, exist_ok=True)
         code, log = run_command(command, worktree)
         (run_dir / "check.log").write_text(log, encoding="utf-8")

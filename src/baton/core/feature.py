@@ -79,6 +79,11 @@ PROJECT_FILE = "docs/baton/project.json"
 
 class ProjectInfo(Model):
     test_command: str = Field(min_length=1, description="プロダクトのテストを動かすコマンド（リポジトリの根で動かす）")
+    format_command: str | None = Field(
+        default=None,
+        description="書式と lint の自動の直しをかけるコマンド（CI の書式の検査が通るように直す）。"
+        "直せないエラーが残れば 0 以外で終わる。ランナーが、役のあとに毎回かける",
+    )
 
 
 class Stack(Model):

@@ -1,0 +1,80 @@
+"""役のあとに、ランナーがプロダクトの書式を整える（M5 の Mac の確かめで見つかった穴）。
+
+書式や lint の自動の直しは決まった手順なので、役の注意に任せず、プログラムがかける。
+土台役が docs/baton/project.json の format_command に書いたコマンドを、役が変えたファイルにだけ効かせる。
+直せない lint のエラーが残れば、その役に知らせてやり直させる。
+"""
+
+import json
+import subprocess
+from pathlib import Path
+
+from baton.adapters.state import StateStore
+from baton.core.models import FakeAction, RoleSpec
+from baton.core.plan import NodeSpec, Plan, TaskSpec
+from baton.runner.loop import Runner
+from tests.helpers import InlineChecker, make_repo
+
+ROLE = RoleSpec(name="実装役", writable=["src/*"])
+# 行末の空白を消す「書式」。BAD という語があれば直せない lint のエラーにする
+FORMAT = "for f in $(git ls-files -mo --exclude-standard); do sed -i 's/ *$//' \"$f\"; done; ! grep -rn BAD src"
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout
+
+
+def run(tmp_path: Path, actions: list[FakeAction], project: dict[str, str] | None) -> Runner:
+    repo = make_repo(tmp_path / "repo")
+    seed = {"src/other.py": "other = 1   \n"}  # 役が触らないファイル（書式が崩れていても、直さない）
+    if project is not None:
+        seed["docs/baton/project.json"] = json.dumps(project)
+    home = tmp_path / "home"
+    task = TaskSpec(task_id="T1", seed=seed, nodes=[NodeSpec(name="implement", role=ROLE, fake_script=actions)])
+    store = StateStore(home / "state.db")
+    store.load_plan(Plan(plan_id="F001", tasks=[task]))
+    runner = Runner(store=store, repo=repo, home=home, executor=InlineChecker())
+    runner.run()
+    return runner
+
+
+def w(content: str, until: int | None = None, since: int | None = None) -> FakeAction:
+    return FakeAction(kind="write", path="src/a.py", content=content, until_attempt=until, from_attempt=since)
+
+
+def test_the_role_output_is_formatted_before_the_commit(tmp_path: Path) -> None:
+    r = run(tmp_path, [w("a = 1   \n")], {"test_command": "true", "format_command": FORMAT})
+    worktree = r.home / "work" / "T1"
+    assert r.store.tasks()[0].status == "done"
+    assert git(worktree, "show", "HEAD:src/a.py") == "a = 1\n"
+    assert git(worktree, "status", "--porcelain") == ""
+
+
+def test_files_the_role_did_not_change_are_left_alone(tmp_path: Path) -> None:
+    r = run(
+        tmp_path,
+        [w("a = 1   \n")],
+        {"test_command": "true", "format_command": FORMAT + "; sed -i 's/ *$//' src/other.py"},
+    )
+    worktree = r.home / "work" / "T1"
+    assert git(worktree, "show", "HEAD:src/other.py") == "other = 1   \n"
+    assert git(worktree, "status", "--porcelain") == ""
+
+
+def test_errors_the_formatter_cannot_fix_go_back_to_the_role(tmp_path: Path) -> None:
+    r = run(
+        tmp_path,
+        [w("BAD = 1\n", until=1), w("good = 1\n", since=2)],
+        {"test_command": "true", "format_command": FORMAT},
+    )
+    assert r.store.tasks()[0].status == "done"
+    assert [x.run_id for x in r.store.runs()] == ["T1-implement", "T1-implement-2"]
+    second = json.loads((r.home / "runs" / "T1-implement-2" / "run.json").read_text(encoding="utf-8"))
+    assert "src/a.py:1:BAD = 1" in second["prompt"]
+    assert git(r.home / "work" / "T1", "show", "HEAD:src/a.py") == "good = 1\n"
+
+
+def test_without_a_format_command_nothing_changes(tmp_path: Path) -> None:
+    for project in (None, {"test_command": "true"}):
+        r = run(tmp_path / str(project is None), [w("a = 1   \n")], project)
+        assert git(r.home / "work" / "T1", "show", "HEAD:src/a.py") == "a = 1   \n"

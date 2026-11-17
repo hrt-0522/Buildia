@@ -54,6 +54,39 @@ def vm_available_mb(image: str) -> float | None:
     return None
 
 
+MIN_FREE_DISK_MB = 4096
+
+
+def vm_free_disk_mb(image: str) -> float | None:
+    """Docker が動く VM（Mac では Colima）のディスクの空き。コンテナの / は VM のディスクの上にある。"""
+    try:
+        out = DockerContainers().client.containers.run(
+            image, entrypoint=["df", "-Pm", "/"], remove=True, network_disabled=True, user="agent"
+        )
+    except docker.errors.DockerException:
+        return None
+    lines = out.decode("utf-8", errors="replace").strip().splitlines()
+    try:
+        return float(lines[-1].split()[3])
+    except (IndexError, ValueError):
+        return None
+
+
+def disk_problem(host_free_mb: float, vm_free_mb: float | None, need_mb: float = MIN_FREE_DISK_MB) -> str | None:
+    """ディスクの空きが足りなければ、その知らせ（平易な言葉で）。足りれば None。VM の空きが分からなければ止めない。"""
+    if host_free_mb < need_mb:
+        return (
+            f"Mac のディスクの空きが {host_free_mb:.0f} MB しかない（{need_mb:.0f} MB 要る）。"
+            "空けてから動かす（baton の古いイメージは、動き出すときに消す）"
+        )
+    if vm_free_mb is not None and vm_free_mb < need_mb:
+        return (
+            f"Docker の VM（Colima）のディスクの空きが {vm_free_mb:.0f} MB しかない（{need_mb:.0f} MB 要る）。"
+            "docker system df で使っているものを確かめる"
+        )
+    return None
+
+
 def docker_host() -> str | None:
     """Docker の接続先。DOCKER_HOST があればそれ、なければ docker の今の context（Colima はここに持つ）。
 

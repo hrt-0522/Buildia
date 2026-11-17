@@ -16,13 +16,14 @@ import argparse
 import importlib
 import json
 import logging
+import shutil
 import sys
 from pathlib import Path
 
 from baton.adapters import git
-from baton.adapters.containers import vm_available_mb
+from baton.adapters.containers import disk_problem, vm_available_mb, vm_free_disk_mb
 from baton.adapters.github import GitHub
-from baton.adapters.images import build_product_image, ensure_agent_image
+from baton.adapters.images import build_product_image, ensure_agent_image, prune_baton_images
 from baton.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from baton.adapters.state import StateStore
 from baton.core.liveness import HEARTBEAT_S
@@ -40,6 +41,17 @@ def feature_plan(request: Path, feature_id: str, title: str) -> Plan:
     return Plan(plan_id=feature_id, tasks=[feature_flow(feature_id, title, request.read_text(encoding="utf-8"))])
 
 
+class DiskSpaceError(RuntimeError):
+    pass
+
+
+def _check_disk(image: str | None) -> None:
+    host = shutil.disk_usage(Path.home()).free / 1024 / 1024
+    problem = disk_problem(host, vm_free_disk_mb(image) if image else None)
+    if problem:
+        raise DiskSpaceError(problem)
+
+
 def make_executor(name: str, plan: Plan | None, repo: Path, feature: bool = False) -> tuple[Executor, str | None]:
     """ノードを動かす道具と、使うイメージ。イメージはコードの版に合わせ、プロダクトの道具を足す。
 
@@ -48,12 +60,17 @@ def make_executor(name: str, plan: Plan | None, repo: Path, feature: bool = Fals
     から作る（中身が同じなら作り直さない）。
     """
     if name == "docker":
+        _check_disk(None)  # イメージを作る前に、Mac のディスクを確かめる
         if plan is None:
             feature = True
         tasks = plan.tasks if plan else []
         real = plan is None or any(n.kind == "agent" and n.fake_script is None for t in tasks for n in t.nodes)
         aws = feature or any(task.aws for task in tasks)
         base = ensure_agent_image(install_sdk=real, install_emulator=aws)
+        removed = prune_baton_images(keep={base})  # 動き出すときは、ほかに使っているものは無い
+        if removed:
+            logging.getLogger("baton.runner").info("古いイメージを消した：%s", ", ".join(removed))
+        _check_disk(base)
         token = read_secret(CLAUDE_TOKEN_SERVICE) if real else None
         if feature:
             return DockerExecutor(base, token, image_for=build_product_image), base

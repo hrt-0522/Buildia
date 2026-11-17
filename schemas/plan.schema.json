@@ -172,6 +172,19 @@
           "default": null,
           "title": "Back To"
         },
+        "blame_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "役が「テストが誤り」と返したとき（構造化した出力の status が tests_wrong）に戻る先（戻り道）",
+          "title": "Blame To"
+        },
         "check": {
           "anyOf": [
             {

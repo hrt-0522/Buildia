@@ -24,9 +24,17 @@ from baton.adapters import docsite, git
 from baton.adapters.power import keep_awake
 from baton.adapters.state import StateStore
 from baton.core.errors import MergeRefusedError
-from baton.core.feature import PROJECT_FILE, ExecPlan, Findings, ProjectInfo, TaskList, check_exec_plan
+from baton.core.feature import (
+    PROJECT_FILE,
+    ExecPlan,
+    Findings,
+    ImplementationReport,
+    ProjectInfo,
+    TaskList,
+    check_exec_plan,
+)
 from baton.core.fingerprint import fingerprint
-from baton.core.flow import Decision, Progress, on_failure, on_review, on_success
+from baton.core.flow import Decision, Progress, on_blame, on_failure, on_review, on_success
 from baton.core.models import RoleSpec, RunRecord, RunSpec
 from baton.core.plan import NodeSpec, TaskSpec
 from baton.core.schedule import backoff_s, ready
@@ -388,15 +396,9 @@ class Runner:
             self._planned(task, index, launched.worktree, record)
         elif record.verdict == "passed" and launched.node.kind == "sync":
             self._resolved(task, index, launched)
+        elif record.verdict == "passed" and launched.node.kind == "agent":
+            self._agent_passed(task, index, launched, record)
         elif record.verdict == "passed":
-            if launched.node.kind == "agent":
-                if problem := self._format(launched, record.changed_files):
-                    git.discard_changes(launched.worktree)
-                    self._failed(task, index, "format", problem)
-                    return
-                # 設計物を変えたら、人が読む HTML も同じコミットに入れる（正本と食い違わないように）
-                docsite.render_changed(launched.worktree, record.changed_files)
-                git.commit_all(launched.worktree, f"chore(baton): {launched.task_id} {launched.spec.node}")
             self._passed(launched.task_id, self.store.progress(launched.task_id))
         elif record.verdict == "rate_limited":
             self._rate_limited(record)
@@ -414,6 +416,43 @@ class Runner:
                 + [o.error or "" for o in record.outcomes if not o.ok]
             ).strip()
             self._failed(task, index, record.verdict, detail or record.verdict)
+
+    def _agent_passed(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> None:
+        """役が合格した：戻り道か確かめ、書式を整え、設計物の HTML を作って、コミットする。"""
+        if launched.node.blame_to and self._blamed(task, index, launched, record):
+            return
+        if problem := self._format(launched, record.changed_files):
+            git.discard_changes(launched.worktree)
+            self._failed(task, index, "format", problem)
+            return
+        # 設計物を変えたら、人が読む HTML も同じコミットに入れる（正本と食い違わないように）
+        docsite.render_changed(launched.worktree, record.changed_files)
+        git.commit_all(launched.worktree, f"chore(baton): {launched.task_id} {launched.spec.node}")
+        self._passed(launched.task_id, self.store.progress(launched.task_id))
+
+    def _blamed(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> bool:
+        """役が「テストが誤り」と返したら、変更を捨てて、実装の前に戻し、テスト作成役に戻す（戻り道）。"""
+        try:
+            report = ImplementationReport.model_validate(record.structured)
+        except ValidationError:
+            return False  # 答えの形が無い・違う（構造化した出力を持たない役など）。ふつうに進める
+        if report.status != "tests_wrong":
+            return False
+        progress = self.store.progress(task.task_id)
+        decision = on_blame(task, index, progress, report.explanation, report.wrong_tests)
+        log.info("%s：%s", task.task_id, decision.reason)
+        git.discard_changes(launched.worktree)
+        if decision.action == "back" and progress.attempt_base:
+            git.reset_hard(launched.worktree, progress.attempt_base)
+        self.store.set_progress(task.task_id, decision.progress)
+        if decision.action == "human":
+            self.store.go_to(task.task_id, decision.node_index, "waiting_human")
+            self._end_task(task.task_id, "error")
+            if self.forge and progress.issue_number:
+                self.forge.comment(progress.issue_number, f"人の確認待ち：{decision.reason}\n\n{report.explanation}")
+        else:
+            self.store.go_to(task.task_id, decision.node_index)
+        return True
 
     def _format(self, launched: Launched, changed: list[str]) -> str | None:
         """プロダクトの format_command（project.json）をかける。直せないエラーが残れば、その知らせを返す。

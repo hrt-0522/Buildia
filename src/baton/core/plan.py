@@ -46,6 +46,10 @@ class NodeSpec(Model):
     fake_script: list[FakeAction] | None = None
     command: str | None = None
     back_to: str | None = None
+    blame_to: str | None = Field(
+        default=None,
+        description="役が「テストが誤り」と返したとき（構造化した出力の status が tests_wrong）に戻る先（戻り道）",
+    )
     check: str | None = None
     path: str | None = None
 
@@ -90,10 +94,9 @@ class TaskSpec(Model):
             raise ValueError(f"{self.task_id}：stack_on（{self.stack_on}）は deps のどれかにする")
         names = [n.name for n in self.nodes]
         for i, node in enumerate(self.nodes):
-            if node.back_to is not None and node.back_to not in names[:i]:
-                raise ValueError(
-                    f"{self.task_id} の {node.name}：back_to（{node.back_to}）は前にあるノードの名前にする"
-                )
+            for field, target in (("back_to", node.back_to), ("blame_to", node.blame_to)):
+                if target is not None and target not in names[:i]:
+                    raise ValueError(f"{self.task_id} の {node.name}：{field}（{target}）は前にあるノードの名前にする")
         return self
 
     def branch(self) -> str:

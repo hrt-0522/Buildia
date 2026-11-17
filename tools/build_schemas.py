@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from baton.core.feature import ExecPlan, Findings, ProjectInfo, TaskList
+from baton.core.feature import ExecPlan, Findings, ImplementationReport, ProjectInfo, TaskList
 from baton.core.plan import Plan
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,6 +20,7 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "findings.schema.json": Findings,
     "exec-plan.schema.json": ExecPlan,
     "project.schema.json": ProjectInfo,
+    "implementation.schema.json": ImplementationReport,
 }
 
 

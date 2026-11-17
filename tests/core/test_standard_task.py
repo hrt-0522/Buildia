@@ -1,6 +1,6 @@
 """標準のタスクのグラフ（基本設計書 5 節）：詳細設計 → テスト作成 → テストが先に落ちる → 実装 → PR → CI → マージ。"""
 
-from baton.core.feature import ExecPlan, ProjectInfo, TaskList
+from baton.core.feature import IMPLEMENTATION_SCHEMA, ExecPlan, ProjectInfo, TaskList
 from baton.core.plan import TaskSpec
 from baton.core.scope import out_of_scope
 from baton.roles import feature_flow, feature_tasks, standard_task
@@ -126,3 +126,12 @@ def test_the_feature_flow_follows_the_feature_graph() -> None:
         assert roles[name].writable == []
         assert roles[name].output_schema is not None
         assert "Bash" not in roles[name].tools
+
+
+def test_the_implementer_can_say_the_tests_are_wrong() -> None:
+    task = standard_task("F001-T1", "t", "r", "pytest")
+    impl = next(n for n in task.nodes if n.name == "implement")
+    assert impl.blame_to == "tests"
+    assert impl.role is not None
+    assert impl.role.output_schema == IMPLEMENTATION_SCHEMA
+    assert "tests_wrong" in impl.prompt

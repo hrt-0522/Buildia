@@ -20,6 +20,7 @@ class Progress:
     """タスクの進み具合のうち、ノードの番号と状態の外にあるもの。状態（SQLite）に JSON で持つ。"""
 
     attempt: int = 1
+    blames: int = 0
     rounds: int = 0
     feedback: str = ""
     last_fingerprint: str | None = None
@@ -40,6 +41,7 @@ class Progress:
 Action = Literal["retry", "back", "new_attempt", "human", "pass"]
 
 MAX_REVIEW_ROUNDS = 2
+MAX_BLAMES = 2  # 「テストが誤り」で戻すのは 2 回まで（実装役とテスト作成役が言い合いを続けないように）
 
 
 @dataclass(frozen=True)
@@ -77,6 +79,35 @@ def on_review(task: TaskSpec, node_index: int, progress: Progress, musts: list[s
     return Decision(
         "back", back, replace(progress, feedback=feedback, review_rounds=rounds_now), f"{node.name}：必須の指摘あり"
     )
+
+
+def on_blame(task: TaskSpec, node_index: int, progress: Progress, explanation: str, tests: list[str]) -> Decision:
+    """実装役が「テストが誤り」と返した。テスト作成役（blame_to）に戻して直させる。実装の前からやり直す。
+
+    本当に誤りかはモデルに決めさせない。直したテストを、テストが先に落ちるゲートと CI が確かめる。
+    """
+    node = task.nodes[node_index]
+    assert node.blame_to
+    if progress.blames >= MAX_BLAMES:
+        reason = f"テストの誤りの知らせが {MAX_BLAMES} 回を超えた（{node.name}）"
+        return Decision("human", node_index, replace(progress, reason=reason), reason)
+    listed = "\n".join(f"- {t}" for t in tests) or "- （名前の挙げられたテストなし）"
+    feedback = (
+        f"{node.name}（{node.role.name if node.role else node.name}）から、テストが誤っているという知らせ。"
+        "確かめて、正しければテストを直す。テストが正しければ、変えずに、そう答える。\n\n"
+        f"誤っているとされたテスト：\n{listed}\n\n{explanation}"
+    )
+    p = replace(
+        progress,
+        blames=progress.blames + 1,
+        feedback=feedback,
+        attempt_base=None,  # テストを直したあとの実装の前を、新しく覚え直す
+        rounds=0,
+        last_fingerprint=None,
+        failed_node=None,
+    )
+    back = task.index_of(node.blame_to)
+    return Decision("back", back, p, f"{node.name}：テストが誤りという知らせ。{task.nodes[back].name} に戻る")
 
 
 def on_failure(

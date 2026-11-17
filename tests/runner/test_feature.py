@@ -112,3 +112,29 @@ def test_feature_needs_github(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit):
         main(["feature", "--request", "r.md", "--id", "F001", "--title", "t", "--repo", "x"])
     assert "--github" in capsys.readouterr().err
+
+
+def test_design_pages_are_committed_with_the_documents(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path / "repo")
+    home = tmp_path / "home"
+    tasks = '{"feature_id": "F001", "tasks": [{"id": "T1", "title": "a", "acceptance": ["x"]}]}'
+    writes = [
+        FakeAction(kind="write", path="docs/baton/F001/tasks.json", content=tasks),
+        FakeAction(kind="write", path="docs/baton/F001/requirements.md", content="# 要件定義書\n"),
+    ]
+    role = RoleSpec(name="要件定義役", writable=["docs/baton/F001/*"])
+    task = TaskSpec(
+        task_id="F001",
+        seed={"docs/baton/F001/request.md": REQUEST},
+        nodes=[NodeSpec(name="requirements", role=role, fake_script=writes)],
+    )
+    store = StateStore(home / "state.db")
+    store.load_plan(Plan(plan_id="F001", tasks=[task]))
+    Runner(store=store, repo=repo, home=home, executor=InlineExecutor()).run()
+    worktree = home / "work" / "F001"
+    assert git(worktree, "status", "--porcelain") == ""
+    files = git(worktree, "show", "--name-only", "--format=", "HEAD").split()
+    assert "docs/baton/site/F001/requirements.html" in files
+    assert "docs/baton/site/F001/tasks.html" in files
+    seeded = git(worktree, "show", "--name-only", "--format=", "HEAD~1").split()
+    assert "docs/baton/site/F001/request.html" in seeded

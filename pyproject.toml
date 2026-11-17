@@ -9,6 +9,7 @@ dependencies = [
     "docker>=7.2",
     "fastapi>=0.163",
     "uvicorn>=0.54",
+    "markdown-it-py>=4.0",
 ]
 
 [project.optional-dependencies]
@@ -38,7 +39,6 @@ dev = [
 ]
 # 設計文書のサイトを md から作る（tools/build_docs.py）
 docs = [
-    "markdown-it-py>=4.0",
     "mdit-py-plugins>=0.5",
     "pyyaml>=6.0",
 ]

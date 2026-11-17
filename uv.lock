@@ -124,6 +124,7 @@ source = { editable = "." }
 dependencies = [
     { name = "docker" },
     { name = "fastapi" },
+    { name = "markdown-it-py" },
     { name = "pydantic" },
     { name = "uvicorn" },
 ]
@@ -139,7 +140,6 @@ dev = [
     { name = "claude-agent-sdk" },
     { name = "httpx" },
     { name = "import-linter" },
-    { name = "markdown-it-py" },
     { name = "mdit-py-plugins" },
     { name = "mypy" },
     { name = "playwright" },
@@ -150,7 +150,6 @@ dev = [
     { name = "types-pyyaml" },
 ]
 docs = [
-    { name = "markdown-it-py" },
     { name = "mdit-py-plugins" },
     { name = "pyyaml" },
 ]
@@ -160,6 +159,7 @@ requires-dist = [
     { name = "claude-agent-sdk", marker = "extra == 'agent'", specifier = "==0.2.182" },
     { name = "docker", specifier = ">=7.2" },
     { name = "fastapi", specifier = ">=0.163" },
+    { name = "markdown-it-py", specifier = ">=4.0" },
     { name = "pydantic", specifier = ">=2.14" },
     { name = "uvicorn", specifier = ">=0.54" },
 ]
@@ -171,7 +171,6 @@ dev = [
     { name = "claude-agent-sdk", specifier = "==0.2.182" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "import-linter", specifier = ">=2.16" },
-    { name = "markdown-it-py", specifier = ">=4.0" },
     { name = "mdit-py-plugins", specifier = ">=0.5" },
     { name = "mypy", specifier = ">=2.4" },
     { name = "playwright", specifier = ">=1.65" },
@@ -182,7 +181,6 @@ dev = [
     { name = "types-pyyaml", specifier = ">=6.0" },
 ]
 docs = [
-    { name = "markdown-it-py", specifier = ">=4.0" },
     { name = "mdit-py-plugins", specifier = ">=0.5" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]

@@ -7,7 +7,7 @@
 | もの | 場所 | 読み手 |
 |---|---|---|
 | 要件定義書 | `docs/requirements.md` | 人と AI（確定 v1.7） |
-| 基本設計書 | `docs/basic-design.md` | 人と AI（確定 v1.6） |
+| 基本設計書 | `docs/basic-design.md` | 人と AI（確定 v1.7） |
 | 実装計画と進み具合 | `notes/plan.md` | AI |
 | スパイクの結果 | `notes/spikes.md` | AI |
 
@@ -54,4 +54,6 @@
 uv sync
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports && uv run pytest && uv run python tools/build_docs.py --check && uv run python tools/build_schemas.py --check && uv run actionlint
 (cd ui && npm ci && npm run typecheck && npm test && npm run build && git diff --exit-code -- ../src/baton/server/static)
+# セキュリティ（秘密の検査 gitleaks は Docker が要るので CI だけ）
+uv run zizmor --offline .github/workflows && uv export --frozen --no-hashes --no-emit-project --all-groups > /tmp/req.txt && uv run pip-audit -r /tmp/req.txt --strict --no-deps --disable-pip && (cd ui && npm audit --omit=dev --audit-level=high)
 ```

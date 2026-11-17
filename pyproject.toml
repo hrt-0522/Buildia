@@ -35,6 +35,8 @@ dev = [
     "claude-agent-sdk==0.2.182",
     "httpx>=0.28",
     "playwright>=1.65",
+    "zizmor>=1.32",
+    "pip-audit>=2.10",
     { include-group = "docs" },
 ]
 # 設計文書のサイトを md から作る（tools/build_docs.py）
@@ -52,9 +54,17 @@ target-version = "py312"
 extend-exclude = ["spikes"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "PT"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "PT", "S"]
 # 日本語の文書・コメントで全角の記号を使うため
-ignore = ["RUF001", "RUF002", "RUF003", "PLR2004"]
+# S（セキュリティ。bandit の規則）のうち外すもの：
+# - S101：assert は型を絞るのと、起きないはずのことの確かめだけに使う。守りには使わない
+# - S603・S607：git・docker・uv をリストの引数で起こす（シェルを通さない）のは、baton の仕事そのもの。
+#   シェルを通す形（S602・S604・S605）は外さずに止める
+ignore = ["RUF001", "RUF002", "RUF003", "PLR2004", "S101", "S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+# テストの作り物の秘密（"tok" など）と、テストの一時ファイル
+"tests/**" = ["S105", "S106", "S108"]
 
 [tool.ruff.lint.pylint]
 max-args = 8

@@ -45,7 +45,7 @@
   <h1>baton 基本設計書</h1>
   <p class="lead">要件定義書 v1.7 を、どんな部品で、どう動かして満たすかを決める。</p>
   <dl class="meta">
-    <dt>版</dt><dd>v1.6（2026-11-17）</dd>
+    <dt>版</dt><dd>v1.7（2026-11-18）</dd>
     <dt>状態</dt><dd><span class="badge ok">確定</span> 実装の順番は <code>notes/plan.md</code>（AI 向け）</dd>
     <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.7</a></dd>
   </dl>
@@ -849,7 +849,7 @@
 <tbody>
 <tr>
 <td>baton 自身</td>
-<td>pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査</td>
+<td>pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査。セキュリティの検査（オープンソースの道具。版を固定する）：ruff の S 規則（bandit の規則）、zizmor（ワークフロー）、pip-audit と npm audit（依存の脆弱性）、gitleaks（履歴のすべての秘密）。セキュリティの検査は週に 1 回も動かす</td>
 </tr>
 <tr>
 <td>プロダクト</td>

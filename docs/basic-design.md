@@ -4,7 +4,7 @@ kicker: BATON · 基本設計書
 lead: 要件定義書 v1.7 を、どんな部品で、どう動かして満たすかを決める。
 numbered: true
 meta:
-  - [版, v1.6（2026-11-17）]
+  - [版, v1.7（2026-11-18）]
   - [状態, '<span class="badge ok">確定</span> 実装の順番は `notes/plan.md`（AI 向け）']
   - [入力, '[要件定義書 v1.7](requirements.md)']
 ---
@@ -307,7 +307,7 @@ fine-grained PAT にする。baton が新しいリポジトリを作るので、
 {.label-first}
 | 対象 | 中身 |
 |---|---|
-| baton 自身 | pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査 |
+| baton 自身 | pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査。セキュリティの検査（オープンソースの道具。版を固定する）：ruff の S 規則（bandit の規則）、zizmor（ワークフロー）、pip-audit と npm audit（依存の脆弱性）、gitleaks（履歴のすべての秘密）。セキュリティの検査は週に 1 回も動かす |
 | プロダクト | 土台役が基本設計に合わせて書く。単体テスト、lint、型、E2E（AWS Emulator）、依存の脆弱性検査、定期の E2E とベンチマーク（Issue を立てる） |
 
 {#risks}

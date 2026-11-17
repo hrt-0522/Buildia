@@ -7,8 +7,10 @@ import subprocess
 from pathlib import Path
 
 from baton.adapters.state import StateStore
+from baton.core.errors import MergeRefusedError
 from baton.core.models import FakeAction, RoleSpec
 from baton.core.plan import NodeSpec, Plan, TaskSpec
+from baton.runner.forge import CiState
 from baton.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, make_origin
 
@@ -129,3 +131,61 @@ def test_new_attempt_restarts_from_before_the_implementation(tmp_path: Path) -> 
         ["git", "ls-tree", "-r", "--name-only", "main"], cwd=origin, capture_output=True, text=True, check=True
     )
     assert "src/leftover.py" not in files.stdout
+
+
+class FlakyForge(FakeForge):
+    """CI を見に行くと、最初の 1 回だけ GitHub が 403 を返す。"""
+
+    def __init__(self, origin: Path, ci_command: str) -> None:
+        super().__init__(origin, ci_command)
+        self.failures_left = 1
+
+    def ci_status(self, sha: str) -> tuple[CiState, str]:
+        if self.failures_left:
+            self.failures_left -= 1
+            raise RuntimeError("403 Forbidden")
+        return super().ci_status(sha)
+
+
+def test_github_trouble_does_not_send_work_back_to_the_implementer(tmp_path: Path) -> None:
+    origin, repo = make_origin(tmp_path, FILES)
+    forge = FlakyForge(origin, CI)
+    home = tmp_path / "home"
+    store = StateStore(home / "state.db")
+    store.load_plan(Plan(plan_id="F001", tasks=[task(w("src/calc.py", GOOD))]))
+    Runner(store=store, repo=repo, home=home, executor=InlineChecker(), forge=forge, poll_s=0.05).run()
+    assert store.tasks()[0].status == "done"
+    assert [r.run_id for r in store.runs() if "implement" in r.run_id] == ["T1-implement"]  # 実装役は 1 回だけ
+
+
+class MovingHeadForge(FakeForge):
+    """マージの直前に、1 回だけ PR の先端が動いた（と GitHub が答える）。"""
+
+    def __init__(self, origin: Path, ci_command: str) -> None:
+        super().__init__(origin, ci_command)
+        self.refusals = 1
+        self.ci_checks_after_refusal = 0
+
+    def ci_status(self, sha: str) -> tuple[CiState, str]:
+        if self.refusals == 0:
+            self.ci_checks_after_refusal += 1
+        return super().ci_status(sha)
+
+    def merge(self, pr: int, sha: str) -> None:
+        if self.refusals:
+            self.refusals -= 1
+            raise MergeRefusedError("PR の先端が、確かめたコミットと違う")
+        super().merge(pr, sha)
+
+
+def test_merge_refusal_goes_back_to_ci_not_to_the_implementer(tmp_path: Path) -> None:
+    origin, repo = make_origin(tmp_path, FILES)
+    home = tmp_path / "home"
+    store = StateStore(home / "state.db")
+    store.load_plan(Plan(plan_id="F001", tasks=[task(w("src/calc.py", GOOD))]))
+    forge = MovingHeadForge(origin, CI)
+    Runner(store=store, repo=repo, home=home, executor=InlineChecker(), forge=forge, poll_s=0.05).run()
+    assert store.tasks()[0].status == "done"
+    assert [r.run_id for r in store.runs() if "implement" in r.run_id] == ["T1-implement"]
+    assert forge.refusals == 0
+    assert forge.ci_checks_after_refusal >= 1  # 断られたら、CI を見直してからマージする

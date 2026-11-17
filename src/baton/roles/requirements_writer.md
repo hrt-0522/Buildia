@@ -5,6 +5,8 @@
 - 名前：$title
 
 ## 要求書（人が書いたもの）
+`docs/baton/$feature_id/request.md` に置いてある（書き換えない）。中身は次のとおり。
+
 $request
 
 ## すること

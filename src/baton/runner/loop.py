@@ -114,7 +114,22 @@ class Runner:
                 git.fetch(self.repo, "origin")
                 base = f"origin/{base}"
             git.add_worktree(self.repo, path, branch=task.branch(), base=base)
+        self._seed(task, path)
         return path
+
+    def _seed(self, task: TaskSpec, worktree: Path) -> None:
+        """入力のファイル（要求書など）を置いてコミットする。途中で止まっても、次に呼ばれたときに置き直す。"""
+        stale = {
+            rel: text
+            for rel, text in task.seed.items()
+            if not (worktree / rel).exists() or (worktree / rel).read_text(encoding="utf-8") != text
+        }
+        if not stale:
+            return
+        for rel, text in stale.items():
+            (worktree / rel).parent.mkdir(parents=True, exist_ok=True)
+            (worktree / rel).write_text(text, encoding="utf-8")
+        git.commit_all(worktree, f"docs(baton): {task.task_id} の入力（{', '.join(sorted(stale))}）")
 
     def _recover(self) -> None:
         # 落ちたランナーのコンテナは動き続けている。作業ツリーを戻す前に止めて消す（戻したあとに書かれないように）

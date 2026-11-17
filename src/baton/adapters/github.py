@@ -15,6 +15,7 @@ from typing import Any, Literal
 import httpx
 
 from baton.core.errors import MergeRefusedError
+from baton.core.fingerprint import strip_line_stamps
 
 API = "https://api.github.com"
 TASK_LABEL = "baton-task"
@@ -148,7 +149,8 @@ class GitHub:
                 parts.append(f"== ジョブ「{r['name']} / {job['name']}」：{job.get('conclusion')}")
                 res = self._http.get(self._path(f"/actions/jobs/{job['id']}/logs"))
                 if res.status_code == 200:
-                    parts.append(res.text[-LOG_LIMIT:])
+                    # 行の頭の時刻は消す（実装役に読みやすく、フィンガープリントを安定させる）
+                    parts.append(strip_line_stamps(res.text)[-LOG_LIMIT:])
         return "failure", "\n".join(parts)
 
     def merge(self, pr: int, sha: str) -> None:

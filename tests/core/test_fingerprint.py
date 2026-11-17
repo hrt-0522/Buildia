@@ -1,5 +1,7 @@
 """フィンガープリント（基本設計書 11.2 節）：失敗を、種類と、正規化した中身のハッシュにする。"""
 
+from pathlib import Path
+
 from baton.core.fingerprint import fingerprint
 
 PYTEST = """
@@ -68,3 +70,26 @@ def test_anything_else_uses_the_normalised_tail() -> None:
     assert a.kind == "agent_error"
     assert a.id == b.id
     assert fingerprint("agent_error", "something else entirely").id != a.id
+
+
+DATA = Path(__file__).parent / "data"
+
+
+def test_github_actions_logs_with_timestamps_are_recognised() -> None:
+    """Actions のジョブのログは、行の頭に時刻が付く。それでもテストの失敗と分かり、同じ失敗は同じ ID になる。
+
+    Mac での M4 の確かめで、同じ間違いの CI のログ 2 つが、別のフィンガープリントになった（後片付けの行で比べていた）。
+    """
+    first = fingerprint("ci", (DATA / "actions-log-2.txt").read_text(encoding="utf-8"))
+    second = fingerprint("ci", (DATA / "actions-log-3.txt").read_text(encoding="utf-8"))
+    assert first.kind == "test"
+    assert first.signature == ["tests/test_sub.py::test_sub assert"]
+    assert first.id == second.id
+
+
+def test_uuids_and_runner_temp_paths_do_not_change_the_id() -> None:
+    """テスト以外の失敗（後片付けの行で比べる）でも、Actions の一時フォルダの UUID で ID が変わらない。"""
+    line = "Temporarily overriding HOME='/home/runner/work/_temp/{}' before making changes\nError: boom\n"
+    a = line.format("3f2b9c1e-8a4d-4e2f-9b7c-1d2e3f4a5b6c")
+    b = line.format("a1b2c3d4-0e0f-4a1b-8c2d-9e8f7a6b5c4d")
+    assert fingerprint("ci", a).id == fingerprint("ci", b).id

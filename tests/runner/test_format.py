@@ -16,6 +16,7 @@ from baton.runner.loop import Runner
 from tests.helpers import InlineChecker, make_repo
 
 ROLE = RoleSpec(name="実装役", writable=["src/*"])
+TESTS = RoleSpec(name="テスト作成役", writable=["tests/*"])
 # 行末の空白を消す「書式」。BAD という語があれば直せない lint のエラーにする
 FORMAT = "for f in $(git ls-files -mo --exclude-standard); do sed -i 's/ *$//' \"$f\"; done; ! grep -rn BAD src"
 
@@ -24,13 +25,24 @@ def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout
 
 
-def run(tmp_path: Path, actions: list[FakeAction], project: dict[str, str] | None) -> Runner:
+def run(
+    tmp_path: Path,
+    actions: list[FakeAction],
+    project: dict[str, str] | None,
+    before: list[FakeAction] | None = None,
+) -> Runner:
     repo = make_repo(tmp_path / "repo")
-    seed = {"src/other.py": "other = 1   \n"}  # 役が触らないファイル（書式が崩れていても、直さない）
-    if project is not None:
-        seed["docs/baton/project.json"] = json.dumps(project)
+    # main にあって、このタスクが触らないファイル（書式が崩れていても、直さない）
+    (repo / "src").mkdir()
+    (repo / "src" / "other.py").write_text("other = 1   \n", encoding="utf-8")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "add", "-A")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "other")
+    seed = {"docs/baton/project.json": json.dumps(project)} if project is not None else {}
     home = tmp_path / "home"
-    task = TaskSpec(task_id="T1", seed=seed, nodes=[NodeSpec(name="implement", role=ROLE, fake_script=actions)])
+    nodes = [NodeSpec(name="implement", role=ROLE, fake_script=actions)]
+    if before is not None:
+        nodes.insert(0, NodeSpec(name="tests", role=TESTS, fake_script=before))
+    task = TaskSpec(task_id="T1", seed=seed, nodes=nodes)
     store = StateStore(home / "state.db")
     store.load_plan(Plan(plan_id="F001", tasks=[task]))
     runner = Runner(store=store, repo=repo, home=home, executor=InlineChecker())
@@ -78,3 +90,17 @@ def test_without_a_format_command_nothing_changes(tmp_path: Path) -> None:
     for project in (None, {"test_command": "true"}):
         r = run(tmp_path / str(project is None), [w("a = 1   \n")], project)
         assert git(r.home / "work" / "T1", "show", "HEAD:src/a.py") == "a = 1   \n"
+
+
+def test_files_of_earlier_roles_in_the_task_are_formatted_again(tmp_path: Path) -> None:
+    """M5 の Mac の確かめで起きたこと：import の並べ方（isort）は、import する先のモジュールがあるかで変わる。
+    テスト作成役のあと（モジュールがまだ無い）では正しかったテストのファイルが、実装役がモジュールを作ると、
+    CI で落ちる。そこで、このタスクで変えたファイルには、毎回かけ直す。
+    """
+    fmt = "if [ -f src/a.py ]; then sed -i 's/third-party/first-party/' tests/t.py; fi"
+    tests = [FakeAction(kind="write", path="tests/t.py", content="third-party\n")]
+    r = run(tmp_path, [w("a = 1\n")], {"test_command": "true", "format_command": fmt}, before=tests)
+    worktree = r.home / "work" / "T1"
+    assert r.store.tasks()[0].status == "done"
+    assert git(worktree, "show", "HEAD:tests/t.py") == "first-party\n"
+    assert git(worktree, "status", "--porcelain") == ""

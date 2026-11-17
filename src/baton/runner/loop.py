@@ -107,6 +107,9 @@ class Runner:
     def _has_origin(self) -> bool:
         return bool(git.remote_url(self.repo, "origin"))
 
+    def _main_ref(self) -> str:
+        return f"origin/{self.base}" if self.forge is not None or self._has_origin() else self.base
+
     def _stack_branch(self, task: TaskSpec) -> str | None:
         """積む先のブランチ。積む先がもう main にマージされていれば None（main から始める）。"""
         if task.stack_on is None or self.store.task_state(task.stack_on).status == "done":
@@ -381,8 +384,10 @@ class Runner:
     def _format(self, launched: Launched, changed: list[str]) -> str | None:
         """プロダクトの format_command（project.json）をかける。直せないエラーが残れば、その知らせを返す。
 
-        書式は決まった手順なので、役の注意に任せずプログラムがかける。効かせるのは、その役が変えたファイルだけ
-        （ほかの役のファイルは、その役のあとで整えてある。範囲の外を書き換えない）。
+        書式は決まった手順なので、役の注意に任せずプログラムがかける。効かせるのは、このタスクで変えたファイル
+        （この役の変更と、このブランチのコミット）だけ。ほかのファイルへの変更は戻す。
+        前の役のファイルにもかけ直すのは、lint の答えが、あとの役の変更で変わることがあるため（import の並べ方は、
+        import する先のモジュールがあるかで変わる。M5 の Mac の確かめで、テストのファイルが実装のあとに CI で落ちた）。
         """
         try:
             project = ProjectInfo.model_validate_json((launched.worktree / PROJECT_FILE).read_text(encoding="utf-8"))
@@ -400,7 +405,8 @@ class Runner:
             aws=False,
             writable=True,
         )
-        if others := sorted(set(git.changed_files(launched.worktree)) - set(changed)):
+        ours = set(changed) | set(git.changed_since(launched.worktree, self._main_ref()))
+        if others := sorted(set(git.changed_files(launched.worktree)) - ours):
             git.restore(launched.worktree, others)
         if code != 0:
             return "書式と lint の検査で、自動で直せないエラーが残った。直してください。\n\n" + output[-FEEDBACK_LIMIT:]

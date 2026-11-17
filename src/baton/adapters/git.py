@@ -37,6 +37,12 @@ def changed_files(worktree: Path) -> list[str]:
     return sorted(files)
 
 
+def changed_since(worktree: Path, ref: str) -> list[str]:
+    """ref から枝分かれしてから、このブランチのコミットで変えたファイル（ref の側の変更は入れない）。"""
+    base = _git(worktree, "merge-base", "HEAD", ref).strip()
+    return [p for p in _git(worktree, "diff", "--name-only", "-z", base, "HEAD").split("\0") if p]
+
+
 def restore(worktree: Path, paths: list[str]) -> None:
     """paths だけを最後のコミットの状態に戻す（コミットに無い新しいファイルは消す）。"""
     for rel in paths:

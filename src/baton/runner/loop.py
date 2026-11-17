@@ -10,6 +10,7 @@
 
 import functools
 import logging
+import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
@@ -31,6 +32,7 @@ from baton.core.schedule import backoff_s, ready
 from baton.core.trace import Span, new_span_id
 from baton.core.validators import validate
 from baton.roles import feature_tasks
+from baton.runner.daemon import take_inbox
 from baton.runner.executors import Checker, Cleanable, Executor
 from baton.runner.forge import Forge
 
@@ -75,6 +77,7 @@ class Runner:
         min_free_mb: float = 2048,
         memory_wait_s: float = 10.0,
         build_tasks: TaskBuilder = feature_tasks,
+        idle_s: float = 2.0,
     ) -> None:
         self.store = store
         self.repo = repo
@@ -90,6 +93,8 @@ class Runner:
         self.min_free_mb = min_free_mb
         self.memory_wait_s = memory_wait_s
         self.build_tasks = build_tasks
+        self.idle_s = idle_s
+        self.stop = threading.Event()
 
     # 準備と片付け
 
@@ -578,8 +583,39 @@ class Runner:
 
     # ループ
 
-    def run(self) -> None:
-        """動かせるタスクが無くなるまで動かす。"""
+    def _step(self, running: dict[Future[RunRecord], Launched], pool: ThreadPoolExecutor) -> tuple[bool, list[float]]:
+        """動かせるノードを 1 周動かす。コンテナを使わないノードを進めたか、次に見直す時刻の一覧を返す。"""
+        now = time.time()
+        until = self.store.blocked_until()
+        if until is not None and until <= now:
+            self.store.set_blocked_until(None, None)
+            until = None
+        wake: list[float] = []
+        progressed = False
+        memory_ok = functools.cache(self._memory_ok)  # 1 周に 1 回だけ測る
+        for task_id in [] if self.stop.is_set() else ready(self.store.tasks(), capacity=10**6):
+            task = self.store.task_spec(task_id)
+            index = self.store.task_state(task_id).next_node
+            node = task.nodes[index]
+            resolving = node.kind == "sync" and bool(self.store.progress(task_id).conflicts)
+            if node.kind in SLOT_KINDS or resolving:
+                if (at := self._launch_or_wait(task_id, running, pool, until, memory_ok)) is not None:
+                    wake.append(at)
+                continue
+            poll_at = self.store.progress(task_id).poll_at
+            if poll_at is not None and poll_at > now:
+                wake.append(poll_at)
+                continue
+            self._program(task, index)
+            progressed = True
+        return progressed, wake
+
+    def run(self, forever: bool = False) -> None:
+        """動かせるタスクが無くなるまで動かす。
+
+        forever（常駐、#21）なら、終わっても止まらず、home/inbox の計画を拾い続ける。待つのは idle_s ずつにして、
+        新しい計画と stop にすぐ気づく。stop が立ったら、動いている実行を待ってから終わる。
+        """
         with keep_awake(), ThreadPoolExecutor(max_workers=self.max_parallel) as pool:
             self._recover()
             self._open_spans()
@@ -591,31 +627,15 @@ class Runner:
                     self._settle(running.pop(future), future)
 
             while True:
-                now = time.time()
-                until = self.store.blocked_until()
-                if until is not None and until <= now:
-                    self.store.set_blocked_until(None, None)
-                    until = None
-                wake: list[float] = []
-                progressed = False
-                memory_ok = functools.cache(self._memory_ok)  # 1 周に 1 回だけ測る
-                for task_id in ready(self.store.tasks(), capacity=10**6):
-                    task = self.store.task_spec(task_id)
-                    index = self.store.task_state(task_id).next_node
-                    node = task.nodes[index]
-                    resolving = node.kind == "sync" and bool(self.store.progress(task_id).conflicts)
-                    if node.kind in SLOT_KINDS or resolving:
-                        if (at := self._launch_or_wait(task_id, running, pool, until, memory_ok)) is not None:
-                            wake.append(at)
-                        continue
-                    poll_at = self.store.progress(task_id).poll_at
-                    if poll_at is not None and poll_at > now:
-                        wake.append(poll_at)
-                        continue
-                    self._program(task, index)
-                    progressed = True
+                if self.stop.is_set() and not running:
+                    break
+                if forever and not self.stop.is_set():
+                    take_inbox(self.home, self.store)
+                progressed, wake = self._step(running, pool)
                 if progressed:
                     continue
+                if forever:
+                    wake.append(time.time() + self.idle_s)
                 if running:
                     settle(max(0.0, min(wake) - time.time()) if wake else None)
                 elif wake:

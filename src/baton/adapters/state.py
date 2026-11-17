@@ -267,6 +267,17 @@ class StateStore:
     def _set(self, key: str, value: str | None) -> None:
         self._db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, value))
 
+    def heartbeat(self) -> tuple[float, int] | None:
+        """ランナーが最後に書いた生きている印（時刻、プロセスの番号）。"""
+        value = self._get("heartbeat")
+        if value is None:
+            return None
+        at, pid = value.split(" ")
+        return float(at), int(pid)
+
+    def set_heartbeat(self, at: float, pid: int) -> None:
+        self._set("heartbeat", f"{at} {pid}")
+
     def blocked_until(self) -> float | None:
         value = self._get("blocked_until")
         return float(value) if value else None

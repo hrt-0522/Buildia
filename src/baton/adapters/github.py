@@ -122,6 +122,11 @@ class GitHub:
     def comment(self, issue: int, body: str) -> None:
         self._post(f"/issues/{issue}/comments", {"body": body})
 
+    def close_issue(self, issue: int, body: str) -> None:
+        """コメントを書いて閉じる。PR の「Closes #n」で GitHub が閉じるのは少し遅れて行われるので、待たずに閉じる。"""
+        self.comment(issue, body)
+        _check(self._http.patch(self._path(f"/issues/{issue}"), json={"state": "closed", "state_reason": "completed"}))
+
     def ensure_pr(self, branch: str, title: str, body: str, base: str = "main") -> int:
         for pr in self._get("/pulls", state="open", head=f"{self.owner}:{branch}", per_page=100):
             if pr["head"]["ref"] == branch:

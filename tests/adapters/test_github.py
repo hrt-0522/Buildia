@@ -51,6 +51,8 @@ class FakeApi:
             return httpx.Response(403, json={"message": "Resource not accessible by personal access token"})
         if request.method == "GET" and path == "/repos/o/r/actions/jobs/11/logs":
             return httpx.Response(200, text="FAILED tests/test_calc.py::test_mul - AssertionError\n")
+        if request.method == "PATCH" and path == "/repos/o/r/issues/7":
+            return httpx.Response(200, json={"state": "closed"})
         if request.method == "PUT" and path == "/repos/o/r/pulls/8/merge":
             return httpx.Response(200, json={"merged": True})
         return httpx.Response(404, json={"message": f"想定していない {request.method} {path}"})
@@ -139,3 +141,9 @@ def test_owner_and_repo_come_from_the_remote_url() -> None:
     assert GitHub.parse_remote("git@github.com:hrt-0522/baton.git") == ("hrt-0522", "baton")
     with pytest.raises(ValueError, match="GitHub"):
         GitHub.parse_remote("https://example.com/x/y.git")
+
+
+def test_close_issue_comments_then_closes(gh: GitHub, api: FakeApi) -> None:
+    gh.close_issue(7, "マージした")
+    assert ("POST", "/repos/o/r/issues/7/comments", {"body": "マージした"}) in api.calls
+    assert ("PATCH", "/repos/o/r/issues/7", {"state": "closed", "state_reason": "completed"}) in api.calls

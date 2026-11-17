@@ -23,6 +23,7 @@ def test_nodes_follow_the_task_graph() -> None:
         ("implement", "agent"),
         ("pr", "pull_request"),
         ("ci", "ci"),
+        ("sync", "sync"),
         ("merge", "merge"),
     ]
 

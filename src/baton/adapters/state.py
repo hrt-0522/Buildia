@@ -97,8 +97,15 @@ class StateStore:
         return True
 
     def tasks(self) -> list[TaskState]:
-        rows = self._db.execute("SELECT task_id, deps, status, next_node FROM tasks ORDER BY plan_id, position")
-        return [TaskState(r[0], tuple(json.loads(r[1])), r[2], r[3]) for r in rows]
+        rows = self._db.execute(
+            "SELECT task_id, deps, status, next_node, spec, progress FROM tasks ORDER BY plan_id, position"
+        )
+        out = []
+        for r in rows:
+            spec = json.loads(r[4])
+            pushed = json.loads(r[5]).get("head_sha") is not None
+            out.append(TaskState(r[0], tuple(json.loads(r[1])), r[2], r[3], spec.get("stack_on"), pushed))
+        return out
 
     def task_spec(self, task_id: str) -> TaskSpec:
         row = self._db.execute("SELECT spec FROM tasks WHERE task_id=?", (task_id,)).fetchone()

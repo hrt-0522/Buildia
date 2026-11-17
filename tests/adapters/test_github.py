@@ -21,7 +21,7 @@ class FakeApi:
         self.jobs: dict[int, list[dict[str, Any]]] = {}
         self.pr_head = SHA
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911 - 道ごとに返す作り物の API
+    def __call__(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911, PLR0912 - 道ごとに返す作り物の API
         body: Any = json.loads(request.content) if request.content else None
         path = request.url.path
         self.calls.append((request.method, path, body))
@@ -51,6 +51,8 @@ class FakeApi:
             return httpx.Response(403, json={"message": "Resource not accessible by personal access token"})
         if request.method == "GET" and path == "/repos/o/r/actions/jobs/11/logs":
             return httpx.Response(200, text="FAILED tests/test_calc.py::test_mul - AssertionError\n")
+        if request.method == "PATCH" and path == "/repos/o/r/pulls/8":
+            return httpx.Response(200, json={"number": 8})
         if request.method == "PATCH" and path == "/repos/o/r/issues/7":
             return httpx.Response(200, json={"state": "closed"})
         if request.method == "PUT" and path == "/repos/o/r/pulls/8/merge":
@@ -147,3 +149,8 @@ def test_close_issue_comments_then_closes(gh: GitHub, api: FakeApi) -> None:
     gh.close_issue(7, "マージした")
     assert ("POST", "/repos/o/r/issues/7/comments", {"body": "マージした"}) in api.calls
     assert ("PATCH", "/repos/o/r/issues/7", {"state": "closed", "state_reason": "completed"}) in api.calls
+
+
+def test_pr_base_can_be_moved_to_main(gh: GitHub, api: FakeApi) -> None:
+    gh.set_pr_base(8, "main")
+    assert ("PATCH", "/repos/o/r/pulls/8", {"base": "main"}) in api.calls

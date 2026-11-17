@@ -1,0 +1,21 @@
+2026-11-17T04:30:08.9649804Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-11-17T04:30:08.9650104Z ##[endgroup]
+2026-11-17T04:30:09.6483805Z .F                                                                       [100%]
+2026-11-17T04:30:09.6484929Z =================================== FAILURES ===================================
+2026-11-17T04:30:09.6485612Z ___________________________________ test_sub ___________________________________
+2026-11-17T04:30:09.6486078Z 
+2026-11-17T04:30:09.6486363Z     def test_sub() -> None:
+2026-11-17T04:30:09.6486809Z >       assert sub(5, 3) == 2
+2026-11-17T04:30:09.6487238Z E       assert 8 == 2
+2026-11-17T04:30:09.6487708Z E        +  where 8 = sub(5, 3)
+2026-11-17T04:30:09.6488056Z 
+2026-11-17T04:30:09.6488449Z tests/test_sub.py:5: AssertionError
+2026-11-17T04:30:09.6489217Z =========================== short test summary info ============================
+2026-11-17T04:30:09.6489905Z FAILED tests/test_sub.py::test_sub - assert 8 == 2
+2026-11-17T04:30:09.6490398Z  +  where 8 = sub(5, 3)
+2026-11-17T04:30:09.8622213Z http.https://github.com/.extraheader
+2026-11-17T04:30:09.8644104Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-11-17T04:30:09.8745738Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-17T04:30:09.9098316Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-17T04:30:09.9145820Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-17T04:30:09.9543436Z Cleaning up orphan processes

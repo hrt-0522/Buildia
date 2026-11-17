@@ -8,12 +8,16 @@ import hashlib
 import re
 from dataclasses import dataclass
 
+# GitHub Actions のジョブのログは、行の頭に時刻が付く（2026-11-17T04:30:09.6489905Z ）
+LINE_STAMP = re.compile(r"^\ufeff?\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z ?", re.M)
 EMULATOR = re.compile(r"operation (\w+) is scaffolded but not implemented in this emulator")
 PYTEST_FAILED = re.compile(r"^(?:FAILED|ERROR) (\S+)(?: - (\w+(?:\.\w+)*))?", re.M)
 RUFF = re.compile(r"^(\S+?\.\w+):\d+:\d+: ([A-Z]+\d+) ", re.M)
 MYPY = re.compile(r"^(\S+?\.\w+):\d+: error: .*\[([a-z-]+)\]\s*$", re.M)
 
 NOISE = [
+    (re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), "<ID>"),
+    (re.compile(r"/home/runner/work/_temp/\S+"), "<一時>"),
     (re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?Z?"), "<時刻>"),
     (re.compile(r"/(?:tmp|var/folders|private/var)/\S+"), "<一時>"),
     (re.compile(r"0x[0-9a-fA-F]+"), "<番地>"),
@@ -41,8 +45,14 @@ def _make(kind: str, signature: list[str]) -> Fingerprint:
     return Fingerprint(kind=kind, signature=signature, id=digest)
 
 
+def strip_line_stamps(log: str) -> str:
+    """行の頭の時刻を消す（GitHub Actions のログ）。"""
+    return LINE_STAMP.sub("", log)
+
+
 def fingerprint(kind: str, log: str) -> Fingerprint:
     """kind は失敗した場所（ci・agent_error など）。ログから分かればもっと細かい種類にする。"""
+    log = strip_line_stamps(log)
     if found := sorted(set(EMULATOR.findall(log))):
         return _make("emulator_unsupported", found)
     if found := sorted({f"{test} {error or ''}".strip() for test, error in PYTEST_FAILED.findall(log)}):

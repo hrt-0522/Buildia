@@ -1,0 +1,78 @@
+{
+  "$defs": {
+    "TaskItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "acceptance": {
+          "description": "受け入れ条件。テストで確かめられる形で書く",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Acceptance",
+          "type": "array"
+        },
+        "deps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Deps",
+          "type": "array"
+        },
+        "aws": {
+          "default": false,
+          "title": "Aws",
+          "type": "boolean"
+        },
+        "kind": {
+          "default": "task",
+          "description": "integration は、機能全体の E2E テストを書く結合タスク（最後に 1 つ）",
+          "enum": [
+            "task",
+            "integration"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "acceptance"
+      ],
+      "title": "TaskItem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "feature_id": {
+      "title": "Feature Id",
+      "type": "string"
+    },
+    "tasks": {
+      "items": {
+        "$ref": "#/$defs/TaskItem"
+      },
+      "minItems": 1,
+      "title": "Tasks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "feature_id",
+    "tasks"
+  ],
+  "title": "TaskList",
+  "type": "object"
+}

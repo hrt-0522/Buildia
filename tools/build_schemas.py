@@ -10,10 +10,15 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from baton.core.feature import Findings, TaskList
 from baton.core.plan import Plan
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMAS: dict[str, type[BaseModel]] = {"plan.schema.json": Plan}
+SCHEMAS: dict[str, type[BaseModel]] = {
+    "plan.schema.json": Plan,
+    "tasks.schema.json": TaskList,
+    "findings.schema.json": Findings,
+}
 
 
 def render(model: type[BaseModel]) -> str:

@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from baton.core.fingerprint import Fingerprint
-from baton.core.flow import Progress, on_failure, on_success
+from baton.core.flow import Progress, on_failure, on_review, on_success
 from baton.core.models import RoleSpec
 from baton.core.plan import NodeSpec, Plan, TaskSpec
 
@@ -117,3 +117,36 @@ def test_a_trouble_talking_to_github_is_not_a_ci_failure() -> None:
 def test_the_same_trouble_twice_still_stops_for_a_person() -> None:
     first = on_failure(TASK, 5, Progress(), fp(1, "github"), "403", infra=True)
     assert on_failure(TASK, 5, first.progress, fp(1, "github"), "403", infra=True).action == "human"
+
+
+REVIEWED = TaskSpec(
+    task_id="F001",
+    nodes=[
+        NodeSpec(name="requirements", role=ROLE),
+        NodeSpec(name="requirements-review", kind="review", role=ROLE, back_to="requirements"),
+        NodeSpec(name="basic-design", role=ROLE),
+    ],
+)
+
+
+def test_review_without_must_findings_passes() -> None:
+    d = on_review(REVIEWED, 1, Progress(), musts=[])
+    assert (d.action, d.node_index) == ("pass", 1)
+
+
+def test_review_with_must_findings_goes_back_to_the_author_with_them() -> None:
+    d = on_review(REVIEWED, 1, Progress(), musts=["受け入れ条件が測れない"])
+    assert (d.action, d.node_index) == ("back", 0)
+    assert "受け入れ条件が測れない" in d.progress.feedback
+
+
+def test_review_stops_sending_back_after_two_rounds_and_keeps_the_findings() -> None:
+    """2 周で直らなければ、残った指摘を記録して先へ進む（止めない）。"""
+    p = Progress()
+    for _ in range(2):
+        d = on_review(REVIEWED, 1, p, musts=["まだ直っていない"])
+        assert d.action == "back"
+        p = d.progress
+    d = on_review(REVIEWED, 1, p, musts=["まだ直っていない"])
+    assert d.action == "pass"
+    assert d.progress.notes == ["requirements-review：直らなかった指摘「まだ直っていない」"]

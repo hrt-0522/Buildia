@@ -54,7 +54,13 @@ def _run(spec: RunSpec, workdir: Path, output: Path) -> AgentResult:
                 outcomes=fake.outcomes,
                 resets_at=resets_at,
             )
-        return AgentResult(run_id=spec.run_id, status="completed", summary="作り物の役", outcomes=fake.outcomes)
+        return AgentResult(
+            run_id=spec.run_id,
+            status="completed",
+            summary="作り物の役",
+            outcomes=fake.outcomes,
+            structured=fake.structured,
+        )
 
     # Agent SDK は本物の役のイメージにだけ入っている（作り物の役のイメージには無い）ので、ここで読み込む
     from baton.agent.claude import run_claude  # noqa: PLC0415

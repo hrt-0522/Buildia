@@ -1,0 +1,45 @@
+"""Mac の受け口
+
+python -m baton.jobs install     # 見張りを launchd で常駐させる（baton の写しの根で動かす）
+python -m baton.jobs uninstall
+python -m baton.jobs watch --root <baton の写し> [--uv <uv のパス>]   # launchd が動かすもの
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from baton.jobs import launchd
+from baton.jobs.watcher import Watcher
+
+
+def restart() -> None:
+    """baton を最新にしたあと：サーバーを起こし直し（常駐していれば）、見張りも終わって launchd に起こし直させる。"""
+    subprocess.run(
+        ["launchctl", "kickstart", "-k", f"gui/{os.getuid()}/dev.baton.server"], capture_output=True, check=False
+    )
+    os._exit(0)
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="python -m baton.jobs")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("install")
+    sub.add_parser("uninstall")
+    watch = sub.add_parser("watch")
+    watch.add_argument("--root", type=Path, required=True)
+    watch.add_argument("--uv", default="uv")
+    args = parser.parse_args(argv)
+    if args.command == "install":
+        print(f"置いた：{launchd.install(Path.cwd().resolve())}")
+    elif args.command == "uninstall":
+        launchd.uninstall()
+    else:
+        Watcher(args.root.resolve(), uv=args.uv, restart=restart, env={"PYTHONUNBUFFERED": "1"}).watch()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

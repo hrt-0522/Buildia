@@ -1,0 +1,136 @@
+"""Mac の受け口の見張り（launchd で常駐する）。
+
+人に Mac でコマンドを打ってもらう代わりに、baton の写しの runs/jobs/ に置かれた依頼（JSON）を動かす。
+動かせるのは決まった種類だけ（何でも動かせる形にはしない）。引数はシェルを通さない。
+- try：tools/try_*.py を `uv run python` で動かす（Colima・キーチェーン・本物の役を使う確かめ）
+- update：baton を main の最新にする（git pull --ff-only と uv sync）。終わったら見張りを起こし直す
+
+依頼 1 つずつ、順に動かす。結果は runs/<依頼の ID>.log（出力）と runs/jobs/done/<依頼の ID>.json（終わり方）に残す。
+見張りが生きていることは runs/jobs/status.json に書く。
+"""
+
+import json
+import os
+import re
+import subprocess
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+JOB_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+TRY_SCRIPT = r"^try_[a-z0-9_]+\.py$"
+
+
+class TryJob(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["try"]
+    script: str = Field(pattern=TRY_SCRIPT)
+    args: list[str] = Field(default_factory=list)
+
+
+class UpdateJob(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["update"]
+
+
+class Job(BaseModel):
+    job: TryJob | UpdateJob = Field(discriminator="kind")
+
+
+def parse_job(data: object) -> TryJob | UpdateJob:
+    try:
+        return Job.model_validate({"job": data}).job
+    except ValidationError as exc:
+        problems = "; ".join(f"{'.'.join(map(str, e['loc'][1:])) or 'kind'}：{e['msg']}" for e in exc.errors())
+        raise ValueError(problems) from exc
+
+
+class Watcher:
+    def __init__(
+        self,
+        root: Path,
+        uv: str = "uv",
+        restart: Callable[[], None] | None = None,
+        env: dict[str, str] | None = None,
+    ) -> None:
+        self.root = root
+        self.jobs = root / "runs" / "jobs"
+        self.uv = uv
+        self.restart = restart or (lambda: os._exit(0))  # launchd（KeepAlive）が新しいコードで起こし直す
+        self.env = os.environ | (env or {})
+
+    def _status(self, running: str | None) -> None:
+        self.jobs.mkdir(parents=True, exist_ok=True)
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.root, capture_output=True, text=True, check=False)
+        status = {"at": time.time(), "pid": os.getpid(), "running": running, "commit": head.stdout.strip() or None}
+        (self.jobs / "status.json").write_text(json.dumps(status, ensure_ascii=False), encoding="utf-8")
+
+    def _finish(self, job_id: str, result: dict[str, object]) -> None:
+        out = self.jobs / "done"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / f"{job_id}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _run(self, commands: list[list[str]], log: Path) -> int:
+        code = 0
+        with log.open("ab") as out:
+            for command in commands:
+                code = subprocess.run(
+                    command, cwd=self.root, env=self.env, stdout=out, stderr=out, check=False
+                ).returncode
+                if code != 0:
+                    break
+        return code
+
+    def run_once(self) -> str | None:
+        """依頼を 1 つ動かす。動かした依頼の ID を返す（無ければ None）。"""
+        self._status(None)
+        pending = sorted(self.jobs.glob("*.json"), key=lambda p: p.stat().st_mtime) if self.jobs.is_dir() else []
+        pending = [p for p in pending if p.name != "status.json"]
+        if not pending:
+            return None
+        path = pending[0]
+        job_id = path.stem
+        started = time.time()
+        running = self.jobs / "running"
+        running.mkdir(exist_ok=True)
+        taken = running / path.name
+        path.replace(taken)
+        try:
+            if not JOB_ID.match(job_id):
+                raise ValueError(f"依頼の ID（ファイルの名前）に使えない文字がある：{job_id}")
+            job = parse_job(json.loads(taken.read_text(encoding="utf-8")))
+            if isinstance(job, TryJob) and not (self.root / "tools" / job.script).is_file():
+                raise ValueError(f"tools/{job.script} が無い")
+        except ValueError as exc:  # JSON の誤りも ValueError
+            taken.unlink()
+            self._finish(job_id, {"status": "rejected", "reason": str(exc), "started": started})
+            return job_id
+        self._status(job_id)
+        log = self.root / "runs" / f"{job_id}.log"
+        if isinstance(job, TryJob):
+            code = self._run([[self.uv, "run", "python", f"tools/{job.script}", *job.args]], log)
+        else:
+            code = self._run([["git", "pull", "--ff-only", "origin", "main"], [self.uv, "sync"]], log)
+        taken.unlink()
+        self._finish(
+            job_id,
+            {
+                "status": "finished",
+                "exit_code": code,
+                "started": started,
+                "ended": time.time(),
+                "log": f"runs/{log.name}",
+            },
+        )
+        self._status(None)
+        if isinstance(job, UpdateJob) and code == 0:
+            self.restart()
+        return job_id
+
+    def watch(self, interval_s: float = 2.0) -> None:
+        while True:
+            if self.run_once() is None:
+                time.sleep(interval_s)

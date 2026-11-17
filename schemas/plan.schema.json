@@ -348,6 +348,14 @@
           "description": "AWS を使う。役とテストのゲートのコンテナで AWS Emulator を起動する",
           "title": "Aws",
           "type": "boolean"
+        },
+        "seed": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "作業ツリーに置いてコミットするファイル（作業ツリーからの相対パス → 中身）。要求書など",
+          "title": "Seed",
+          "type": "object"
         }
       },
       "required": [

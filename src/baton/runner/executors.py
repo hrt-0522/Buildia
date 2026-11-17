@@ -1,5 +1,6 @@
 """ノード 1 つを動かす道具。ランナーは、この形（Executor）のものを差し替えて使う。"""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
@@ -26,17 +27,30 @@ class Cleanable(Protocol):
 
 
 class DockerExecutor:
-    """1 つの役の 1 つのタスクを、1 つのコンテナで動かす（M1 の run_once）。"""
+    """1 つの役の 1 つのタスクを、1 つのコンテナで動かす（M1 の run_once）。
 
-    def __init__(self, image: str, claude_token: str | None = None) -> None:
+    image_for があれば、実行ごとに作業ツリーからイメージを決める（プロダクトの .baton/Dockerfile。土台役が
+    途中で足すので、機能を始めたときには無い）。無ければ、いつも image を使う。
+    """
+
+    def __init__(
+        self,
+        image: str,
+        claude_token: str | None = None,
+        image_for: Callable[[Path, str], str] | None = None,
+    ) -> None:
         self.image = image
         self.claude_token = claude_token
+        self.image_for = image_for
+
+    def _image(self, worktree: Path) -> str:
+        return self.image_for(worktree, self.image) if self.image_for else self.image
 
     def __call__(self, spec: RunSpec, worktree: Path, run_dir: Path) -> RunRecord:
-        return run_once(spec, worktree, run_dir, image=self.image, claude_token=self.claude_token)
+        return run_once(spec, worktree, run_dir, image=self._image(worktree), claude_token=self.claude_token)
 
     def check(self, run_id: str, command: str, worktree: Path, run_dir: Path, aws: bool = False) -> tuple[int, str]:
-        return run_check(run_id, command, worktree, run_dir, image=self.image, aws=aws)
+        return run_check(run_id, command, worktree, run_dir, image=self._image(worktree), aws=aws)
 
     def cleanup(self, run_ids: list[str]) -> None:
         DockerContainers().remove_labeled("baton.run_id", run_ids)

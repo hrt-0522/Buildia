@@ -148,6 +148,8 @@ def orchestrator() -> RoleSpec:
 def feature_flow(feature_id: str, title: str, request: str) -> TaskSpec:
     """機能のグラフ（基本設計書 5 節の図）：要件定義 → 基本設計 → 土台 → PR・CI・マージ → 計画と展開。
 
+    要求書は docs/baton/<機能>/request.md に置いて残す（ランナーが置く。どの役も書けない）。
+
     設計物と土台は 1 つの PR で main に入れる。CI が土台を確かめる。計画は、それが main に入ってから立てる。
     """
     values = {"feature_id": feature_id, "title": title, "request": request}
@@ -156,6 +158,7 @@ def feature_flow(feature_id: str, title: str, request: str) -> TaskSpec:
         task_id=feature_id,
         title=title,
         branch_type="docs",
+        seed={f"{folder}/request.md": request},
         nodes=[
             NodeSpec(
                 name="requirements",

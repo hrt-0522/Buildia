@@ -59,7 +59,7 @@ def build_product_image(repo: Path, base: str) -> str:
     if not dockerfile.exists():
         return base
     digest = hashlib.sha256(dockerfile.read_bytes() + base.encode()).hexdigest()[:12]
-    tag = f"baton-product-{repo.name.lower()}:{digest}"
+    tag = f"baton-product:{digest}"  # 作業ツリーごとに呼ぶので、名前ではなく中身で決める
     build = ["docker", "build", "--quiet", "--file", str(dockerfile), "--build-arg", f"BASE={base}"]
     if ca := os.environ.get("BATON_EXTRA_CA_CERT"):
         build += ["--secret", f"id=extra_ca,src={ca}"]

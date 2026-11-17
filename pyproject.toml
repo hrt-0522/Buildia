@@ -100,6 +100,12 @@ source_modules = ["baton.roles"]
 forbidden_modules = ["baton.agent", "baton.adapters", "baton.runner", "baton.server"]
 
 [[tool.importlinter.contracts]]
+name = "Mac の受け口（jobs）は、決まったコマンドを起こすだけ。baton のほかの層を使わない"
+type = "forbidden"
+source_modules = ["baton.jobs"]
+forbidden_modules = ["baton.core", "baton.agent", "baton.adapters", "baton.runner", "baton.server", "baton.roles"]
+
+[[tool.importlinter.contracts]]
 name = "サーバーとランナーは互いを import しない（サーバーはグラフを動かさない）"
 type = "independence"
 modules = ["baton.runner", "baton.server"]

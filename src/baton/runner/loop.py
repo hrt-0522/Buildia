@@ -371,6 +371,11 @@ class Runner:
                 assert progress.pr_number
                 assert progress.head_sha
                 self.forge.merge(progress.pr_number, progress.head_sha)
+                if progress.issue_number:
+                    self.forge.close_issue(
+                        progress.issue_number,
+                        f"PR #{progress.pr_number} を main にマージした（{progress.head_sha[:7]}）。",
+                    )
                 self._run_span(task.task_id, f"merge {task.task_id}", started, True, {"pr": progress.pr_number})
                 self._passed(task.task_id, self.store.progress(task.task_id))
         except MergeRefusedError as exc:

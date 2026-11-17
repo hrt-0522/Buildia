@@ -150,6 +150,7 @@ class FakeForge:
         subprocess.run(["git", *ident, "commit", "-q", "-m", str(info["title"])], cwd=work, check=True)
         subprocess.run(["git", "push", "-q", "origin", "main"], cwd=work, check=True)
         info["merged"] = True
-        for n, issue in self.issues.items():
-            if f"Closes #{n}" in str(info["body"]):
-                issue["open"] = False
+
+    def close_issue(self, issue: int, body: str) -> None:
+        self.comment(issue, body)
+        self.issues[issue]["open"] = False

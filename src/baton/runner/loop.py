@@ -22,7 +22,7 @@ from baton.adapters import git
 from baton.adapters.power import keep_awake
 from baton.adapters.state import StateStore
 from baton.core.errors import MergeRefusedError
-from baton.core.feature import Findings
+from baton.core.feature import PROJECT_FILE, ExecPlan, Findings, ProjectInfo, TaskList, check_exec_plan
 from baton.core.fingerprint import fingerprint
 from baton.core.flow import Decision, Progress, on_failure, on_review, on_success
 from baton.core.models import RoleSpec, RunRecord, RunSpec
@@ -30,12 +30,14 @@ from baton.core.plan import NodeSpec, TaskSpec
 from baton.core.schedule import backoff_s, ready
 from baton.core.trace import Span, new_span_id
 from baton.core.validators import validate
+from baton.roles import feature_tasks
 from baton.runner.executors import Checker, Cleanable, Executor
 from baton.runner.forge import Forge
 
 log = logging.getLogger("baton.runner")
 
-SLOT_KINDS = ("agent", "review", "tests_must_fail")
+SLOT_KINDS = ("agent", "review", "tests_must_fail", "plan")
+TaskBuilder = Callable[[str, TaskList, ExecPlan, ProjectInfo], list[TaskSpec]]
 FEEDBACK_LIMIT = 20_000
 
 
@@ -72,6 +74,7 @@ class Runner:
         memory_probe: Callable[[], float | None] | None = None,
         min_free_mb: float = 2048,
         memory_wait_s: float = 10.0,
+        build_tasks: TaskBuilder = feature_tasks,
     ) -> None:
         self.store = store
         self.repo = repo
@@ -86,6 +89,7 @@ class Runner:
         self.memory_probe = memory_probe
         self.min_free_mb = min_free_mb
         self.memory_wait_s = memory_wait_s
+        self.build_tasks = build_tasks
 
     # 準備と片付け
 
@@ -315,6 +319,8 @@ class Runner:
         index = task.index_of(launched.node.name)
         if record.verdict == "passed" and launched.node.kind == "review":
             self._reviewed(task, index, record)
+        elif record.verdict == "passed" and launched.node.kind == "plan":
+            self._planned(task, index, launched.worktree, record)
         elif record.verdict == "passed" and launched.node.kind == "sync":
             self._resolved(task, index, launched.worktree)
         elif record.verdict == "passed":
@@ -374,6 +380,39 @@ class Runner:
         else:
             self.store.set_progress(task.task_id, decision.progress)
             self.store.go_to(task.task_id, decision.node_index)
+
+    def _planned(self, task: TaskSpec, index: int, worktree: Path, record: RunRecord) -> None:
+        """オーケストレーターの計画を、タスク一覧と照らして検査し、合えばタスクに展開して足す（基本設計書 8.1 節）。"""
+        node = task.nodes[index]
+        assert node.path is not None
+        try:
+            plan = ExecPlan.model_validate(record.structured)
+        except ValidationError as exc:
+            self._failed(task, index, "plan_output", f"計画の出力が形に合わない：{exc}"[:2000])
+            return
+        try:
+            task_list = TaskList.model_validate_json((worktree / node.path).read_text(encoding="utf-8"))
+            project = ProjectInfo.model_validate_json((worktree / PROJECT_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValidationError) as exc:
+            # 前のノードで検査してあるので、ここで落ちるのは役ではなく流れの食い違い。役にやり直させず、人に見てもらう
+            reason = f"タスク一覧かプロダクトの約束が読めない：{exc}"[:2000]
+            log.error("%s：%s", task.task_id, reason)
+            self.store.set_progress(task.task_id, replace(self.store.progress(task.task_id), reason=reason))
+            self.store.go_to(task.task_id, index, "waiting_human")
+            self._end_task(task.task_id, "error")
+            return
+        problems = check_exec_plan(task_list, plan)
+        if task_list.feature_id != task.task_id:
+            problems.append(f"タスク一覧の feature_id（{task_list.feature_id}）が機能の ID（{task.task_id}）と違う")
+        if problems:
+            detail = "計画が依存関係と合わない。直してください。\n" + "\n".join(f"- {p}" for p in problems)
+            self._failed(task, index, "plan", detail)
+            return
+        specs = self.build_tasks(task.task_id, task_list, plan, project)
+        if not self.store.add_tasks(self.store.plan_of(task.task_id), specs):
+            log.info("%s：計画のタスクは、もう足してある", task.task_id)
+        log.info("%s：計画どおりに %d 個のタスクを足した（%s）", task.task_id, len(specs), plan.reason)
+        self._passed(task.task_id, self.store.progress(task.task_id))
 
     def _rate_limited(self, record: RunRecord) -> None:
         if record.resets_at is not None:

@@ -8,7 +8,7 @@
   周を使い切ったら、実装の前の状態からやり直す（新しい試行）。試行も使い切ったら人の確認待ち
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from baton.core.fingerprint import Fingerprint
@@ -30,9 +30,13 @@ class Progress:
     head_sha: str | None = None
     poll_at: float | None = None
     reason: str = ""
+    review_rounds: dict[str, int] = field(default_factory=dict)
+    notes: list[str] = field(default_factory=list)
 
 
-Action = Literal["retry", "back", "new_attempt", "human"]
+Action = Literal["retry", "back", "new_attempt", "human", "pass"]
+
+MAX_REVIEW_ROUNDS = 2
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,28 @@ def on_success(progress: Progress, node: str) -> Progress:
     if progress.failed_node == node:
         return replace(progress, feedback="", last_fingerprint=None, failed_node=None)
     return replace(progress, feedback="")
+
+
+def on_review(task: TaskSpec, node_index: int, progress: Progress, musts: list[str]) -> Decision:
+    """レビューの指摘のうち「必須」が 0 件なら合格。残れば書いた役に直させる。2 周で直らなければ、記録して先へ進む。
+
+    「必須」はレビュー役（モデル）が付けるので、レビューで止めるのは 2 周まで（基本設計書 7 節）。
+    """
+    node = task.nodes[node_index]
+    if not musts:
+        return Decision("pass", node_index, progress, f"{node.name}：必須の指摘なし")
+    rounds = progress.review_rounds.get(node.name, 0)
+    if rounds >= MAX_REVIEW_ROUNDS:
+        notes = [*progress.notes, *(f"{node.name}：直らなかった指摘「{m}」" for m in musts)]
+        return Decision(
+            "pass", node_index, replace(progress, notes=notes), f"{node.name}：2 周で直らなかった。記録して進む"
+        )
+    feedback = "レビューの必須の指摘を直してください。\n" + "\n".join(f"- {m}" for m in musts)
+    back = task.index_of(node.back_to) if node.back_to else node_index
+    rounds_now = {**progress.review_rounds, node.name: rounds + 1}
+    return Decision(
+        "back", back, replace(progress, feedback=feedback, review_rounds=rounds_now), f"{node.name}：必須の指摘あり"
+    )
 
 
 def on_failure(

@@ -1,6 +1,6 @@
 """エージェントの実行 1 回を表すデータ。ランナーとコンテナの中の起動プログラムの間で JSON にして受け渡す。"""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,6 +20,9 @@ class RoleSpec(Model):
     tools: list[str] = Field(default_factory=list, description="使える道具（Agent SDK の tools）")
     model: str | None = Field(default=None, description="版を固定したモデルの名前。作り物の役では使わない")
     max_turns: int = 30
+    output_schema: dict[str, Any] | None = Field(
+        default=None, description="構造化した出力の JSON Schema（レビュー役・オーケストレーター）"
+    )
 
 
 class FakeAction(Model):
@@ -30,7 +33,7 @@ class FakeAction(Model):
     （再開・利用枠の待ち・直しのあとに、違う振る舞いをさせるため）。
     """
 
-    kind: Literal["write", "bash", "rate_limit", "sleep"]
+    kind: Literal["write", "bash", "rate_limit", "sleep", "output"]
     path: str | None = None
     content: str = ""
     command: str | None = None
@@ -79,6 +82,7 @@ class AgentResult(Model):
     resets_at: float | None = Field(default=None, description="利用枠が戻る時刻（UNIX 秒）。分からなければ None")
     usage: Usage | None = None
     memory_peak_mb: float | None = Field(default=None, description="コンテナ（cgroup）のメモリの最大")
+    structured: Any = Field(default=None, description="構造化した出力（役に output_schema があるとき）")
 
 
 Verdict = Literal["passed", "out_of_scope", "agent_error", "container_error", "rate_limited"]
@@ -100,3 +104,4 @@ class RunRecord(Model):
     resets_at: float | None = None
     usage: Usage | None = None
     memory_peak_mb: float | None = None
+    structured: Any = None

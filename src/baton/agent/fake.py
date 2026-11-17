@@ -1,9 +1,11 @@
 """作り物の役：Claude を呼ばずに、決まった操作を順に行う。ランナーと守りを確かめるのに使う。"""
 
+import json
 import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from baton.core.models import ActionOutcome, FakeAction
 
@@ -16,6 +18,7 @@ class FakeRun:
     outcomes: list[ActionOutcome]
     rate_limited: bool = False
     resets_in_s: float | None = None
+    structured: Any = None
 
 
 def _write(action: FakeAction, workdir: Path) -> ActionOutcome:
@@ -53,11 +56,12 @@ def _bash(action: FakeAction, workdir: Path) -> ActionOutcome:
 def run_fake(script: list[FakeAction], workdir: Path, attempt: int = 1) -> FakeRun:
     """操作を順に行う。失敗しても止めずに次へ進む。利用枠の上限（rate_limit）だけは、そこで止める。"""
     outcomes: list[ActionOutcome] = []
+    structured: Any = None
     for action in script:
         active = (action.until_attempt is None or attempt <= action.until_attempt) and (
             action.from_attempt is None or attempt >= action.from_attempt
         )
-        if action.kind in ("write", "bash") and not active:
+        if action.kind in ("write", "bash", "output") and not active:
             outcomes.append(ActionOutcome(ok=True, output="飛ばした"))
             continue
         if action.kind == "rate_limit":
@@ -68,8 +72,11 @@ def run_fake(script: list[FakeAction], workdir: Path, attempt: int = 1) -> FakeR
             if active:
                 time.sleep(action.seconds)
             outcomes.append(ActionOutcome(ok=True, output="" if active else "飛ばした"))
+        elif action.kind == "output":
+            structured = json.loads(action.content)
+            outcomes.append(ActionOutcome(ok=True))
         elif action.kind == "write":
             outcomes.append(_write(action, workdir))
         else:
             outcomes.append(_bash(action, workdir))
-    return FakeRun(outcomes)
+    return FakeRun(outcomes, structured=structured)

@@ -9,16 +9,24 @@ from pydantic import Field, model_validator
 
 from baton.core.models import FakeAction, Model, RoleSpec
 
-NodeKind = Literal["agent", "tests_must_fail", "pull_request", "ci", "merge"]
+NodeKind = Literal["agent", "review", "validate", "tests_must_fail", "pull_request", "ci", "merge"]
 
 # 役の無いノードを、記録や画面でどう呼ぶか
-KIND_NAMES = {"tests_must_fail": "テストのゲート", "pull_request": "PR", "ci": "CI", "merge": "マージ"}
+KIND_NAMES = {
+    "validate": "形の検査",
+    "tests_must_fail": "テストのゲート",
+    "pull_request": "PR",
+    "ci": "CI",
+    "merge": "マージ",
+}
 
 
 class NodeSpec(Model):
     """タスクのグラフのノード 1 つ（基本設計書 5 節の図）。
 
     - agent：1 つの役が 1 回動く（コンテナ 1 つ）
+    - review：レビュー役が読んで、指摘を構造化した出力で返す。「必須」が残れば back_to の役に直させる（2 周まで）
+    - validate：設計物の形をプログラムで検査する（check の名前、path のファイル）。落ちたら back_to の役に直させる
     - tests_must_fail：テストが実装の前に落ちることを確かめる（command をコンテナで動かす。品質ゲート）
     - pull_request：push して、Issue と PR を用意する
     - ci：PR の先端のコミットの CI を待つ
@@ -33,14 +41,18 @@ class NodeSpec(Model):
     fake_script: list[FakeAction] | None = None
     command: str | None = None
     back_to: str | None = None
+    check: str | None = None
+    path: str | None = None
 
     @model_validator(mode="after")
     def _check_kind(self) -> "NodeSpec":
-        if self.kind == "agent" and self.role is None:
-            raise ValueError(f"{self.name}：agent のノードには role が要る")
+        if self.kind in ("agent", "review") and self.role is None:
+            raise ValueError(f"{self.name}：{self.kind} のノードには role が要る")
+        if self.kind == "validate" and not (self.check and self.path):
+            raise ValueError(f"{self.name}：validate のノードには check と path が要る")
         if self.kind == "tests_must_fail" and not self.command:
             raise ValueError(f"{self.name}：tests_must_fail のノードには command が要る")
-        if self.kind in ("tests_must_fail", "ci", "merge") and not self.back_to:
+        if self.kind in ("review", "validate", "tests_must_fail", "ci", "merge") and not self.back_to:
             raise ValueError(f"{self.name}：{self.kind} のノードには back_to が要る")
         return self
 

@@ -16,22 +16,26 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from baton.adapters import git
 from baton.adapters.power import keep_awake
 from baton.adapters.state import StateStore
 from baton.core.errors import MergeRefusedError
+from baton.core.feature import Findings
 from baton.core.fingerprint import fingerprint
-from baton.core.flow import Decision, Progress, on_failure, on_success
+from baton.core.flow import Decision, Progress, on_failure, on_review, on_success
 from baton.core.models import RoleSpec, RunRecord, RunSpec
 from baton.core.plan import NodeSpec, TaskSpec
 from baton.core.schedule import backoff_s, ready
 from baton.core.trace import Span, new_span_id
+from baton.core.validators import validate
 from baton.runner.executors import Checker, Cleanable, Executor
 from baton.runner.forge import Forge
 
 log = logging.getLogger("baton.runner")
 
-SLOT_KINDS = ("agent", "tests_must_fail")
+SLOT_KINDS = ("agent", "review", "tests_must_fail")
 FEEDBACK_LIMIT = 20_000
 
 
@@ -298,7 +302,9 @@ class Runner:
 
         task = self.store.task_spec(launched.task_id)
         index = task.index_of(launched.node.name)
-        if record.verdict == "passed":
+        if record.verdict == "passed" and launched.node.kind == "review":
+            self._reviewed(task, index, record)
+        elif record.verdict == "passed":
             if launched.node.kind == "agent":
                 git.commit_all(launched.worktree, f"chore(baton): {launched.task_id} {launched.spec.node}")
             self._passed(launched.task_id, self.store.progress(launched.task_id))
@@ -320,6 +326,21 @@ class Runner:
             ).strip()
             self._failed(task, index, record.verdict, detail or record.verdict)
 
+    def _reviewed(self, task: TaskSpec, index: int, record: RunRecord) -> None:
+        try:
+            found = Findings.model_validate(record.structured)
+        except ValidationError:
+            self._failed(task, index, "review_output", f"レビューの出力が形に合わない：{record.structured!r}"[:2000])
+            return
+        musts = [f"{f.where}：{f.what}" for f in found.findings if f.level == "must"]
+        decision = on_review(task, index, self.store.progress(task.task_id), musts)
+        log.info("%s：%s", task.task_id, decision.reason)
+        if decision.action == "pass":
+            self._passed(task.task_id, decision.progress)
+        else:
+            self.store.set_progress(task.task_id, decision.progress)
+            self.store.go_to(task.task_id, decision.node_index)
+
     def _rate_limited(self, record: RunRecord) -> None:
         if record.resets_at is not None:
             until, reason = record.resets_at, "利用枠の上限（戻る時刻つき）"
@@ -334,50 +355,15 @@ class Runner:
     # コンテナを使わないノード（GitHub）
 
     def _program(self, task: TaskSpec, node_index: int) -> None:
+        """コンテナを使わないノード。GitHub との通信の失敗は、CI の失敗として数えず、少し待ってやり直す。"""
         node = task.nodes[node_index]
-        progress = self.store.progress(task.task_id)
-        if self.forge is None:
-            raise RuntimeError(f"{node.kind} のノードには GitHub（forge）が要る")
         started = time.time_ns()
         self._task_span(task.task_id)
+        steps = {"validate": self._validate, "pull_request": self._pull_request, "ci": self._ci, "merge": self._merge}
         try:
-            if node.kind == "pull_request":
-                worktree = self._worktree(task)
-                title = f"{task.task_id} {task.title}".strip()
-                issue = progress.issue_number or self.forge.ensure_issue(title, f"baton のタスク {task.task_id}。")
-                sha = self.forge.push(worktree, task.branch())
-                body = f"baton のタスク {task.task_id}：{task.title}\n\nCloses #{issue}"
-                pr = self.forge.ensure_pr(task.branch(), f"{task.branch_type}: {title}", body)
-                self.store.set_progress(
-                    task.task_id, replace(progress, issue_number=issue, pr_number=pr, head_sha=sha, poll_at=None)
-                )
-                self._run_span(task.task_id, f"pr {task.task_id}", started, True, {"pr": pr, "sha": sha})
-                self._passed(task.task_id, self.store.progress(task.task_id))
-            elif node.kind == "ci":
-                assert progress.head_sha
-                state, ci_log = self.forge.ci_status(progress.head_sha)
-                if state == "pending":
-                    self.store.set_progress(task.task_id, replace(progress, poll_at=time.time() + self.poll_s))
-                    return
-                self.store.set_progress(task.task_id, replace(progress, poll_at=None))
-                self._run_span(
-                    task.task_id, f"ci {task.task_id}", started, state == "success", {"sha": progress.head_sha}
-                )
-                if state == "success":
-                    self._passed(task.task_id, self.store.progress(task.task_id))
-                else:
-                    self._failed(task, node_index, "ci", ci_log)
-            elif node.kind == "merge":
-                assert progress.pr_number
-                assert progress.head_sha
-                self.forge.merge(progress.pr_number, progress.head_sha)
-                if progress.issue_number:
-                    self.forge.close_issue(
-                        progress.issue_number,
-                        f"PR #{progress.pr_number} を main にマージした（{progress.head_sha[:7]}）。",
-                    )
-                self._run_span(task.task_id, f"merge {task.task_id}", started, True, {"pr": progress.pr_number})
-                self._passed(task.task_id, self.store.progress(task.task_id))
+            if node.kind != "validate" and self.forge is None:
+                raise RuntimeError(f"{node.kind} のノードには GitHub（forge）が要る")
+            steps[node.kind](task, node_index, started)
         except MergeRefusedError as exc:
             log.info("%s：マージの関門が断った（%s）", task.task_id, exc)
             self._run_span(task.task_id, f"merge {task.task_id}", started, False, {"error": str(exc)})
@@ -385,10 +371,63 @@ class Runner:
         except Exception as exc:
             log.exception("%s の %s で失敗した", task.task_id, node.kind)
             self._run_span(task.task_id, f"{node.kind} {task.task_id}", started, False, {"error": str(exc)})
-            # GitHub との通信などの失敗は、CI の失敗として数えない。同じノードを、少し待ってからやり直す
             decision = self._failed(task, node_index, "github", f"{type(exc).__name__}: {exc}", infra=True)
             if decision.action == "retry":
                 self.store.set_progress(task.task_id, replace(decision.progress, poll_at=time.time() + self.poll_s))
+
+    def _validate(self, task: TaskSpec, node_index: int, started: int) -> None:
+        node = task.nodes[node_index]
+        assert node.check is not None
+        assert node.path is not None
+        problems = validate(node.check, self._worktree(task), node.path)
+        self._run_span(task.task_id, f"validate {task.task_id}", started, not problems, {"check": node.check})
+        if problems:
+            self._failed(task, node_index, "validate", "設計物の形の検査で落ちた。\n" + "\n".join(problems))
+        else:
+            self._passed(task.task_id, self.store.progress(task.task_id))
+
+    def _pull_request(self, task: TaskSpec, node_index: int, started: int) -> None:
+        assert self.forge is not None
+        progress = self.store.progress(task.task_id)
+        worktree = self._worktree(task)
+        title = f"{task.task_id} {task.title}".strip()
+        issue = progress.issue_number or self.forge.ensure_issue(title, f"baton のタスク {task.task_id}。")
+        sha = self.forge.push(worktree, task.branch())
+        body = f"baton のタスク {task.task_id}：{task.title}\n\nCloses #{issue}"
+        pr = self.forge.ensure_pr(task.branch(), f"{task.branch_type}: {title}", body)
+        self.store.set_progress(
+            task.task_id, replace(progress, issue_number=issue, pr_number=pr, head_sha=sha, poll_at=None)
+        )
+        self._run_span(task.task_id, f"pr {task.task_id}", started, True, {"pr": pr, "sha": sha})
+        self._passed(task.task_id, self.store.progress(task.task_id))
+
+    def _ci(self, task: TaskSpec, node_index: int, started: int) -> None:
+        assert self.forge is not None
+        progress = self.store.progress(task.task_id)
+        assert progress.head_sha
+        state, ci_log = self.forge.ci_status(progress.head_sha)
+        if state == "pending":
+            self.store.set_progress(task.task_id, replace(progress, poll_at=time.time() + self.poll_s))
+            return
+        self.store.set_progress(task.task_id, replace(progress, poll_at=None))
+        self._run_span(task.task_id, f"ci {task.task_id}", started, state == "success", {"sha": progress.head_sha})
+        if state == "success":
+            self._passed(task.task_id, self.store.progress(task.task_id))
+        else:
+            self._failed(task, node_index, "ci", ci_log)
+
+    def _merge(self, task: TaskSpec, node_index: int, started: int) -> None:
+        assert self.forge is not None
+        progress = self.store.progress(task.task_id)
+        assert progress.pr_number
+        assert progress.head_sha
+        self.forge.merge(progress.pr_number, progress.head_sha)
+        if progress.issue_number:
+            self.forge.close_issue(
+                progress.issue_number, f"PR #{progress.pr_number} を main にマージした（{progress.head_sha[:7]}）。"
+            )
+        self._run_span(task.task_id, f"merge {task.task_id}", started, True, {"pr": progress.pr_number})
+        self._passed(task.task_id, self.store.progress(task.task_id))
 
     def _memory_ok(self) -> bool:
         """VM の空きメモリが、次のコンテナに足りるか（基本設計書 8.2 節）。測れなければ、足りるとみなす。"""

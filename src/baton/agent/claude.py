@@ -89,6 +89,7 @@ def run_claude(spec: RunSpec, workdir: Path, record: Callable[[dict[str, Any]], 
         max_turns=spec.role.max_turns,
         hooks={"PreToolUse": [HookMatcher(matcher=WRITE_TOOLS, hooks=[scope_hook(spec, workdir)])]},
         setting_sources=[],
+        output_format={"type": "json_schema", "schema": spec.role.output_schema} if spec.role.output_schema else None,
     )
 
     async def go() -> AgentResult:
@@ -113,6 +114,12 @@ def run_claude(spec: RunSpec, workdir: Path, record: Callable[[dict[str, Any]], 
         usage = usage_of(final)
         if final.is_error:
             return AgentResult(run_id=spec.run_id, status="error", summary=final.result or "", usage=usage)
-        return AgentResult(run_id=spec.run_id, status="completed", summary=final.result or "", usage=usage)
+        return AgentResult(
+            run_id=spec.run_id,
+            status="completed",
+            summary=final.result or "",
+            usage=usage,
+            structured=final.structured_output,
+        )
 
     return anyio.run(go)

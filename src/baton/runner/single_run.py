@@ -87,6 +87,7 @@ def finalize(spec: RunSpec, worktree: Path, run_dir: Path, outcome: ContainerOut
         resets_at=result.resets_at if result else None,
         usage=result.usage if result else None,
         memory_peak_mb=result.memory_peak_mb if result else None,
+        structured=result.structured if result else None,
     )
     (run_dir / "record.json").write_text(
         json.dumps(record.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8"

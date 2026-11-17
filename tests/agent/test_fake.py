@@ -75,3 +75,8 @@ def test_memory_peak_is_read_from_the_cgroup(tmp_path: Path) -> None:
     (tmp_path / "memory.peak").write_text(str(256 * 1024 * 1024))
     assert memory_peak_mb(tmp_path) == 256.0
     assert memory_peak_mb(tmp_path / "無い") is None
+
+
+def test_output_gives_structured_output(tmp_path: Path) -> None:
+    run = run_fake([FakeAction(kind="output", content='{"findings": []}')], tmp_path)
+    assert run.structured == {"findings": []}

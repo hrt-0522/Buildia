@@ -40,6 +40,13 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 """
 
 
+RUN_COLUMNS = (
+    "run_id, task_id, node_index, node_name, role, attempt, status, verdict, started_at, ended_at, resets_at, "
+    "duration_s, input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens, cost_usd, "
+    "memory_peak_mb"
+)
+
+
 @dataclass(frozen=True)
 class RunRow:
     run_id: str
@@ -227,15 +234,11 @@ class StateStore:
         )
 
     def runs(self, task_id: str | None = None) -> list[RunRow]:
-        cols = (
-            "run_id, task_id, node_index, node_name, role, attempt, status, verdict, started_at, ended_at, resets_at, "
-            "duration_s, input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens, cost_usd, "
-            "memory_peak_mb"
-        )
+        # 列の名前は決まった文字列（外からの値を入れない）。値は ? で渡す
         if task_id is None:
-            rows = self._db.execute(f"SELECT {cols} FROM runs ORDER BY rowid")
+            rows = self._db.execute(f"SELECT {RUN_COLUMNS} FROM runs ORDER BY rowid")  # noqa: S608
         else:
-            rows = self._db.execute(f"SELECT {cols} FROM runs WHERE task_id=? ORDER BY rowid", (task_id,))
+            rows = self._db.execute(f"SELECT {RUN_COLUMNS} FROM runs WHERE task_id=? ORDER BY rowid", (task_id,))  # noqa: S608
         return [RunRow(*r) for r in rows]
 
     def running_run_ids(self) -> list[str]:

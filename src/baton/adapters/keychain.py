@@ -3,7 +3,7 @@
 import getpass
 import subprocess
 
-CLAUDE_TOKEN_SERVICE = "baton-claude-oauth"
+CLAUDE_TOKEN_SERVICE = "baton-claude-oauth"  # noqa: S105 キーチェーンの項目の名前。秘密そのものではない
 GITHUB_PAT_SERVICE = "baton-github-pat"
 
 

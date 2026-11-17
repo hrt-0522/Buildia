@@ -18,7 +18,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from baton.adapters import git
+from baton.adapters import docsite, git
 from baton.adapters.power import keep_awake
 from baton.adapters.state import StateStore
 from baton.core.errors import MergeRefusedError
@@ -129,6 +129,7 @@ class Runner:
         for rel, text in stale.items():
             (worktree / rel).parent.mkdir(parents=True, exist_ok=True)
             (worktree / rel).write_text(text, encoding="utf-8")
+        docsite.render_changed(worktree, list(stale))
         git.commit_all(worktree, f"docs(baton): {task.task_id} の入力（{', '.join(sorted(stale))}）")
 
     def _recover(self) -> None:
@@ -340,6 +341,8 @@ class Runner:
             self._resolved(task, index, launched.worktree)
         elif record.verdict == "passed":
             if launched.node.kind == "agent":
+                # 設計物を変えたら、人が読む HTML も同じコミットに入れる（正本と食い違わないように）
+                docsite.render_changed(launched.worktree, record.changed_files)
                 git.commit_all(launched.worktree, f"chore(baton): {launched.task_id} {launched.spec.node}")
             self._passed(launched.task_id, self.store.progress(launched.task_id))
         elif record.verdict == "rate_limited":

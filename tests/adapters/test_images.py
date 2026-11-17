@@ -63,3 +63,18 @@ def test_ensure_builds_only_when_missing(monkeypatch: pytest.MonkeyPatch) -> Non
     second = images.ensure_agent_image(install_sdk=False, install_emulator=False)
     assert first == second
     assert built == [first]
+
+
+def test_old_baton_images_are_the_ones_to_remove() -> None:
+    """M5 の 5 回目の Mac の確かめで、Mac のディスクがいっぱいになった。コードが変わるたびにエージェントの
+    イメージを作り、試すたびにプロダクトのイメージを作るのに、古いものを消していなかった。"""
+
+    names = [
+        "baton-agent:aaaa",
+        "baton-agent:bbbb",
+        "baton-product:cccc",
+        "python:3.12-slim",  # baton のものではないので、触らない
+        "someone/baton-agent:x",
+        "<none>:<none>",
+    ]
+    assert images.stale_baton_images(names, keep={"baton-agent:bbbb"}) == ["baton-agent:aaaa", "baton-product:cccc"]

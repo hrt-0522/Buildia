@@ -50,6 +50,32 @@ def ensure_agent_image(install_sdk: bool = True, install_emulator: bool = True) 
     return tag
 
 
+BATON_REPOSITORIES = ("baton-agent", "baton-product")
+
+
+def stale_baton_images(names: list[str], keep: set[str]) -> list[str]:
+    """baton が作ったイメージ（baton-agent・baton-product）のうち、keep に無いもの。ほかのイメージには触らない。"""
+    return [n for n in names if n.split(":", 1)[0] in BATON_REPOSITORIES and n not in keep]
+
+
+def prune_baton_images(keep: set[str]) -> list[str]:
+    """baton が作った古いイメージと、使われていない作りかけの層を消す。消したイメージの名前を返す。
+
+    コードが変わるたびにエージェントのイメージを、試すたびにプロダクトのイメージを作るので、消さないと
+    Colima の VM のディスクがふくらみ続ける（M5 の Mac の確かめで、Mac のディスクがいっぱいになった）。
+    プロダクトのイメージは、必要になったときに作り直す（層は残っていれば速い）。使っているものは消せないので飛ばす。
+    """
+    listed = subprocess.run(
+        ["docker", "images", "--format", "{{.Repository}}:{{.Tag}}"], capture_output=True, text=True, check=True
+    )
+    removed = []
+    for name in stale_baton_images(listed.stdout.split(), keep):
+        if subprocess.run(["docker", "rmi", name], capture_output=True, check=False).returncode == 0:
+            removed.append(name)
+    subprocess.run(["docker", "image", "prune", "-f"], capture_output=True, check=False)  # 名前の無い古い層
+    return removed
+
+
 def build_product_image(repo: Path, base: str) -> str:
     """プロダクトの .baton/Dockerfile（ARG BASE、FROM ${BASE}）でイメージを作り、その名前を返す。無ければ base を使う。
 

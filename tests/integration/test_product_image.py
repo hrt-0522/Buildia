@@ -1,8 +1,10 @@
 """プロダクトのイメージ（基本設計書 9.1 節）：baton の土台のイメージの上に、プロダクトの道具を足す。"""
 
+import subprocess
 from pathlib import Path
 
-from baton.adapters.images import build_product_image
+from baton.adapters.containers import vm_free_disk_mb
+from baton.adapters.images import build_product_image, prune_baton_images
 from baton.runner.single_run import run_check
 
 
@@ -32,3 +34,20 @@ def test_a_writable_check_can_fix_files_and_a_gate_cannot(agent_image: str, work
     code, log = run_check("A-fmt", fix, worktree, tmp_path / "fmt", image=agent_image, writable=True)
     assert code == 0, log
     assert "a+b" in (worktree / "src/app.py").read_text()
+
+
+def test_old_baton_images_are_removed_and_the_current_one_is_kept(agent_image: str) -> None:
+    subprocess.run(["docker", "tag", agent_image, "baton-agent:old000000000"], check=True)
+    removed = prune_baton_images(keep={agent_image})
+    assert "baton-agent:old000000000" in removed
+    names = subprocess.run(
+        ["docker", "images", "--format", "{{.Repository}}:{{.Tag}}"], capture_output=True, text=True, check=True
+    ).stdout.split()
+    assert agent_image in names
+    assert "baton-agent:old000000000" not in names
+
+
+def test_the_vm_free_disk_can_be_measured(agent_image: str) -> None:
+    free = vm_free_disk_mb(agent_image)
+    assert free is not None
+    assert free > 0

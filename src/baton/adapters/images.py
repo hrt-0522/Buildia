@@ -31,6 +31,25 @@ def build_agent_image(tag: str, install_sdk: bool = True, install_emulator: bool
         subprocess.run([*build, "--tag", tag, str(ROOT)], check=True, stdout=subprocess.DEVNULL)
 
 
+def agent_image_tag(install_sdk: bool, install_emulator: bool, root: Path = ROOT) -> str:
+    """コードの版に合ったイメージの名前。src/baton・Dockerfile・uv.lock・入れるもののハッシュ。"""
+    h = hashlib.sha256(f"sdk={install_sdk} emulator={install_emulator}\n".encode())
+    files = [root / "uv.lock", root / "images" / "agent" / "Dockerfile"]
+    files += sorted(p for p in (root / "src" / "baton").rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+    for path in files:
+        h.update(path.relative_to(root).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
+    return f"baton-agent:{h.hexdigest()[:12]}"
+
+
+def ensure_agent_image(install_sdk: bool = True, install_emulator: bool = True) -> str:
+    """コードの版に合ったイメージを返す。無ければ作る（あれば作り直さない）。"""
+    tag = agent_image_tag(install_sdk, install_emulator)
+    found = subprocess.run(["docker", "image", "inspect", tag], capture_output=True, check=False)
+    if found.returncode != 0:
+        build_agent_image(tag, install_sdk=install_sdk, install_emulator=install_emulator)
+    return tag
+
+
 def build_product_image(repo: Path, base: str) -> str:
     """プロダクトの .baton/Dockerfile（ARG BASE、FROM ${BASE}）でイメージを作り、その名前を返す。無ければ base を使う。
 

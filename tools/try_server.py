@@ -20,6 +20,7 @@ import traceback
 import urllib.request
 from pathlib import Path
 
+from baton.adapters.images import ensure_agent_image
 from baton.adapters.state import StateStore
 from baton.core.models import FakeAction, RoleSpec
 from baton.core.plan import NodeSpec, Plan, TaskSpec
@@ -103,7 +104,8 @@ def try_once() -> dict[str, bool]:
         subprocess.run(["git", *args], cwd=repo, check=True)
     store = StateStore(home / "state.db")
     store.load_plan(PLAN)
-    Runner(store=store, repo=repo, home=home, executor=DockerExecutor("baton-agent:dev")).run()
+    image = ensure_agent_image(install_sdk=False, install_emulator=False)
+    Runner(store=store, repo=repo, home=home, executor=DockerExecutor(image)).run()
 
     global PORT  # noqa: PLW0603 - この確かめの中だけで使うポート
     PORT = free_port()

@@ -22,7 +22,7 @@ import traceback
 from pathlib import Path
 
 from baton.adapters.github import GitHub
-from baton.adapters.images import build_agent_image, build_product_image
+from baton.adapters.images import build_product_image, ensure_agent_image
 from baton.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from baton.adapters.state import StateStore
 from baton.core.models import FakeAction
@@ -118,8 +118,7 @@ def try_once() -> dict[str, object]:
     gh = GitHub(owner, name, pat)
     repo = make_repo(gh)
 
-    build_agent_image("baton-agent:dev", install_sdk=True)
-    image = build_product_image(repo, base="baton-agent:dev")
+    image = build_product_image(repo, base=ensure_agent_image(install_sdk=True, install_emulator=False))
 
     home = OUT / "home"
     store = StateStore(home / "state.db")

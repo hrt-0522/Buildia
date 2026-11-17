@@ -92,17 +92,23 @@ class Runner:
     def _has_origin(self) -> bool:
         return bool(git.remote_url(self.repo, "origin"))
 
+    def _stack_branch(self, task: TaskSpec) -> str | None:
+        """積む先のブランチ。積む先がもう main にマージされていれば None（main から始める）。"""
+        if task.stack_on is None or self.store.task_state(task.stack_on).status == "done":
+            return None
+        return self.store.task_spec(task.stack_on).branch()
+
     def _worktree(self, task: TaskSpec) -> Path:
         path = self.home / "work" / task.task_id
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
-            base = self.base
+            base = self._stack_branch(task) or self.base
             if self.forge is not None:
                 self.forge.fetch(self.repo)
-                base = f"origin/{self.base}"
+                base = f"origin/{base}"
             elif self._has_origin():
                 git.fetch(self.repo, "origin")
-                base = f"origin/{self.base}"
+                base = f"origin/{base}"
             git.add_worktree(self.repo, path, branch=task.branch(), base=base)
         return path
 
@@ -227,11 +233,16 @@ class Runner:
             self.store.set_progress(task_id, replace(progress, attempt_base=git.head(worktree)))
         run_id = self.store.start_run(task_id, state.next_node, node.name)
         role = node.role or RoleSpec(name=task.role_name(state.next_node), writable=[])
+        prompt = node.prompt
+        if node.kind == "sync":
+            role = role.model_copy(update={"writable": list(progress.conflicts)})
+            files = "\n".join(f"- {f}" for f in progress.conflicts)
+            prompt = f"{prompt}\n\n## コンフリクトしたファイル（書いてよいのはここだけ）\n\n{files}"
         spec = RunSpec(
             run_id=run_id,
             task_id=task_id,
             role=role,
-            prompt=_with_feedback(node.prompt, progress.feedback),
+            prompt=_with_feedback(prompt, progress.feedback),
             fake_script=node.fake_script,
             node=node.name,
             attempt=self.store.attempt_of(run_id),
@@ -304,6 +315,8 @@ class Runner:
         index = task.index_of(launched.node.name)
         if record.verdict == "passed" and launched.node.kind == "review":
             self._reviewed(task, index, record)
+        elif record.verdict == "passed" and launched.node.kind == "sync":
+            self._resolved(task, index, launched.worktree)
         elif record.verdict == "passed":
             if launched.node.kind == "agent":
                 git.commit_all(launched.worktree, f"chore(baton): {launched.task_id} {launched.spec.node}")
@@ -325,6 +338,27 @@ class Runner:
                 + [o.error or "" for o in record.outcomes if not o.ok]
             ).strip()
             self._failed(task, index, record.verdict, detail or record.verdict)
+
+    def _resolved(self, task: TaskSpec, index: int, worktree: Path) -> None:
+        """コンフリクト解消役が終わった。印が残っていなければコミットして push し、CI からやり直す。"""
+        progress = self.store.progress(task.task_id)
+        if left := git.with_markers(worktree, progress.conflicts):
+            git.discard_changes(worktree)
+            self._failed(task, index, "conflict_markers", f"コンフリクトの印が残っている：{', '.join(left)}")
+            return
+        git.commit_all(worktree, f"chore(baton): {task.task_id} コンフリクトを解消")
+        self._push_synced(task, index, replace(progress, conflicts=[]))
+
+    def _push_synced(self, task: TaskSpec, index: int, progress: Progress) -> None:
+        """main を取り込んだ先端を push し、PR のベースを main にして、CI からやり直す。"""
+        assert self.forge is not None
+        sha = self.forge.push(self.home / "work" / task.task_id, task.branch())
+        if progress.pr_number and progress.pr_base != self.base:
+            self.forge.set_pr_base(progress.pr_number, self.base)
+        node = task.nodes[index]
+        back = task.index_of(node.back_to) if node.back_to else index
+        self.store.set_progress(task.task_id, replace(on_success(progress, node.name), head_sha=sha, pr_base=self.base))
+        self.store.go_to(task.task_id, back)
 
     def _reviewed(self, task: TaskSpec, index: int, record: RunRecord) -> None:
         try:
@@ -359,7 +393,13 @@ class Runner:
         node = task.nodes[node_index]
         started = time.time_ns()
         self._task_span(task.task_id)
-        steps = {"validate": self._validate, "pull_request": self._pull_request, "ci": self._ci, "merge": self._merge}
+        steps = {
+            "validate": self._validate,
+            "pull_request": self._pull_request,
+            "ci": self._ci,
+            "sync": self._sync,
+            "merge": self._merge,
+        }
         try:
             if node.kind != "validate" and self.forge is None:
                 raise RuntimeError(f"{node.kind} のノードには GitHub（forge）が要る")
@@ -394,10 +434,10 @@ class Runner:
         issue = progress.issue_number or self.forge.ensure_issue(title, f"baton のタスク {task.task_id}。")
         sha = self.forge.push(worktree, task.branch())
         body = f"baton のタスク {task.task_id}：{task.title}\n\nCloses #{issue}"
-        pr = self.forge.ensure_pr(task.branch(), f"{task.branch_type}: {title}", body)
-        self.store.set_progress(
-            task.task_id, replace(progress, issue_number=issue, pr_number=pr, head_sha=sha, poll_at=None)
-        )
+        base = self._stack_branch(task) or self.base
+        pr = self.forge.ensure_pr(task.branch(), f"{task.branch_type}: {title}", body, base=base)
+        updated = replace(progress, issue_number=issue, pr_number=pr, head_sha=sha, poll_at=None, pr_base=base)
+        self.store.set_progress(task.task_id, updated)
         self._run_span(task.task_id, f"pr {task.task_id}", started, True, {"pr": pr, "sha": sha})
         self._passed(task.task_id, self.store.progress(task.task_id))
 
@@ -415,6 +455,27 @@ class Runner:
             self._passed(task.task_id, self.store.progress(task.task_id))
         else:
             self._failed(task, node_index, "ci", ci_log)
+
+    def _sync(self, task: TaskSpec, node_index: int, started: int) -> None:
+        """積む先がマージされるのを待ち、main を取り込む（基本設計書 10.2 節、#17）。"""
+        assert self.forge is not None
+        progress = self.store.progress(task.task_id)
+        if task.stack_on and self.store.task_state(task.stack_on).status != "done":
+            self.store.set_progress(task.task_id, replace(progress, poll_at=time.time() + self.poll_s))
+            return
+        worktree = self._worktree(task)
+        self.forge.fetch(self.repo)
+        state, conflicts = git.merge(worktree, f"origin/{self.base}")
+        self._run_span(task.task_id, f"sync {task.task_id}", started, state != "conflict", {"result": state})
+        if state == "conflict":
+            # 印を残したままコミットする。解消役は、コンフリクトしたファイルだけを直す（範囲の検査がそのまま使える）
+            git.commit_all(worktree, f"chore(baton): {task.task_id} main を取り込む（コンフリクトあり）")
+            self.store.set_progress(task.task_id, replace(progress, conflicts=conflicts, poll_at=None))
+            log.info("%s：main を取り込んだらコンフリクトした（%s）", task.task_id, ", ".join(conflicts))
+        elif state == "merged" or progress.pr_base != self.base:
+            self._push_synced(task, node_index, replace(progress, poll_at=None))
+        else:
+            self._passed(task.task_id, replace(progress, poll_at=None))
 
     def _merge(self, task: TaskSpec, node_index: int, started: int) -> None:
         assert self.forge is not None
@@ -485,7 +546,8 @@ class Runner:
                     task = self.store.task_spec(task_id)
                     index = self.store.task_state(task_id).next_node
                     node = task.nodes[index]
-                    if node.kind in SLOT_KINDS:
+                    resolving = node.kind == "sync" and bool(self.store.progress(task_id).conflicts)
+                    if node.kind in SLOT_KINDS or resolving:
                         if (at := self._launch_or_wait(task_id, running, pool, until, memory_ok)) is not None:
                             wake.append(at)
                         continue

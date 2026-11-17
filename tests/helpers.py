@@ -84,6 +84,7 @@ class FakeForge:
         self.ci_runs: list[str] = []
         self._ci: dict[str, tuple[bool, str]] = {}
         self.pending_polls = 1  # CI は最初の 1 回は「動いている途中」と答える
+        self.merged_at: dict[int, float] = {}
 
     def push(self, worktree: Path, branch: str) -> str:
         subprocess.run(
@@ -109,13 +110,16 @@ class FakeForge:
         assert isinstance(comments, list)
         comments.append(body)
 
-    def ensure_pr(self, branch: str, title: str, body: str) -> int:
+    def ensure_pr(self, branch: str, title: str, body: str, base: str = "main") -> int:
         for n, pr in self.prs.items():
             if pr["branch"] == branch and not pr["merged"]:
                 return n
         n = len(self.issues) + len(self.prs) + 1
-        self.prs[n] = {"branch": branch, "title": title, "body": body, "merged": False}
+        self.prs[n] = {"branch": branch, "title": title, "body": body, "merged": False, "base": base}
         return n
+
+    def set_pr_base(self, pr: int, base: str) -> None:
+        self.prs[pr]["base"] = base
 
     def ci_status(self, sha: str) -> tuple[CiState, str]:
         if self.pending_polls > 0:
@@ -135,6 +139,8 @@ class FakeForge:
     def merge(self, pr: int, sha: str) -> None:
         """CI の合格を確かめてから、そのコミットを指定して squash マージする（基本設計書 10.2 節）。"""
         info = self.prs[pr]
+        if info["base"] != "main":
+            raise MergeRefusedError(f"PR のベースが main ではない（{info['base']}）")
         branch = str(info["branch"])
         head = subprocess.run(
             ["git", "rev-parse", branch], cwd=self.origin, capture_output=True, text=True, check=True
@@ -150,6 +156,7 @@ class FakeForge:
         subprocess.run(["git", *ident, "commit", "-q", "-m", str(info["title"])], cwd=work, check=True)
         subprocess.run(["git", "push", "-q", "origin", "main"], cwd=work, check=True)
         info["merged"] = True
+        self.merged_at[pr] = time.time()
 
     def close_issue(self, issue: int, body: str) -> None:
         self.comment(issue, body)

@@ -50,15 +50,34 @@ def implementer() -> RoleSpec:
     )
 
 
+def conflict_resolver() -> RoleSpec:
+    """書いてよい場所は、ランナーが動かすときにコンフリクトしたファイルにする。"""
+    return RoleSpec(
+        name="コンフリクト解消役",
+        writable=[],
+        protected=[".github"],
+        tools=[*TOOLS_READ, "Write", "Edit", "Bash"],
+        model=MODEL,
+    )
+
+
 def standard_task(
-    task_id: str, title: str, requirement: str, test_command: str, deps: list[str] | None = None
+    task_id: str,
+    title: str,
+    requirement: str,
+    test_command: str,
+    deps: list[str] | None = None,
+    stack_on: str | None = None,
+    aws: bool = False,
 ) -> TaskSpec:
-    """詳細設計 → テスト作成 → テストが先に落ちる → 実装 → PR → CI → マージ。"""
+    """詳細設計 → テスト作成 → テストが先に落ちる → 実装 → PR → CI → main の取り込み → マージ。"""
     values = {"task_id": task_id, "title": title, "requirement": requirement, "test_command": test_command}
     return TaskSpec(
         task_id=task_id,
         title=title,
         deps=deps or [],
+        stack_on=stack_on,
+        aws=aws,
         nodes=[
             NodeSpec(name="design", role=detail_designer(task_id), prompt=instructions("detail_designer", **values)),
             NodeSpec(name="tests", role=test_writer(), prompt=instructions("test_writer", **values)),
@@ -66,6 +85,13 @@ def standard_task(
             NodeSpec(name="implement", role=implementer(), prompt=instructions("implementer", **values)),
             NodeSpec(name="pr", kind="pull_request"),
             NodeSpec(name="ci", kind="ci", back_to="implement"),
+            NodeSpec(
+                name="sync",
+                kind="sync",
+                role=conflict_resolver(),
+                prompt=instructions("conflict_resolver", **values),
+                back_to="ci",
+            ),
             NodeSpec(name="merge", kind="merge", back_to="ci"),
         ],
     )

@@ -63,3 +63,38 @@ def remote_url(repo: Path, name: str) -> str:
 
 def fetch(repo: Path, remote: str) -> None:
     _git(repo, "fetch", "-q", remote)
+
+
+def merge(worktree: Path, ref: str) -> tuple[str, list[str]]:
+    """ref を取り込む。("up_to_date" | "merged" | "conflict", コンフリクトしたファイル)。
+
+    コンフリクトしたら、印（<<<<<<< など）が残ったまま、取り込みの途中の状態で返す。
+    """
+    ident = ["-c", "user.name=baton", "-c", "user.email=baton@localhost"]
+    before = head(worktree)
+    done = subprocess.run(
+        ["git", *ident, "merge", "--no-edit", "-m", f"chore(baton): {ref} を取り込む", ref],
+        cwd=worktree,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode == 0:
+        return ("up_to_date" if head(worktree) == before else "merged"), []
+    files = _git(worktree, "diff", "--name-only", "--diff-filter=U").split()
+    if not files:
+        raise RuntimeError(f"git merge が失敗した：{done.stderr.strip()}")
+    return "conflict", sorted(files)
+
+
+def with_markers(worktree: Path, files: list[str]) -> list[str]:
+    """コンフリクトの印が残っているファイル。"""
+    left = []
+    for rel in files:
+        path = worktree / rel
+        if path.exists() and any(
+            line.startswith(("<<<<<<< ", ">>>>>>> ")) or line == "======="
+            for line in path.read_text(errors="replace").splitlines()
+        ):
+            left.append(rel)
+    return left

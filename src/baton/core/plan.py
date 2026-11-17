@@ -9,7 +9,7 @@ from pydantic import Field, model_validator
 
 from baton.core.models import FakeAction, Model, RoleSpec
 
-NodeKind = Literal["agent", "review", "validate", "tests_must_fail", "pull_request", "ci", "merge"]
+NodeKind = Literal["agent", "review", "validate", "tests_must_fail", "pull_request", "ci", "sync", "merge"]
 
 # 役の無いノードを、記録や画面でどう呼ぶか
 KIND_NAMES = {
@@ -17,6 +17,7 @@ KIND_NAMES = {
     "tests_must_fail": "テストのゲート",
     "pull_request": "PR",
     "ci": "CI",
+    "sync": "main の取り込み",
     "merge": "マージ",
 }
 
@@ -30,6 +31,8 @@ class NodeSpec(Model):
     - tests_must_fail：テストが実装の前に落ちることを確かめる（command をコンテナで動かす。品質ゲート）
     - pull_request：push して、Issue と PR を用意する
     - ci：PR の先端のコミットの CI を待つ
+    - sync：積む先がマージされるのを待ち、main を取り込む。変わったら back_to（CI）に戻る。
+      コンフリクトしたら、role（コンフリクト解消役）が、コンフリクトしたファイルだけを直す
     - merge：CI の合格を確かめてから、そのコミットを指定して squash マージする
     back_to は、そのノードが落ちたときに戻る先のノード（前にあるもの）。
     """
@@ -46,13 +49,13 @@ class NodeSpec(Model):
 
     @model_validator(mode="after")
     def _check_kind(self) -> "NodeSpec":
-        if self.kind in ("agent", "review") and self.role is None:
+        if self.kind in ("agent", "review", "sync") and self.role is None:
             raise ValueError(f"{self.name}：{self.kind} のノードには role が要る")
         if self.kind == "validate" and not (self.check and self.path):
             raise ValueError(f"{self.name}：validate のノードには check と path が要る")
         if self.kind == "tests_must_fail" and not self.command:
             raise ValueError(f"{self.name}：tests_must_fail のノードには command が要る")
-        if self.kind in ("review", "validate", "tests_must_fail", "ci", "merge") and not self.back_to:
+        if self.kind in ("review", "validate", "tests_must_fail", "ci", "sync", "merge") and not self.back_to:
             raise ValueError(f"{self.name}：{self.kind} のノードには back_to が要る")
         return self
 
@@ -62,6 +65,7 @@ class TaskSpec(Model):
     title: str = ""
     branch_type: Literal["feature", "fix", "docs", "chore", "refactor", "test"] = "feature"
     deps: list[str] = Field(default_factory=list)
+    stack_on: str | None = Field(default=None, description="このタスクのブランチを積む先のタスク（deps のどれか）")
     nodes: list[NodeSpec] = Field(min_length=1)
     max_rounds: int = Field(default=2, ge=1, description="1 試行で、CI のログを渡して直す周の上限")
     max_attempts: int = Field(default=2, ge=1, description="実装の前からやり直す試行の上限")
@@ -69,6 +73,8 @@ class TaskSpec(Model):
 
     @model_validator(mode="after")
     def _check_back_to(self) -> "TaskSpec":
+        if self.stack_on is not None and self.stack_on not in self.deps:
+            raise ValueError(f"{self.task_id}：stack_on（{self.stack_on}）は deps のどれかにする")
         names = [n.name for n in self.nodes]
         for i, node in enumerate(self.nodes):
             if node.back_to is not None and node.back_to not in names[:i]:

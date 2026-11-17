@@ -16,6 +16,8 @@ class TaskState:
     deps: tuple[str, ...]
     status: TaskStatus
     next_node: int
+    stack_on: str | None = None
+    pushed: bool = False
 
 
 def blocked(tasks: Sequence[TaskState]) -> list[str]:
@@ -33,11 +35,21 @@ def blocked(tasks: Sequence[TaskState]) -> list[str]:
 
 
 def ready(tasks: Sequence[TaskState], capacity: int) -> list[str]:
-    """今すぐ動かせるタスク（計画の順に、capacity 個まで）。依存先がすべて終わった pending のもの。"""
+    """今すぐ動かせるタスク（計画の順に、capacity 個まで）。依存先がすべて終わった pending のもの。
+
+    積む先（stack_on）だけは、終わっていなくても、ブランチを push していればよい（スタックド PR）。
+    """
     if capacity <= 0:
         return []
-    done = {t.task_id for t in tasks if t.status == "done"}
-    out = [t.task_id for t in tasks if t.status == "pending" and all(d in done for d in t.deps)]
+    by_id = {t.task_id: t for t in tasks}
+
+    def satisfied(task: TaskState, dep: str) -> bool:
+        d = by_id[dep]
+        if d.status == "done":
+            return True
+        return dep == task.stack_on and d.pushed and d.status not in STOPPED
+
+    out = [t.task_id for t in tasks if t.status == "pending" and all(satisfied(t, d) for d in t.deps)]
     return out[:capacity]
 
 

@@ -94,7 +94,7 @@ def on_failure(
         return Decision("retry", node_index, p, f"{node.name} を、あとでやり直す（ランナーの側の失敗）")
     if fp.kind == "emulator_unsupported":
         return human(f"エミュレーター（AWS Emulator）が未対応の操作（{', '.join(fp.signature)}）。コードでは直せない")
-    if node.kind in ("agent", "pull_request", "sync"):
+    if node.kind in ("agent", "pull_request", "sync", "plan"):
         return Decision("retry", node_index, p, f"{node.name} をやり直す")
     back = task.index_of(node.back_to) if node.back_to else node_index
     if node.kind != "ci":

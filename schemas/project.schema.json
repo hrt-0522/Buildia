@@ -1,0 +1,16 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "test_command": {
+      "description": "プロダクトのテストを動かすコマンド（リポジトリの根で動かす）",
+      "minLength": 1,
+      "title": "Test Command",
+      "type": "string"
+    }
+  },
+  "required": [
+    "test_command"
+  ],
+  "title": "ProjectInfo",
+  "type": "object"
+}

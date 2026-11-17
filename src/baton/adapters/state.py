@@ -96,6 +96,35 @@ class StateStore:
                 )
         return True
 
+    def add_tasks(self, plan_id: str, tasks: list[TaskSpec]) -> bool:
+        """計画にタスクを足す（オーケストレーターの計画を展開したもの）。並びは渡した順で、今あるものの後ろ。
+
+        もう入っているタスクは足さない（ランナーが途中で止まって、展開をやり直したとき）。足したら True。
+        依存先は、今あるタスクか、一緒に足すタスクにする。plans の spec は最初に入れたときのまま。
+        """
+        known = {r[0] for r in self._db.execute("SELECT task_id FROM tasks")}
+        new = [t for t in tasks if t.task_id not in known]
+        if not new:
+            return False
+        ids = known | {t.task_id for t in new}
+        for t in new:
+            if missing := [d for d in t.deps if d not in ids]:
+                raise ValueError(f"{t.task_id} の依存先が無い：{missing}")
+        with self._db:
+            self._db.execute("BEGIN")
+            row = self._db.execute("SELECT COALESCE(MAX(position), -1) FROM tasks WHERE plan_id=?", (plan_id,))
+            start = int(row.fetchone()[0]) + 1
+            for offset, task in enumerate(new, start=start):
+                self._db.execute(
+                    "INSERT INTO tasks VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, '{}')",
+                    (task.task_id, plan_id, offset, json.dumps(task.deps), task.model_dump_json(), new_span_id()),
+                )
+        return True
+
+    def plan_of(self, task_id: str) -> str:
+        row = self._db.execute("SELECT plan_id FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+        return str(row[0])
+
     def tasks(self) -> list[TaskState]:
         rows = self._db.execute(
             "SELECT task_id, deps, status, next_node, spec, progress FROM tasks ORDER BY plan_id, position"

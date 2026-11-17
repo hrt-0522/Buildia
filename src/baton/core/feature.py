@@ -1,7 +1,9 @@
 """機能のグラフで受け渡す設計物の形（プログラムが検査するので JSON。形は JSON Schema）。
 
 - タスク一覧（要件定義役が出す）：docs/baton/<機能>/tasks.json
+- プロダクトの約束（土台役が出す）：docs/baton/project.json。テストのコマンドなど
 - レビューの指摘（レビュー役が構造化した出力で返す）
+- 実行の計画（オーケストレーターが構造化した出力で返す）。ランナーが依存関係と照らして検査する
 """
 
 from typing import Any, Literal
@@ -70,3 +72,56 @@ class Findings(Model):
 
 
 FINDINGS_SCHEMA: dict[str, Any] = Findings.model_json_schema()
+
+
+PROJECT_FILE = "docs/baton/project.json"
+
+
+class ProjectInfo(Model):
+    test_command: str = Field(min_length=1, description="プロダクトのテストを動かすコマンド（リポジトリの根で動かす）")
+
+
+class Stack(Model):
+    task: str = Field(description="積むタスク")
+    on: str = Field(description="積む先のタスク（task の依存先のどれか）")
+
+
+class ExecPlan(Model):
+    """オーケストレーターが出す実行の計画（基本設計書 8.1 節）。"""
+
+    order: list[str] = Field(description="タスクを始める順番。すべてのタスクを 1 回ずつ。依存先を先に")
+    stacks: list[Stack] = Field(
+        default_factory=list, description="どのタスクのブランチの上にどれを積むか（積む先のマージを待たずに始める）"
+    )
+    reason: str = Field(min_length=1, description="この順番と積み方にした理由（短く）")
+
+
+EXEC_PLAN_SCHEMA: dict[str, Any] = ExecPlan.model_json_schema()
+
+
+def check_exec_plan(tasks: TaskList, plan: ExecPlan) -> list[str]:
+    """計画が依存関係と矛盾していないか。問題の一覧を返す（無ければ空）。"""
+    known = {t.id: t for t in tasks.tasks}
+    problems = []
+    if lacking := [t for t in known if t not in plan.order]:
+        problems.append(f"順番に無いタスク：{', '.join(lacking)}")
+    if unknown := [t for t in plan.order if t not in known]:
+        problems.append(f"タスク一覧に無いタスク：{', '.join(unknown)}")
+    if twice := sorted({t for t in plan.order if plan.order.count(t) > 1}):
+        problems.append(f"順番に 2 回出てくる：{', '.join(twice)}")
+    position = {t: i for i, t in reversed(list(enumerate(plan.order)))}
+    for tid in plan.order:
+        for dep in known[tid].deps if tid in known else []:
+            if dep in position and position[dep] > position[tid]:
+                problems.append(f"{tid} は依存先 {dep} より後にする")
+    stacked: set[str] = set()
+    for s in plan.stacks:
+        if s.task not in known:
+            problems.append(f"積むタスクが一覧に無い：{s.task}")
+            continue
+        if s.task in stacked:
+            problems.append(f"{s.task} を 2 回積んでいる")
+        stacked.add(s.task)
+        if s.on not in known[s.task].deps:
+            problems.append(f"{s.task} を {s.on} に積めない（依存先ではない）")
+    return problems

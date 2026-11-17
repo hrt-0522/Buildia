@@ -6,18 +6,22 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from baton.core.feature import TaskList
+from baton.core.feature import ProjectInfo, TaskList
+from baton.core.models import Model
 
 
-def _task_list(data: object) -> list[str]:
-    try:
-        TaskList.model_validate(data)
-    except ValidationError as exc:
-        return [f"{'.'.join(str(p) for p in e['loc']) or '全体'}：{e['msg']}" for e in exc.errors()]
-    return []
+def _shape(model: type[Model]) -> Callable[[object], list[str]]:
+    def check(data: object) -> list[str]:
+        try:
+            model.model_validate(data)
+        except ValidationError as exc:
+            return [f"{'.'.join(str(p) for p in e['loc']) or '全体'}：{e['msg']}" for e in exc.errors()]
+        return []
+
+    return check
 
 
-CHECKS: dict[str, Callable[[object], list[str]]] = {"task_list": _task_list}
+CHECKS: dict[str, Callable[[object], list[str]]] = {"task_list": _shape(TaskList), "project": _shape(ProjectInfo)}
 
 
 def validate(check: str, worktree: Path, path: str) -> list[str]:

@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "Stack": {
+      "additionalProperties": false,
+      "properties": {
+        "task": {
+          "description": "積むタスク",
+          "title": "Task",
+          "type": "string"
+        },
+        "on": {
+          "description": "積む先のタスク（task の依存先のどれか）",
+          "title": "On",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task",
+        "on"
+      ],
+      "title": "Stack",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "オーケストレーターが出す実行の計画（基本設計書 8.1 節）。",
+  "properties": {
+    "order": {
+      "description": "タスクを始める順番。すべてのタスクを 1 回ずつ。依存先を先に",
+      "items": {
+        "type": "string"
+      },
+      "title": "Order",
+      "type": "array"
+    },
+    "stacks": {
+      "description": "どのタスクのブランチの上にどれを積むか（積む先のマージを待たずに始める）",
+      "items": {
+        "$ref": "#/$defs/Stack"
+      },
+      "title": "Stacks",
+      "type": "array"
+    },
+    "reason": {
+      "description": "この順番と積み方にした理由（短く）",
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+    }
+  },
+  "required": [
+    "order",
+    "reason"
+  ],
+  "title": "ExecPlan",
+  "type": "object"
+}

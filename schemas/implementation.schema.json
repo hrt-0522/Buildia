@@ -1,0 +1,35 @@
+{
+  "additionalProperties": false,
+  "description": "実装役の答え（構造化した出力）。テストが誤っていて直せないときに、それを伝える道（戻り道）。",
+  "properties": {
+    "status": {
+      "description": "implemented：実装した。tests_wrong：テストが要件や設計と食い違っていて、実装では通せない",
+      "enum": [
+        "implemented",
+        "tests_wrong"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "explanation": {
+      "description": "したこと。tests_wrong なら、どのテストがなぜ誤りかと、直し方の案",
+      "minLength": 1,
+      "title": "Explanation",
+      "type": "string"
+    },
+    "wrong_tests": {
+      "description": "誤っているテスト（ファイルとテストの名前）",
+      "items": {
+        "type": "string"
+      },
+      "title": "Wrong Tests",
+      "type": "array"
+    }
+  },
+  "required": [
+    "status",
+    "explanation"
+  ],
+  "title": "ImplementationReport",
+  "type": "object"
+}

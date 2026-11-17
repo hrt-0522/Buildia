@@ -7,7 +7,15 @@
 from importlib.resources import files
 from string import Template
 
-from baton.core.feature import EXEC_PLAN_SCHEMA, FINDINGS_SCHEMA, PROJECT_FILE, ExecPlan, ProjectInfo, TaskList
+from baton.core.feature import (
+    EXEC_PLAN_SCHEMA,
+    FINDINGS_SCHEMA,
+    IMPLEMENTATION_SCHEMA,
+    PROJECT_FILE,
+    ExecPlan,
+    ProjectInfo,
+    TaskList,
+)
 from baton.core.models import RoleSpec
 from baton.core.plan import NodeSpec, TaskSpec
 
@@ -48,6 +56,7 @@ def implementer() -> RoleSpec:
         tools=[*TOOLS_READ, "Write", "Edit", "Bash"],
         model=MODEL,
         max_turns=60,
+        output_schema=IMPLEMENTATION_SCHEMA,
     )
 
 
@@ -83,7 +92,12 @@ def standard_task(
             NodeSpec(name="design", role=detail_designer(task_id), prompt=instructions("detail_designer", **values)),
             NodeSpec(name="tests", role=test_writer(), prompt=instructions("test_writer", **values)),
             NodeSpec(name="tests-fail", kind="tests_must_fail", command=test_command, back_to="tests"),
-            NodeSpec(name="implement", role=implementer(), prompt=instructions("implementer", **values)),
+            NodeSpec(
+                name="implement",
+                role=implementer(),
+                prompt=instructions("implementer", **values),
+                blame_to="tests",
+            ),
             NodeSpec(name="pr", kind="pull_request"),
             NodeSpec(name="ci", kind="ci", back_to="implement"),
             NodeSpec(

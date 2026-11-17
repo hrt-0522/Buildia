@@ -74,6 +74,21 @@ class Findings(Model):
 FINDINGS_SCHEMA: dict[str, Any] = Findings.model_json_schema()
 
 
+class ImplementationReport(Model):
+    """実装役の答え（構造化した出力）。テストが誤っていて直せないときに、それを伝える道（戻り道）。"""
+
+    status: Literal["implemented", "tests_wrong"] = Field(
+        description="implemented：実装した。tests_wrong：テストが要件や設計と食い違っていて、実装では通せない"
+    )
+    explanation: str = Field(
+        min_length=1, description="したこと。tests_wrong なら、どのテストがなぜ誤りかと、直し方の案"
+    )
+    wrong_tests: list[str] = Field(default_factory=list, description="誤っているテスト（ファイルとテストの名前）")
+
+
+IMPLEMENTATION_SCHEMA: dict[str, Any] = ImplementationReport.model_json_schema()
+
+
 PROJECT_FILE = "docs/baton/project.json"
 
 

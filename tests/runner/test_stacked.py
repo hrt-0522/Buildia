@@ -5,6 +5,7 @@
 - main を取り込んでコンフリクトしたら、コンフリクト解消役が、コンフリクトしたファイルだけを直す
 """
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -78,8 +79,8 @@ def test_a_stacked_task_starts_from_its_base_before_the_base_is_merged(tmp_path:
     t2 = next(r for r in runner.store.runs() if r.run_id == "T2-implement")
     t1_pr, t2_pr = (n for n, p in forge.prs.items() if p["branch"] in ("feature/T1", "feature/T2"))
     assert t2.started_at < forge.merged_at[t1_pr]  # T1 のマージを待たずに始めた
-    record = (runner.home / "runs" / "T2-implement" / "record.json").read_text(encoding="utf-8")
-    assert '"ok": true' in record  # src/a.py が T2 の作業ツリーにあった
+    record = json.loads((runner.home / "runs" / "T2-implement" / "record.json").read_text(encoding="utf-8"))
+    assert record["outcomes"][0]["ok"] is True  # 最初の操作（test -f src/a.py）が通った＝T1 のファイルがあった
     assert forge.prs[t2_pr]["base"] == "main"  # 最後はベースを main にしてマージした
     assert main_file(origin, "src/a.py") == "a = 1\n"
     assert main_file(origin, "src/b.py") == "b = 1\n"

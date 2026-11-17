@@ -22,14 +22,13 @@ from pathlib import Path
 
 from baton.adapters.containers import docker_host
 from baton.adapters.git import add_worktree
-from baton.adapters.images import build_agent_image
+from baton.adapters.images import ensure_agent_image
 from baton.adapters.keychain import CLAUDE_TOKEN_SERVICE, read_secret
 from baton.core.models import RoleSpec, RunSpec
 from baton.runner.single_run import run_once
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M1-try-real"
-IMAGE = "baton-agent:dev"
 MODEL = "claude-sonnet-5-5"
 
 SAMPLE_ROLE = RoleSpec(
@@ -71,11 +70,11 @@ def try_once() -> dict[str, bool]:
     )
     token = read_secret(CLAUDE_TOKEN_SERVICE)
     print("== イメージを作る（初回は数分）")
-    build_agent_image(IMAGE, install_sdk=True)
+    image = ensure_agent_image(install_sdk=True, install_emulator=False)
     worktree = make_repo(OUT / "work")
     print(f"== 本物の役を 1 回動かす（{MODEL}）")
     spec = RunSpec(run_id="M1-try-real", task_id="M1", role=SAMPLE_ROLE, prompt=PROMPT)
-    record = run_once(spec, worktree, OUT / "run", image=IMAGE, claude_token=token, timeout_s=600)
+    record = run_once(spec, worktree, OUT / "run", image=image, claude_token=token, timeout_s=600)
     del token
     return {
         "役が最後まで動いた": record.verdict == "passed",

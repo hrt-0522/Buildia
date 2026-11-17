@@ -13,7 +13,7 @@ from pathlib import Path
 from baton.adapters import git
 from baton.adapters.containers import vm_available_mb
 from baton.adapters.github import GitHub
-from baton.adapters.images import build_agent_image
+from baton.adapters.images import build_product_image, ensure_agent_image
 from baton.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from baton.adapters.state import StateStore
 from baton.core.plan import Plan
@@ -23,15 +23,17 @@ from baton.runner.loop import Runner
 DEFAULT_HOME = Path.home() / "Library" / "Application Support" / "baton"
 
 
-def make_executor(name: str, plan: Plan, image: str) -> Executor:
+def make_executor(name: str, plan: Plan, repo: Path) -> tuple[Executor, str | None]:
+    """ノードを動かす道具と、使うイメージ。イメージはコードの版に合わせ、プロダクトの道具を足す。"""
     if name == "docker":
-        real = any(node.fake_script is None for task in plan.tasks for node in task.nodes)
-        build_agent_image(image, install_sdk=real)
-        return DockerExecutor(image, read_secret(CLAUDE_TOKEN_SERVICE) if real else None)
+        real = any(node.kind == "agent" and node.fake_script is None for task in plan.tasks for node in task.nodes)
+        aws = any(task.aws for task in plan.tasks)
+        image = build_product_image(repo, base=ensure_agent_image(install_sdk=real, install_emulator=aws))
+        return DockerExecutor(image, read_secret(CLAUDE_TOKEN_SERVICE) if real else None), image
     module, _, attr = name.partition(":")
     factory = getattr(importlib.import_module(module), attr)
     executor: Executor = factory()
-    return executor
+    return executor, None
 
 
 def main(argv: list[str]) -> int:
@@ -42,7 +44,6 @@ def main(argv: list[str]) -> int:
     run.add_argument("--repo", type=Path, required=True)
     run.add_argument("--home", type=Path, default=DEFAULT_HOME)
     run.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
-    run.add_argument("--image", default="baton-agent:dev")
     run.add_argument("--max-parallel", type=int, default=2)
     run.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（PAT はキーチェーン）")
     args = parser.parse_args(argv)
@@ -56,6 +57,7 @@ def main(argv: list[str]) -> int:
     plan = Plan.model_validate_json(args.plan.read_text(encoding="utf-8"))
     store = StateStore(args.home / "state.db")
     store.load_plan(plan)
+    executor, image = make_executor(args.executor, plan, args.repo.resolve())
     forge = None
     if args.github:
         owner, name = GitHub.parse_remote(git.remote_url(args.repo, "origin"))
@@ -64,10 +66,10 @@ def main(argv: list[str]) -> int:
         store=store,
         repo=args.repo.resolve(),
         home=args.home.resolve(),
-        executor=make_executor(args.executor, plan, args.image),
+        executor=executor,
         forge=forge,
         max_parallel=args.max_parallel,
-        memory_probe=(lambda: vm_available_mb(args.image)) if args.executor == "docker" else None,
+        memory_probe=(lambda: vm_available_mb(image)) if image else None,
     )
     runner.run()
     left = [t.task_id for t in store.tasks() if t.status != "done"]

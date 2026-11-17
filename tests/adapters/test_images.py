@@ -1,0 +1,65 @@
+"""エージェントのイメージは、コードの版に合わせる（古いイメージを使って、指示の形が合わなくなるのを防ぐ）。
+
+Mac での M3 の確かめで、M1 のときに作った baton-agent:dev を使い続け、
+新しいランナーの指示（from_attempt・aws）を古い起動プログラムが受け付けずに止まった。
+"""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from baton.adapters import images
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    real = images.ROOT
+    copy = tmp_path / "baton"
+    for rel in ("src/baton", "images/agent"):
+        shutil.copytree(real / rel, copy / rel, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(real / "uv.lock", copy / "uv.lock")
+    return copy
+
+
+def test_tag_changes_when_the_code_changes(root: Path) -> None:
+    before = images.agent_image_tag(install_sdk=True, install_emulator=True, root=root)
+    assert before.startswith("baton-agent:")
+    (root / "src/baton/core/models.py").write_text("# 変えた\n", encoding="utf-8")
+    assert images.agent_image_tag(install_sdk=True, install_emulator=True, root=root) != before
+
+
+def test_tag_changes_with_what_is_installed(root: Path) -> None:
+    tags = {
+        images.agent_image_tag(install_sdk=sdk, install_emulator=emu, root=root)
+        for sdk in (True, False)
+        for emu in (True, False)
+    }
+    assert len(tags) == 4
+
+
+def test_pycache_does_not_change_the_tag(root: Path) -> None:
+    before = images.agent_image_tag(install_sdk=False, install_emulator=False, root=root)
+    (root / "src/baton/__pycache__").mkdir()
+    (root / "src/baton/__pycache__/x.pyc").write_bytes(b"\0")
+    assert images.agent_image_tag(install_sdk=False, install_emulator=False, root=root) == before
+
+
+def test_ensure_builds_only_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    built: list[str] = []
+    present: set[str] = set()
+
+    def fake_inspect(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args, 0 if args[-1] in present else 1, "", "")
+
+    def fake_build(tag: str, install_sdk: bool = True, install_emulator: bool = True) -> None:
+        built.append(tag)
+        present.add(tag)
+
+    monkeypatch.setattr(subprocess, "run", fake_inspect)
+    monkeypatch.setattr(images, "build_agent_image", fake_build)
+    first = images.ensure_agent_image(install_sdk=False, install_emulator=False)
+    second = images.ensure_agent_image(install_sdk=False, install_emulator=False)
+    assert first == second
+    assert built == [first]

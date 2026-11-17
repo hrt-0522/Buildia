@@ -24,7 +24,7 @@ OK_CONCLUSIONS = {"success", "neutral", "skipped"}
 REMOTE = re.compile(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$")
 
 
-CiState = Literal["pending", "success", "failure"]
+CiState = Literal["missing", "pending", "success", "failure"]
 
 
 class GitHubError(RuntimeError):
@@ -141,10 +141,13 @@ class GitHub:
     def ci_status(self, sha: str) -> tuple[CiState, str]:
         """そのコミットの GitHub Actions のワークフローの結果（PAT の Actions: read で読める）。
 
+        ワークフローが 1 つも無ければ missing（まだ始まっていないか、push で動くワークフローが無い）。
         すべてのワークフローが終わるまで pending。落ちたら、落ちたジョブのログ（末尾）を返す。
         """
         runs = self._get("/actions/runs", head_sha=sha, per_page=100)["workflow_runs"]
-        if not runs or any(r["status"] != "completed" for r in runs):
+        if not runs:
+            return "missing", ""
+        if any(r["status"] != "completed" for r in runs):
             return "pending", ""
         failed = [r for r in runs if r["conclusion"] not in OK_CONCLUSIONS]
         if not failed:

@@ -91,7 +91,7 @@ def test_pr_is_reused_when_open(gh: GitHub, api: FakeApi) -> None:
 
 
 def test_ci_is_pending_until_every_workflow_run_completes(gh: GitHub, api: FakeApi) -> None:
-    assert gh.ci_status(SHA) == ("pending", "")  # まだワークフローが 1 つも始まっていない
+    assert gh.ci_status(SHA) == ("missing", "")  # まだワークフローが 1 つも始まっていない
     api.workflow_runs = [run("completed", "success"), run("in_progress", None, "e2e", 101)]
     assert gh.ci_status(SHA) == ("pending", "")
     api.workflow_runs = [run("completed", "success"), run("completed", "skipped", "e2e", 101)]

@@ -41,6 +41,10 @@ log = logging.getLogger("baton.runner")
 SLOT_KINDS = ("agent", "review", "tests_must_fail", "plan")
 TaskBuilder = Callable[[str, TaskList, ExecPlan, ProjectInfo], list[TaskSpec]]
 FEEDBACK_LIMIT = 20_000
+CI_MISSING = (
+    "CI が始まらなかった。このコミットで動いたワークフローが 1 つも無い。"
+    "`.github/workflows/` のワークフローが、push と pull_request のどちらでも動くかを確かめる。"
+)
 
 
 @dataclass(frozen=True)
@@ -78,6 +82,7 @@ class Runner:
         memory_wait_s: float = 10.0,
         build_tasks: TaskBuilder = feature_tasks,
         idle_s: float = 2.0,
+        ci_start_timeout_s: float = 600.0,
     ) -> None:
         self.store = store
         self.repo = repo
@@ -94,6 +99,7 @@ class Runner:
         self.memory_wait_s = memory_wait_s
         self.build_tasks = build_tasks
         self.idle_s = idle_s
+        self.ci_start_timeout_s = ci_start_timeout_s
         self.stop = threading.Event()
 
     # 準備と片付け
@@ -508,10 +514,23 @@ class Runner:
         progress = self.store.progress(task.task_id)
         assert progress.head_sha
         state, ci_log = self.forge.ci_status(progress.head_sha)
-        if state == "pending":
-            self.store.set_progress(task.task_id, replace(progress, poll_at=time.time() + self.poll_s))
+        now = time.time()
+        if state == "missing":
+            since = progress.ci_missing_since or now
+            if now - since <= self.ci_start_timeout_s:
+                self.store.set_progress(
+                    task.task_id, replace(progress, ci_missing_since=since, poll_at=now + self.poll_s)
+                )
+                return
+            # 待ち続けない。中身は変えない（フィンガープリントを同じにして、2 回続けば人の確認待ちにする）
+            self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=None))
+            self._run_span(task.task_id, f"ci {task.task_id}", started, False, {"sha": progress.head_sha})
+            self._failed(task, node_index, "ci_missing", CI_MISSING)
             return
-        self.store.set_progress(task.task_id, replace(progress, poll_at=None))
+        if state == "pending":
+            self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=now + self.poll_s))
+            return
+        self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=None))
         self._run_span(task.task_id, f"ci {task.task_id}", started, state == "success", {"sha": progress.head_sha})
         if state == "success":
             self._passed(task.task_id, self.store.progress(task.task_id))

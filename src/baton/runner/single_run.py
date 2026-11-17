@@ -96,9 +96,11 @@ def finalize(spec: RunSpec, worktree: Path, run_dir: Path, outcome: ContainerOut
 
 
 def run_check(
-    run_id: str, command: str, worktree: Path, run_dir: Path, *, image: str, aws: bool = False
+    run_id: str, command: str, worktree: Path, run_dir: Path, *, image: str, aws: bool = False, writable: bool = False
 ) -> tuple[int, str]:
-    """作業ツリーを読み取り専用でマウントしてコマンドを動かす（テストのゲート）。ネットワークは使わない。
+    """作業ツリーをマウントしてコマンドを動かす。ネットワークは使わない。
+
+    ふつうは読み取り専用（テストのゲート）。writable なら書ける（書式を整えるコマンド。役ではなくランナーが動かす）。
 
     aws なら、AWS Emulator を起動してから動かす。
     """
@@ -107,7 +109,7 @@ def run_check(
     outcome = DockerContainers().run(
         ContainerSpec(
             image=image,
-            mounts=[Mount(worktree, layout.WORK, read_only=True)],
+            mounts=[Mount(worktree, layout.WORK, read_only=not writable)],
             env=container_env(run_id, None),
             network=False,
             labels={"baton.run_id": run_id},

@@ -96,7 +96,7 @@ def test_the_image_follows_each_worktree(tmp_path: Path, monkeypatch: pytest.Mon
     used: list[str] = []
     monkeypatch.setattr(executors, "run_once", lambda spec, wt, rd, image, claude_token: used.append(image))
 
-    def check(*args: object, image: str, aws: bool) -> tuple[int, str]:
+    def check(*args: object, image: str, aws: bool, writable: bool) -> tuple[int, str]:
         used.append(image)
         return 0, ""
 

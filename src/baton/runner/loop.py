@@ -349,9 +349,13 @@ class Runner:
         elif record.verdict == "passed" and launched.node.kind == "plan":
             self._planned(task, index, launched.worktree, record)
         elif record.verdict == "passed" and launched.node.kind == "sync":
-            self._resolved(task, index, launched.worktree)
+            self._resolved(task, index, launched)
         elif record.verdict == "passed":
             if launched.node.kind == "agent":
+                if problem := self._format(launched, record.changed_files):
+                    git.discard_changes(launched.worktree)
+                    self._failed(task, index, "format", problem)
+                    return
                 # 設計物を変えたら、人が読む HTML も同じコミットに入れる（正本と食い違わないように）
                 docsite.render_changed(launched.worktree, record.changed_files)
                 git.commit_all(launched.worktree, f"chore(baton): {launched.task_id} {launched.spec.node}")
@@ -374,12 +378,45 @@ class Runner:
             ).strip()
             self._failed(task, index, record.verdict, detail or record.verdict)
 
-    def _resolved(self, task: TaskSpec, index: int, worktree: Path) -> None:
-        """コンフリクト解消役が終わった。印が残っていなければコミットして push し、CI からやり直す。"""
+    def _format(self, launched: Launched, changed: list[str]) -> str | None:
+        """プロダクトの format_command（project.json）をかける。直せないエラーが残れば、その知らせを返す。
+
+        書式は決まった手順なので、役の注意に任せずプログラムがかける。効かせるのは、その役が変えたファイルだけ
+        （ほかの役のファイルは、その役のあとで整えてある。範囲の外を書き換えない）。
+        """
+        try:
+            project = ProjectInfo.model_validate_json((launched.worktree / PROJECT_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValidationError):
+            return None  # 土台ができる前（要件定義・基本設計）は、整えない
+        if not project.format_command or not changed:
+            return None
+        if not isinstance(self.executor, Checker):
+            raise RuntimeError("書式を整えるには、コマンドを動かせる executor（Checker）が要る")
+        code, output = self.executor.check(
+            f"{launched.run_id}-format",
+            project.format_command,
+            launched.worktree,
+            self.home / "runs" / launched.run_id / "format",
+            aws=False,
+            writable=True,
+        )
+        if others := sorted(set(git.changed_files(launched.worktree)) - set(changed)):
+            git.restore(launched.worktree, others)
+        if code != 0:
+            return "書式と lint の検査で、自動で直せないエラーが残った。直してください。\n\n" + output[-FEEDBACK_LIMIT:]
+        return None
+
+    def _resolved(self, task: TaskSpec, index: int, launched: Launched) -> None:
+        """コンフリクト解消役が終わった。印が残っていなければ、書式を整えてコミットして push し、CI からやり直す。"""
+        worktree = launched.worktree
         progress = self.store.progress(task.task_id)
         if left := git.with_markers(worktree, progress.conflicts):
             git.discard_changes(worktree)
             self._failed(task, index, "conflict_markers", f"コンフリクトの印が残っている：{', '.join(left)}")
+            return
+        if problem := self._format(launched, git.changed_files(worktree)):
+            git.discard_changes(worktree)
+            self._failed(task, index, "format", problem)
             return
         git.commit_all(worktree, f"chore(baton): {task.task_id} コンフリクトを解消")
         self._push_synced(task, index, replace(progress, conflicts=[]))

@@ -6,6 +6,19 @@
       "minLength": 1,
       "title": "Test Command",
       "type": "string"
+    },
+    "format_command": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "書式と lint の自動の直しをかけるコマンド（CI の書式の検査が通るように直す）。直せないエラーが残れば 0 以外で終わる。ランナーが、役のあとに毎回かける",
+      "title": "Format Command"
     }
   },
   "required": [

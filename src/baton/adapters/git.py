@@ -9,6 +9,10 @@ def _git(cwd: Path, *args: str) -> str:
     return done.stdout
 
 
+def _git_ok(cwd: Path, *args: str) -> bool:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, check=False).returncode == 0
+
+
 def add_worktree(repo: Path, path: Path, branch: str, base: str) -> None:
     """repo の base から branch を切り、path に作業ツリーを作る。"""
     _git(repo, "worktree", "add", "-q", "-b", branch, str(path), base)
@@ -31,6 +35,15 @@ def changed_files(worktree: Path) -> list[str]:
             files.add(entries[i])
             i += 1
     return sorted(files)
+
+
+def restore(worktree: Path, paths: list[str]) -> None:
+    """paths だけを最後のコミットの状態に戻す（コミットに無い新しいファイルは消す）。"""
+    for rel in paths:
+        if _git_ok(worktree, "cat-file", "-e", f"HEAD:{rel}"):
+            _git(worktree, "checkout", "-q", "HEAD", "--", rel)
+        else:
+            (worktree / rel).unlink(missing_ok=True)
 
 
 def discard_changes(worktree: Path) -> None:

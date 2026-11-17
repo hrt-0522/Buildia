@@ -103,3 +103,17 @@ def test_agent_nodes_need_a_role_and_test_gates_need_a_command() -> None:
 
 def test_plan_still_validates() -> None:
     assert Plan(plan_id="F", tasks=[TASK]).tasks[0].branch() == "feature/T1"
+
+
+def test_a_trouble_talking_to_github_is_not_a_ci_failure() -> None:
+    """GitHub との通信の失敗（403 など）は CI の失敗として数えない。同じノードを、あとでやり直す。"""
+    d = on_failure(TASK, 5, Progress(), fp(1, "github"), "403", infra=True)
+    assert (d.action, d.node_index) == ("retry", 5)
+    assert d.progress.rounds == 0
+    assert d.progress.attempt == 1
+    assert d.progress.feedback == ""  # 実装役への知らせにはしない
+
+
+def test_the_same_trouble_twice_still_stops_for_a_person() -> None:
+    first = on_failure(TASK, 5, Progress(), fp(1, "github"), "403", infra=True)
+    assert on_failure(TASK, 5, first.progress, fp(1, "github"), "403", infra=True).action == "human"

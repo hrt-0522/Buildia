@@ -19,6 +19,7 @@ from pathlib import Path
 from baton.adapters import git
 from baton.adapters.power import keep_awake
 from baton.adapters.state import StateStore
+from baton.core.errors import MergeRefusedError
 from baton.core.fingerprint import fingerprint
 from baton.core.flow import Decision, Progress, on_failure, on_success
 from baton.core.models import RoleSpec, RunRecord, RunSpec
@@ -185,9 +186,9 @@ class Runner:
             self._end_task(task_id, "ok")
             log.info("%s：終わった", task_id)
 
-    def _failed(self, task: TaskSpec, node_index: int, kind: str, detail: str) -> Decision:
+    def _failed(self, task: TaskSpec, node_index: int, kind: str, detail: str, infra: bool = False) -> Decision:
         progress = self.store.progress(task.task_id)
-        decision = on_failure(task, node_index, progress, fingerprint(kind, detail), detail)
+        decision = on_failure(task, node_index, progress, fingerprint(kind, detail), detail, infra=infra)
         log.info("%s：%s", task.task_id, decision.reason)
         worktree = self.home / "work" / task.task_id
         if decision.action == "new_attempt" and decision.progress.attempt_base and worktree.exists():
@@ -372,10 +373,17 @@ class Runner:
                 self.forge.merge(progress.pr_number, progress.head_sha)
                 self._run_span(task.task_id, f"merge {task.task_id}", started, True, {"pr": progress.pr_number})
                 self._passed(task.task_id, self.store.progress(task.task_id))
+        except MergeRefusedError as exc:
+            log.info("%s：マージの関門が断った（%s）", task.task_id, exc)
+            self._run_span(task.task_id, f"merge {task.task_id}", started, False, {"error": str(exc)})
+            self._failed(task, node_index, "merge", str(exc))
         except Exception as exc:
             log.exception("%s の %s で失敗した", task.task_id, node.kind)
             self._run_span(task.task_id, f"{node.kind} {task.task_id}", started, False, {"error": str(exc)})
-            self._failed(task, node_index, node.kind, f"{type(exc).__name__}: {exc}")
+            # GitHub との通信などの失敗は、CI の失敗として数えない。同じノードを、少し待ってからやり直す
+            decision = self._failed(task, node_index, "github", f"{type(exc).__name__}: {exc}", infra=True)
+            if decision.action == "retry":
+                self.store.set_progress(task.task_id, replace(decision.progress, poll_at=time.time() + self.poll_s))
 
     def _memory_ok(self) -> bool:
         """VM の空きメモリが、次のコンテナに足りるか（基本設計書 8.2 節）。測れなければ、足りるとみなす。"""

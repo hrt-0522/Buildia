@@ -146,7 +146,8 @@ def try_once() -> dict[str, object]:
             "main に mul が入った": "def mul" in main_calc,
             "T1 の Issue が閉じた": t1_issue.get("state") == "closed",
             "T2 は人の確認待ちで止まった": states.get("T2") == "waiting_human",
-            "T2 は同じ失敗が 2 回続いたから止まった": "同じ失敗" in p2.reason,
+            # CI のテストの失敗（pytest）が 2 回続いたこと。GitHub との通信の失敗で止まったのではない
+            "T2 は同じテストの失敗が 2 回続いたから止まった": "同じ失敗が 2 回続いた（test）" in p2.reason,
             "T2 の Issue に理由が書かれた": any("人の確認待ち" in c.get("body", "") for c in t2_comments),
             "main に T2 の間違いは入っていない": "def sub" not in main_calc,
         },

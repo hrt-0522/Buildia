@@ -50,15 +50,20 @@ def on_success(progress: Progress, node: str) -> Progress:
     return replace(progress, feedback="")
 
 
-def on_failure(task: TaskSpec, node_index: int, progress: Progress, fp: Fingerprint, feedback: str) -> Decision:
+def on_failure(
+    task: TaskSpec, node_index: int, progress: Progress, fp: Fingerprint, feedback: str, infra: bool = False
+) -> Decision:
+    """infra は、ランナーの側の失敗（GitHub との通信など）。CI の失敗として数えず、同じノードをあとでやり直す。"""
     node = task.nodes[node_index]
-    p = replace(progress, feedback=feedback, last_fingerprint=fp.id, failed_node=node.name)
+    p = replace(progress, feedback="" if infra else feedback, last_fingerprint=fp.id, failed_node=node.name)
 
     def human(reason: str) -> Decision:
         return Decision("human", node_index, replace(p, reason=reason), reason)
 
     if progress.last_fingerprint == fp.id and progress.failed_node == node.name:
         return human(f"同じ失敗が 2 回続いた（{fp.kind}）")
+    if infra:
+        return Decision("retry", node_index, p, f"{node.name} を、あとでやり直す（ランナーの側の失敗）")
     if fp.kind == "emulator_unsupported":
         return human(f"エミュレーター（AWS Emulator）が未対応の操作（{', '.join(fp.signature)}）。コードでは直せない")
     if node.kind in ("agent", "pull_request"):

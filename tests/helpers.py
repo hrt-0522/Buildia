@@ -8,6 +8,7 @@ from pathlib import Path
 from baton.adapters.containers import ContainerOutcome
 from baton.agent.__main__ import run as agent_run
 from baton.core import layout
+from baton.core.errors import MergeRefusedError
 from baton.core.models import RunRecord, RunSpec
 from baton.runner.forge import CiState
 from baton.runner.single_run import finalize
@@ -139,9 +140,9 @@ class FakeForge:
             ["git", "rev-parse", branch], cwd=self.origin, capture_output=True, text=True, check=True
         ).stdout.strip()
         if head != sha:
-            raise RuntimeError("PR の先端が、確かめたコミットと違う")
+            raise MergeRefusedError("PR の先端が、確かめたコミットと違う")
         if not self._ci.get(sha, (False, ""))[0]:
-            raise RuntimeError("CI が合格していない")
+            raise MergeRefusedError("CI が合格していない")
         work = self.origin.parent / f"merge-{pr}"
         subprocess.run(["git", "clone", "-q", str(self.origin), str(work)], check=True)
         ident = ["-c", "user.name=baton", "-c", "user.email=baton@localhost"]

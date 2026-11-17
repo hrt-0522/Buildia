@@ -14,6 +14,8 @@ from typing import Any, Literal
 
 import httpx
 
+from baton.core.errors import MergeRefusedError
+
 API = "https://api.github.com"
 TASK_LABEL = "baton-task"
 LOG_LIMIT = 30_000
@@ -24,8 +26,18 @@ REMOTE = re.compile(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$")
 CiState = Literal["pending", "success", "failure"]
 
 
-class MergeRefusedError(RuntimeError):
-    pass
+class GitHubError(RuntimeError):
+    """GitHub の API が失敗した。GitHub が返した理由（message）を入れる。"""
+
+
+def _check(res: httpx.Response) -> httpx.Response:
+    if res.is_success:
+        return res
+    try:
+        reason = res.json().get("message", "")
+    except ValueError:
+        reason = res.text[:500]
+    raise GitHubError(f"{res.request.method} {res.request.url.path}：{res.status_code} {reason}")
 
 
 class GitHub:
@@ -56,14 +68,10 @@ class GitHub:
         return f"/repos/{self.owner}/{self.repo}{rest}"
 
     def _get(self, rest: str, **params: Any) -> Any:
-        res = self._http.get(self._path(rest), params=params)
-        res.raise_for_status()
-        return res.json()
+        return _check(self._http.get(self._path(rest), params=params)).json()
 
     def _post(self, rest: str, body: dict[str, Any]) -> Any:
-        res = self._http.post(self._path(rest), json=body)
-        res.raise_for_status()
-        return res.json()
+        return _check(self._http.post(self._path(rest), json=body)).json()
 
     # git
 
@@ -122,7 +130,11 @@ class GitHub:
     # CI とマージ
 
     def ci_status(self, sha: str) -> tuple[CiState, str]:
-        runs = self._get(f"/commits/{sha}/check-runs", per_page=100)["check_runs"]
+        """そのコミットの GitHub Actions のワークフローの結果（PAT の Actions: read で読める）。
+
+        すべてのワークフローが終わるまで pending。落ちたら、落ちたジョブのログ（末尾）を返す。
+        """
+        runs = self._get("/actions/runs", head_sha=sha, per_page=100)["workflow_runs"]
         if not runs or any(r["status"] != "completed" for r in runs):
             return "pending", ""
         failed = [r for r in runs if r["conclusion"] not in OK_CONCLUSIONS]
@@ -130,9 +142,11 @@ class GitHub:
             return "success", ""
         parts = []
         for r in failed:
-            parts.append(f"== チェック「{r['name']}」：{r['conclusion']}")
-            if (r.get("app") or {}).get("slug") == "github-actions":
-                res = self._http.get(self._path(f"/actions/jobs/{r['id']}/logs"))
+            for job in self._get(f"/actions/runs/{r['id']}/jobs", per_page=100)["jobs"]:
+                if job.get("conclusion") in OK_CONCLUSIONS:
+                    continue
+                parts.append(f"== ジョブ「{r['name']} / {job['name']}」：{job.get('conclusion')}")
+                res = self._http.get(self._path(f"/actions/jobs/{job['id']}/logs"))
                 if res.status_code == 200:
                     parts.append(res.text[-LOG_LIMIT:])
         return "failure", "\n".join(parts)
@@ -144,14 +158,11 @@ class GitHub:
         state, _ = self.ci_status(sha)
         if state != "success":
             raise MergeRefusedError(f"CI が合格していない（{state}）")
-        res = self._http.put(self._path(f"/pulls/{pr}/merge"), json={"merge_method": "squash", "sha": sha})
-        res.raise_for_status()
+        _check(self._http.put(self._path(f"/pulls/{pr}/merge"), json={"merge_method": "squash", "sha": sha}))
 
     def login(self) -> str:
         """この PAT の持ち主（リポジトリを作る先）。"""
-        res = self._http.get("/user")
-        res.raise_for_status()
-        return str(res.json()["login"])
+        return str(_check(self._http.get("/user")).json()["login"])
 
     def issue(self, number: int) -> dict[str, Any]:
         result: dict[str, Any] = self._get(f"/issues/{number}")
@@ -167,5 +178,4 @@ class GitHub:
 
     def create_repo(self, name: str, description: str) -> None:
         """プロダクトのリポジトリを作る（private）。"""
-        res = self._http.post("/user/repos", json={"name": name, "description": description, "private": True})
-        res.raise_for_status()
+        _check(self._http.post("/user/repos", json={"name": name, "description": description, "private": True}))

@@ -18,6 +18,18 @@ def add_worktree(repo: Path, path: Path, branch: str, base: str) -> None:
     _git(repo, "worktree", "add", "-q", "-b", branch, str(path), base)
 
 
+def add_detached(repo: Path, path: Path, commit: str) -> None:
+    """repo の commit を、ブランチを作らずに path に出す（確かめるためだけの一時の作業ツリー）。"""
+    remove_worktree(repo, path)
+    _git(repo, "worktree", "add", "-q", "--detach", str(path), commit)
+
+
+def remove_worktree(repo: Path, path: Path) -> None:
+    if path.exists():
+        _git(repo, "worktree", "remove", "--force", str(path))
+    _git(repo, "worktree", "prune")
+
+
 def changed_files(worktree: Path) -> list[str]:
     """最後のコミットから変わったファイル（追跡していない新しいファイルも含む）。名前の変更は元と先の両方。"""
     out = _git(worktree, "status", "--porcelain=v1", "-z", "--untracked-files=all")
@@ -63,6 +75,10 @@ def commit_all(worktree: Path, message: str) -> None:
     _git(worktree, "add", "-A")
     ident = ["-c", "user.name=baton", "-c", "user.email=baton@localhost"]
     _git(worktree, *ident, "commit", "-q", "--allow-empty", "--no-verify", "-m", message)
+
+
+def rev_parse(repo: Path, ref: str) -> str:
+    return _git(repo, "rev-parse", ref).strip()
 
 
 def head(worktree: Path) -> str:

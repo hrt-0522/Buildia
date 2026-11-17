@@ -1,0 +1,74 @@
+"""結合タスクの「テストが先に落ちる」ゲート（M5 の 3 回目の Mac の確かめで見つかった穴）。
+
+結合タスクは、ほかのすべてのタスクの後に動くので、E2E テストを書いた時点で、機能はもう main にある。
+そのため、今の main ではテストが通ってしまい、ゲートで止まった。
+結合タスクのテストは、**この機能の実装が無い状態**（機能の設計物と土台が main に入ったときのコミット）に重ねて動かし、
+そこで落ちることを確かめる。何も検査しないテストは、そこでも通るので止まる。
+"""
+
+import json
+import subprocess
+from pathlib import Path
+
+from baton.adapters.state import StateStore
+from baton.core.models import FakeAction, RoleSpec
+from baton.core.plan import NodeSpec, Plan, TaskSpec
+from baton.runner.loop import Runner
+from tests.helpers import InlineChecker, make_repo
+
+ID = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+TESTS = RoleSpec(name="テスト作成役", writable=["tests/*", "docs/baton/tasks/T9/*"])
+IMPL = RoleSpec(name="実装役", writable=["src/*"])
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *ID, *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def run(tmp_path: Path, test: str, fail_base: bool) -> tuple[Runner, str]:
+    repo = make_repo(tmp_path / "repo")
+    before = git(repo, "rev-parse", "HEAD")  # 機能の実装が無い状態
+    (repo / "src").mkdir()
+    (repo / "src" / "feature.txt").write_text("できた\n", encoding="utf-8")  # ほかのタスクがもう入れた実装
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "feature")
+    writes = [
+        FakeAction(kind="write", path="docs/baton/tasks/T9/design.md", content="# 詳細設計\n"),
+        FakeAction(kind="write", path="tests/t.sh", content=test),
+    ]
+    task = TaskSpec(
+        task_id="T9",
+        fail_base=before if fail_base else None,
+        nodes=[
+            NodeSpec(name="tests", role=TESTS, fake_script=writes),
+            NodeSpec(name="tests-fail", kind="tests_must_fail", command="sh tests/t.sh", back_to="tests"),
+            NodeSpec(name="implement", role=IMPL, fake_script=[]),
+        ],
+    )
+    home = tmp_path / "home"
+    store = StateStore(home / "state.db")
+    store.load_plan(Plan(plan_id="F001", tasks=[task]))
+    runner = Runner(store=store, repo=repo, home=home, executor=InlineChecker())
+    runner.run()
+    return runner, before
+
+
+def test_integration_tests_must_fail_where_the_feature_is_missing(tmp_path: Path) -> None:
+    r, _ = run(tmp_path, "test -f src/feature.txt\n", fail_base=True)
+    assert [(t.task_id, t.status) for t in r.store.tasks()] == [("T9", "done")]
+    # 確かめに使った一時の作業ツリーは片付けてある
+    assert sorted(p.name for p in (r.home / "work").iterdir()) == ["T9"]
+
+
+def test_without_the_base_the_same_tests_are_stopped(tmp_path: Path) -> None:
+    """今までの形（今の main で確かめる）では、結合タスクのテストは通ってしまい、止まる（Mac で起きたこと）。"""
+    r, _ = run(tmp_path, "test -f src/feature.txt\n", fail_base=False)
+    assert r.store.tasks()[0].status == "waiting_human"
+
+
+def test_tests_that_check_nothing_are_still_stopped(tmp_path: Path) -> None:
+    r, before = run(tmp_path, "true\n", fail_base=True)
+    assert r.store.tasks()[0].status == "waiting_human"
+    second = json.loads((r.home / "runs" / "T9-tests-2" / "run.json").read_text(encoding="utf-8"))
+    assert "この機能の実装が無い状態" in second["prompt"]
+    assert before[:12] in second["prompt"]

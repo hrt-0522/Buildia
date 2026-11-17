@@ -226,7 +226,12 @@ def feature_tasks(feature_id: str, task_list: TaskList, plan: ExecPlan, project:
         item = items[tid]
         lines = [item.title, "", "受け入れ条件：", *(f"- {a}" for a in item.acceptance)]
         if item.kind == "integration":
-            lines += ["", "これは結合タスク。機能全体を通して確かめる E2E テストを書き、通るようにする。"]
+            lines += [
+                "",
+                "これは結合タスク。機能全体を通して確かめる E2E テストを書き、通るようにする。",
+                "機能はほかのタスクでもう main に入っている。テストが先に落ちることは、プログラムが、"
+                "この機能の実装が無い状態（設計物と土台だけのコミット）にテストを重ねて確かめる。",
+            ]
         lines += ["", f"要件定義書 `{folder}/requirements.md` と基本設計書 `{folder}/basic-design.md` に従う。"]
         specs.append(
             standard_task(

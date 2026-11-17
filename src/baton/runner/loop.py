@@ -10,6 +10,7 @@
 
 import functools
 import logging
+import shutil
 import threading
 import time
 from collections.abc import Callable
@@ -55,6 +56,16 @@ class Launched:
     node: NodeSpec
     worktree: Path
     started_ns: int
+    gate_tree: Path | None = None  # 結合タスクのゲート：この機能の実装が無い状態にテストを重ねた、一時の作業ツリー
+
+
+def _tests_passed(task: TaskSpec) -> str:
+    if task.fail_base:
+        return (
+            f"テストが、この機能の実装が無い状態（{task.fail_base[:12]}。機能の設計物と土台だけのコミット）"
+            "に重ねても通ってしまった。機能の動きを確かめていないテストかもしれない。\n\n"
+        )
+    return "テストが、実装の前に通ってしまった。何も検査していないテストかもしれない。\n\n"
 
 
 def _with_feedback(prompt: str, feedback: str) -> str:
@@ -283,7 +294,25 @@ class Runner:
             aws=task.aws,
         )
         log.info("%s を起こす（%s）", run_id, role.name if node.kind == "agent" else node.kind)
-        return Launched(task_id, run_id, spec, node, worktree, time.time_ns())
+        gate_tree = None
+        if node.kind == "tests_must_fail" and task.fail_base:
+            gate_tree = self._gate_tree(task, worktree)
+        return Launched(task_id, run_id, spec, node, worktree, time.time_ns(), gate_tree)
+
+    def _gate_tree(self, task: TaskSpec, worktree: Path) -> Path:
+        """この機能の実装が無い状態（fail_base）に、このタスクで変えたファイル（テストと設計書）を重ねる。"""
+        assert task.fail_base
+        path = self.home / "work" / f"{task.task_id}-before"  # Colima がマウントできるよう、home の下に置く
+        git.add_detached(self.repo, path, task.fail_base)
+        ours = set(git.changed_since(worktree, self._main_ref())) | set(git.changed_files(worktree))
+        for rel in sorted(ours):
+            source, target = worktree / rel, path / rel
+            if source.is_file():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+            elif target.exists():
+                target.unlink()
+        return path
 
     def _run(self, launched: Launched) -> RunRecord:
         run_dir = self.home / "runs" / launched.run_id
@@ -292,7 +321,11 @@ class Runner:
             assert launched.node.command
             started = time.monotonic()
             code, output = self.executor.check(
-                launched.run_id, launched.node.command, launched.worktree, run_dir, aws=launched.spec.aws
+                launched.run_id,
+                launched.node.command,
+                launched.gate_tree or launched.worktree,
+                run_dir,
+                aws=launched.spec.aws,
             )
             # 実装の前なので、テストは落ちるのが正しい（何も検査しないテストを防ぐ）
             return RunRecord(
@@ -331,6 +364,8 @@ class Runner:
             log.exception("%s の実行でランナーの側が失敗した", launched.run_id)
             record = self._crashed(launched, exc)
         self.store.finish_run(launched.run_id, record)
+        if launched.gate_tree is not None:
+            git.remove_worktree(self.repo, launched.gate_tree)
         attrs: dict[str, str | int | float | bool] = {
             "verdict": record.verdict,
             "role": record.role,
@@ -367,8 +402,7 @@ class Runner:
             self._rate_limited(record)
             self.store.set_task_status(launched.task_id, "pending")
         elif launched.node.kind == "tests_must_fail":
-            detail = "テストが、実装の前に通ってしまった。何も検査していないテストかもしれない。\n\n" + record.summary
-            self._failed(task, index, "tests_passed", detail)
+            self._failed(task, index, "tests_passed", _tests_passed(task) + record.summary)
         else:
             detail = "\n".join(
                 [record.summary]
@@ -481,6 +515,12 @@ class Runner:
             self._failed(task, index, "plan", detail)
             return
         specs = self.build_tasks(task.task_id, task_list, plan, project)
+        # 結合タスクのテストは、この機能の実装が無い状態（今の main：設計物と土台だけ）で落ちることを確かめる
+        if self.forge is not None:
+            self.forge.fetch(self.repo)
+        before = git.rev_parse(self.repo, self._main_ref())
+        integration = {f"{task.task_id}-{t.id}" for t in task_list.tasks if t.kind == "integration"}
+        specs = [s.model_copy(update={"fail_base": before}) if s.task_id in integration else s for s in specs]
         if not self.store.add_tasks(self.store.plan_of(task.task_id), specs):
             log.info("%s：計画のタスクは、もう足してある", task.task_id)
         log.info("%s：計画どおりに %d 個のタスクを足した（%s）", task.task_id, len(specs), plan.reason)

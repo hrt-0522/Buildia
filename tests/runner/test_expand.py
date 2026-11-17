@@ -1,6 +1,7 @@
 """機能のグラフの最後：オーケストレーターが計画を出し、ランナーが検査してタスクに展開する（基本設計書 8.1 節）。"""
 
 import json
+import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -109,3 +110,34 @@ def test_adding_tasks_twice_does_not_duplicate_them(tmp_path: Path) -> None:
     assert store.add_tasks("P", [two]) is False
     assert [t.task_id for t in store.tasks()] == ["A", "B"]
     assert store.plan_of("B") == "P"
+
+
+def test_the_integration_task_remembers_where_the_feature_had_no_implementation(tmp_path: Path) -> None:
+    """結合タスクのテストは、計画を立てたとき（設計物と土台だけが main にある）のコミットで落ちることを確かめる。"""
+    with_integration = {
+        "feature_id": "F001",
+        "tasks": [
+            *TASK_LIST["tasks"],
+            {"id": "T9", "title": "通し", "acceptance": ["x"], "deps": ["T1", "T2", "T3"], "kind": "integration"},
+        ],
+    }
+    plan = {"order": ["T3", "T1", "T2", "T9"], "stacks": [], "reason": "r"}
+    repo = make_repo(tmp_path / "repo")
+    home = tmp_path / "home"
+    files = [
+        FakeAction(kind="write", path=TASKS, content=json.dumps(with_integration)),
+        FakeAction(kind="write", path="docs/baton/project.json", content=json.dumps({"test_command": "true"})),
+    ]
+    feature = TaskSpec(
+        task_id="F001",
+        nodes=[
+            NodeSpec(name="requirements", role=AUTHOR, fake_script=files),
+            NodeSpec(name="plan", kind="plan", role=ORCHESTRATOR, fake_script=[out(plan)], path=TASKS),
+        ],
+    )
+    store = StateStore(home / "state.db")
+    store.load_plan(Plan(plan_id="F001", tasks=[feature]))
+    Runner(store=store, repo=repo, home=home, executor=InlineExecutor(), build_tasks=build).run()
+    main = subprocess.run(["git", "rev-parse", "main"], cwd=repo, capture_output=True, text=True, check=True)
+    assert store.task_spec("F001-T9").fail_base == main.stdout.strip()
+    assert store.task_spec("F001-T1").fail_base is None

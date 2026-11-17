@@ -349,6 +349,19 @@
           "title": "Aws",
           "type": "boolean"
         },
+        "fail_base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "結合タスクだけ：この機能の実装が無い状態のコミット。テストが先に落ちることを、今の main ではなく、ここにテストを重ねて確かめる（ほかのタスクがもう機能を入れているため）",
+          "title": "Fail Base"
+        },
         "seed": {
           "additionalProperties": {
             "type": "string"

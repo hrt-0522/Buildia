@@ -84,6 +84,8 @@ class FakeForge:
         self.ci_runs: list[str] = []
         self._ci: dict[str, tuple[bool, str]] = {}
         self.pending_polls = 1  # CI は最初の 1 回は「動いている途中」と答える
+        self.missing_polls = 0  # push のあと、この回数だけ「ワークフローがまだ無い」と答える
+        self.missing_seen = 0
         self.merged_at: dict[int, float] = {}
 
     def push(self, worktree: Path, branch: str) -> str:
@@ -122,6 +124,10 @@ class FakeForge:
         self.prs[pr]["base"] = base
 
     def ci_status(self, sha: str) -> tuple[CiState, str]:
+        if self.missing_polls > 0:
+            self.missing_polls -= 1
+            self.missing_seen += 1
+            return "missing", ""
         if self.pending_polls > 0:
             self.pending_polls -= 1
             return "pending", ""

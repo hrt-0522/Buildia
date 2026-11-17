@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Literal, Protocol
 
-CiState = Literal["pending", "success", "failure"]
+CiState = Literal["missing", "pending", "success", "failure"]
 
 
 class Forge(Protocol):

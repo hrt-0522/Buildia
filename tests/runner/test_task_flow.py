@@ -189,3 +189,39 @@ def test_merge_refusal_goes_back_to_ci_not_to_the_implementer(tmp_path: Path) ->
     assert [r.run_id for r in store.runs() if "implement" in r.run_id] == ["T1-implement"]
     assert forge.refusals == 0
     assert forge.ci_checks_after_refusal >= 1  # 断られたら、CI を見直してからマージする
+
+
+def run_without_ci(tmp_path: Path, missing_polls: int, timeout_s: float) -> tuple[Runner, FakeForge]:
+    origin, repo = make_origin(tmp_path, FILES)
+    forge = FakeForge(origin, CI)
+    forge.missing_polls = missing_polls
+    home = tmp_path / "home"
+    store = StateStore(home / "state.db")
+    store.load_plan(Plan(plan_id="F001", tasks=[task(w("src/calc.py", GOOD))]))
+    runner = Runner(
+        store=store,
+        repo=repo,
+        home=home,
+        executor=InlineChecker(),
+        forge=forge,
+        poll_s=0.02,
+        ci_start_timeout_s=timeout_s,
+    )
+    runner.run()
+    return runner, forge
+
+
+def test_ci_that_never_starts_goes_back_and_then_waits_for_a_human(tmp_path: Path) -> None:
+    """ワークフローが 1 つも動かない（土台の CI が push で動かないなど）と、待ち続けない。"""
+    runner, _ = run_without_ci(tmp_path, missing_polls=10**6, timeout_s=0.2)
+    state = runner.store.tasks()[0]
+    assert state.status == "waiting_human"
+    assert "ci_missing" in runner.store.progress("T1").reason
+    second = (runner.home / "runs" / "T1-implement-2" / "run.json").read_text(encoding="utf-8")
+    assert "ワークフロー" in second
+
+
+def test_ci_that_starts_a_little_late_is_waited_for(tmp_path: Path) -> None:
+    runner, forge = run_without_ci(tmp_path, missing_polls=3, timeout_s=30)
+    assert runner.store.tasks()[0].status == "done"
+    assert forge.missing_seen == 3

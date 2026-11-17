@@ -33,6 +33,7 @@ class Progress:
     review_rounds: dict[str, int] = field(default_factory=dict)
     conflicts: list[str] = field(default_factory=list)
     pr_base: str | None = None
+    ci_missing_since: float | None = None
     notes: list[str] = field(default_factory=list)
 
 

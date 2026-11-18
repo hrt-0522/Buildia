@@ -16,6 +16,7 @@ from baton.core.feature import (
     ProjectInfo,
     TaskList,
 )
+from baton.core.improvement import IMPROVEMENT_SCHEMA
 from baton.core.interview import LISTENER_SCHEMA, RESEARCH_SCHEMA
 from baton.core.models import RoleSpec
 from baton.core.plan import NodeSpec, TaskSpec
@@ -293,4 +294,37 @@ def interview_task(interview_id: str, title: str) -> TaskSpec:
             NodeSpec(name="listen", kind="interview", role=listener(), prompt=instructions("listener", title=title)),
             NodeSpec(name="research", kind="research", role=researcher(), prompt=_read("researcher")),
         ],
+    )
+
+
+# 継続的改善の役（基本設計書 6・11 節）
+
+
+def filer() -> RoleSpec:
+    """入口の Issue と CI のログを読んで、改善項目を構造化した出力で返す。書かない。"""
+    return RoleSpec(
+        name="起票役", writable=[], tools=TOOLS_READ, model=RESEARCH_MODEL, output_schema=IMPROVEMENT_SCHEMA
+    )
+
+
+def improvement_folder(item_id: str) -> str:
+    return f"docs/baton/improvements/{item_id}"
+
+
+def improvement_task(item_id: str, title: str, signal: str, test_command: str) -> TaskSpec:
+    """改善項目：起票役 → 標準のタスクの流れ（詳細設計から。基本設計書 5.2 節）。
+
+    入口の Issue と CI のログは signal.md に置いて残す（ランナーが置く）。起票役の答えは、ランナーが item.md に書く。
+    """
+    folder = improvement_folder(item_id)
+    requirement = (
+        f"改善項目 `{folder}/item.md` を直す（再現・期待・範囲）。入口の Issue と CI のログは `{folder}/signal.md`。\n"
+        "直したことを確かめるテスト（再現の手順が落ちることを確かめるもの）を足す。"
+    )
+    base = standard_task(item_id, title, requirement, test_command)
+    file_node = NodeSpec(
+        name="file", kind="file", role=filer(), prompt=instructions("filer", item_id=item_id, folder=folder)
+    )
+    return base.model_copy(
+        update={"nodes": [file_node, *base.nodes], "branch_type": "fix", "seed": {f"{folder}/signal.md": signal}}
     )

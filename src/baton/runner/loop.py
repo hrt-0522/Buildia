@@ -36,20 +36,22 @@ from baton.core.feature import (
 )
 from baton.core.fingerprint import fingerprint
 from baton.core.flow import Decision, Progress, on_blame, on_failure, on_review, on_success
+from baton.core.improvement import ImprovementItem, item_markdown
 from baton.core.interview import MAX_RESEARCH_PER_MESSAGE, InboxItem, ListenerTurn, ResearchNotes
 from baton.core.models import RoleSpec, RunRecord, RunSpec
 from baton.core.plan import NodeSpec, Plan, TaskSpec
 from baton.core.schedule import backoff_s, ready
 from baton.core.trace import Span, new_span_id
 from baton.core.validators import validate
-from baton.roles import feature_flow, feature_tasks, interview_task
+from baton.roles import feature_flow, feature_tasks, improvement_folder, improvement_task, interview_task
 from baton.runner.daemon import take_inbox
 from baton.runner.executors import Checker, Cleanable, Executor
 from baton.runner.forge import Forge
+from baton.runner.improve import ImprovementBuilder, intake
 
 log = logging.getLogger("baton.runner")
 
-SLOT_KINDS = ("agent", "review", "tests_must_fail", "plan", "interview", "research")
+SLOT_KINDS = ("agent", "review", "tests_must_fail", "plan", "interview", "research", "file")
 TaskBuilder = Callable[[str, TaskList, ExecPlan, ProjectInfo], list[TaskSpec]]
 FEEDBACK_LIMIT = 20_000
 CI_MISSING = (
@@ -106,6 +108,8 @@ class Runner:
         ci_start_timeout_s: float = 600.0,
         make_interview: Callable[[str, str], TaskSpec] = interview_task,
         start_feature: Callable[[str, str, str], TaskSpec] = feature_flow,
+        make_improvement: ImprovementBuilder = improvement_task,
+        signal_poll_s: float = 300.0,
     ) -> None:
         self.store = store
         self.repo = repo
@@ -125,6 +129,9 @@ class Runner:
         self.ci_start_timeout_s = ci_start_timeout_s
         self.make_interview = make_interview
         self.start_feature = start_feature
+        self.make_improvement = make_improvement
+        self.signal_poll_s = signal_poll_s
+        self._signals_at = 0.0
         self.stop = threading.Event()
 
     # 準備と片付け
@@ -409,6 +416,7 @@ class Runner:
             "review": lambda: self._reviewed(task, index, record),
             "interview": lambda: self._listened(task, index, launched, record),
             "research": lambda: self._researched(task, index, launched, record),
+            "file": lambda: self._filed(task, index, launched, record),
             "plan": lambda: self._planned(task, index, launched.worktree, record),
             "sync": lambda: self._resolved(task, index, launched),
             "agent": lambda: self._agent_passed(task, index, launched, record),
@@ -640,6 +648,45 @@ class Runner:
         self.store.update_interview(task.task_id, research_count=interview.research_count + 1, questions=[])
         self.store.set_progress(task.task_id, on_success(self.store.progress(task.task_id), launched.node.name))
         self.store.go_to(task.task_id, task.index_of("listen"))
+
+    # 継続的改善（M7）
+
+    def take_signals(self, force: bool = False) -> None:
+        """プロダクトの入口の Issue を、signal_poll_s ごとに見て仕分ける（基本設計書 11.1 節）。"""
+        if self.forge is None or (not force and time.time() < self._signals_at):
+            return
+        self._signals_at = time.time() + self.signal_poll_s
+        try:
+            signals = self.forge.signals()
+            if signals:
+                self.forge.fetch(self.repo)
+            for signal in signals:
+                if self.store.improvement(int(signal["number"])) is None:
+                    intake(self.store, self.forge, self.repo, self._main_ref(), signal, self.make_improvement)
+        except Exception:
+            log.exception("入口の Issue を見るのに失敗した。次の回にまた見る")
+
+    def _filed(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> None:
+        """起票役の答え：直せるものは item.md に書いて次へ。直せないものは、理由を Issue に書いて人の確認待ち。"""
+        try:
+            item = ImprovementItem.model_validate(record.structured)
+        except ValidationError as exc:
+            self._failed(task, index, "file_output", f"起票役の出力が形に合わない：{exc}"[:2000])
+            return
+        progress = self.store.progress(task.task_id)
+        if not item.actionable:
+            reason = f"起票役：コードを直しても解決しない。{item.reason}"
+            if self.forge is not None and progress.issue_number:
+                self.forge.comment(progress.issue_number, f"baton：{reason}\n\n人の確認を待つ。")
+            self.store.set_progress(task.task_id, replace(progress, reason=reason))
+            self.store.go_to(task.task_id, index, "waiting_human")
+            self._end_task(task.task_id, "error")
+            return
+        rel = f"{improvement_folder(task.task_id)}/item.md"
+        (launched.worktree / rel).write_text(item_markdown(progress.issue_number or 0, item), encoding="utf-8")
+        docsite.render_changed(launched.worktree, [rel])
+        git.commit_all(launched.worktree, f"docs(baton): {task.task_id} 改善項目")
+        self._passed(task.task_id, progress)
 
     def _planned(self, task: TaskSpec, index: int, worktree: Path, record: RunRecord) -> None:
         """オーケストレーターの計画を、タスク一覧と照らして検査し、合えばタスクに展開して足す（基本設計書 8.1 節）。"""
@@ -889,6 +936,8 @@ class Runner:
                     take_inbox(self.home, self.store)
                 if not self.stop.is_set():
                     self._take_interviews()
+                if forever and not self.stop.is_set():
+                    self.take_signals()
                 progressed, wake = self._step(running, pool)
                 if progressed:
                     continue

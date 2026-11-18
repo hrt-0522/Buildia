@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from baton.core.flow import Progress
+from baton.core.improvement import KnownItem
 from baton.core.models import RunRecord
 from baton.core.plan import Plan, TaskSpec
 from baton.core.schedule import TaskState
@@ -49,9 +50,14 @@ CREATE TABLE IF NOT EXISTS failures (
   task_id TEXT NOT NULL, node TEXT NOT NULL, kind TEXT NOT NULL, fingerprint TEXT NOT NULL,
   detail TEXT NOT NULL, at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS improvements (
+  issue INTEGER PRIMARY KEY, title TEXT NOT NULL, verdict TEXT NOT NULL, kind TEXT NOT NULL,
+  fingerprint TEXT NOT NULL, task_id TEXT, related INTEGER, at REAL NOT NULL
+);
 """
 
 
+IMPROVEMENT_COLUMNS = "issue, title, verdict, kind, fingerprint, task_id, related, at"
 RUN_COLUMNS = (
     "run_id, task_id, node_index, node_name, role, attempt, status, verdict, started_at, ended_at, resets_at, "
     "duration_s, input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens, cost_usd, "
@@ -100,6 +106,18 @@ class InterviewRow:
     research_count: int
     questions: list[str]
     created_at: float
+
+
+@dataclass(frozen=True)
+class ImprovementRow:
+    issue: int  # 入口の Issue
+    title: str
+    verdict: str  # new・duplicate・repeat・emulator_unsupported・error
+    kind: str  # フィンガープリントの種類
+    fingerprint: str
+    task_id: str | None  # 改善項目のタスク（new のときだけ）
+    related: int | None  # つながる前の Issue（duplicate・repeat）
+    at: float
 
 
 @dataclass(frozen=True)
@@ -355,6 +373,37 @@ class StateStore:
             "SELECT speaker, text, at FROM interview_messages WHERE interview_id=? ORDER BY rowid", (interview_id,)
         )
         return [MessageRow(*r) for r in rows]
+
+    def add_improvement(
+        self,
+        issue: int,
+        title: str,
+        verdict: str,
+        kind: str,
+        fingerprint: str,
+        task_id: str | None = None,
+        related: int | None = None,
+    ) -> None:
+        self._db.execute(
+            "INSERT OR IGNORE INTO improvements VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (issue, title, verdict, kind, fingerprint, task_id, related, time.time()),
+        )
+
+    def improvement(self, issue: int) -> ImprovementRow | None:
+        row = self._db.execute(f"SELECT {IMPROVEMENT_COLUMNS} FROM improvements WHERE issue=?", (issue,)).fetchone()  # noqa: S608
+        return ImprovementRow(*row) if row else None
+
+    def improvements(self) -> list[ImprovementRow]:
+        rows = self._db.execute(f"SELECT {IMPROVEMENT_COLUMNS} FROM improvements ORDER BY issue")  # noqa: S608
+        return [ImprovementRow(*r) for r in rows]
+
+    def known_items(self) -> list[KnownItem]:
+        """改善項目にした入口（タスクのあるもの）。タスクが終わっていれば done。"""
+        rows = self._db.execute(
+            "SELECT i.issue, i.fingerprint, t.status FROM improvements i JOIN tasks t ON t.task_id = i.task_id "
+            "ORDER BY i.issue"
+        )
+        return [KnownItem(issue=r[0], fingerprint=r[1], done=r[2] == "done") for r in rows]
 
     def failures(self) -> list[FailureRow]:
         rows = self._db.execute("SELECT task_id, node, kind, fingerprint, detail, at FROM failures ORDER BY rowid")

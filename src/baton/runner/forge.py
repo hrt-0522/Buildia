@@ -1,7 +1,7 @@
 """GitHub の操作の形（Forge）。ランナーだけが使う。エージェントのコンテナには渡さない。"""
 
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 CiState = Literal["missing", "pending", "success", "failure"]
 
@@ -32,3 +32,13 @@ class Forge(Protocol):
     def merge(self, pr: int, sha: str) -> None:
         """CI がそのコミットで合格していることを確かめてから、そのコミットを指定して squash マージする。"""
         ...
+
+    def signals(self) -> list[dict[str, Any]]:
+        """運用のシグナル：開いている、ラベル baton の Issue（number・title・body）。"""
+        ...
+
+    def run_log(self, run_id: int) -> str:
+        """ワークフローの実行 1 つの、落ちたジョブのログ。"""
+        ...
+
+    def add_label(self, issue: int, label: str) -> None: ...

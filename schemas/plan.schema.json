@@ -94,7 +94,7 @@
     },
     "NodeSpec": {
       "additionalProperties": false,
-      "description": "タスクのグラフのノード 1 つ（基本設計書 5 節の図）。\n\n- agent：1 つの役が 1 回動く（コンテナ 1 つ）\n- review：レビュー役が読んで、指摘を構造化した出力で返す。「必須」が残れば back_to の役に直させる（2 周まで）\n- validate：設計物の形をプログラムで検査する（check の名前、path のファイル）。落ちたら back_to の役に直させる\n- tests_must_fail：テストが実装の前に落ちることを確かめる（command をコンテナで動かす。品質ゲート）\n- pull_request：push して、Issue と PR を用意する\n- ci：PR の先端のコミットの CI を待つ\n- sync：積む先がマージされるのを待ち、main を取り込む。変わったら back_to（CI）に戻る。\n  コンフリクトしたら、role（コンフリクト解消役）が、コンフリクトしたファイルだけを直す\n- merge：CI の合格を確かめてから、そのコミットを指定して squash マージする\n- interview：聞き手（role）が、人の発言に答え、要求書の下書きを直す（要求定義の対話。M6）\n- research：調査役（role）が、聞き手の調べ物の依頼を Web で調べて返す\n- plan：オーケストレーター（role）が実行の計画を構造化した出力で返す。ランナーは path のタスク一覧と照らして\n  検査し、合えばタスクに展開して状態に足す。合わなければ、問題を渡してやり直させる\nback_to は、そのノードが落ちたときに戻る先のノード（前にあるもの）。",
+      "description": "タスクのグラフのノード 1 つ（基本設計書 5 節の図）。\n\n- agent：1 つの役が 1 回動く（コンテナ 1 つ）\n- review：レビュー役が読んで、指摘を構造化した出力で返す。「必須」が残れば back_to の役に直させる（2 周まで）\n- validate：設計物の形をプログラムで検査する（check の名前、path のファイル）。落ちたら back_to の役に直させる\n- tests_must_fail：テストが実装の前に落ちることを確かめる（command をコンテナで動かす。品質ゲート）\n- pull_request：push して、Issue と PR を用意する\n- ci：PR の先端のコミットの CI を待つ\n- sync：積む先がマージされるのを待ち、main を取り込む。変わったら back_to（CI）に戻る。\n  コンフリクトしたら、role（コンフリクト解消役）が、コンフリクトしたファイルだけを直す\n- merge：CI の合格を確かめてから、そのコミットを指定して squash マージする\n- interview：聞き手（role）が、人の発言に答え、要求書の下書きを直す（要求定義の対話。M6）\n- research：調査役（role）が、聞き手の調べ物の依頼を Web で調べて返す\n- file：起票役（role）が、入口の Issue と CI のログを読んで、改善項目を構造化した出力で返す（M7）\n- plan：オーケストレーター（role）が実行の計画を構造化した出力で返す。ランナーは path のタスク一覧と照らして\n  検査し、合えばタスクに展開して状態に足す。合わなければ、問題を渡してやり直させる\nback_to は、そのノードが落ちたときに戻る先のノード（前にあるもの）。",
       "properties": {
         "name": {
           "pattern": "^[a-z0-9][a-z0-9-]*$",
@@ -114,7 +114,8 @@
             "merge",
             "plan",
             "interview",
-            "research"
+            "research",
+            "file"
           ],
           "title": "Kind",
           "type": "string"

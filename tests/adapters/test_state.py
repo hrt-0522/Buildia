@@ -4,6 +4,7 @@ import sqlite3
 from pathlib import Path
 
 from baton.adapters.state import StateStore
+from baton.core.improvement import KnownItem
 from baton.core.models import RoleSpec, RunRecord, Usage
 from baton.core.plan import NodeSpec, Plan, TaskSpec
 
@@ -95,3 +96,21 @@ def test_metrics_by_role(tmp_path: Path) -> None:
     assert m["cache_creation_input_tokens"] == 200
     assert abs(m["cost_usd"] - 0.02) < 1e-9
     assert m["duration_s"] == 3.0
+
+
+def test_improvements_are_recorded_and_known_items_follow_their_task(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.db")
+    task = TaskSpec(task_id="K001", nodes=[NodeSpec(name="pr", kind="pull_request")])
+    store.load_plan(Plan(plan_id="K001", tasks=[task]))
+    store.add_improvement(3, "E2E が落ちた", "new", "test", "fp1", task_id="K001")
+    store.add_improvement(4, "E2E が落ちた", "duplicate", "test", "fp1", related=3)
+    assert store.improvement(3) is not None
+    assert store.improvement(9) is None
+    rows = store.improvements()
+    assert [(r.issue, r.verdict, r.task_id, r.related) for r in rows] == [
+        (3, "new", "K001", None),
+        (4, "duplicate", None, 3),
+    ]
+    assert store.known_items() == [KnownItem(issue=3, fingerprint="fp1", done=False)]
+    store.go_to("K001", 0, "done")
+    assert store.known_items() == [KnownItem(issue=3, fingerprint="fp1", done=True)]

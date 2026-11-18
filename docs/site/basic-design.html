@@ -768,6 +768,34 @@
 </tr>
 </tbody>
 </table>
+<p>入口での仕分けは、プログラムが決める。ランナーは 5 分ごとに Issue を見る。CI が立てた Issue には、落ちたワークフローの実行の印（<code>&lt;!-- baton-run: ID --&gt;</code>）があるので、そのログを取ってフィンガープリント（11.2）を作る。人が立てた Issue は、題と本文から作る。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>仕分け</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>エミュレーター未対応</td>
+<td>改善項目にしない。Issue にラベル <code>emulator-unsupported</code> と知らせを付ける</td>
+</tr>
+<tr>
+<td>直している最中の改善項目と同じ</td>
+<td>その Issue へのリンクを書いて閉じる</td>
+</tr>
+<tr>
+<td>直し終えた改善項目と同じ</td>
+<td>同じ失敗の繰り返し。改善項目にせず、人の確認待ち（Issue に書く）</td>
+</tr>
+<tr>
+<td>新しい</td>
+<td>改善項目（<code>K001</code> …）にする。起票役 → 詳細設計 → テスト → 実装 → PR（<code>Closes #入口の Issue</code>）→ CI → マージ</td>
+</tr>
+</tbody>
+</table>
+<p>起票役は、入口の中身（<code>docs/baton/improvements/&lt;ID&gt;/signal.md</code>。ランナーが置く）を読んで、再現・期待・範囲を構造化した出力で返す。ランナーはそれを <code>item.md</code> に書く。コードを直しても解決しないもの（外のサービスの障害など）は、理由を Issue に書いて人の確認待ちにする。</p>
 <h3>11.2 フィンガープリント</h3>
 <p>失敗 1 つを、種類と中身を正規化したもののハッシュにする。</p>
 <ul>

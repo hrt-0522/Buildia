@@ -251,7 +251,9 @@ class Runner:
 
     def _failed(self, task: TaskSpec, node_index: int, kind: str, detail: str, infra: bool = False) -> Decision:
         progress = self.store.progress(task.task_id)
-        decision = on_failure(task, node_index, progress, fingerprint(kind, detail), detail, infra=infra)
+        fp = fingerprint(kind, detail)
+        decision = on_failure(task, node_index, progress, fp, detail, infra=infra)
+        self.store.add_failure(task.task_id, task.nodes[node_index].name, fp.kind, fp.id, detail, time.time())
         log.info("%s：%s", task.task_id, decision.reason)
         worktree = self.home / "work" / task.task_id
         if decision.action == "new_attempt" and decision.progress.attempt_base and worktree.exists():

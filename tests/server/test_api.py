@@ -106,3 +106,41 @@ def test_plan_span_tells_if_every_task_finished(client: TestClient) -> None:
 def test_overview_says_whether_the_runner_is_alive(client: TestClient) -> None:
     runner = client.get("/api/overview").json()["runner"]
     assert runner == {"alive": False, "heartbeat": None, "pid": None}
+
+
+def test_tasks_carry_what_the_task_graph_shows(client: TestClient) -> None:
+    tasks = {t["task_id"]: t for t in client.get("/api/tasks").json()["tasks"]}
+    assert set(tasks) == {"T1", "T2", "T3", "T4"}
+    t4 = tasks["T4"]
+    assert t4["deps"] == ["T3"]
+    assert t4["blocked"] is True
+    assert t4["branch"] == "feature/T4"
+    assert t4["node"] == "impl"
+    t3 = tasks["T3"]
+    assert t3["status"] == "waiting_human"
+    assert t3["attempt"] >= 1
+    assert t3["pr_number"] is None
+    assert t3["reason"]
+
+
+def test_waiting_lists_stopped_tasks_with_the_reason_and_the_last_message(client: TestClient) -> None:
+    waiting = client.get("/api/waiting").json()
+    assert [w["task_id"] for w in waiting] == ["T3"]
+    w = waiting[0]
+    assert w["node"] == "impl"
+    assert "2 回" in w["reason"]
+    assert "README.md" in w["detail"]  # 範囲の外に書いたファイル
+    assert w["last_run_id"] == "T3-impl-2"
+
+
+def test_failures_are_grouped_by_fingerprint(client: TestClient) -> None:
+    failures = client.get("/api/failures").json()
+    scope = [f for f in failures if f["task_id"] == "T3"]
+    assert len(scope) == 1  # 同じフィンガープリントは 1 つにまとめる
+    f = scope[0]
+    assert f["count"] == 2
+    assert f["kind"]
+    assert len(f["fingerprint"]) == 16
+    assert "README.md" in f["detail"]
+    assert f["node"] == "impl"
+    assert f["fixed_by"] is None  # 直らずに止まった

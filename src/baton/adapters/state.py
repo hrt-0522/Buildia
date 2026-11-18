@@ -37,6 +37,10 @@ CREATE TABLE IF NOT EXISTS spans (
   start_ns INTEGER NOT NULL, end_ns INTEGER, status TEXT NOT NULL, attributes TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS failures (
+  task_id TEXT NOT NULL, node TEXT NOT NULL, kind TEXT NOT NULL, fingerprint TEXT NOT NULL,
+  detail TEXT NOT NULL, at REAL NOT NULL
+);
 """
 
 
@@ -67,6 +71,16 @@ class RunRow:
     cache_read_input_tokens: int | None = None
     cost_usd: float | None = None
     memory_peak_mb: float | None = None
+
+
+@dataclass(frozen=True)
+class FailureRow:
+    task_id: str
+    node: str
+    kind: str
+    fingerprint: str
+    detail: str
+    at: float
 
 
 class StateStore:
@@ -269,6 +283,16 @@ class StateStore:
 
     def _set(self, key: str, value: str | None) -> None:
         self._db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, value))
+
+    def add_failure(self, task_id: str, node: str, kind: str, fingerprint: str, detail: str, at: float) -> None:
+        """失敗を決めるたびに残す（画面の「失敗」）。知らせは長いものの末尾だけ。"""
+        self._db.execute(
+            "INSERT INTO failures VALUES (?, ?, ?, ?, ?, ?)", (task_id, node, kind, fingerprint, detail[-20_000:], at)
+        )
+
+    def failures(self) -> list[FailureRow]:
+        rows = self._db.execute("SELECT task_id, node, kind, fingerprint, detail, at FROM failures ORDER BY rowid")
+        return [FailureRow(*r) for r in rows]
 
     def heartbeat(self) -> tuple[float, int] | None:
         """ランナーが最後に書いた生きている印（時刻、プロセスの番号）。"""

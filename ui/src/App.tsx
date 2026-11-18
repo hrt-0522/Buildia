@@ -1,12 +1,18 @@
 import { Link, usePath } from "./lib/router";
+import { FailuresPage } from "./pages/FailuresPage";
 import { LogPage } from "./pages/LogPage";
 import { NowPage } from "./pages/NowPage";
 import { RunPage } from "./pages/RunPage";
 import { RunsPage } from "./pages/RunsPage";
+import { TasksPage } from "./pages/TasksPage";
 import { TracesPage } from "./pages/TracesPage";
+import { WaitingPage } from "./pages/WaitingPage";
 
 const NAV = [
   { href: "/", label: "いま動いているもの" },
+  { href: "/tasks", label: "タスクの図" },
+  { href: "/waiting", label: "確認待ち" },
+  { href: "/failures", label: "失敗" },
   { href: "/runs", label: "実行の一覧" },
   { href: "/traces", label: "トレース" },
   { href: "/log", label: "ランナーのログ" },
@@ -14,6 +20,9 @@ const NAV = [
 
 function page(path: string) {
   if (path === "/") return <NowPage />;
+  if (path === "/tasks") return <TasksPage />;
+  if (path === "/waiting") return <WaitingPage />;
+  if (path === "/failures") return <FailuresPage />;
   if (path === "/runs") return <RunsPage />;
   if (path.startsWith("/runs/")) return <RunPage runId={decodeURIComponent(path.slice("/runs/".length))} />;
   if (path === "/traces") return <TracesPage />;

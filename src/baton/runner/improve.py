@@ -20,6 +20,7 @@ from baton.runner.forge import Forge
 log = logging.getLogger("baton.runner")
 
 ImprovementBuilder = Callable[[str, str, str, str], TaskSpec]
+DependencyBuilder = Callable[[str, str, str, str, str, int], TaskSpec]
 SIGNAL_LOG_LIMIT = 20_000
 EMULATOR_NOTE = (
     "baton：AWS Emulator が未実装の操作（HTTP 501）で落ちた。コードの誤りではないので、改善項目にしない。"
@@ -70,6 +71,53 @@ def intake(
     log.info("入口の Issue #%d（%s）：%s", number, title, verdict)
 
 
+def _test_command(
+    store: StateStore, forge: Forge, repo: Path, main_ref: str, number: int, title: str, fp: Fingerprint
+) -> str | None:
+    raw = git.show_file(repo, main_ref, PROJECT_FILE)
+    if raw is None:
+        forge.comment(number, f"baton：main に `{PROJECT_FILE}` が無いので、改善項目にできない。")
+        store.add_improvement(number, title, "error", fp.kind, fp.id)
+        return None
+    return ProjectInfo.model_validate_json(raw).test_command
+
+
+def dependabot(
+    store: StateStore,
+    forge: Forge,
+    repo: Path,
+    main_ref: str,
+    pr: dict[str, Any],
+    make_dependency: DependencyBuilder,
+) -> None:
+    """Dependabot の PR：CI が通ればマージ、落ちたら改善項目（実装から）。CI が終わるまでは何もしない。"""
+    number, title, branch, sha = int(pr["number"]), str(pr["title"]), str(pr["branch"]), str(pr["sha"])
+    state, ci_log = forge.ci_status(sha)
+    if state in ("pending", "missing"):
+        return
+    if state == "success":
+        forge.merge(number, sha)
+        store.add_improvement(number, title, "dependency_merged", "dependency", "")
+        log.info("Dependabot の PR #%d（%s）：CI が通ったのでマージした", number, title)
+        return
+    fp = fingerprint("dependency", ci_log)
+    test_command = _test_command(store, forge, repo, main_ref, number, title, fp)
+    if test_command is None:
+        return
+    item_id = next(improvement_ids({t.task_id for t in store.tasks()}))
+    item_title = f"依存の更新で落ちた CI を直す（{title}）"
+    note = f"Dependabot の PR #{number}「{title}」（ブランチ `{branch}`）が CI で落ちた。"
+    issue = forge.ensure_issue(f"{item_id} {item_title}", f"{note}\n\n改善項目 {item_id} で直す。")
+    signal = signal_markdown({"number": number, "title": title, "body": note}, ci_log)
+    store.load_plan(
+        Plan(plan_id=item_id, tasks=[make_dependency(item_id, item_title, signal, test_command, branch, number)])
+    )
+    store.set_progress(item_id, replace(store.progress(item_id), issue_number=issue))
+    store.add_improvement(number, title, "dependency_failed", fp.kind, fp.id, task_id=item_id, related=issue)
+    forge.comment(number, f"baton：CI が落ちたので、改善項目 {item_id}（#{issue}）で直す。直したら、この PR は閉じる。")
+    log.info("Dependabot の PR #%d（%s）：CI が落ちた。%s で直す", number, title, item_id)
+
+
 def _file(
     store: StateStore,
     forge: Forge,
@@ -82,14 +130,11 @@ def _file(
     make_improvement: ImprovementBuilder,
 ) -> None:
     number, title = int(signal["number"]), str(signal["title"])
-    raw = git.show_file(repo, main_ref, PROJECT_FILE)
-    if raw is None:
-        forge.comment(number, f"baton：main に `{PROJECT_FILE}` が無いので、改善項目にできない。")
-        store.add_improvement(number, title, "error", fp.kind, fp.id)
+    test_command = _test_command(store, forge, repo, main_ref, number, title, fp)
+    if test_command is None:
         return
-    project = ProjectInfo.model_validate_json(raw)
     item_id = next(improvement_ids({t.task_id for t in store.tasks()}))
-    spec = make_improvement(item_id, title, signal_markdown(signal, ci_log), project.test_command)
+    spec = make_improvement(item_id, title, signal_markdown(signal, ci_log), test_command)
     store.load_plan(Plan(plan_id=item_id, tasks=[spec]))
     store.set_progress(item_id, replace(store.progress(item_id), issue_number=number))
     store.add_improvement(number, title, "new", fp.kind, fp.id, task_id=item_id)

@@ -378,6 +378,32 @@
           "description": "結合タスクだけ：この機能の実装が無い状態のコミット。テストが先に落ちることを、今の main ではなく、ここにテストを重ねて確かめる（ほかのタスクがもう機能を入れているため）",
           "title": "Fail Base"
         },
+        "start_from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "このタスクのブランチを始める、origin のブランチ（Dependabot の PR のブランチなど）",
+          "title": "Start From"
+        },
+        "supersedes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "マージしたら閉じる PR の番号（取り込んだ Dependabot の PR。マージはしない）",
+          "title": "Supersedes"
+        },
         "seed": {
           "additionalProperties": {
             "type": "string"

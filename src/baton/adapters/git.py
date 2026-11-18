@@ -77,6 +77,12 @@ def commit_all(worktree: Path, message: str) -> None:
     _git(worktree, *ident, "commit", "-q", "--allow-empty", "--no-verify", "-m", message)
 
 
+def show_file(repo: Path, ref: str, path: str) -> bytes | None:
+    """ref の path の中身（無ければ None）。作業ツリーを変えずに読む。"""
+    done = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=repo, capture_output=True, check=False)
+    return done.stdout if done.returncode == 0 else None
+
+
 def rev_parse(repo: Path, ref: str) -> str:
     return _git(repo, "rev-parse", ref).strip()
 

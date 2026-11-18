@@ -5,6 +5,7 @@
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import AsyncIterator
 from dataclasses import asdict
@@ -12,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, HTTPException
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from baton.adapters import git
@@ -215,12 +216,19 @@ def _summary(runs_dir: Path, run_id: str) -> str:
     return str(json.loads(record.read_text(encoding="utf-8")).get("summary", ""))[:2000]
 
 
-def _repo_url(home: Path) -> str | None:
-    """PR へのリンクのため：ランナーが残した起こし方（runner.json）から、プロダクトの GitHub の URL を出す。"""
+def _repo_path(home: Path) -> Path | None:
+    """プロダクトのリポジトリ：ランナーが残した起こし方（runner.json）の --repo。"""
     try:
         argv = json.loads((home / "runner.json").read_text(encoding="utf-8"))["argv"]
-        repo = Path(argv[argv.index("--repo") + 1])
+        return Path(argv[argv.index("--repo") + 1])
     except (OSError, ValueError, KeyError, IndexError):
+        return None
+
+
+def _repo_url(home: Path) -> str | None:
+    """PR へのリンクのため：プロダクトのリポジトリの origin から、GitHub の URL を出す。"""
+    repo = _repo_path(home)
+    if repo is None:
         return None
     url = git.remote_url(repo, "origin")
     if not url:
@@ -229,6 +237,93 @@ def _repo_url(home: Path) -> str | None:
     if url.startswith("git@github.com:"):
         url = "https://github.com/" + url.removeprefix("git@github.com:")
     return url if url.startswith("https://github.com/") else None
+
+
+FEATURE_PAGES = [
+    ("request", "要求書"),
+    ("requirements", "要件定義書"),
+    ("basic-design", "基本設計書"),
+    ("tasks", "タスク一覧"),
+]
+SITE_PAGE = re.compile(r"^(?:([A-Za-z0-9][A-Za-z0-9-]*)/[a-z-]+\.html|tasks/([A-Za-z0-9][A-Za-z0-9-]*)\.html)$")
+
+
+def site_page(home: Path, path: str) -> bytes | None:
+    """設計物の HTML（docs/baton/site/ の下）を読む。作業ツリー（まだ main に入っていない）→ main の順。
+
+    読めるのは決まった形の名前だけ（機能のページとタスクの詳細設計のページ）。ほかのファイルは読まない。
+    """
+    found = SITE_PAGE.match(path)
+    if found is None:
+        return None
+    owner = found.group(1) or found.group(2)
+    local = home / "work" / owner / "docs" / "baton" / "site" / path
+    if local.is_file():
+        return local.read_bytes()
+    repo = _repo_path(home)
+    if repo is None or not repo.exists():
+        return None
+    for ref in ("origin/main", "main"):
+        if (data := git.show_file(repo, ref, f"docs/baton/site/{path}")) is not None:
+            return data
+    return None
+
+
+def feature_api(home: Path, store: StateStore) -> APIRouter:
+    """機能の画面と、メトリクスのタスクごとの数。"""
+    api = APIRouter()
+
+    @api.get("/api/features")
+    def features() -> list[dict[str, Any]]:
+        states = {t.task_id: t for t in store.tasks()}
+        out = []
+        for task_id, state in states.items():
+            spec = store.task_spec(task_id)
+            if not any(n.kind == "plan" for n in spec.nodes):
+                continue  # 機能のグラフ（計画のノードがあるもの）だけ
+            phases = []
+            for i, node in enumerate(spec.nodes):
+                done = state.status == "done" or i < state.next_node
+                current = not done and i == state.next_node
+                phases.append(
+                    {
+                        "name": node.name,
+                        "kind": node.kind,
+                        "state": "done" if done else "current" if current else "todo",
+                    }
+                )
+            children = [t for tid, t in states.items() if tid.startswith(f"{task_id}-")]
+            out.append(
+                {
+                    "feature_id": task_id,
+                    "title": spec.title,
+                    "status": state.status,
+                    "phases": phases,
+                    "tasks": {"total": len(children), "done": sum(t.status == "done" for t in children)},
+                    "pages": [
+                        {
+                            "name": name,
+                            "label": label,
+                            "available": site_page(home, f"{task_id}/{name}.html") is not None,
+                        }
+                        for name, label in FEATURE_PAGES
+                    ],
+                }
+            )
+        return out
+
+    @api.get("/api/metrics/tasks")
+    def metrics_tasks() -> list[dict[str, Any]]:
+        return store.metrics_by_task()
+
+    @api.get("/site/{path:path}", include_in_schema=False)
+    def site(path: str) -> Response:
+        data = site_page(home, path)
+        if data is None:
+            raise HTTPException(status_code=404, detail="その設計物のページは無い")
+        return Response(data, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
+
+    return api
 
 
 def stream_api(home: Path) -> APIRouter:
@@ -279,6 +374,7 @@ def create_app(home: Path) -> FastAPI:
     store = StateStore(home / "state.db")
     app.include_router(state_api(home, store))
     app.include_router(work_api(home, store))
+    app.include_router(feature_api(home, store))
     app.include_router(stream_api(home))
 
     if (STATIC / "assets").exists():

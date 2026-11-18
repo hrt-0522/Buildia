@@ -144,3 +144,15 @@ def test_failures_are_grouped_by_fingerprint(client: TestClient) -> None:
     assert "README.md" in f["detail"]
     assert f["node"] == "impl"
     assert f["fixed_by"] is None  # 直らずに止まった
+
+
+def test_metrics_include_first_pass_and_per_task_numbers(client: TestClient) -> None:
+    roles = client.get("/api/metrics").json()
+    impl = roles["実装役"]
+    assert impl["first_runs"] == 4  # T1-design・T1-impl・T2-impl・T3-impl（1 回目の実行）
+    assert impl["first_passed"] == 2  # T2 は利用枠、T3 は範囲の外で、1 回目は合格しなかった
+    tasks = {t["task_id"]: t for t in client.get("/api/metrics/tasks").json()}
+    assert tasks["T3"]["runs"] == 2
+    assert tasks["T3"]["max_attempt"] == 2
+    assert tasks["T1"]["runs"] == 2
+    assert tasks["T1"]["duration_s"] >= 0

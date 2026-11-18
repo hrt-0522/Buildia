@@ -66,6 +66,38 @@ export type Failure = {
   fixed_by: { run_id: string; summary: string } | null;
 };
 
+export type RoleMetrics = {
+  runs: number;
+  passed: number;
+  first_runs: number;
+  first_passed: number;
+  duration_s: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_creation_input_tokens: number;
+  cache_read_input_tokens: number;
+  cost_usd: number;
+  max_memory_peak_mb: number | null;
+};
+
+export type TaskMetrics = {
+  task_id: string;
+  runs: number;
+  max_attempt: number;
+  duration_s: number;
+  cost_usd: number;
+  tokens: number;
+};
+
+export type Feature = {
+  feature_id: string;
+  title: string;
+  status: string;
+  phases: { name: string; kind: string; state: "done" | "current" | "todo" }[];
+  tasks: { total: number; done: number };
+  pages: { name: string; label: string; available: boolean }[];
+};
+
 export type Overview = {
   tasks: Task[];
   running: Run[];

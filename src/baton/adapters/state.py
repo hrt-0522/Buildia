@@ -360,7 +360,8 @@ class StateStore:
 
     def metrics_by_role(self) -> dict[str, dict[str, Any]]:
         rows = self._db.execute(
-            "SELECT role, COUNT(*), SUM(verdict='passed'), SUM(COALESCE(duration_s, 0)), "
+            "SELECT role, COUNT(*), SUM(verdict='passed'), SUM(attempt=1), SUM(attempt=1 AND verdict='passed'), "
+            "SUM(COALESCE(duration_s, 0)), "
             "SUM(COALESCE(input_tokens, 0)), SUM(COALESCE(output_tokens, 0)), "
             "SUM(COALESCE(cache_creation_input_tokens, 0)), SUM(COALESCE(cache_read_input_tokens, 0)), "
             "SUM(COALESCE(cost_usd, 0)), MAX(memory_peak_mb) FROM runs WHERE status='finished' GROUP BY role"
@@ -368,6 +369,8 @@ class StateStore:
         keys = (
             "runs",
             "passed",
+            "first_runs",
+            "first_passed",
             "duration_s",
             "input_tokens",
             "output_tokens",
@@ -377,3 +380,14 @@ class StateStore:
             "max_memory_peak_mb",
         )
         return {r[0]: dict(zip(keys, r[1:], strict=True)) for r in rows}
+
+    def metrics_by_task(self) -> list[dict[str, Any]]:
+        """タスクごとの実行の数、いちばん多い試行の番号、時間、額（終わった実行だけ）。"""
+        rows = self._db.execute(
+            "SELECT r.task_id, COUNT(*), MAX(r.attempt), SUM(COALESCE(r.duration_s, 0)), SUM(COALESCE(r.cost_usd, 0)), "
+            "SUM(COALESCE(r.input_tokens, 0) + COALESCE(r.output_tokens, 0)) "
+            "FROM runs r JOIN tasks t ON t.task_id = r.task_id WHERE r.status='finished' "
+            "GROUP BY r.task_id ORDER BY MIN(t.position), MIN(r.rowid)"
+        )
+        keys = ("task_id", "runs", "max_attempt", "duration_s", "cost_usd", "tokens")
+        return [dict(zip(keys, r, strict=True)) for r in rows]

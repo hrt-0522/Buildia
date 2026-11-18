@@ -29,7 +29,9 @@ USER agent
 ```json
 {
   "test_command": "リポジトリの根で、すべてのテストを動かすコマンド",
-  "format_command": "書式と lint を自動で直すコマンド（例：ruff format . && ruff check --fix .）"
+  "format_command": "書式と lint を自動で直すコマンド（例：ruff format . && ruff check --fix .）",
+  "e2e_command": "E2E だけを動かすコマンド（例：pytest -q tests/e2e）",
+  "bench_command": "ベンチマークを動かし、基準より悪くなったら 0 以外で終わるコマンド"
 }
 ```
 
@@ -37,7 +39,17 @@ USER agent
    - ランナーが、役が書いたあとに毎回これをかける。CI の書式の検査と、同じ道具・同じ設定にする
    - ネットワークを使わずに動くようにする（道具は `.baton/Dockerfile` で入れておく）
 
-6. そのコマンドで、テストが通ることを確かめる。テストのコマンドは、`.baton/Dockerfile` で入れた道具だけで動くようにする（CI とコンテナで同じコマンドを使う）
+6. 運用のシグナルのワークフローを `.github/workflows/baton-signals.yml` に置く。下のひな形をそのまま写し、`BATON_FILL` の 2 か所（e2e と bench の job）だけを、CI と同じ手順（このプロダクトの言語と道具を入れる step）で埋める。`BATON_FILL` の行は消す
+   - `report` の job は 1 文字も変えない（ランナーが、この job が立てる Issue を読む。プログラムが検査する）
+   - E2E がまだ無ければ、土台が動くことを確かめる小さな E2E を 1 つ置き、`e2e_command` で動かす
+   - ベンチマークは、時間を測る小さなスクリプトと、基準の値のファイルを置く。CI の機械は速さがぶれるので、基準の 2 倍を超えたら落ちる、くらいのゆとりにする
+
+```yaml
+$signals_workflow```
+
+7. `.github/dependabot.yml` を作る。このプロダクトの依存の種類（例：pip、npm）と `github-actions` を、週に 1 回更新する
+
+8. そのコマンドで、テストが通ることを確かめる。テストのコマンドは、`.baton/Dockerfile` で入れた道具だけで動くようにする（CI とコンテナで同じコマンドを使う）
 
 ## 守ること
 - 機能のコードは書かない（タスクごとに別の役が書く）

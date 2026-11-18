@@ -268,6 +268,8 @@ fine-grained PAT にする。baton が新しいリポジトリを作るので、
 | 性能・品質の劣化 | CI のベンチマークが基準より悪くなったら、CI が立てる |
 | 本番のエラー | あなたの側の監視（デプロイは baton の外なので）。Issue を立てる口だけ用意する |
 
+E2E とベンチマークの Issue を立てるワークフロー（`.github/workflows/baton-signals.yml`）は、baton がひな形を持ち、土台役に渡す。土台役は、プロダクトの道具を入れる手順（`BATON_FILL`）だけを埋める。main への push と毎日動き、`project.json` の `e2e_command` と `bench_command` を動かす。落ちたら、別の job（`report`）が Issue を立てる（同じ題の Issue が開いていればコメントを足す）。`report` は、落ちた job のログが出そろってから動く。土台役は `.github/dependabot.yml` も書く。形の検査（project-check）が、2 つのコマンド、ひな形の埋め残しと `report` がひな形のままであること、Dependabot の設定をプログラムで確かめる。
+
 入口での仕分けは、プログラムが決める。ランナーは 5 分ごとに Issue を見る。CI が立てた Issue には、落ちたワークフローの実行の印（`<!-- baton-run: ID -->`）があるので、そのログを取ってフィンガープリント（11.2）を作る。人が立てた Issue は、題と本文から作る。
 
 {.label-first}

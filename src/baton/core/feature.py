@@ -6,6 +6,7 @@
 - 実行の計画（オーケストレーターが構造化した出力で返す）。ランナーが依存関係と照らして検査する
 """
 
+from importlib.resources import files
 from typing import Any, Literal
 
 from pydantic import Field, model_validator
@@ -94,6 +95,13 @@ PROJECT_FILE = "docs/baton/project.json"
 
 class ProjectInfo(Model):
     test_command: str = Field(min_length=1, description="プロダクトのテストを動かすコマンド（リポジトリの根で動かす）")
+    e2e_command: str = Field(
+        default="", description="E2E だけを動かすコマンド。main で定期的に動かす（土台役の検査で必須。M7）"
+    )
+    bench_command: str = Field(
+        default="",
+        description="ベンチマークを動かし、基準より悪くなったら 0 以外で終わるコマンド（土台役の検査で必須。M7）",
+    )
     format_command: str | None = Field(
         default=None,
         description="書式と lint の自動の直しをかけるコマンド（CI の書式の検査が通るように直す）。"
@@ -145,3 +153,21 @@ def check_exec_plan(tasks: TaskList, plan: ExecPlan) -> list[str]:
         if s.on not in known[s.task].deps:
             problems.append(f"{s.task} を {s.on} に積めない（依存先ではない）")
     return problems
+
+
+# 土台役のひな形（M7、基本設計書 11.1 節）
+
+SIGNALS_WORKFLOW = ".github/workflows/baton-signals.yml"
+DEPENDABOT_FILE = ".github/dependabot.yml"
+FILL_MARK = "BATON_FILL"
+
+
+def signals_template() -> str:
+    """定期の E2E とベンチマークのワークフローのひな形。土台役は BATON_FILL の場所だけを埋める。"""
+    return (files("baton.core") / "baton-signals.yml").read_text(encoding="utf-8")
+
+
+def report_job() -> str:
+    """ひな形の、Issue を立てる job。土台役は変えない（ランナーがこの Issue を読む）。"""
+    template = signals_template()
+    return template[template.index("  report:") :]

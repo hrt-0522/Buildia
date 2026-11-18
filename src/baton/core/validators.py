@@ -6,7 +6,14 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from baton.core.feature import ProjectInfo, TaskList
+from baton.core.feature import (
+    DEPENDABOT_FILE,
+    FILL_MARK,
+    SIGNALS_WORKFLOW,
+    ProjectInfo,
+    TaskList,
+    report_job,
+)
 from baton.core.models import Model
 
 
@@ -24,6 +31,29 @@ def _shape(model: type[Model]) -> Callable[[object], list[str]]:
 CHECKS: dict[str, Callable[[object], list[str]]] = {"task_list": _shape(TaskList), "project": _shape(ProjectInfo)}
 
 
+def _foundation(worktree: Path, data: object) -> list[str]:
+    """土台役のひな形（M7）：E2E とベンチマークのコマンド、定期のシグナルのワークフロー、Dependabot の設定。"""
+    problems = []
+    if isinstance(data, dict):
+        problems += [
+            f"{key} が空。定期のシグナルのワークフローが動かす"
+            for key in ("e2e_command", "bench_command")
+            if not data.get(key)
+        ]
+    workflow = worktree / SIGNALS_WORKFLOW
+    if not workflow.exists():
+        problems.append(f"{SIGNALS_WORKFLOW} が無い。ひな形を置き、BATON_FILL の場所を埋める")
+    else:
+        text = workflow.read_text(encoding="utf-8")
+        if FILL_MARK in text:
+            problems.append(f"{SIGNALS_WORKFLOW} に {FILL_MARK} が残っている。プロダクトの道具を入れる手順を書く")
+        if report_job() not in text:
+            problems.append(f"{SIGNALS_WORKFLOW} の report の job が、ひな形と違う。report はひな形のまま変えない")
+    if not (worktree / DEPENDABOT_FILE).exists():
+        problems.append(f"{DEPENDABOT_FILE} が無い。プロダクトの依存の種類ごとに、週に 1 回の更新を書く")
+    return problems
+
+
 def validate(check: str, worktree: Path, path: str) -> list[str]:
     target = worktree / path
     if not target.exists():
@@ -32,4 +62,7 @@ def validate(check: str, worktree: Path, path: str) -> list[str]:
         data = json.loads(target.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         return [f"{path} が JSON として読めない：{exc}"]
-    return [f"{path}：{p}" for p in CHECKS[check](data)]
+    problems = [f"{path}：{p}" for p in CHECKS[check](data)]
+    if check == "project":
+        problems += _foundation(worktree, data)
+    return problems

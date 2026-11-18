@@ -15,6 +15,7 @@ from baton.core.feature import (
     ExecPlan,
     ProjectInfo,
     TaskList,
+    signals_template,
 )
 from baton.core.improvement import IMPROVEMENT_SCHEMA
 from baton.core.interview import LISTENER_SCHEMA, RESEARCH_SCHEMA
@@ -147,6 +148,10 @@ def basic_designer(feature_id: str) -> RoleSpec:
     )
 
 
+def foundation_prompt_values() -> dict[str, str]:
+    return {"signals_workflow": signals_template()}
+
+
 def foundation(feature_id: str) -> RoleSpec:
     """`.github/` を書けるのはこの役だけ。設計書は変えさせない。"""
     return RoleSpec(
@@ -207,7 +212,11 @@ def feature_flow(feature_id: str, title: str, request: str) -> TaskSpec:
                 prompt=instructions("design_reviewer", **values),
                 back_to="design",
             ),
-            NodeSpec(name="foundation", role=foundation(feature_id), prompt=instructions("foundation", **values)),
+            NodeSpec(
+                name="foundation",
+                role=foundation(feature_id),
+                prompt=instructions("foundation", **values, **foundation_prompt_values()),
+            ),
             NodeSpec(name="project-check", kind="validate", check="project", path=PROJECT_FILE, back_to="foundation"),
             NodeSpec(name="pr", kind="pull_request"),
             NodeSpec(name="ci", kind="ci", back_to="foundation"),

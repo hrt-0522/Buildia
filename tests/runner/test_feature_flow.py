@@ -12,7 +12,7 @@ from baton.core.models import FakeAction
 from baton.core.plan import Plan, TaskSpec
 from baton.roles import feature_flow, feature_tasks
 from baton.runner.loop import Runner
-from tests.helpers import FakeForge, InlineChecker, make_origin
+from tests.helpers import FakeForge, InlineChecker, foundation_files, make_origin
 
 REQUEST = "テキストを 2 つ読み、まとめて出したい。\n"
 TEST_COMMAND = "sh tests/run.sh"
@@ -47,7 +47,7 @@ FEATURE_SCRIPTS = {
         w("tests/run.sh", 'for f in tests/t_*.sh; do [ -e "$f" ] || continue; sh "$f" || exit 1; done\n'),
         w(".github/workflows/ci.yml", "on: [push]\n"),
         w(".baton/README.md", "土台\n"),
-        w("docs/baton/project.json", json.dumps({"test_command": TEST_COMMAND})),
+        *(w(rel, text) for rel, text in foundation_files(TEST_COMMAND).items()),
     ],
     "sync": [],
     "plan": [out(PLAN)],

@@ -73,8 +73,15 @@ def test_old_baton_images_are_the_ones_to_remove() -> None:
         "baton-agent:aaaa",
         "baton-agent:bbbb",
         "baton-product:cccc",
+        "baton-product-repo:dddd",  # 前の版の名前（M4 まで）
+        "baton-spike-01:latest",  # M0 のスパイク
         "python:3.12-slim",  # baton のものではないので、触らない
         "someone/baton-agent:x",
         "<none>:<none>",
     ]
-    assert images.stale_baton_images(names, keep={"baton-agent:bbbb"}) == ["baton-agent:aaaa", "baton-product:cccc"]
+    assert images.stale_baton_images(names, keep={"baton-agent:bbbb"}) == [
+        "baton-agent:aaaa",
+        "baton-product:cccc",
+        "baton-product-repo:dddd",
+        "baton-spike-01:latest",
+    ]

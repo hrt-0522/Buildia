@@ -39,6 +39,7 @@
 - 品質を最優先にする。品質を確かめるのに要るなら、利用枠（Claude のプラン）を使ってよい。ただし作り物の役で確かめられることは、先に作り物で確かめる
 - Mac で動かすもの（Colima・キーチェーン・本物の役）は、**Mac の受け口**（`python -m baton.jobs`、launchd で常駐）に頼む。接続済みのフォルダの `runs/jobs/<ID>.json` に依頼を置くと、見張りが動かす。人にコマンドを打ってもらわない
   - 依頼の種類：`{"kind": "update"}`（main の最新にする。git pull と uv sync）、`{"kind": "try", "script": "try_….py", "args": [...]}`（`tools/try_*.py` を動かす）。main にマージしたら、先に update を頼む
+  - 動いている依頼を止めるには、`runs/jobs/stop/<ID>`（中身は空でよい）を置く。終わり方は `stopped`。試しが同じところを回り続けたら、すぐ止める
   - 結果は `runs/<ID>.log`（出力）と `runs/jobs/done/<ID>.json`（終わり方）。見張りが生きているかは `runs/jobs/status.json`（`at` が古ければ止まっている）
   - 人に頼むのは、見張りが止まっているとき、または最初の設置（`uv run python -m baton.jobs install`）だけ。そのときも、頼むコマンドには必ず `> runs/<名前>.log 2>&1` を付ける。人に画面の出力を写してもらわない
 - Mac の Colima がコンテナに見せるのはホームの下だけ。マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（`/var/folders/…`）に置かない

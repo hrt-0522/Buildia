@@ -198,7 +198,17 @@ class StateStore:
         for r in rows:
             spec = json.loads(r[4])
             pushed = json.loads(r[5]).get("head_sha") is not None
-            out.append(TaskState(r[0], tuple(json.loads(r[1])), r[2], r[3], spec.get("stack_on"), pushed))
+            out.append(
+                TaskState(
+                    r[0],
+                    tuple(json.loads(r[1])),
+                    r[2],
+                    r[3],
+                    spec.get("stack_on"),
+                    pushed,
+                    tuple(spec.get("exclusive", [])),
+                )
+            )
         return out
 
     def task_spec(self, task_id: str) -> TaskSpec:

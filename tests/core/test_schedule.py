@@ -26,3 +26,28 @@ def test_tasks_behind_a_stopped_task_are_blocked_transitively() -> None:
 def test_backoff_grows_and_has_a_ceiling() -> None:
     assert [backoff_s(n) for n in range(4)] == [60, 120, 240, 480]
     assert backoff_s(20) == 1800
+
+
+def x(task_id: str, status: str = "pending", next_node: int = 0, *partners: str) -> TaskState:
+    return TaskState(task_id=task_id, deps=(), status=status, next_node=next_node, exclusive=partners)  # type: ignore[arg-type]
+
+
+def test_exclusive_tasks_do_not_start_together() -> None:
+    """同じファイルを触りそうなタスク（計画の exclusive）は並べない。
+
+    先のものが main に入るまで、後のものは始めない（#36）。
+    """
+    assert ready([x("T2", "pending", 0, "T3"), x("T3", "pending", 0, "T2"), x("T4")], capacity=5) == ["T2", "T4"]
+    assert ready([x("T2", "running", 0, "T3"), x("T3", "pending", 0, "T2")], capacity=5) == []
+    # 途中（PR や CI を待っている）でも、まだ終わっていなければ待つ
+    assert ready([x("T2", "pending", 4, "T3"), x("T3", "pending", 0, "T2")], capacity=5) == ["T2"]
+    assert ready([x("T2", "done", 7, "T3"), x("T3", "pending", 0, "T2")], capacity=5) == ["T3"]
+
+
+def test_a_stopped_partner_does_not_hold_the_other_back() -> None:
+    assert ready([x("T2", "waiting_human", 2, "T3"), x("T3", "pending", 0, "T2")], capacity=5) == ["T3"]
+
+
+def test_a_task_already_under_way_keeps_going() -> None:
+    """再開のときなどに両方が始まっていても、止めない（始めるときだけ見る）。"""
+    assert ready([x("T2", "pending", 3, "T3"), x("T3", "pending", 2, "T2")], capacity=5) == ["T2", "T3"]

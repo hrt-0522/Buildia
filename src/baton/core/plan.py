@@ -99,6 +99,9 @@ class TaskSpec(Model):
         description="結合タスクだけ：この機能の実装が無い状態のコミット。テストが先に落ちることを、"
         "今の main ではなく、ここにテストを重ねて確かめる（ほかのタスクがもう機能を入れているため）",
     )
+    exclusive: list[str] = Field(
+        default_factory=list, description="並べて動かさないタスク（計画の exclusive。始めるのは、それが終わってから）"
+    )
     start_from: str | None = Field(
         default=None, description="このタスクのブランチを始める、origin のブランチ（Dependabot の PR のブランチなど）"
     )

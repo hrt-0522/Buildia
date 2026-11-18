@@ -5,6 +5,8 @@
 - try：tools/try_*.py を `uv run python` で動かす（Colima・キーチェーン・本物の役を使う確かめ）
 - update：baton を main の最新にする（git pull --ff-only と uv sync）。終わったら見張りを起こし直す
 
+動いている依頼は、runs/jobs/stop/<依頼の ID> を置くと止められる（試しが回り続けて利用枠を使い続けないように）。
+
 依頼 1 つずつ、順に動かす。結果は runs/<依頼の ID>.log（出力）と runs/jobs/done/<依頼の ID>.json（終わり方）に残す。
 見張りが生きていることは runs/jobs/status.json に書く。
 """
@@ -74,7 +76,15 @@ class Watcher:
         out.mkdir(parents=True, exist_ok=True)
         (out / f"{job_id}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def _run(self, job_id: str, commands: list[list[str]], log: Path) -> int:
+    def _stop_requested(self, job_id: str) -> bool:
+        stop = self.jobs / "stop" / job_id
+        if not stop.exists():
+            return False
+        stop.unlink()
+        return True
+
+    def _run(self, job_id: str, commands: list[list[str]], log: Path) -> int | None:
+        """動かした終了コード。止める印で止めたら None。"""
         code = 0
         with log.open("ab") as out:
             for command in commands:
@@ -85,6 +95,15 @@ class Watcher:
                         break
                     except subprocess.TimeoutExpired:
                         self._status(job_id)  # 長い依頼の間も、生きている印を書く
+                        if self._stop_requested(job_id):
+                            process.terminate()
+                            try:
+                                process.wait(timeout=30)
+                            except subprocess.TimeoutExpired:
+                                process.kill()
+                                process.wait()
+                            out.write("\n== 止める印があったので止めた\n".encode())
+                            return None
                 if code != 0:
                     break
         return code
@@ -123,7 +142,7 @@ class Watcher:
         self._finish(
             job_id,
             {
-                "status": "finished",
+                "status": "finished" if code is not None else "stopped",
                 "exit_code": code,
                 "started": started,
                 "ended": time.time(),

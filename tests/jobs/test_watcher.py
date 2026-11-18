@@ -9,6 +9,7 @@
 import json
 import plistlib
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -171,3 +172,26 @@ def test_status_is_refreshed_while_a_long_job_runs(root: Path) -> None:
     w.heartbeat_s = 0.1
     w.run_once()
     assert (root / "runs" / "long.log").read_text(encoding="utf-8").strip() == "long True"
+
+
+def test_a_running_job_can_be_stopped_with_a_stop_file(root: Path) -> None:
+    """M7 の確かめで、試しが同じところを回り続けて利用枠を使い続けた。止める口を用意する。
+
+    runs/jobs/stop/<依頼の ID> を置くと、見張りがその依頼のプロセスを止め、終わり方を stopped にする。
+    """
+    (root / "tools" / "try_forever.py").write_text(
+        "import pathlib, time\n"
+        "pathlib.Path('runs/jobs/stop').mkdir(parents=True, exist_ok=True)\n"
+        "pathlib.Path('runs/jobs/stop/forever').write_text('')\n"  # 人の代わりに、止める印を置く
+        "time.sleep(60)\n",
+        encoding="utf-8",
+    )
+    put(root, "forever", {"kind": "try", "script": "try_forever.py"})
+    w = watcher(root)
+    w.heartbeat_s = 0.1
+    started = time.monotonic()
+    w.run_once()
+    assert time.monotonic() - started < 20
+    result = done(root, "forever")
+    assert result["status"] == "stopped"
+    assert not (root / "runs" / "jobs" / "stop" / "forever").exists()

@@ -50,12 +50,12 @@ def ensure_agent_image(install_sdk: bool = True, install_emulator: bool = True) 
     return tag
 
 
-BATON_REPOSITORIES = ("baton-agent", "baton-product")
-
-
 def stale_baton_images(names: list[str], keep: set[str]) -> list[str]:
-    """baton が作ったイメージ（baton-agent・baton-product）のうち、keep に無いもの。ほかのイメージには触らない。"""
-    return [n for n in names if n.split(":", 1)[0] in BATON_REPOSITORIES and n not in keep]
+    """baton が作ったイメージ（名前が baton- で始まるもの）のうち、keep に無いもの。ほかのイメージには触らない。
+
+    前の版の名前（baton-product-repo、M0 のスパイクの baton-spike-*）も、baton が作ったものとして消す。
+    """
+    return [n for n in names if "/" not in n and n.startswith("baton-") and n not in keep]
 
 
 def prune_baton_images(keep: set[str]) -> list[str]:

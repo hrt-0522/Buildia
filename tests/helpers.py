@@ -1,5 +1,6 @@
 """テストだけで使う道具。"""
 
+import json
 import os
 import subprocess
 import time
@@ -9,6 +10,7 @@ from baton.adapters.containers import ContainerOutcome
 from baton.agent.__main__ import run as agent_run
 from baton.core import layout
 from baton.core.errors import MergeRefusedError
+from baton.core.feature import DEPENDABOT_FILE, PROJECT_FILE, SIGNALS_WORKFLOW, signals_template
 from baton.core.models import RunRecord, RunSpec
 from baton.runner.forge import CiState
 from baton.runner.single_run import finalize
@@ -184,3 +186,19 @@ class FakeForge:
 
     def close_pr(self, pr: int, body: str) -> None:
         pass
+
+
+def foundation_files(test_command: str = "true") -> dict[str, str]:
+    """土台役が作るもの（project.json、定期のシグナルのワークフロー、Dependabot の設定）の、検査に通る形。"""
+    return {
+        PROJECT_FILE: json.dumps({"test_command": test_command, "e2e_command": test_command, "bench_command": "true"}),
+        SIGNALS_WORKFLOW: signals_template().replace("# BATON_FILL", "# 道具を入れた"),
+        DEPENDABOT_FILE: "version: 2\nupdates:\n  - package-ecosystem: pip\n    directory: /\n"
+        "    schedule:\n      interval: weekly\n",
+    }
+
+
+def write_foundation(root: Path, test_command: str = "true") -> None:
+    for rel, text in foundation_files(test_command).items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")

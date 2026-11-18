@@ -1,0 +1,71 @@
+# baton の運用のシグナル（基本設計書 11.1 節）。main への push と毎日、E2E とベンチマークを動かす。
+# 落ちたら、ラベル baton の Issue を立てる（同じ題の Issue が開いていれば、コメントを足す）。
+# baton のランナーが Issue を見て、改善項目にする。Issue を立てる job（report）は変えない。
+name: baton-signals
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baton-signals-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # BATON_FILL：ここに、CI と同じ手順で、このプロダクトの言語と道具を入れる step を書く
+      - name: E2E
+        run: bash -c "$(jq -r .e2e_command docs/baton/project.json)"
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # BATON_FILL：ここに、CI と同じ手順で、このプロダクトの言語と道具を入れる step を書く
+      - name: ベンチマーク
+        run: bash -c "$(jq -r .bench_command docs/baton/project.json)"
+
+  report:
+    needs: [e2e, bench]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Issue を立てる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          E2E: ${{ needs.e2e.result }}
+          BENCH: ${{ needs.bench.result }}
+        run: |
+          report() {
+            title="$1"
+            body="$(printf '%s\n\n実行：https://github.com/%s/actions/runs/%s\n\n<!-- baton-run: %s -->' "$2" "$REPO" "$RUN_ID" "$RUN_ID")"
+            n=$(TITLE="$title" gh api "repos/$REPO/issues?labels=baton&state=open&per_page=100" \
+              --jq 'map(select(.title == env.TITLE and (.pull_request | not))) | .[0].number // empty')
+            if [ -n "$n" ]; then
+              gh api "repos/$REPO/issues/$n/comments" -f body="$body" > /dev/null
+            else
+              gh api "repos/$REPO/issues" -f title="$title" -f body="$body" -f "labels[]=baton" > /dev/null
+            fi
+          }
+          if [ "$E2E" = "failure" ]; then report "E2E が main で落ちた" "main の E2E が落ちた。"; fi
+          if [ "$BENCH" = "failure" ]; then report "ベンチマークが基準より悪くなった" "main のベンチマークが、基準より悪くなった。"; fi

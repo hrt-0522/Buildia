@@ -7,6 +7,18 @@
       "title": "Test Command",
       "type": "string"
     },
+    "e2e_command": {
+      "default": "",
+      "description": "E2E だけを動かすコマンド。main で定期的に動かす（土台役の検査で必須。M7）",
+      "title": "E2E Command",
+      "type": "string"
+    },
+    "bench_command": {
+      "default": "",
+      "description": "ベンチマークを動かし、基準より悪くなったら 0 以外で終わるコマンド（土台役の検査で必須。M7）",
+      "title": "Bench Command",
+      "type": "string"
+    },
     "format_command": {
       "anyOf": [
         {

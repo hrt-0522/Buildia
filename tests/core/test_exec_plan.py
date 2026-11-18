@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from baton.core.feature import ExecPlan, TaskList, check_exec_plan
 from baton.core.validators import validate
+from tests.helpers import write_foundation
 
 
 def tasks() -> TaskList:
@@ -59,8 +60,10 @@ def test_the_plan_must_have_a_reason() -> None:
 
 def test_project_info_needs_a_test_command(tmp_path: Path) -> None:
     path = "docs/baton/project.json"
-    (tmp_path / "docs/baton").mkdir(parents=True)
-    (tmp_path / path).write_text(json.dumps({"test_command": ""}), encoding="utf-8")
+    write_foundation(tmp_path)
+    (tmp_path / path).write_text(
+        json.dumps({"test_command": "", "e2e_command": "true", "bench_command": "true"}), encoding="utf-8"
+    )
     assert validate("project", tmp_path, path) != []
-    (tmp_path / path).write_text(json.dumps({"test_command": "pytest -q"}), encoding="utf-8")
+    write_foundation(tmp_path, test_command="pytest -q")
     assert validate("project", tmp_path, path) == []

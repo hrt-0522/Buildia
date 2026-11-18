@@ -53,5 +53,9 @@ def home(tmp_path_factory: pytest.TempPathFactory) -> Path:
     store = StateStore(home / "state.db")
     store.load_plan(PLAN)
     Runner(store=store, repo=repo, home=home, executor=InlineExecutor()).run()
+    # 継続的改善の入口の仕分け（M7）
+    store.add_improvement(5, "E2E が main で落ちた", "new", "test", "fp-e2e", task_id="T1")
+    store.add_improvement(6, "E2E が main で落ちた（S3）", "emulator_unsupported", "emulator_unsupported", "fp-emu")
+    store.add_improvement(7, "ベンチマークが基準より悪くなった", "duplicate", "test", "fp-e2e", related=5)
     (home / "runner.log").write_text("2026-11-16 02:00:00,000 INFO T1-design を起こす（実装役）\n", encoding="utf-8")
     return home

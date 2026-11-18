@@ -52,3 +52,13 @@ export function tokens(value: number | null | undefined): string {
 export function usd(value: number | null | undefined): string {
   return value == null ? "—" : `$${value.toFixed(3)}`;
 }
+
+export const IMPROVEMENT_VERDICT: Record<string, string> = {
+  new: "改善項目にした",
+  duplicate: "直している最中と同じ",
+  repeat: "同じ失敗の繰り返し（人の確認待ち）",
+  emulator_unsupported: "エミュレーター未対応",
+  dependency_merged: "依存の更新をマージした",
+  dependency_failed: "依存の更新で CI が落ちた（改善項目にした）",
+  error: "改善項目にできなかった",
+};

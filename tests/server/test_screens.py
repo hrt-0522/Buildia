@@ -161,3 +161,14 @@ def test_an_interview_can_be_started_from_the_screen(page: Page, base_url: str) 
     page.get_by_text("テキストの行数を数えたい").wait_for()
     assert "聞き手が読んでいる" in page.get_by_test_id("interview-status").inner_text()
     assert no_horizontal_scroll(page)
+
+
+def test_improvements_page_lists_the_signals(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/improvements")
+    page.get_by_role("heading", name="改善項目").wait_for()
+    assert page.get_by_test_id("improvement").count() == 3
+    new = page.get_by_test_id("improvement").filter(has_text="E2E が main で落ちた改善項目")
+    assert "改善項目にした" in new.inner_text()
+    assert "T1" in new.inner_text()
+    assert "エミュレーター未対応" in page.get_by_test_id("improvement").filter(has_text="（S3）").inner_text()
+    assert no_horizontal_scroll(page)

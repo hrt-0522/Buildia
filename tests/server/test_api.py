@@ -156,3 +156,13 @@ def test_metrics_include_first_pass_and_per_task_numbers(client: TestClient) -> 
     assert tasks["T3"]["max_attempt"] == 2
     assert tasks["T1"]["runs"] == 2
     assert tasks["T1"]["duration_s"] >= 0
+
+
+def test_improvements_show_the_triage_and_the_task(client: TestClient) -> None:
+    rows = {r["issue"]: r for r in client.get("/api/improvements").json()["items"]}
+    assert rows[5]["verdict"] == "new"
+    assert rows[5]["task_id"] == "T1"
+    assert rows[5]["task_status"] == "done"
+    assert rows[6]["verdict"] == "emulator_unsupported"
+    assert rows[6]["task_status"] is None
+    assert rows[7]["related"] == 5

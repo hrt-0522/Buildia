@@ -317,6 +317,16 @@ def feature_api(home: Path, store: StateStore) -> APIRouter:
             )
         return out
 
+    @api.get("/api/improvements")
+    def improvements() -> dict[str, Any]:
+        """継続的改善の入口の仕分け（基本設計書 11.1 節）。改善項目にしたものは、そのタスクの状態も付ける。"""
+        status = {t.task_id: t.status for t in store.tasks()}
+        items = [
+            {**asdict(r), "task_status": status.get(r.task_id) if r.task_id else None}
+            for r in reversed(store.improvements())
+        ]
+        return {"items": items, "repo_url": _repo_url(home)}
+
     @api.get("/api/metrics/tasks")
     def metrics_tasks() -> list[dict[str, Any]]:
         return store.metrics_by_task()

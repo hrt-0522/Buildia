@@ -93,3 +93,16 @@ def test_uuids_and_runner_temp_paths_do_not_change_the_id() -> None:
     a = line.format("3f2b9c1e-8a4d-4e2f-9b7c-1d2e3f4a5b6c")
     b = line.format("a1b2c3d4-0e0f-4a1b-8c2d-9e8f7a6b5c4d")
     assert fingerprint("ci", a).id == fingerprint("ci", b).id
+
+
+def test_random_temporary_names_do_not_change_the_fingerprint() -> None:
+    """M7 の Mac の確かめ：pytest のキャッシュの一時ファイルの名前が毎回違い、同じ失敗が「違う失敗」になっていた。"""
+
+    def log(name: str) -> str:
+        return (
+            "PytestCacheWarning: could not create cache path /work/.pytest_cache/v/cache/nodeids: "
+            f"[Errno 30] Read-only file system: '/work/pytest-cache-files-{name}'\n44 passed, 2 warnings in 0.17s\n"
+        )
+
+    assert fingerprint("tests_passed", log("c4h9oema")).id == fingerprint("tests_passed", log("fxycpbrr")).id
+    assert fingerprint("x", "open /work/tmpab12cd_x failed").id == fingerprint("x", "open /work/tmpzz9_k3pq failed").id

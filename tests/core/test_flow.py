@@ -3,8 +3,8 @@
 import pytest
 from pydantic import ValidationError
 
-from baton.core.fingerprint import Fingerprint
-from baton.core.flow import Progress, on_failure, on_review, on_success
+from baton.core.fingerprint import Fingerprint, fingerprint
+from baton.core.flow import MAX_NODE_FAILURES, Progress, on_failure, on_review, on_success
 from baton.core.models import RoleSpec
 from baton.core.plan import NodeSpec, Plan, TaskSpec
 
@@ -150,3 +150,29 @@ def test_review_stops_sending_back_after_two_rounds_and_keeps_the_findings() -> 
     d = on_review(REVIEWED, 1, p, musts=["まだ直っていない"])
     assert d.action == "pass"
     assert d.progress.notes == ["requirements-review：直らなかった指摘「まだ直っていない」"]
+
+
+def test_a_node_that_keeps_failing_stops_even_if_the_failures_differ() -> None:
+    """フィンガープリントがぶれても回り続けない：同じノードが MAX_NODE_FAILURES 回落ちたら人の確認待ち（M7 の Mac）。"""
+    task = TaskSpec(
+        task_id="T1",
+        nodes=[
+            NodeSpec(name="tests", role=RoleSpec(name="テスト作成役", writable=["tests/*"])),
+            NodeSpec(name="tests-fail", kind="tests_must_fail", command="pytest", back_to="tests"),
+        ],
+    )
+    progress = Progress()
+    actions = []
+    for n in range(MAX_NODE_FAILURES + 1):
+        d = on_failure(task, 1, progress, fingerprint("tests_passed", f"違う失敗 {'x' * n}"), "知らせ")
+        actions.append(d.action)
+        progress = d.progress
+        if d.action == "human":
+            break
+    assert actions == ["back"] * (MAX_NODE_FAILURES - 1) + ["human"]
+    assert "回" in progress.reason
+
+
+def test_the_count_is_cleared_when_the_node_passes() -> None:
+    progress = Progress(node_failures={"tests-fail": 2}, failed_node="tests-fail")
+    assert on_success(progress, "tests-fail").node_failures == {}

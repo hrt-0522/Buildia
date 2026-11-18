@@ -41,6 +41,7 @@ from baton.core.interview import MAX_RESEARCH_PER_MESSAGE, InboxItem, ListenerTu
 from baton.core.models import RoleSpec, RunRecord, RunSpec
 from baton.core.plan import NodeSpec, Plan, TaskSpec
 from baton.core.schedule import backoff_s, ready
+from baton.core.scope import out_of_scope
 from baton.core.trace import Span, new_span_id
 from baton.core.validators import validate
 from baton.roles import (
@@ -339,11 +340,18 @@ class Runner:
         return Launched(task_id, run_id, spec, node, worktree, time.time_ns(), gate_tree)
 
     def _gate_tree(self, task: TaskSpec, worktree: Path) -> Path:
-        """この機能の実装が無い状態（fail_base）に、このタスクで変えたファイル（テストと設計書）を重ねる。"""
+        """この機能の実装が無い状態（fail_base）に、このタスクの役が書いたもの（テストと設計書）だけを重ねる。
+
+        重ねるのは、ゲートより前の役が書いてよい場所にあり、今のブランチの元（積む先のブランチか main）と
+        中身が違うファイル。積む先のブランチの実装は重ねない（M7 の Mac の確かめで、ゲートが回り続けた）。
+        """
         assert task.fail_base
         path = self.home / "work" / f"{task.task_id}-before"  # Colima がマウントできるよう、home の下に置く
         git.add_detached(self.repo, path, task.fail_base)
-        ours = set(git.changed_since(worktree, self._main_ref())) | set(git.changed_files(worktree))
+        gate = next(i for i, n in enumerate(task.nodes) if n.kind == "tests_must_fail")
+        writable = [w for n in task.nodes[:gate] if n.role for w in n.role.writable]
+        changed = set(git.differs_from(worktree, self._base_ref(task))) | set(git.changed_files(worktree))
+        ours = [rel for rel in changed if not out_of_scope([rel], writable, [])]
         for rel in sorted(ours):
             source, target = worktree / rel, path / rel
             if source.is_file():
@@ -352,6 +360,11 @@ class Runner:
             elif target.exists():
                 target.unlink()
         return path
+
+    def _base_ref(self, task: TaskSpec) -> str:
+        """このタスクのブランチの元：積む先のブランチ（まだマージされていなければ）か main。"""
+        branch = self._stack_branch(task) or self.base
+        return f"origin/{branch}" if self.forge is not None or self._has_origin() else branch
 
     def _run(self, launched: Launched) -> RunRecord:
         run_dir = self.home / "runs" / launched.run_id

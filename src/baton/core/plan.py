@@ -9,7 +9,19 @@ from pydantic import Field, model_validator
 
 from baton.core.models import FakeAction, Model, RoleSpec
 
-NodeKind = Literal["agent", "review", "validate", "tests_must_fail", "pull_request", "ci", "sync", "merge", "plan"]
+NodeKind = Literal[
+    "agent",
+    "review",
+    "validate",
+    "tests_must_fail",
+    "pull_request",
+    "ci",
+    "sync",
+    "merge",
+    "plan",
+    "interview",
+    "research",
+]
 
 # 役の無いノードを、記録や画面でどう呼ぶか
 KIND_NAMES = {
@@ -34,6 +46,8 @@ class NodeSpec(Model):
     - sync：積む先がマージされるのを待ち、main を取り込む。変わったら back_to（CI）に戻る。
       コンフリクトしたら、role（コンフリクト解消役）が、コンフリクトしたファイルだけを直す
     - merge：CI の合格を確かめてから、そのコミットを指定して squash マージする
+    - interview：聞き手（role）が、人の発言に答え、要求書の下書きを直す（要求定義の対話。M6）
+    - research：調査役（role）が、聞き手の調べ物の依頼を Web で調べて返す
     - plan：オーケストレーター（role）が実行の計画を構造化した出力で返す。ランナーは path のタスク一覧と照らして
       検査し、合えばタスクに展開して状態に足す。合わなければ、問題を渡してやり直させる
     back_to は、そのノードが落ちたときに戻る先のノード（前にあるもの）。
@@ -55,7 +69,7 @@ class NodeSpec(Model):
 
     @model_validator(mode="after")
     def _check_kind(self) -> "NodeSpec":
-        if self.kind in ("agent", "review", "sync", "plan") and self.role is None:
+        if self.kind in ("agent", "review", "sync", "plan", "interview", "research") and self.role is None:
             raise ValueError(f"{self.name}：{self.kind} のノードには role が要る")
         if self.kind == "plan" and not self.path:
             raise ValueError(f"{self.name}：plan のノードには path（タスク一覧）が要る")

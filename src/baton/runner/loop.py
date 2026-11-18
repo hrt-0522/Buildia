@@ -17,10 +17,11 @@ from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
 from pathlib import Path
+from string import Template
 
 from pydantic import ValidationError
 
-from baton.adapters import docsite, git
+from baton.adapters import docsite, git, interviews
 from baton.adapters.power import keep_awake
 from baton.adapters.state import StateStore
 from baton.core.errors import MergeRefusedError
@@ -35,19 +36,20 @@ from baton.core.feature import (
 )
 from baton.core.fingerprint import fingerprint
 from baton.core.flow import Decision, Progress, on_blame, on_failure, on_review, on_success
+from baton.core.interview import MAX_RESEARCH_PER_MESSAGE, InboxItem, ListenerTurn, ResearchNotes
 from baton.core.models import RoleSpec, RunRecord, RunSpec
-from baton.core.plan import NodeSpec, TaskSpec
+from baton.core.plan import NodeSpec, Plan, TaskSpec
 from baton.core.schedule import backoff_s, ready
 from baton.core.trace import Span, new_span_id
 from baton.core.validators import validate
-from baton.roles import feature_tasks
+from baton.roles import feature_flow, feature_tasks, interview_task
 from baton.runner.daemon import take_inbox
 from baton.runner.executors import Checker, Cleanable, Executor
 from baton.runner.forge import Forge
 
 log = logging.getLogger("baton.runner")
 
-SLOT_KINDS = ("agent", "review", "tests_must_fail", "plan")
+SLOT_KINDS = ("agent", "review", "tests_must_fail", "plan", "interview", "research")
 TaskBuilder = Callable[[str, TaskList, ExecPlan, ProjectInfo], list[TaskSpec]]
 FEEDBACK_LIMIT = 20_000
 CI_MISSING = (
@@ -102,6 +104,8 @@ class Runner:
         build_tasks: TaskBuilder = feature_tasks,
         idle_s: float = 2.0,
         ci_start_timeout_s: float = 600.0,
+        make_interview: Callable[[str, str], TaskSpec] = interview_task,
+        start_feature: Callable[[str, str, str], TaskSpec] = feature_flow,
     ) -> None:
         self.store = store
         self.repo = repo
@@ -119,6 +123,8 @@ class Runner:
         self.build_tasks = build_tasks
         self.idle_s = idle_s
         self.ci_start_timeout_s = ci_start_timeout_s
+        self.make_interview = make_interview
+        self.start_feature = start_feature
         self.stop = threading.Event()
 
     # 準備と片付け
@@ -136,6 +142,11 @@ class Runner:
         return self.store.task_spec(task.stack_on).branch()
 
     def _worktree(self, task: TaskSpec) -> Path:
+        if task.nodes[0].kind == "interview":
+            path = self.home / "interviews" / task.task_id  # 対話はプロダクトのリポジトリを使わない
+            if not path.exists():
+                git.init_repo(path)
+            return path
         path = self.home / "work" / task.task_id
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -289,6 +300,8 @@ class Runner:
         run_id = self.store.start_run(task_id, state.next_node, node.name)
         role = node.role or RoleSpec(name=task.role_name(state.next_node), writable=[])
         prompt = node.prompt
+        if node.kind in ("interview", "research"):
+            prompt = self._interview_prompt(task_id, node, worktree)
         if node.kind == "sync":
             role = role.model_copy(update={"writable": list(progress.conflicts)})
             files = "\n".join(f"- {f}" for f in progress.conflicts)
@@ -392,16 +405,18 @@ class Runner:
 
         task = self.store.task_spec(launched.task_id)
         index = task.index_of(launched.node.name)
-        if record.verdict == "passed" and launched.node.kind == "review":
-            self._reviewed(task, index, record)
-        elif record.verdict == "passed" and launched.node.kind == "plan":
-            self._planned(task, index, launched.worktree, record)
-        elif record.verdict == "passed" and launched.node.kind == "sync":
-            self._resolved(task, index, launched)
-        elif record.verdict == "passed" and launched.node.kind == "agent":
-            self._agent_passed(task, index, launched, record)
-        elif record.verdict == "passed":
-            self._passed(launched.task_id, self.store.progress(launched.task_id))
+        passed = {
+            "review": lambda: self._reviewed(task, index, record),
+            "interview": lambda: self._listened(task, index, launched, record),
+            "research": lambda: self._researched(task, index, launched, record),
+            "plan": lambda: self._planned(task, index, launched.worktree, record),
+            "sync": lambda: self._resolved(task, index, launched),
+            "agent": lambda: self._agent_passed(task, index, launched, record),
+        }
+        if record.verdict == "passed":
+            passed.get(
+                launched.node.kind, lambda: self._passed(launched.task_id, self.store.progress(launched.task_id))
+            )()
         elif record.verdict == "rate_limited":
             self._rate_limited(record)
             self.store.set_task_status(launched.task_id, "pending")
@@ -527,6 +542,104 @@ class Runner:
         else:
             self.store.set_progress(task.task_id, decision.progress)
             self.store.go_to(task.task_id, decision.node_index)
+
+    # 要求定義の対話（M6）
+
+    def _take_interviews(self) -> None:
+        """サーバーが inbox に置いた、人の発言と「この要求書で始める」を拾う。"""
+        for item in interviews.take(self.home):
+            if item.kind == "message":
+                self._heard(item)
+            else:
+                self._start_from_interview(item)
+
+    def _heard(self, item: InboxItem) -> None:
+        iid = item.interview_id
+        if self.store.interview(iid) is None:
+            self.store.load_plan(Plan(plan_id=iid, tasks=[self.make_interview(iid, item.title or iid)]))
+            self.store.ensure_interview(iid, item.title or iid)
+        if self.store.interview(iid).feature_id:  # type: ignore[union-attr]
+            log.warning("%s はもう機能を始めた。発言は受け取らない", iid)
+            return
+        self.store.add_interview_message(iid, "human", item.text)
+        self.store.update_interview(iid, research_count=0, questions=[])
+        self.store.go_to(iid, 0)  # 聞き手から
+        log.info("%s：人の発言を受けた", iid)
+
+    def _start_from_interview(self, item: InboxItem) -> None:
+        iid = item.interview_id
+        interview = self.store.interview(iid)
+        draft = self.home / "interviews" / iid / "request.md"
+        if interview is None or interview.feature_id or not draft.exists():
+            log.warning("%s：始められない（対話が無い、もう始めた、または要求書の下書きが無い）", iid)
+            return
+        if self.store.task_state(iid).status == "running":
+            log.warning("%s：聞き手が動いている間は始めない", iid)
+            return
+        taken = {t.task_id for t in self.store.tasks()}
+        number = 1
+        while f"F{number:03d}" in taken:
+            number += 1
+        feature_id = f"F{number:03d}"
+        title = item.title or interview.title
+        self.store.load_plan(
+            Plan(plan_id=feature_id, tasks=[self.start_feature(feature_id, title, draft.read_text(encoding="utf-8"))])
+        )
+        self.store.update_interview(iid, feature_id=feature_id)
+        self.store.go_to(iid, 0, "done")
+        log.info("%s の要求書で、機能 %s を始めた", iid, feature_id)
+
+    def _interview_prompt(self, task_id: str, node: NodeSpec, folder: Path) -> str:
+        interview = self.store.interview(task_id)
+        assert interview is not None
+        if node.kind == "research":
+            questions = "\n".join(f"- {q}" for q in interview.questions)
+            return Template(node.prompt).safe_substitute(questions=questions)
+        names = {"human": "人", "listener": "聞き手", "researcher": "調査役"}
+        talk = "\n\n".join(
+            f"### {names.get(m.speaker, m.speaker)}\n\n{m.text}" for m in self.store.interview_messages(task_id)
+        )
+        draft = folder / "request.md"
+        current = draft.read_text(encoding="utf-8") if draft.exists() else "（まだ無い）"
+        return f"{node.prompt}\n\n## 今までの対話\n\n{talk}\n\n## 今の要求書の下書き\n\n{current}"
+
+    def _listened(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> None:
+        """聞き手の答え：下書きを置いてコミットし、返事を残す。調べ物があれば調査役へ、無ければ人の返事を待つ。"""
+        try:
+            answer = ListenerTurn.model_validate(record.structured)
+        except ValidationError as exc:
+            self._failed(task, index, "listener_output", f"聞き手の出力が形に合わない：{exc}"[:2000])
+            return
+        (launched.worktree / "request.md").write_text(answer.request, encoding="utf-8")
+        git.commit_all(launched.worktree, f"docs(baton): {task.task_id} 要求書の下書き")
+        self.store.add_interview_message(task.task_id, "listener", answer.reply)
+        interview = self.store.interview(task.task_id)
+        assert interview is not None
+        self.store.update_interview(task.task_id, ready=answer.ready)
+        self.store.set_progress(task.task_id, on_success(self.store.progress(task.task_id), launched.node.name))
+        if answer.research and interview.research_count < MAX_RESEARCH_PER_MESSAGE:
+            self.store.update_interview(task.task_id, questions=answer.research)
+            self.store.go_to(task.task_id, task.index_of("research"))
+        else:
+            self.store.go_to(task.task_id, index, "waiting_input")
+            self._end_task(task.task_id, "ok")
+
+    def _researched(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> None:
+        """調査役のメモを残し（research.md にも足す）、聞き手に戻す。"""
+        try:
+            notes = ResearchNotes.model_validate(record.structured)
+        except ValidationError as exc:
+            self._failed(task, index, "research_output", f"調査役の出力が形に合わない：{exc}"[:2000])
+            return
+        with (launched.worktree / "research.md").open("a", encoding="utf-8") as f:
+            f.write(notes.notes.rstrip() + "\n\n")
+        git.commit_all(launched.worktree, f"docs(baton): {task.task_id} 調べたこと")
+        self.store.add_interview_message(task.task_id, "researcher", notes.notes)
+        interview = self.store.interview(task.task_id)
+        assert interview is not None
+        self.store.update_interview(task.task_id, research_count=interview.research_count + 1, questions=[])
+        self.store.set_progress(task.task_id, on_success(self.store.progress(task.task_id), launched.node.name))
+        self.store.go_to(task.task_id, task.index_of("listen"))
 
     def _planned(self, task: TaskSpec, index: int, worktree: Path, record: RunRecord) -> None:
         """オーケストレーターの計画を、タスク一覧と照らして検査し、合えばタスクに展開して足す（基本設計書 8.1 節）。"""
@@ -774,6 +887,8 @@ class Runner:
                     break
                 if forever and not self.stop.is_set():
                     take_inbox(self.home, self.store)
+                if not self.stop.is_set():
+                    self._take_interviews()
                 progressed, wake = self._step(running, pool)
                 if progressed:
                     continue

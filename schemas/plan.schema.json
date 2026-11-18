@@ -378,6 +378,14 @@
           "description": "結合タスクだけ：この機能の実装が無い状態のコミット。テストが先に落ちることを、今の main ではなく、ここにテストを重ねて確かめる（ほかのタスクがもう機能を入れているため）",
           "title": "Fail Base"
         },
+        "exclusive": {
+          "description": "並べて動かさないタスク（計画の exclusive。始めるのは、それが終わってから）",
+          "items": {
+            "type": "string"
+          },
+          "title": "Exclusive",
+          "type": "array"
+        },
         "start_from": {
           "anyOf": [
             {

@@ -20,6 +20,7 @@ class TaskState:
     next_node: int
     stack_on: str | None = None
     pushed: bool = False
+    exclusive: tuple[str, ...] = ()  # 並べて動かさないタスク（計画の exclusive。#36）
 
 
 def blocked(tasks: Sequence[TaskState]) -> list[str]:
@@ -40,6 +41,7 @@ def ready(tasks: Sequence[TaskState], capacity: int) -> list[str]:
     """今すぐ動かせるタスク（計画の順に、capacity 個まで）。依存先がすべて終わった pending のもの。
 
     積む先（stack_on）だけは、終わっていなくても、ブランチを push していればよい（スタックド PR）。
+    並べないタスク（exclusive）が始まっていて終わっていなければ、まだ始めていないタスクは始めない。
     """
     if capacity <= 0:
         return []
@@ -51,7 +53,20 @@ def ready(tasks: Sequence[TaskState], capacity: int) -> list[str]:
             return True
         return dep == task.stack_on and d.pushed and d.status not in STOPPED
 
-    out = [t.task_id for t in tasks if t.status == "pending" and all(satisfied(t, d) for d in t.deps)]
+    def under_way(task_id: str) -> bool:
+        """始めていて、まだ終わっていない（止まって人の確認待ちのものは数えない）。"""
+        p = by_id.get(task_id)
+        return p is not None and (
+            p.status in ("running", "waiting_input") or (p.status == "pending" and p.next_node > 0)
+        )
+
+    out: list[str] = []
+    for t in tasks:
+        if t.status != "pending" or not all(satisfied(t, d) for d in t.deps):
+            continue
+        if t.next_node == 0 and any(under_way(p) or p in out for p in t.exclusive):
+            continue  # 並べないタスクが動いている。終わる（main に入る）まで始めない
+        out.append(t.task_id)
     return out[:capacity]
 
 

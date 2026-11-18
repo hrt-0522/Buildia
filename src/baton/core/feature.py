@@ -121,6 +121,11 @@ class ExecPlan(Model):
     stacks: list[Stack] = Field(
         default_factory=list, description="どのタスクのブランチの上にどれを積むか（積む先のマージを待たずに始める）"
     )
+    exclusive: list[list[str]] = Field(
+        default_factory=list,
+        description="並べて動かさないタスクの組（同じファイルを触りそうなもの）。組の中では、先のものが main に入るまで"
+        "後のものを始めない",
+    )
     reason: str = Field(min_length=1, description="この順番と積み方にした理由（短く）")
 
 
@@ -152,6 +157,16 @@ def check_exec_plan(tasks: TaskList, plan: ExecPlan) -> list[str]:
         stacked.add(s.task)
         if s.on not in known[s.task].deps:
             problems.append(f"{s.task} を {s.on} に積めない（依存先ではない）")
+    return problems + _check_exclusive(known, plan.exclusive)
+
+
+def _check_exclusive(known: dict[str, Any], groups: list[list[str]]) -> list[str]:
+    problems = []
+    for group in groups:
+        if unknown := [t for t in group if t not in known]:
+            problems.append(f"並べない組のタスクが一覧に無い：{', '.join(unknown)}")
+        if len(set(group)) < 2:
+            problems.append(f"並べない組には、違うタスクを 2 つ以上書く：{group}")
     return problems
 
 

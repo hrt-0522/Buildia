@@ -6,8 +6,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from baton.core.feature import ExecPlan, TaskList, check_exec_plan
+from baton.adapters.state import StateStore
+from baton.core.feature import ExecPlan, ProjectInfo, TaskList, check_exec_plan
+from baton.core.plan import Plan
 from baton.core.validators import validate
+from baton.roles import feature_tasks
 from tests.helpers import write_foundation
 
 
@@ -67,3 +70,25 @@ def test_project_info_needs_a_test_command(tmp_path: Path) -> None:
     assert validate("project", tmp_path, path) != []
     write_foundation(tmp_path, test_command="pytest -q")
     assert validate("project", tmp_path, path) == []
+
+
+def test_exclusive_pairs_must_name_known_tasks() -> None:
+    good = ExecPlan.model_validate({"order": ["T1", "T2", "T3", "T9"], "exclusive": [["T2", "T3"]], "reason": "r"})
+    assert check_exec_plan(tasks(), good) == []
+    bad = ExecPlan.model_validate({"order": ["T1", "T2", "T3", "T9"], "exclusive": [["T2", "T8"]], "reason": "r"})
+    assert any("T8" in p for p in check_exec_plan(tasks(), bad))
+    same = ExecPlan.model_validate({"order": ["T1", "T2", "T3", "T9"], "exclusive": [["T2", "T2"]], "reason": "r"})
+    assert check_exec_plan(tasks(), same) != []
+
+
+def test_exclusive_groups_reach_the_tasks_and_the_scheduler(tmp_path: Path) -> None:
+    plan = ExecPlan.model_validate({"order": ["T1", "T2", "T3", "T9"], "exclusive": [["T2", "T3"]], "reason": "r"})
+    specs = feature_tasks("F001", tasks(), plan, ProjectInfo(test_command="true"))
+    by_id = {s.task_id: s for s in specs}
+    assert by_id["F001-T2"].exclusive == ["F001-T3"]
+    assert by_id["F001-T3"].exclusive == ["F001-T2"]
+    assert by_id["F001-T1"].exclusive == []
+    store = StateStore(tmp_path / "state.db")
+    store.load_plan(Plan(plan_id="F001", tasks=specs))
+    states = {t.task_id: t for t in store.tasks()}
+    assert states["F001-T3"].exclusive == ("F001-T2",)

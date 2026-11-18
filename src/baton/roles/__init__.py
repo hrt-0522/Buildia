@@ -249,6 +249,10 @@ def feature_tasks(feature_id: str, task_list: TaskList, plan: ExecPlan, project:
     """検査を通った計画を、計画の順に標準のタスクへ展開する。ID は <機能>-<タスク>。"""
     items = {t.id: t for t in task_list.tasks}
     stacks = {s.task: s.on for s in plan.stacks}
+    apart: dict[str, set[str]] = {}
+    for group in plan.exclusive:
+        for tid in group:
+            apart.setdefault(tid, set()).update(g for g in group if g != tid)
     folder = f"docs/baton/{feature_id}"
     specs = []
     for tid in plan.order:
@@ -271,7 +275,7 @@ def feature_tasks(feature_id: str, task_list: TaskList, plan: ExecPlan, project:
                 deps=[f"{feature_id}-{d}" for d in item.deps],
                 stack_on=f"{feature_id}-{stacks[tid]}" if tid in stacks else None,
                 aws=item.aws,
-            )
+            ).model_copy(update={"exclusive": [f"{feature_id}-{p}" for p in sorted(apart.get(tid, set()))]})
         )
     return specs
 

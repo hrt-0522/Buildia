@@ -41,6 +41,17 @@
       "title": "Stacks",
       "type": "array"
     },
+    "exclusive": {
+      "description": "並べて動かさないタスクの組（同じファイルを触りそうなもの）。組の中では、先のものが main に入るまで後のものを始めない",
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "title": "Exclusive",
+      "type": "array"
+    },
     "reason": {
       "description": "この順番と積み方にした理由（短く）",
       "minLength": 1,

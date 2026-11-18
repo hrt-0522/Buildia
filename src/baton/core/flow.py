@@ -36,11 +36,13 @@ class Progress:
     pr_base: str | None = None
     ci_missing_since: float | None = None
     notes: list[str] = field(default_factory=list)
+    node_failures: dict[str, int] = field(default_factory=dict)  # ノードごとの落ちた回数（合格したら消す）
 
 
 Action = Literal["retry", "back", "new_attempt", "human", "pass"]
 
 MAX_REVIEW_ROUNDS = 2
+MAX_NODE_FAILURES = 4  # フィンガープリントがぶれても、同じノードがこの回数落ちたら止める（CI は周と試行で数える）
 MAX_BLAMES = 2  # 「テストが誤り」で戻すのは 2 回まで（実装役とテスト作成役が言い合いを続けないように）
 
 
@@ -54,9 +56,10 @@ class Decision:
 
 def on_success(progress: Progress, node: str) -> Progress:
     """ノードが合格した。知らせは受け取られたので消す。落ちていたノードそのものが合格したら、失敗の続きも消す。"""
+    counts = {k: v for k, v in progress.node_failures.items() if k != node}
     if progress.failed_node == node:
-        return replace(progress, feedback="", last_fingerprint=None, failed_node=None)
-    return replace(progress, feedback="")
+        return replace(progress, feedback="", last_fingerprint=None, failed_node=None, node_failures=counts)
+    return replace(progress, feedback="", node_failures=counts)
 
 
 def on_review(task: TaskSpec, node_index: int, progress: Progress, musts: list[str]) -> Decision:
@@ -110,7 +113,7 @@ def on_blame(task: TaskSpec, node_index: int, progress: Progress, explanation: s
     return Decision("back", back, p, f"{node.name}：テストが誤りという知らせ。{task.nodes[back].name} に戻る")
 
 
-def on_failure(
+def on_failure(  # noqa: PLR0911 - 規則ごとに決めて返す（上から順に読めるように）
     task: TaskSpec, node_index: int, progress: Progress, fp: Fingerprint, feedback: str, infra: bool = False
 ) -> Decision:
     """infra は、ランナーの側の失敗（GitHub との通信など）。CI の失敗として数えず、同じノードをあとでやり直す。"""
@@ -124,6 +127,11 @@ def on_failure(
         return human(f"同じ失敗が 2 回続いた（{fp.kind}）")
     if infra:
         return Decision("retry", node_index, p, f"{node.name} を、あとでやり直す（ランナーの側の失敗）")
+    if node.kind != "ci":
+        count = progress.node_failures.get(node.name, 0) + 1
+        p = replace(p, node_failures={**progress.node_failures, node.name: count})
+        if count >= MAX_NODE_FAILURES:
+            return human(f"{node.name} が {count} 回落ちた（失敗の中身は毎回違う。最後は {fp.kind}）")
     if fp.kind == "emulator_unsupported":
         return human(f"エミュレーター（AWS Emulator）が未対応の操作（{', '.join(fp.signature)}）。コードでは直せない")
     if node.kind in ("agent", "pull_request", "sync", "plan", "interview", "research"):

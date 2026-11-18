@@ -16,6 +16,8 @@ RUFF = re.compile(r"^(\S+?\.\w+):\d+:\d+: ([A-Z]+\d+) ", re.M)
 MYPY = re.compile(r"^(\S+?\.\w+):\d+: error: .*\[([a-z-]+)\]\s*$", re.M)
 
 NOISE = [
+    (re.compile(r"pytest-cache-files-\w+"), "pytest-cache-files-<一時>"),
+    (re.compile(r"\btmp[a-z0-9_]{6,}\b"), "<一時>"),
     (re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), "<ID>"),
     (re.compile(r"/home/runner/work/_temp/\S+"), "<一時>"),
     (re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?Z?"), "<時刻>"),

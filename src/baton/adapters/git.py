@@ -55,6 +55,11 @@ def changed_since(worktree: Path, ref: str) -> list[str]:
     return [p for p in _git(worktree, "diff", "--name-only", "-z", base, "HEAD").split("\0") if p]
 
 
+def differs_from(worktree: Path, ref: str) -> list[str]:
+    """ref と HEAD で中身が違うファイル（枝分かれの位置ではなく、今の中身どうしを比べる）。"""
+    return [p for p in _git(worktree, "diff", "--name-only", "-z", ref, "HEAD").split("\0") if p]
+
+
 def restore(worktree: Path, paths: list[str]) -> None:
     """paths だけを最後のコミットの状態に戻す（コミットに無い新しいファイルは消す）。"""
     for rel in paths:

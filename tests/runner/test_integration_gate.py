@@ -8,6 +8,8 @@
 
 import json
 import subprocess
+import time
+from dataclasses import replace
 from pathlib import Path
 
 from baton.adapters.state import StateStore
@@ -72,3 +74,46 @@ def test_tests_that_check_nothing_are_still_stopped(tmp_path: Path) -> None:
     second = json.loads((r.home / "runs" / "T9-tests-2" / "run.json").read_text(encoding="utf-8"))
     assert "この機能の実装が無い状態" in second["prompt"]
     assert before[:12] in second["prompt"]
+
+
+def test_a_stacked_integration_task_does_not_carry_its_parents_implementation(tmp_path: Path) -> None:
+    """M7 の Mac の確かめで見つかった穴：結合タスクが、まだマージされていない依存先（T2）のブランチに積んであると、
+    T2 の実装まで「このタスクで変えたファイル」として重ねていた。テストが通ってしまい、ゲートで回り続けた。
+    重ねるのは、このタスクの役（テスト作成役・詳細設計役）が書いたものだけにする。
+    """
+    repo = make_repo(tmp_path / "repo")
+    before = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-q", "-b", "feature/T2")
+    (repo / "src").mkdir()
+    (repo / "src" / "feature.txt").write_text("できた\n", encoding="utf-8")  # T2 の実装（まだ main に無い）
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "T2")
+    git(repo, "checkout", "-q", "main")
+    writes = [FakeAction(kind="write", path="tests/t.sh", content="test -f src/feature.txt\n")]
+    parent = TaskSpec(
+        task_id="T2",
+        nodes=[
+            NodeSpec(name="implement", role=IMPL, fake_script=[]),
+            NodeSpec(name="ci", kind="ci", back_to="implement"),
+        ],
+    )
+    task = TaskSpec(
+        task_id="T9",
+        deps=["T2"],
+        stack_on="T2",
+        fail_base=before,
+        nodes=[
+            NodeSpec(name="tests", role=TESTS, fake_script=writes),
+            NodeSpec(name="tests-fail", kind="tests_must_fail", command="sh tests/t.sh", back_to="tests"),
+            NodeSpec(name="implement", role=IMPL, fake_script=[]),
+        ],
+    )
+    home = tmp_path / "home"
+    store = StateStore(home / "state.db")
+    store.load_plan(Plan(plan_id="F001", tasks=[parent, task]))
+    store.set_progress("T2", replace(store.progress("T2"), head_sha="x", poll_at=time.time() + 3600))
+    store.go_to("T2", 1)
+    runner = Runner(store=store, repo=repo, home=home, executor=InlineChecker())
+    runner.sleep = lambda _s: runner.stop.set()  # T2 の CI を待つところで止める
+    runner.run()
+    assert store.task_state("T9").status == "done"

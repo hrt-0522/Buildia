@@ -1,6 +1,8 @@
 import { Link, usePath } from "./lib/router";
 import { FailuresPage } from "./pages/FailuresPage";
 import { FeaturesPage } from "./pages/FeaturesPage";
+import { InterviewPage } from "./pages/InterviewPage";
+import { InterviewsPage } from "./pages/InterviewsPage";
 import { LogPage } from "./pages/LogPage";
 import { MetricsPage } from "./pages/MetricsPage";
 import { NowPage } from "./pages/NowPage";
@@ -12,6 +14,7 @@ import { WaitingPage } from "./pages/WaitingPage";
 
 const NAV = [
   { href: "/", label: "いま動いているもの" },
+  { href: "/interviews", label: "要求定義" },
   { href: "/features", label: "機能" },
   { href: "/tasks", label: "タスクの図" },
   { href: "/waiting", label: "確認待ち" },
@@ -24,6 +27,9 @@ const NAV = [
 
 function page(path: string) {
   if (path === "/") return <NowPage />;
+  if (path === "/interviews") return <InterviewsPage />;
+  if (path.startsWith("/interviews/"))
+    return <InterviewPage interviewId={decodeURIComponent(path.slice("/interviews/".length))} />;
   if (path === "/features") return <FeaturesPage />;
   if (path === "/metrics") return <MetricsPage />;
   if (path === "/tasks") return <TasksPage />;

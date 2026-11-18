@@ -3,6 +3,7 @@ export const TASK_STATUS: Record<string, string> = {
   running: "動いている",
   done: "終わった",
   waiting_human: "人の確認待ち",
+  waiting_input: "あなたの返事待ち",
 };
 
 export const VERDICT: Record<string, string> = {

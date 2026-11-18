@@ -98,6 +98,27 @@ export type Feature = {
   pages: { name: string; label: string; available: boolean }[];
 };
 
+export type InterviewSummary = {
+  interview_id: string;
+  title: string;
+  status: string;
+  ready: boolean;
+  feature_id: string | null;
+};
+
+export type InterviewDetail = InterviewSummary & {
+  messages: { speaker: string; text: string; at: number }[];
+  pending: string[];
+  starting: boolean;
+  draft: string | null;
+};
+
+export async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return (await res.json()) as T;
+}
+
 export type Overview = {
   tasks: Task[];
   running: Run[];

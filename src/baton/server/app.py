@@ -11,13 +11,16 @@ from collections.abc import AsyncIterator
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
-from baton.adapters import git
+from baton.adapters import git, interviews
 from baton.adapters.state import StateStore
+from baton.core.interview import INTERVIEW_ID, InboxItem
 from baton.core.liveness import alive
 from baton.core.schedule import blocked
 
@@ -128,6 +131,8 @@ def work_api(home: Path, store: StateStore) -> APIRouter:
         out = []
         for t in states:
             spec = store.task_spec(t.task_id)
+            if spec.nodes[0].kind == "interview":
+                continue  # 要求定義の対話は、要求定義の画面で見せる
             p = store.progress(t.task_id)
             node = spec.nodes[t.next_node].name if t.next_node < len(spec.nodes) else None
             out.append(
@@ -326,6 +331,117 @@ def feature_api(home: Path, store: StateStore) -> APIRouter:
     return api
 
 
+class NewInterview(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+class Said(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+class Start(BaseModel):
+    title: str = Field(default="", max_length=200)
+
+
+def _same_site(request: Request) -> None:
+    """ほかのサイトのページからの書き込みを断る（利用枠を使う操作のため）。Origin が無いもの（curl など）は通す。"""
+    origin = request.headers.get("origin")
+    if origin is not None and urlsplit(origin).netloc != request.headers.get("host"):
+        raise HTTPException(status_code=403, detail="ほかのサイトからは書けない")
+
+
+def interview_api(home: Path, store: StateStore) -> APIRouter:
+    """要求定義の対話。サーバーは状態を書かず、発言と「始める」を inbox に置くだけ（ランナーが拾う）。"""
+    api = APIRouter(prefix="/api/interviews")
+
+    def known(iid: str) -> bool:
+        return store.interview(iid) is not None or any(i.interview_id == iid for i in interviews.pending(home))
+
+    def check_id(iid: str) -> None:
+        if not re.fullmatch(INTERVIEW_ID, iid) or not known(iid):
+            raise HTTPException(status_code=404, detail="その対話は無い")
+
+    def draft(iid: str) -> str | None:
+        path = home / "interviews" / iid / "request.md"
+        return path.read_text(encoding="utf-8") if path.exists() else None
+
+    def status(iid: str) -> str:
+        if store.interview(iid) is None or any(
+            i.interview_id == iid and i.kind == "message" for i in interviews.pending(home)
+        ):
+            return "waiting_runner"  # ランナーがまだ拾っていない
+        return store.task_state(iid).status
+
+    @api.get("")
+    def listing() -> list[dict[str, Any]]:
+        out = {
+            row.interview_id: {
+                "interview_id": row.interview_id,
+                "title": row.title,
+                "ready": row.ready,
+                "feature_id": row.feature_id,
+            }
+            for row in store.interviews()
+        }
+        for item in interviews.pending(home):
+            out.setdefault(
+                item.interview_id,
+                {"interview_id": item.interview_id, "title": item.title, "ready": False, "feature_id": None},
+            )
+        for iid, row in out.items():
+            row["status"] = status(iid)
+        return sorted(out.values(), key=lambda r: r["interview_id"], reverse=True)
+
+    @api.get("/{iid}")
+    def detail(iid: str) -> dict[str, Any]:
+        check_id(iid)
+        row = store.interview(iid)
+        waiting = [i for i in interviews.pending(home) if i.interview_id == iid]
+        return {
+            "interview_id": iid,
+            "title": row.title if row else next((i.title for i in waiting if i.title), iid),
+            "status": status(iid),
+            "ready": row.ready if row else False,
+            "feature_id": row.feature_id if row else None,
+            "messages": [asdict(m) for m in store.interview_messages(iid)],
+            "pending": [i.text for i in waiting if i.kind == "message"],
+            "starting": any(i.kind == "start" for i in waiting),
+            "draft": draft(iid),
+        }
+
+    @api.post("")
+    def create(body: NewInterview, request: Request) -> dict[str, str]:
+        _same_site(request)
+        ids = [r.interview_id for r in store.interviews()] + [i.interview_id for i in interviews.pending(home)]
+        number = max((int(i[1:]) for i in ids), default=0) + 1
+        iid = f"I{number:03d}"
+        interviews.post(home, InboxItem(interview_id=iid, kind="message", text=body.text, title=body.title))
+        return {"interview_id": iid}
+
+    @api.post("/{iid}/messages")
+    def say(iid: str, body: Said, request: Request) -> dict[str, bool]:
+        _same_site(request)
+        check_id(iid)
+        row = store.interview(iid)
+        if row is not None and row.feature_id:
+            raise HTTPException(status_code=409, detail="この対話は、もう機能を始めた")
+        interviews.post(home, InboxItem(interview_id=iid, kind="message", text=body.text))
+        return {"ok": True}
+
+    @api.post("/{iid}/start")
+    def start(iid: str, body: Start, request: Request) -> dict[str, bool]:
+        _same_site(request)
+        check_id(iid)
+        row = store.interview(iid)
+        if row is None or row.feature_id or draft(iid) is None:
+            raise HTTPException(status_code=409, detail="要求書の下書きがまだ無いか、もう始めた")
+        interviews.post(home, InboxItem(interview_id=iid, kind="start", title=body.title))
+        return {"ok": True}
+
+    return api
+
+
 def stream_api(home: Path) -> APIRouter:
     """ランナーのログと、変わったことの知らせ。"""
     api = APIRouter(prefix="/api")
@@ -375,6 +491,7 @@ def create_app(home: Path) -> FastAPI:
     app.include_router(state_api(home, store))
     app.include_router(work_api(home, store))
     app.include_router(feature_api(home, store))
+    app.include_router(interview_api(home, store))
     app.include_router(stream_api(home))
 
     if (STATIC / "assets").exists():

@@ -149,3 +149,15 @@ def test_features_page_says_when_there_are_none(page: Page, base_url: str) -> No
     page.goto(base_url + "/features")
     page.get_by_role("heading", name="機能").wait_for()
     page.get_by_text("機能はまだありません").wait_for()
+
+
+def test_an_interview_can_be_started_from_the_screen(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/interviews")
+    page.get_by_role("heading", name="要求定義").wait_for()
+    page.get_by_label("名前").fill("数える CLI")
+    page.get_by_label("最初の発言").fill("テキストの行数を数えたい")
+    page.get_by_role("button", name="対話を始める").click()
+    page.get_by_role("heading", name="数える CLI").wait_for()
+    page.get_by_text("テキストの行数を数えたい").wait_for()
+    assert "聞き手が読んでいる" in page.get_by_test_id("interview-status").inner_text()
+    assert no_horizontal_scroll(page)

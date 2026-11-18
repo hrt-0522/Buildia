@@ -37,6 +37,14 @@ CREATE TABLE IF NOT EXISTS spans (
   start_ns INTEGER NOT NULL, end_ns INTEGER, status TEXT NOT NULL, attributes TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS interviews (
+  interview_id TEXT PRIMARY KEY, title TEXT NOT NULL, ready INTEGER NOT NULL DEFAULT 0,
+  feature_id TEXT, research_count INTEGER NOT NULL DEFAULT 0, questions TEXT NOT NULL DEFAULT '[]',
+  created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS interview_messages (
+  interview_id TEXT NOT NULL, speaker TEXT NOT NULL, text TEXT NOT NULL, at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS failures (
   task_id TEXT NOT NULL, node TEXT NOT NULL, kind TEXT NOT NULL, fingerprint TEXT NOT NULL,
   detail TEXT NOT NULL, at REAL NOT NULL
@@ -80,6 +88,24 @@ class FailureRow:
     kind: str
     fingerprint: str
     detail: str
+    at: float
+
+
+@dataclass(frozen=True)
+class InterviewRow:
+    interview_id: str
+    title: str
+    ready: bool
+    feature_id: str | None
+    research_count: int
+    questions: list[str]
+    created_at: float
+
+
+@dataclass(frozen=True)
+class MessageRow:
+    speaker: str  # human・listener・researcher
+    text: str
     at: float
 
 
@@ -289,6 +315,46 @@ class StateStore:
         self._db.execute(
             "INSERT INTO failures VALUES (?, ?, ?, ?, ?, ?)", (task_id, node, kind, fingerprint, detail[-20_000:], at)
         )
+
+    def ensure_interview(self, interview_id: str, title: str) -> None:
+        self._db.execute(
+            "INSERT OR IGNORE INTO interviews (interview_id, title, created_at) VALUES (?, ?, ?)",
+            (interview_id, title or interview_id, time.time()),
+        )
+
+    def interview(self, interview_id: str) -> InterviewRow | None:
+        row = self._db.execute(
+            "SELECT interview_id, title, ready, feature_id, research_count, questions, created_at "
+            "FROM interviews WHERE interview_id=?",
+            (interview_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return InterviewRow(row[0], row[1], bool(row[2]), row[3], row[4], json.loads(row[5]), row[6])
+
+    def interviews(self) -> list[InterviewRow]:
+        ids = [r[0] for r in self._db.execute("SELECT interview_id FROM interviews ORDER BY interview_id")]
+        return [row for i in ids if (row := self.interview(i)) is not None]
+
+    def update_interview(self, interview_id: str, **fields: Any) -> None:
+        """ready・feature_id・research_count・questions を変える。"""
+        allowed = {"ready", "feature_id", "research_count", "questions"}
+        if not set(fields) <= allowed:
+            raise ValueError(f"変えられない項目：{set(fields) - allowed}")
+        for key, value in fields.items():
+            stored = json.dumps(value, ensure_ascii=False) if key == "questions" else value
+            self._db.execute(f"UPDATE interviews SET {key}=? WHERE interview_id=?", (stored, interview_id))  # noqa: S608
+
+    def add_interview_message(self, interview_id: str, speaker: str, text: str) -> None:
+        self._db.execute(
+            "INSERT INTO interview_messages VALUES (?, ?, ?, ?)", (interview_id, speaker, text, time.time())
+        )
+
+    def interview_messages(self, interview_id: str) -> list[MessageRow]:
+        rows = self._db.execute(
+            "SELECT speaker, text, at FROM interview_messages WHERE interview_id=? ORDER BY rowid", (interview_id,)
+        )
+        return [MessageRow(*r) for r in rows]
 
     def failures(self) -> list[FailureRow]:
         rows = self._db.execute("SELECT task_id, node, kind, fingerprint, detail, at FROM failures ORDER BY rowid")

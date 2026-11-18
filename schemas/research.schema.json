@@ -1,0 +1,16 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "notes": {
+      "description": "調べた結果。事実ごとに、出どころの URL を付ける",
+      "minLength": 1,
+      "title": "Notes",
+      "type": "string"
+    }
+  },
+  "required": [
+    "notes"
+  ],
+  "title": "ResearchNotes",
+  "type": "object"
+}

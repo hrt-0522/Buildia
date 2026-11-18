@@ -70,6 +70,13 @@ def discard_changes(worktree: Path) -> None:
     _git(worktree, "clean", "-q", "-fd")
 
 
+def init_repo(path: Path) -> None:
+    """空のリポジトリを作り、最初の（空の）コミットを置く。対話のフォルダのように、外のリポジトリを持たないもの。"""
+    path.mkdir(parents=True, exist_ok=True)
+    _git(path, "init", "-q", "-b", "main")
+    commit_all(path, "chore(baton): 始め")
+
+
 def commit_all(worktree: Path, message: str) -> None:
     """変更をすべてコミットする。変更が無くても、ノードの切れ目として空のコミットを残す。"""
     _git(worktree, "add", "-A")

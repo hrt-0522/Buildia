@@ -16,16 +16,21 @@ from baton.core.feature import (
     ProjectInfo,
     TaskList,
 )
+from baton.core.interview import LISTENER_SCHEMA, RESEARCH_SCHEMA
 from baton.core.models import RoleSpec
 from baton.core.plan import NodeSpec, TaskSpec
 
 MODEL = "claude-opus-5-5"
+RESEARCH_MODEL = "claude-sonnet-5-5"
 TOOLS_READ = ["Read", "Glob", "Grep"]
 
 
+def _read(role: str) -> str:
+    return (files("baton.roles") / f"{role}.md").read_text(encoding="utf-8")
+
+
 def instructions(role: str, **values: str) -> str:
-    text = (files("baton.roles") / f"{role}.md").read_text(encoding="utf-8")
-    return Template(text).substitute(values)
+    return Template(_read(role)).substitute(values)
 
 
 def detail_designer(task_id: str) -> RoleSpec:
@@ -259,3 +264,33 @@ def feature_tasks(feature_id: str, task_list: TaskList, plan: ExecPlan, project:
             )
         )
     return specs
+
+
+# 要求定義の対話の役（基本設計書 6 節の表）
+
+
+def listener() -> RoleSpec:
+    return RoleSpec(name="聞き手", writable=[], tools=TOOLS_READ, model=MODEL, output_schema=LISTENER_SCHEMA)
+
+
+def researcher() -> RoleSpec:
+    """調べるだけ。Web を使う。ファイルは読まない・書かない。"""
+    return RoleSpec(
+        name="調査役", writable=[], tools=["WebSearch", "WebFetch"], model=RESEARCH_MODEL, output_schema=RESEARCH_SCHEMA
+    )
+
+
+def interview_task(interview_id: str, title: str) -> TaskSpec:
+    """要求定義の対話を、1 つのタスクとして持つ。聞き手 → （調べ物があれば）調査役 → 聞き手 → 人の返事待ち。
+
+    どのノードに進むかはランナーが決める（聞き手の答えの research と、調べた回数による）。調査役の指示の
+    $questions は、ランナーが調べ物の依頼で埋める。
+    """
+    return TaskSpec(
+        task_id=interview_id,
+        title=title,
+        nodes=[
+            NodeSpec(name="listen", kind="interview", role=listener(), prompt=instructions("listener", title=title)),
+            NodeSpec(name="research", kind="research", role=researcher(), prompt=_read("researcher")),
+        ],
+    )

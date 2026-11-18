@@ -4,7 +4,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-TaskStatus = Literal["pending", "running", "done", "waiting_human"]
+TaskStatus = Literal[
+    "pending", "running", "done", "waiting_human", "waiting_input"
+]  # waiting_input：人の返事を待つ対話
 
 # 依存先がこの状態なら、そのタスクは進めない（人が見るまで止まっている）
 STOPPED = ("waiting_human",)

@@ -1,0 +1,32 @@
+# baton 自身の依存の更新（#48：直した版が出たら、ここから PR が来る）。
+# 画面の依存（npm）を上げると、書き出した画面（src/baton/server/static）も作り直しが要る。CI が食い違いを落とすので、
+# その PR は手で作り直してから入れる。
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /ui
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+    groups:
+      ui:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

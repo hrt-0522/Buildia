@@ -55,14 +55,10 @@ jobs:
         working-directory: ui
 
       - name: 画面のテストに使うブラウザ（Chromium）
-        # ふだんは 30 秒ほど。apt の取り込みが遅くて 9 分かかり、ジョブが時間切れになったことがある。
-        # 1 回 3 分で切って、3 回までやり直す
-        run: |
-          for attempt in 1 2 3; do
-            timeout 180 uv run playwright install --with-deps chromium && exit 0
-            echo "::warning::Chromium を入れるのに失敗した（${attempt} 回目）。やり直す"
-          done
-          exit 1
+        # ふだんは 30 秒ほど。apt の取り込みが遅くて 9 分かかったことがある。途中で切ってやり直すと、
+        # 残った apt-get がロックを持ったままになり、やり直しも落ちた（#62）。切らずに待ち、ジョブの上限で守る
+        timeout-minutes: 15
+        run: uv run playwright install --with-deps chromium
 
       - name: 書き方（ruff）
         run: uv run ruff check --output-format=github .

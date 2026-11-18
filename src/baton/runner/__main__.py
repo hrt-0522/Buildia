@@ -109,6 +109,9 @@ def _parser() -> argparse.ArgumentParser:
     dmn.add_argument("--max-parallel", type=int, default=2)
     dmn.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（PAT はキーチェーン）")
     dmn.add_argument("--heartbeat-s", type=float, default=HEARTBEAT_S, help="生きている印を書く間隔（秒）")
+    dmn.add_argument(
+        "--signal-poll-s", type=float, default=300.0, help="入口の Issue と Dependabot の PR を見る間隔（秒）"
+    )
     return parser
 
 
@@ -163,6 +166,7 @@ def main(argv: list[str]) -> int:
         forge=forge,
         max_parallel=args.max_parallel,
         memory_probe=(lambda: vm_available_mb(image)) if image else None,
+        signal_poll_s=getattr(args, "signal_poll_s", 300.0),
     )
     if args.command == "daemon":
         with Heartbeat(store, args.heartbeat_s):

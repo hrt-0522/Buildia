@@ -12,6 +12,7 @@ import pytest
 from baton.adapters.state import StateStore
 from baton.core.models import FakeAction, RoleSpec
 from baton.core.plan import NodeSpec, Plan, TaskSpec
+from baton.runner.__main__ import _parser
 from baton.runner.daemon import Heartbeat, acquire_lock, take_inbox
 from baton.runner.loop import Runner
 from tests.helpers import InlineExecutor, make_repo
@@ -90,3 +91,10 @@ def test_only_one_runner_holds_the_home(tmp_path: Path) -> None:
     again = acquire_lock(tmp_path)
     assert again is not None
     again.close()
+
+
+def test_the_daemon_can_look_at_signals_more_often() -> None:
+    """運用のシグナル（入口の Issue と Dependabot の PR）を見る間隔。既定は 5 分。試しでは短くする。"""
+    args = _parser().parse_args(["daemon", "--repo", "r", "--signal-poll-s", "60"])
+    assert args.signal_poll_s == 60.0
+    assert _parser().parse_args(["daemon", "--repo", "r"]).signal_poll_s == 300.0

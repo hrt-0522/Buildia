@@ -53,13 +53,36 @@ def free_port() -> int:
         return int(s.getsockname()[1])
 
 
+RUNNER_ERRORS: list[str] = []
+
+
 def wait_for(fn, timeout_s: float, every_s: float = 5.0):  # type: ignore[no-untyped-def]
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
+        if RUNNER_ERRORS:
+            raise RuntimeError("ランナーが落ちた：\n" + RUNNER_ERRORS[0])
         if (value := fn()) is not None:
             return value
         time.sleep(every_s)
     raise TimeoutError(f"{timeout_s} 秒待っても進まなかった")
+
+
+def start_server(home: Path) -> httpx.Client:
+    """サーバーを別のスレッドで起こし、答えるようになるまで待つ。"""
+    port = free_port()
+    home.mkdir(parents=True, exist_ok=True)
+    server = uvicorn.Server(uvicorn.Config(create_app(home), host="127.0.0.1", port=port, log_level="warning"))
+    threading.Thread(target=server.run, daemon=True, name="server").start()
+    api = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30)
+
+    def up() -> bool | None:
+        try:
+            return True if api.get("/api/health").status_code == 200 else None
+        except httpx.TransportError:
+            return None  # まだ起きていない
+
+    wait_for(up, 60, 0.5)
+    return api
 
 
 def my_turn(api: httpx.Client, iid: str) -> dict[str, object] | None:
@@ -78,12 +101,15 @@ def try_once() -> dict[str, object]:
 
     # 常駐のランナー（受け口の Mac で、本物のコンテナと GitHub を使う）と、サーバー
     args = ["daemon", "--repo", str(repo), "--home", str(home), "--github"]
-    threading.Thread(target=runner_main, args=(args,), daemon=True, name="runner").start()
-    port = free_port()
-    server = uvicorn.Server(uvicorn.Config(create_app(home), host="127.0.0.1", port=port, log_level="warning"))
-    threading.Thread(target=server.run, daemon=True, name="server").start()
-    api = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30)
-    wait_for(lambda: True if api.get("/api/health").status_code == 200 else None, 60, 1)
+
+    def run_runner() -> None:
+        try:
+            runner_main(args)
+        except BaseException:
+            RUNNER_ERRORS.append(traceback.format_exc())
+
+    threading.Thread(target=run_runner, daemon=True, name="runner").start()
+    api = start_server(home)
 
     # 対話：画面と同じ API で、台本の答えを送る
     iid = api.post("/api/interviews", json={"title": TITLE, "text": FIRST}).json()["interview_id"]

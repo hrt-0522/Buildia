@@ -15,6 +15,7 @@ SHA = "a" * 40
 class FakeApi:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, Any]] = []
+        self.requests: list[httpx.Request] = []
         self.issues: list[dict[str, Any]] = []
         self.pulls: list[dict[str, Any]] = []
         self.workflow_runs: list[dict[str, Any]] = []
@@ -25,12 +26,15 @@ class FakeApi:
         body: Any = json.loads(request.content) if request.content else None
         path = request.url.path
         self.calls.append((request.method, path, body))
+        self.requests.append(request)
         assert request.headers["Authorization"] == "Bearer tok"
         if request.method == "GET" and path == "/repos/o/r/issues":
             return httpx.Response(200, json=self.issues)
         if request.method == "POST" and path == "/repos/o/r/issues":
             self.issues.append({"number": 7, "title": body["title"], "pull_request": None})
             return httpx.Response(201, json={"number": 7})
+        if request.method == "POST" and path == "/repos/o/r/issues/7/labels":
+            return httpx.Response(200, json=[{"name": n} for n in body["labels"]])
         if request.method == "POST" and path == "/repos/o/r/issues/7/comments":
             return httpx.Response(201, json={})
         if request.method == "GET" and path == "/repos/o/r/pulls":
@@ -154,3 +158,33 @@ def test_close_issue_comments_then_closes(gh: GitHub, api: FakeApi) -> None:
 def test_pr_base_can_be_moved_to_main(gh: GitHub, api: FakeApi) -> None:
     gh.set_pr_base(8, "main")
     assert ("PATCH", "/repos/o/r/pulls/8", {"base": "main"}) in api.calls
+
+
+def test_signals_are_the_open_baton_issues_without_pull_requests(gh: GitHub, api: FakeApi) -> None:
+    api.issues = [
+        {"number": 3, "title": "E2E が main で落ちた", "body": "<!-- baton-run: 100 -->", "pull_request": None},
+        {"number": 4, "title": "PR", "body": "", "pull_request": {"url": "x"}},
+        {"number": 5, "title": "人が書いた", "body": None},
+    ]
+    assert gh.signals() == [
+        {"number": 3, "title": "E2E が main で落ちた", "body": "<!-- baton-run: 100 -->"},
+        {"number": 5, "title": "人が書いた", "body": ""},
+    ]
+    request = api.requests[-1]
+    assert request.url.params["labels"] == "baton"
+    assert request.url.params["state"] == "open"
+
+
+def test_run_log_brings_the_failed_jobs_of_one_workflow_run(gh: GitHub, api: FakeApi) -> None:
+    api.jobs[100] = [
+        {"id": 11, "name": "e2e", "conclusion": "failure"},
+        {"id": 12, "name": "lint", "conclusion": "success"},
+    ]
+    log = gh.run_log(100)
+    assert "test_mul" in log
+    assert "e2e" in log
+
+
+def test_a_label_can_be_added_to_an_issue(gh: GitHub, api: FakeApi) -> None:
+    gh.add_label(7, "emulator-unsupported")
+    assert ("POST", "/repos/o/r/issues/7/labels", {"labels": ["emulator-unsupported"]}) in api.calls

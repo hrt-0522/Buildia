@@ -21,6 +21,7 @@ NodeKind = Literal[
     "plan",
     "interview",
     "research",
+    "file",
 ]
 
 # 役の無いノードを、記録や画面でどう呼ぶか
@@ -48,6 +49,7 @@ class NodeSpec(Model):
     - merge：CI の合格を確かめてから、そのコミットを指定して squash マージする
     - interview：聞き手（role）が、人の発言に答え、要求書の下書きを直す（要求定義の対話。M6）
     - research：調査役（role）が、聞き手の調べ物の依頼を Web で調べて返す
+    - file：起票役（role）が、入口の Issue と CI のログを読んで、改善項目を構造化した出力で返す（M7）
     - plan：オーケストレーター（role）が実行の計画を構造化した出力で返す。ランナーは path のタスク一覧と照らして
       検査し、合えばタスクに展開して状態に足す。合わなければ、問題を渡してやり直させる
     back_to は、そのノードが落ちたときに戻る先のノード（前にあるもの）。
@@ -69,7 +71,7 @@ class NodeSpec(Model):
 
     @model_validator(mode="after")
     def _check_kind(self) -> "NodeSpec":
-        if self.kind in ("agent", "review", "sync", "plan", "interview", "research") and self.role is None:
+        if self.kind in ("agent", "review", "sync", "plan", "interview", "research", "file") and self.role is None:
             raise ValueError(f"{self.name}：{self.kind} のノードには role が要る")
         if self.kind == "plan" and not self.path:
             raise ValueError(f"{self.name}：plan のノードには path（タスク一覧）が要る")

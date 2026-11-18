@@ -169,3 +169,12 @@ class FakeForge:
     def close_issue(self, issue: int, body: str) -> None:
         self.comment(issue, body)
         self.issues[issue]["open"] = False
+
+    def signals(self) -> list[dict[str, object]]:
+        return []
+
+    def run_log(self, run_id: int) -> str:
+        return ""
+
+    def add_label(self, issue: int, label: str) -> None:
+        pass

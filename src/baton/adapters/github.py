@@ -16,6 +16,7 @@ import httpx
 
 from baton.core.errors import MergeRefusedError
 from baton.core.fingerprint import strip_line_stamps
+from baton.core.improvement import SIGNAL_LABEL
 
 API = "https://api.github.com"
 TASK_LABEL = "baton-task"
@@ -119,6 +120,18 @@ class GitHub:
                 return int(issue["number"])
         return int(self._post("/issues", {"title": title, "body": body, "labels": [TASK_LABEL]})["number"])
 
+    def signals(self) -> list[dict[str, Any]]:
+        """運用のシグナル：開いている、ラベル baton の Issue（PR は除く。基本設計書 11.1 節）。"""
+        issues = self._get("/issues", labels=SIGNAL_LABEL, state="open", per_page=100)
+        return [
+            {"number": int(i["number"]), "title": i["title"], "body": i.get("body") or ""}
+            for i in issues
+            if not i.get("pull_request")
+        ]
+
+    def add_label(self, issue: int, label: str) -> None:
+        self._post(f"/issues/{issue}/labels", {"labels": [label]})
+
     def comment(self, issue: int, body: str) -> None:
         self._post(f"/issues/{issue}/comments", {"body": body})
 
@@ -152,17 +165,23 @@ class GitHub:
         failed = [r for r in runs if r["conclusion"] not in OK_CONCLUSIONS]
         if not failed:
             return "success", ""
+        return "failure", "\n".join(self._failed_jobs(r["id"], r["name"]) for r in failed)
+
+    def _failed_jobs(self, run_id: int, name: str) -> str:
         parts = []
-        for r in failed:
-            for job in self._get(f"/actions/runs/{r['id']}/jobs", per_page=100)["jobs"]:
-                if job.get("conclusion") in OK_CONCLUSIONS:
-                    continue
-                parts.append(f"== ジョブ「{r['name']} / {job['name']}」：{job.get('conclusion')}")
-                res = self._http.get(self._path(f"/actions/jobs/{job['id']}/logs"))
-                if res.status_code == 200:
-                    # 行の頭の時刻は消す（実装役に読みやすく、フィンガープリントを安定させる）
-                    parts.append(strip_line_stamps(res.text)[-LOG_LIMIT:])
-        return "failure", "\n".join(parts)
+        for job in self._get(f"/actions/runs/{run_id}/jobs", per_page=100)["jobs"]:
+            if job.get("conclusion") in OK_CONCLUSIONS:
+                continue
+            parts.append(f"== ジョブ「{name} / {job['name']}」：{job.get('conclusion')}")
+            res = self._http.get(self._path(f"/actions/jobs/{job['id']}/logs"))
+            if res.status_code == 200:
+                # 行の頭の時刻は消す（実装役に読みやすく、フィンガープリントを安定させる）
+                parts.append(strip_line_stamps(res.text)[-LOG_LIMIT:])
+        return "\n".join(parts)
+
+    def run_log(self, run_id: int) -> str:
+        """ワークフローの実行 1 つの、落ちたジョブのログ（改善項目の入口の Issue から。基本設計書 11.1 節）。"""
+        return self._failed_jobs(run_id, f"実行 {run_id}")
 
     def merge(self, pr: int, sha: str) -> None:
         head = self._get(f"/pulls/{pr}")["head"]["sha"]

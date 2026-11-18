@@ -20,6 +20,7 @@ from baton.core.improvement import SIGNAL_LABEL
 
 API = "https://api.github.com"
 TASK_LABEL = "baton-task"
+DEPENDABOT = "dependabot[bot]"
 LOG_LIMIT = 30_000
 OK_CONCLUSIONS = {"success", "neutral", "skipped"}
 REMOTE = re.compile(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$")
@@ -139,6 +140,19 @@ class GitHub:
         """コメントを書いて閉じる。PR の「Closes #n」で GitHub が閉じるのは少し遅れて行われるので、待たずに閉じる。"""
         self.comment(issue, body)
         _check(self._http.patch(self._path(f"/issues/{issue}"), json={"state": "closed", "state_reason": "completed"}))
+
+    def dependabot_prs(self) -> list[dict[str, Any]]:
+        """Dependabot が作った、開いている PR（基本設計書 11.1 節）。"""
+        return [
+            {"number": int(p["number"]), "title": p["title"], "branch": p["head"]["ref"], "sha": p["head"]["sha"]}
+            for p in self._get("/pulls", state="open", per_page=100)
+            if (p.get("user") or {}).get("login") == DEPENDABOT
+        ]
+
+    def close_pr(self, pr: int, body: str) -> None:
+        """コメントを書いて閉じる（改善項目で取り込んだ Dependabot の PR）。マージはしない。"""
+        self.comment(pr, body)
+        _check(self._http.patch(self._path(f"/pulls/{pr}"), json={"state": "closed"}))
 
     def set_pr_base(self, pr: int, base: str) -> None:
         _check(self._http.patch(self._path(f"/pulls/{pr}"), json={"base": base}))

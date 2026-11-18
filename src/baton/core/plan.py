@@ -99,6 +99,12 @@ class TaskSpec(Model):
         description="結合タスクだけ：この機能の実装が無い状態のコミット。テストが先に落ちることを、"
         "今の main ではなく、ここにテストを重ねて確かめる（ほかのタスクがもう機能を入れているため）",
     )
+    start_from: str | None = Field(
+        default=None, description="このタスクのブランチを始める、origin のブランチ（Dependabot の PR のブランチなど）"
+    )
+    supersedes: int | None = Field(
+        default=None, description="マージしたら閉じる PR の番号（取り込んだ Dependabot の PR。マージはしない）"
+    )
     seed: dict[str, str] = Field(
         default_factory=dict,
         description="作業ツリーに置いてコミットするファイル（作業ツリーからの相対パス → 中身）。要求書など",

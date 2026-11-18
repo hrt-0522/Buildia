@@ -178,3 +178,9 @@ class FakeForge:
 
     def add_label(self, issue: int, label: str) -> None:
         pass
+
+    def dependabot_prs(self) -> list[dict[str, object]]:
+        return []
+
+    def close_pr(self, pr: int, body: str) -> None:
+        pass

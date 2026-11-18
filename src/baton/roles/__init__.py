@@ -328,3 +328,35 @@ def improvement_task(item_id: str, title: str, signal: str, test_command: str) -
     return base.model_copy(
         update={"nodes": [file_node, *base.nodes], "branch_type": "fix", "seed": {f"{folder}/signal.md": signal}}
     )
+
+
+def dependency_task(item_id: str, title: str, signal: str, test_command: str, branch: str, pr: int) -> TaskSpec:
+    """依存の更新で落ちた CI を直す改善項目。小さいので実装から入る（基本設計書 5.2 節）。
+
+    作業ツリーは Dependabot のブランチから始め（start_from）、マージしたら Dependabot の PR を閉じる（supersedes）。
+    """
+    folder = improvement_folder(item_id)
+    values = {"task_id": item_id, "title": title, "test_command": test_command, "folder": folder}
+    return TaskSpec(
+        task_id=item_id,
+        title=title,
+        branch_type="chore",
+        start_from=branch,
+        supersedes=pr,
+        seed={f"{folder}/signal.md": signal},
+        nodes=[
+            NodeSpec(name="implement", role=implementer(), prompt=instructions("dependency_fixer", **values)),
+            NodeSpec(name="pr", kind="pull_request"),
+            NodeSpec(name="ci", kind="ci", back_to="implement"),
+            NodeSpec(
+                name="sync",
+                kind="sync",
+                role=conflict_resolver(),
+                prompt=instructions(
+                    "conflict_resolver", task_id=item_id, title=title, requirement=title, test_command=test_command
+                ),
+                back_to="ci",
+            ),
+            NodeSpec(name="merge", kind="merge", back_to="ci"),
+        ],
+    )

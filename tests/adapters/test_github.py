@@ -35,7 +35,7 @@ class FakeApi:
             return httpx.Response(201, json={"number": 7})
         if request.method == "POST" and path == "/repos/o/r/issues/7/labels":
             return httpx.Response(200, json=[{"name": n} for n in body["labels"]])
-        if request.method == "POST" and path == "/repos/o/r/issues/7/comments":
+        if request.method == "POST" and path in ("/repos/o/r/issues/7/comments", "/repos/o/r/issues/8/comments"):
             return httpx.Response(201, json={})
         if request.method == "GET" and path == "/repos/o/r/pulls":
             return httpx.Response(200, json=self.pulls)
@@ -188,3 +188,22 @@ def test_run_log_brings_the_failed_jobs_of_one_workflow_run(gh: GitHub, api: Fak
 def test_a_label_can_be_added_to_an_issue(gh: GitHub, api: FakeApi) -> None:
     gh.add_label(7, "emulator-unsupported")
     assert ("POST", "/repos/o/r/issues/7/labels", {"labels": ["emulator-unsupported"]}) in api.calls
+
+
+def test_dependabot_prs_are_the_open_prs_by_the_bot(gh: GitHub, api: FakeApi) -> None:
+    api.pulls = [
+        {
+            "number": 21,
+            "title": "Bump x",
+            "user": {"login": "dependabot[bot]"},
+            "head": {"ref": "dependabot/pip/x", "sha": SHA},
+        },
+        {"number": 22, "title": "feat", "user": {"login": "hrt"}, "head": {"ref": "feature/T1", "sha": SHA}},
+    ]
+    assert gh.dependabot_prs() == [{"number": 21, "title": "Bump x", "branch": "dependabot/pip/x", "sha": SHA}]
+
+
+def test_close_pr_comments_then_closes(gh: GitHub, api: FakeApi) -> None:
+    gh.close_pr(8, "K001 で取り込んだ")
+    assert ("POST", "/repos/o/r/issues/8/comments", {"body": "K001 で取り込んだ"}) in api.calls
+    assert ("PATCH", "/repos/o/r/pulls/8", {"state": "closed"}) in api.calls

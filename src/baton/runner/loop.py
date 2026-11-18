@@ -43,11 +43,18 @@ from baton.core.plan import NodeSpec, Plan, TaskSpec
 from baton.core.schedule import backoff_s, ready
 from baton.core.trace import Span, new_span_id
 from baton.core.validators import validate
-from baton.roles import feature_flow, feature_tasks, improvement_folder, improvement_task, interview_task
+from baton.roles import (
+    dependency_task,
+    feature_flow,
+    feature_tasks,
+    improvement_folder,
+    improvement_task,
+    interview_task,
+)
 from baton.runner.daemon import take_inbox
 from baton.runner.executors import Checker, Cleanable, Executor
 from baton.runner.forge import Forge
-from baton.runner.improve import ImprovementBuilder, intake
+from baton.runner.improve import DependencyBuilder, ImprovementBuilder, dependabot, intake
 
 log = logging.getLogger("baton.runner")
 
@@ -109,6 +116,7 @@ class Runner:
         make_interview: Callable[[str, str], TaskSpec] = interview_task,
         start_feature: Callable[[str, str, str], TaskSpec] = feature_flow,
         make_improvement: ImprovementBuilder = improvement_task,
+        make_dependency: DependencyBuilder = dependency_task,
         signal_poll_s: float = 300.0,
     ) -> None:
         self.store = store
@@ -130,6 +138,7 @@ class Runner:
         self.make_interview = make_interview
         self.start_feature = start_feature
         self.make_improvement = make_improvement
+        self.make_dependency = make_dependency
         self.signal_poll_s = signal_poll_s
         self._signals_at = 0.0
         self.stop = threading.Event()
@@ -157,7 +166,7 @@ class Runner:
         path = self.home / "work" / task.task_id
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
-            base = self._stack_branch(task) or self.base
+            base = self._stack_branch(task) or task.start_from or self.base
             if self.forge is not None:
                 self.forge.fetch(self.repo)
                 base = f"origin/{base}"
@@ -658,11 +667,14 @@ class Runner:
         self._signals_at = time.time() + self.signal_poll_s
         try:
             signals = self.forge.signals()
-            if signals:
+            bumps = [p for p in self.forge.dependabot_prs() if self.store.improvement(int(p["number"])) is None]
+            if signals or bumps:
                 self.forge.fetch(self.repo)
             for signal in signals:
                 if self.store.improvement(int(signal["number"])) is None:
                     intake(self.store, self.forge, self.repo, self._main_ref(), signal, self.make_improvement)
+            for pr in bumps:
+                dependabot(self.store, self.forge, self.repo, self._main_ref(), pr, self.make_dependency)
         except Exception:
             log.exception("入口の Issue を見るのに失敗した。次の回にまた見る")
 
@@ -851,6 +863,10 @@ class Runner:
         if progress.issue_number:
             self.forge.close_issue(
                 progress.issue_number, f"PR #{progress.pr_number} を main にマージした（{progress.head_sha[:7]}）。"
+            )
+        if task.supersedes is not None:
+            self.forge.close_pr(
+                task.supersedes, f"baton：{task.task_id}（PR #{progress.pr_number}）で、この更新を取り込んだ。"
             )
         self._run_span(task.task_id, f"merge {task.task_id}", started, True, {"pr": progress.pr_number})
         self._passed(task.task_id, self.store.progress(task.task_id))

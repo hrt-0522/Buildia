@@ -134,3 +134,18 @@ def test_failures_page_lists_fingerprints(page: Page, base_url: str) -> None:
     assert row.count() == 1
     assert "2 回" in row.inner_text()
     assert no_horizontal_scroll(page)
+
+
+def test_metrics_page_shows_roles_and_tasks(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/metrics")
+    page.get_by_role("heading", name="メトリクス").wait_for()
+    row = page.get_by_test_id("metric-role-実装役")
+    assert "6" in row.inner_text()
+    assert page.get_by_test_id("metric-task").count() == 3  # T4 はまだ動いていない
+    assert no_horizontal_scroll(page)
+
+
+def test_features_page_says_when_there_are_none(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/features")
+    page.get_by_role("heading", name="機能").wait_for()
+    page.get_by_text("機能はまだありません").wait_for()

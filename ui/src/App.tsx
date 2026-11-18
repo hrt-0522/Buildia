@@ -1,6 +1,8 @@
 import { Link, usePath } from "./lib/router";
 import { FailuresPage } from "./pages/FailuresPage";
+import { FeaturesPage } from "./pages/FeaturesPage";
 import { LogPage } from "./pages/LogPage";
+import { MetricsPage } from "./pages/MetricsPage";
 import { NowPage } from "./pages/NowPage";
 import { RunPage } from "./pages/RunPage";
 import { RunsPage } from "./pages/RunsPage";
@@ -10,9 +12,11 @@ import { WaitingPage } from "./pages/WaitingPage";
 
 const NAV = [
   { href: "/", label: "いま動いているもの" },
+  { href: "/features", label: "機能" },
   { href: "/tasks", label: "タスクの図" },
   { href: "/waiting", label: "確認待ち" },
   { href: "/failures", label: "失敗" },
+  { href: "/metrics", label: "メトリクス" },
   { href: "/runs", label: "実行の一覧" },
   { href: "/traces", label: "トレース" },
   { href: "/log", label: "ランナーのログ" },
@@ -20,6 +24,8 @@ const NAV = [
 
 function page(path: string) {
   if (path === "/") return <NowPage />;
+  if (path === "/features") return <FeaturesPage />;
+  if (path === "/metrics") return <MetricsPage />;
   if (path === "/tasks") return <TasksPage />;
   if (path === "/waiting") return <WaitingPage />;
   if (path === "/failures") return <FailuresPage />;

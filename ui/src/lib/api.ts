@@ -23,6 +23,49 @@ export type Run = {
   memory_peak_mb: number | null;
 };
 
+export type TaskItem = {
+  task_id: string;
+  title: string;
+  status: string;
+  node: string | null;
+  deps: string[];
+  stack_on: string | null;
+  blocked: boolean;
+  branch: string;
+  pr_number: number | null;
+  issue_number: number | null;
+  head_sha: string | null;
+  attempt: number;
+  rounds: number;
+  reason: string;
+};
+
+export type Tasks = { tasks: TaskItem[]; repo_url: string | null };
+
+export type Waiting = {
+  task_id: string;
+  title: string;
+  node: string | null;
+  reason: string;
+  detail: string;
+  notes: string[];
+  pr_number: number | null;
+  issue_number: number | null;
+  last_run_id: string | null;
+};
+
+export type Failure = {
+  task_id: string;
+  fingerprint: string;
+  kind: string;
+  node: string;
+  count: number;
+  first_at: number;
+  last_at: number;
+  detail: string;
+  fixed_by: { run_id: string; summary: string } | null;
+};
+
 export type Overview = {
   tasks: Task[];
   running: Run[];

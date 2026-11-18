@@ -13,6 +13,24 @@ export const VERDICT: Record<string, string> = {
   rate_limited: "利用枠の上限",
 };
 
+export const FAILURE_KIND: Record<string, string> = {
+  out_of_scope: "範囲の外",
+  agent_error: "エージェントの失敗",
+  container_error: "コンテナの失敗",
+  ci: "CI",
+  ci_missing: "CI が始まらない",
+  test: "テスト",
+  lint: "lint",
+  type: "型",
+  tests_passed: "テストが先に落ちない",
+  format: "書式",
+  conflict_markers: "コンフリクトの印",
+  review_output: "レビューの出力の形",
+  plan: "計画",
+  plan_output: "計画の出力の形",
+  emulator_unsupported: "エミュレーターが未対応",
+};
+
 export const RUN_STATUS: Record<string, string> = { running: "実行中", finished: "終了", interrupted: "中断" };
 
 export function clock(epochSeconds: number | null | undefined): string {

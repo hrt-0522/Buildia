@@ -101,3 +101,36 @@ def test_log_streams_new_lines(page: Page, base_url: str, home: Path) -> None:
     with (home / "runner.log").open("a", encoding="utf-8") as f:
         f.write("2026-11-16 02:00:02,000 INFO 画面のテストで足した行\n")
     page.get_by_text("画面のテストで足した行").wait_for(timeout=10_000)
+
+
+def test_task_graph_draws_dependencies(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/tasks")
+    page.get_by_role("heading", name="タスクの図").wait_for()
+    assert page.get_by_test_id("graph-task").count() == 4
+    t3 = page.locator('[data-testid="graph-task"][data-task="T3"]')
+    t4 = page.locator('[data-testid="graph-task"][data-task="T4"]')
+    assert "人の確認待ち" in t3.inner_text()
+    b3, b4 = t3.bounding_box(), t4.bounding_box()
+    assert b3 is not None
+    assert b4 is not None
+    assert b4["x"] > b3["x"] + b3["width"] - 1  # 依存先の右に並ぶ
+    assert page.locator('[data-testid="graph-edge"][data-from="T3"][data-to="T4"]').count() == 1
+    assert no_horizontal_scroll(page)
+
+
+def test_waiting_page_lists_what_needs_a_human(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/waiting")
+    page.get_by_role("heading", name="確認待ち").wait_for()
+    item = page.get_by_test_id("waiting-T3")
+    assert "2 回" in item.inner_text()
+    assert "README.md" in item.inner_text()
+    assert no_horizontal_scroll(page)
+
+
+def test_failures_page_lists_fingerprints(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/failures")
+    page.get_by_role("heading", name="失敗").wait_for()
+    row = page.get_by_test_id("failure").filter(has_text="T3")
+    assert row.count() == 1
+    assert "2 回" in row.inner_text()
+    assert no_horizontal_scroll(page)

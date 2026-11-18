@@ -15,6 +15,7 @@ from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from baton.adapters import git
 from baton.adapters.state import StateStore
 from baton.core.liveness import alive
 from baton.core.schedule import blocked
@@ -113,6 +114,123 @@ def state_api(home: Path, store: StateStore) -> APIRouter:
     return api
 
 
+def work_api(home: Path, store: StateStore) -> APIRouter:
+    """タスクの図・確認待ち・失敗の画面のための API。"""
+    api = APIRouter(prefix="/api")
+    runs_dir = (home / "runs").resolve()
+
+    @api.get("/tasks")
+    def tasks() -> dict[str, Any]:
+        """タスクの図：依存関係、状態、今のノード、ブランチ、PR、試行。"""
+        states = store.tasks()
+        stuck = set(blocked(states))
+        out = []
+        for t in states:
+            spec = store.task_spec(t.task_id)
+            p = store.progress(t.task_id)
+            node = spec.nodes[t.next_node].name if t.next_node < len(spec.nodes) else None
+            out.append(
+                {
+                    "task_id": t.task_id,
+                    "title": spec.title,
+                    "status": t.status,
+                    "node": node,
+                    "deps": list(t.deps),
+                    "stack_on": spec.stack_on,
+                    "blocked": t.task_id in stuck,
+                    "branch": spec.branch(),
+                    "pr_number": p.pr_number,
+                    "issue_number": p.issue_number,
+                    "head_sha": p.head_sha,
+                    "attempt": p.attempt,
+                    "rounds": p.rounds,
+                    "reason": p.reason,
+                }
+            )
+        return {"tasks": out, "repo_url": _repo_url(home)}
+
+    @api.get("/waiting")
+    def waiting() -> list[dict[str, Any]]:
+        """人の確認待ち：止まった理由、最後の失敗の知らせ、残した指摘、最後の実行。"""
+        failures = store.failures()
+        runs = store.runs()
+        out = []
+        for t in store.tasks():
+            if t.status != "waiting_human":
+                continue
+            spec = store.task_spec(t.task_id)
+            p = store.progress(t.task_id)
+            last = next((f for f in reversed(failures) if f.task_id == t.task_id), None)
+            last_run = next((r for r in reversed(runs) if r.task_id == t.task_id), None)
+            out.append(
+                {
+                    "task_id": t.task_id,
+                    "title": spec.title,
+                    "node": spec.nodes[t.next_node].name if t.next_node < len(spec.nodes) else None,
+                    "reason": p.reason,
+                    "detail": last.detail if last else "",
+                    "notes": list(p.notes),
+                    "pr_number": p.pr_number,
+                    "issue_number": p.issue_number,
+                    "last_run_id": last_run.run_id if last_run else None,
+                }
+            )
+        return out
+
+    @api.get("/failures")
+    def failures() -> list[dict[str, Any]]:
+        """失敗をタスクとフィンガープリントでまとめる。直ったなら、直した実行（その後に初めて合格したもの）も付ける。"""
+        groups: dict[tuple[str, str], dict[str, Any]] = {}
+        for f in store.failures():
+            g = groups.setdefault(
+                (f.task_id, f.fingerprint),
+                {"task_id": f.task_id, "fingerprint": f.fingerprint, "kind": f.kind, "node": f.node, "count": 0},
+            )
+            g["count"] += 1
+            g.setdefault("first_at", f.at)
+            g["last_at"] = f.at
+            g["detail"] = f.detail
+        runs = store.runs()
+        for g in groups.values():
+            fixed = next(
+                (
+                    r
+                    for r in runs
+                    if r.task_id == g["task_id"] and r.verdict == "passed" and r.started_at > g["last_at"]
+                ),
+                None,
+            )
+            g["fixed_by"] = (
+                None if fixed is None else {"run_id": fixed.run_id, "summary": _summary(runs_dir, fixed.run_id)}
+            )
+        return sorted(groups.values(), key=lambda g: g["last_at"], reverse=True)
+
+    return api
+
+
+def _summary(runs_dir: Path, run_id: str) -> str:
+    record = runs_dir / run_id / "record.json"
+    if not record.exists():
+        return ""
+    return str(json.loads(record.read_text(encoding="utf-8")).get("summary", ""))[:2000]
+
+
+def _repo_url(home: Path) -> str | None:
+    """PR へのリンクのため：ランナーが残した起こし方（runner.json）から、プロダクトの GitHub の URL を出す。"""
+    try:
+        argv = json.loads((home / "runner.json").read_text(encoding="utf-8"))["argv"]
+        repo = Path(argv[argv.index("--repo") + 1])
+    except (OSError, ValueError, KeyError, IndexError):
+        return None
+    url = git.remote_url(repo, "origin")
+    if not url:
+        return None
+    url = url.removesuffix(".git")
+    if url.startswith("git@github.com:"):
+        url = "https://github.com/" + url.removeprefix("git@github.com:")
+    return url if url.startswith("https://github.com/") else None
+
+
 def stream_api(home: Path) -> APIRouter:
     """ランナーのログと、変わったことの知らせ。"""
     api = APIRouter(prefix="/api")
@@ -158,7 +276,9 @@ def stream_api(home: Path) -> APIRouter:
 
 def create_app(home: Path) -> FastAPI:
     app = FastAPI(title="baton")
-    app.include_router(state_api(home, StateStore(home / "state.db")))
+    store = StateStore(home / "state.db")
+    app.include_router(state_api(home, store))
+    app.include_router(work_api(home, store))
     app.include_router(stream_api(home))
 
     if (STATIC / "assets").exists():

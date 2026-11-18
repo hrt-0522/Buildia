@@ -172,3 +172,15 @@ export function useApi<T>(path: string): { data: T | null; error: string | null 
   }, [path, v]);
   return state;
 }
+
+export type Improvement = {
+  issue: number;
+  title: string;
+  verdict: string;
+  kind: string;
+  fingerprint: string;
+  task_id: string | null;
+  related: number | null;
+  at: number;
+  task_status: string | null;
+};

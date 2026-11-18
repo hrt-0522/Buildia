@@ -24,6 +24,18 @@ def post(home: Path, item: InboxItem) -> Path:
     return folder / name
 
 
+def pending(home: Path) -> list[InboxItem]:
+    """まだ拾われていないもの（消さない）。画面が、拾われる前の発言を出すため。"""
+    folder = _folder(home)
+    items = []
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        try:
+            items.append(InboxItem.model_validate_json(path.read_text(encoding="utf-8")))
+        except (ValidationError, OSError):
+            continue
+    return items
+
+
 def take(home: Path) -> list[InboxItem]:
     """置かれた順に拾って消す。形の合わないものは bad/ に移す。"""
     folder = _folder(home)

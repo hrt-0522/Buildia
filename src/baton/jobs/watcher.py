@@ -61,6 +61,7 @@ class Watcher:
         self.uv = uv
         self.restart = restart or (lambda: os._exit(0))  # launchd（KeepAlive）が新しいコードで起こし直す
         self.env = os.environ | (env or {})
+        self.heartbeat_s = 10.0  # 依頼を動かしている間も、この間隔で生きている印を書く
 
     def _status(self, running: str | None) -> None:
         self.jobs.mkdir(parents=True, exist_ok=True)
@@ -73,13 +74,17 @@ class Watcher:
         out.mkdir(parents=True, exist_ok=True)
         (out / f"{job_id}.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def _run(self, commands: list[list[str]], log: Path) -> int:
+    def _run(self, job_id: str, commands: list[list[str]], log: Path) -> int:
         code = 0
         with log.open("ab") as out:
             for command in commands:
-                code = subprocess.run(
-                    command, cwd=self.root, env=self.env, stdout=out, stderr=out, check=False
-                ).returncode
+                process = subprocess.Popen(command, cwd=self.root, env=self.env, stdout=out, stderr=out)
+                while True:
+                    try:
+                        code = process.wait(timeout=self.heartbeat_s)
+                        break
+                    except subprocess.TimeoutExpired:
+                        self._status(job_id)  # 長い依頼の間も、生きている印を書く
                 if code != 0:
                     break
         return code
@@ -111,9 +116,9 @@ class Watcher:
         self._status(job_id)
         log = self.root / "runs" / f"{job_id}.log"
         if isinstance(job, TryJob):
-            code = self._run([[self.uv, "run", "python", f"tools/{job.script}", *job.args]], log)
+            code = self._run(job_id, [[self.uv, "run", "python", f"tools/{job.script}", *job.args]], log)
         else:
-            code = self._run([["git", "pull", "--ff-only", "origin", "main"], [self.uv, "sync"]], log)
+            code = self._run(job_id, [["git", "pull", "--ff-only", "origin", "main"], [self.uv, "sync"]], log)
         taken.unlink()
         self._finish(
             job_id,

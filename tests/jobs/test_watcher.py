@@ -151,3 +151,23 @@ def test_the_launch_agent_keeps_the_watcher_alive_with_the_users_path(tmp_path: 
     assert (data["RunAtLoad"], data["KeepAlive"]) == (True, True)
     assert data["EnvironmentVariables"]["PATH"] == "/opt/bin:/usr/bin"  # docker・colima・git を見つけられるように
     assert data["StandardOutPath"] == str(tmp_path / "runs" / "jobs" / "watcher.log")
+
+
+def test_status_is_refreshed_while_a_long_job_runs(root: Path) -> None:
+    """長い依頼（M5 の確かめは 15 分ほど）の間も、生きている印を書き続ける。
+
+    止まっているのか、動いているのかを分けるため。
+    """
+    (root / "tools" / "try_wait.py").write_text(
+        "import json, time\n"
+        "start = time.time()\n"
+        "time.sleep(0.8)\n"
+        "status = json.load(open('runs/jobs/status.json'))\n"
+        "print(status['running'], status['at'] - start > 0.4)\n",
+        encoding="utf-8",
+    )
+    put(root, "long", {"kind": "try", "script": "try_wait.py"})
+    w = watcher(root)
+    w.heartbeat_s = 0.1
+    w.run_once()
+    assert (root / "runs" / "long.log").read_text(encoding="utf-8").strip() == "long True"

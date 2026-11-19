@@ -28,6 +28,7 @@ USER agent
 
 ```json
 {
+  "setup_command": "依存を入れるコマンド（例：npm ci、uv sync）。要らなければ空",
   "test_command": "リポジトリの根で、すべてのテストを動かすコマンド",
   "format_command": "書式と lint を自動で直すコマンド（例：ruff format . && ruff check --fix .）",
   "e2e_command": "E2E だけを動かすコマンド（例：pytest -q tests/e2e）",
@@ -35,7 +36,8 @@ USER agent
 }
 ```
 
-   - `format_command` は、CI の書式と lint の検査が通るように、自動で直すもの。直せないエラーが残ったら 0 以外で終わるようにする
+   - `format_command` は、CI の書式と lint の検査が通るように、自動で直すもの。直せないエラーが残ったら 0 以外で終わるようにする。型の検査（tsc・mypy など）は入れない（`test_command` と CI に入れる）
+   - `setup_command` は、新しい作業ツリー（依存が入っていない）で、ランナーが `format_command` とテストの前に動かす。node_modules や .venv のように、リポジトリに入れない依存を入れるもの。何度動かしても結果が同じになるようにする
    - ランナーが、役が書いたあとに毎回これをかける。CI の書式の検査と、同じ道具・同じ設定にする
    - ネットワークを使わずに動くようにする（道具は `.baton/Dockerfile` で入れておく）
 

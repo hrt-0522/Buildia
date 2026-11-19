@@ -4,7 +4,7 @@
   {"kind": "try", "script": "try_product.py",
    "args": ["--request", "runs/requests/<名前>.md", "--title", "<題>", "--name", "<リポジトリの名前>"]}
 
-置き場所は runs/products/<名前>/（repo/ がプロダクトの写し、home/ がランナーの状態）。
+置き場所は runs/products/<名前>/（<名前>/ がプロダクトの写し、home/ がランナーの状態）。
 終わったら summary.json に、リポジトリの URL・タスク・PR・かかった時間と額を書く。
 """
 
@@ -16,7 +16,7 @@ import time
 import traceback
 from pathlib import Path
 
-from baton.adapters.github import GitHub
+from baton.adapters.github import GitHub, GitHubError
 from baton.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
 from baton.adapters.state import StateStore
 from baton.runner.__main__ import main as runner_main
@@ -33,7 +33,7 @@ def repo_name(value: str) -> str:
 
 
 def build(request: Path, title: str, name: str, out: Path) -> dict[str, object]:
-    repo, home = out / "repo", out / "home"
+    repo, home = out / name, out / "home"  # GitHub のリポジトリの名前は、このフォルダの名前になる
     started = time.monotonic()
     args = ["feature", "--request", str(request), "--id", "F001", "--title", title, "--repo", str(repo)]
     code = runner_main([*args, "--home", str(home), "--new", "--github"])
@@ -44,7 +44,10 @@ def build(request: Path, title: str, name: str, out: Path) -> dict[str, object]:
     tasks = []
     for t in store.tasks():
         p = store.progress(t.task_id)
-        pr = gh.pull(p.pr_number) if p.pr_number else {}
+        try:
+            pr = gh.pull(p.pr_number) if p.pr_number else {}
+        except GitHubError:
+            pr = {}
         tasks.append(
             {
                 "task_id": t.task_id,

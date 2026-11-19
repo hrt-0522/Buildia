@@ -95,6 +95,11 @@ PROJECT_FILE = "docs/baton/project.json"
 
 class ProjectInfo(Model):
     test_command: str = Field(min_length=1, description="プロダクトのテストを動かすコマンド（リポジトリの根で動かす）")
+    setup_command: str = Field(
+        default="",
+        description="依存を入れるコマンド（例：npm ci、uv sync）。新しい作業ツリーで、書式やテストの前に"
+        "ランナーが動かす。何度動かしても結果が同じで、速いもの",
+    )
     e2e_command: str = Field(
         default="", description="E2E だけを動かすコマンド。main で定期的に動かす（土台役の検査で必須。M7）"
     )

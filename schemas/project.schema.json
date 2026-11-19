@@ -7,6 +7,12 @@
       "title": "Test Command",
       "type": "string"
     },
+    "setup_command": {
+      "default": "",
+      "description": "依存を入れるコマンド（例：npm ci、uv sync）。新しい作業ツリーで、書式やテストの前にランナーが動かす。何度動かしても結果が同じで、速いもの",
+      "title": "Setup Command",
+      "type": "string"
+    },
     "e2e_command": {
       "default": "",
       "description": "E2E だけを動かすコマンド。main で定期的に動かす（土台役の検査で必須。M7）",

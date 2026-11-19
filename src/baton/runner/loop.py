@@ -94,6 +94,13 @@ def _with_feedback(prompt: str, feedback: str) -> str:
     return f"{prompt}\n\n## 前の回からの知らせ（直してほしいこと）\n\n{feedback[-FEEDBACK_LIMIT:]}"
 
 
+def with_setup(project: ProjectInfo | None, command: str) -> str:
+    """プロダクトの setup_command（依存を入れる）を先に動かす。新しい作業ツリーには node_modules などが無いため。"""
+    if project is None or not project.setup_command:
+        return command
+    return f"( {project.setup_command} ) && ( {command} )"
+
+
 class Runner:
     def __init__(  # noqa: PLR0913 - 差し替えられる部品を受け取るため
         self,
@@ -374,7 +381,7 @@ class Runner:
             started = time.monotonic()
             code, output = self.executor.check(
                 launched.run_id,
-                launched.node.command,
+                with_setup(self._project(launched.worktree), launched.node.command),
                 launched.gate_tree or launched.worktree,
                 run_dir,
                 aws=launched.spec.aws,
@@ -501,6 +508,13 @@ class Runner:
             self.store.go_to(task.task_id, decision.node_index)
         return True
 
+    @staticmethod
+    def _project(worktree: Path) -> ProjectInfo | None:
+        try:
+            return ProjectInfo.model_validate_json((worktree / PROJECT_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValidationError):
+            return None
+
     def _format(self, launched: Launched, changed: list[str]) -> str | None:
         """プロダクトの format_command（project.json）をかける。直せないエラーが残れば、その知らせを返す。
 
@@ -509,17 +523,16 @@ class Runner:
         前の役のファイルにもかけ直すのは、lint の答えが、あとの役の変更で変わることがあるため（import の並べ方は、
         import する先のモジュールがあるかで変わる。M5 の Mac の確かめで、テストのファイルが実装のあとに CI で落ちた）。
         """
-        try:
-            project = ProjectInfo.model_validate_json((launched.worktree / PROJECT_FILE).read_text(encoding="utf-8"))
-        except (OSError, ValidationError):
+        project = self._project(launched.worktree)
+        if project is None:
             return None  # 土台ができる前（要件定義・基本設計）は、整えない
-        if not project.format_command or not changed:
-            return None
+        if not project.format_command or not changed or all(c.startswith("docs/baton/") for c in changed):
+            return None  # baton の設計書だけの変更には、プロダクトの書式の検査をかけない
         if not isinstance(self.executor, Checker):
             raise RuntimeError("書式を整えるには、コマンドを動かせる executor（Checker）が要る")
         code, output = self.executor.check(
             f"{launched.run_id}-format",
-            project.format_command,
+            with_setup(project, project.format_command),
             launched.worktree,
             self.home / "runs" / launched.run_id / "format",
             aws=False,

@@ -6,6 +6,7 @@ from pathlib import Path
 import try_service
 
 from baton.adapters import products
+from baton.server import launchd
 from tests.helpers import make_repo
 
 
@@ -36,12 +37,12 @@ def test_a_busy_port_is_skipped(monkeypatch) -> None:  # type: ignore[no-untyped
     空いているポートを使う。
     """
     busy = {8765, 8766}
-    monkeypatch.setattr(try_service.launchd, "port_in_use", lambda port: port in busy)
+    monkeypatch.setattr(launchd, "port_in_use", lambda port: port in busy)
     monkeypatch.setattr(try_service, "health_of", lambda port: {"ok": True, "home": "/other"})
     assert try_service.choose_port(Path("/r")) == 8767
 
 
 def test_our_own_server_keeps_its_port(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(try_service.launchd, "port_in_use", lambda port: True)
+    monkeypatch.setattr(launchd, "port_in_use", lambda port: True)
     monkeypatch.setattr(try_service, "health_of", lambda port: {"ok": True, "home": "/r"} if port == 8766 else None)
     assert try_service.choose_port(Path("/r")) == 8766

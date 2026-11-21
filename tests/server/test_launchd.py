@@ -53,3 +53,11 @@ def test_health_proves_it_is_this_baton(tmp_path: Path) -> None:
 def test_the_service_runs_the_server_for_a_root() -> None:
     data = plistlib.loads(plist_bytes("/py", Path("/r"), Path("/w"), 8765, flag="--root"))
     assert data["ProgramArguments"] == ["/py", "-m", "baton.server", "serve", "--root", "/r", "--port", "8765"]
+
+
+def test_the_service_gets_the_path_to_find_docker() -> None:
+    """M8-try-2：launchd の PATH は短く、サーバーが起こした fleet が docker を見つけられずに落ち続けた。"""
+    data = plistlib.loads(
+        plist_bytes("/py", Path("/r"), Path("/w"), 8765, flag="--root", path="/opt/homebrew/bin:/usr/bin")
+    )
+    assert data["EnvironmentVariables"] == {"PATH": "/opt/homebrew/bin:/usr/bin"}

@@ -13,13 +13,17 @@ LABEL = "dev.baton.server"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 
 
-def plist_bytes(python: str, home: Path, workdir: Path, port: int, flag: str = "--home") -> bytes:
+def plist_bytes(
+    python: str, home: Path, workdir: Path, port: int, flag: str = "--home", path: str = "/usr/bin:/bin"
+) -> bytes:
+    """launchd の PATH は短いので、入れたときの PATH を渡す（ランナーが docker・git を見つけるため）。"""
     log = str(home / "server.log")
     return plistlib.dumps(
         {
             "Label": LABEL,
             "ProgramArguments": [python, "-m", "baton.server", "serve", flag, str(home), "--port", str(port)],
             "WorkingDirectory": str(workdir),
+            "EnvironmentVariables": {"PATH": path},
             "RunAtLoad": True,
             "KeepAlive": True,
             "StandardOutPath": log,
@@ -64,7 +68,8 @@ def install(home: Path, port: int, flag: str = "--home") -> Path:
     home.mkdir(parents=True, exist_ok=True)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     domain = f"gui/{os.getuid()}"
-    PLIST.write_bytes(plist_bytes(sys.executable, home, Path.cwd(), port, flag))
+    path = os.environ.get("PATH", "/usr/bin:/bin")
+    PLIST.write_bytes(plist_bytes(sys.executable, home, Path.cwd(), port, flag, path))
     subprocess.run(["launchctl", "bootstrap", domain, str(PLIST)], check=True)
     return PLIST
 

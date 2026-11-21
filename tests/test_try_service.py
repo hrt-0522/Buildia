@@ -31,7 +31,10 @@ def test_an_existing_product_is_registered_in_place(tmp_path: Path) -> None:
 
 
 def test_a_busy_port_is_skipped(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """M8-try-1：8765 をほかのもの（人が手で起こした baton など）が使っていて、設置が止まった。空いているポートを使う。"""
+    """M8-try-1：8765 をほかのもの（人が手で起こした baton など）が使っていて、設置が止まった。
+
+    空いているポートを使う。
+    """
     busy = {8765, 8766}
     monkeypatch.setattr(try_service.launchd, "port_in_use", lambda port: port in busy)
     monkeypatch.setattr(try_service, "health_of", lambda port: {"ok": True, "home": "/other"})

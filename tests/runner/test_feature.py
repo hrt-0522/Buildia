@@ -138,3 +138,12 @@ def test_design_pages_are_committed_with_the_documents(tmp_path: Path) -> None:
     assert "docs/baton/site/F001/tasks.html" in files
     seeded = git(worktree, "show", "--name-only", "--format=", "HEAD~1").split()
     assert "docs/baton/site/F001/request.html" in seeded
+
+
+def test_the_repository_name_can_differ_from_the_folder(tmp_path: Path) -> None:
+    """fleet は <root>/products/<名前>/repo に置く。リポジトリの名前はフォルダの名前ではなく、プロダクトの名前。"""
+    hub = FakeHub(tmp_path / "origin.git")
+    repo = tmp_path / "products" / "weather-cli" / "repo"
+    init_product_repo(hub, repo, "天気を出す CLI", name="weather-cli")
+    assert hub.created == ["weather-cli"]
+    assert "# weather-cli" in git(repo, "show", "origin/main:README.md")

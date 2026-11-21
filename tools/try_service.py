@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M8-try"
 DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "baton-home"
 IMPORTS = [(ROOT / "runs" / "products" / "lightcycle-game", "光のバイクのネット対戦")]
-PORT = 8765
+PORTS = range(8765, 8776)
 
 
 def import_product(root: Path, folder: Path, title: str) -> None:
@@ -67,6 +67,24 @@ def stop_old_fleet(root: Path) -> None:
         return
 
 
+def health_of(port: int) -> dict[str, Any] | None:
+    try:
+        body = httpx.get(f"http://127.0.0.1:{port}/api/health", timeout=3).json()
+    except (httpx.HTTPError, ValueError):
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def choose_port(root: Path) -> int:
+    """空いているポート。この root の baton がもう動いていれば、そのポート。"""
+    for port in PORTS:
+        if not launchd.port_in_use(port):
+            return port
+        if (health_of(port) or {}).get("home") == str(root):
+            return port
+    raise RuntimeError(f"{PORTS.start}〜{PORTS.stop - 1} のポートが全部ふさがっている")
+
+
 def wait_for(fn: Any, timeout_s: float, every_s: float = 3.0) -> Any:
     deadline = time.monotonic() + timeout_s
     last: Exception | None = None
@@ -94,8 +112,8 @@ def interview_answered(http: httpx.Client, name: str, title: str, text: str) -> 
     return dict(wait_for(answered, 15 * 60, 10))
 
 
-def check(root: Path) -> dict[str, object]:
-    http = httpx.Client(base_url=f"http://127.0.0.1:{PORT}", timeout=30)
+def check(root: Path, port: int) -> dict[str, object]:
+    http = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30)
     health = wait_for(lambda: http.get("/api/health").json(), 120)
 
     def fleet_up() -> dict[str, Any] | None:
@@ -145,11 +163,12 @@ def main(argv: list[str]) -> int:
         for folder, title in IMPORTS:
             if folder.exists():
                 import_product(root, folder, title)
-        plist = launchd.install(root, PORT, "--root")
+        port = choose_port(root)
+        plist = launchd.install(root, port, "--root")
         stop_old_fleet(root)
-        result: dict[str, object] = {"root": str(root), "plist": str(plist), "url": f"http://127.0.0.1:{PORT}"}
+        result: dict[str, object] = {"root": str(root), "plist": str(plist), "url": f"http://127.0.0.1:{port}"}
         if not args.no_check:
-            result.update(check(root))
+            result.update(check(root, port))
     except BaseException:
         (OUT / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
         (OUT / "checks.json").write_text(json.dumps({"passed": False, "stopped": "error.txt を見る"}), encoding="utf-8")

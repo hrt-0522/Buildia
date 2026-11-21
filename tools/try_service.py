@@ -10,6 +10,7 @@
    - アプリの一覧に、取り込んだプロダクトが出る
    - 新しいアプリ（baton-trial-service-<日時>）を作ると、GitHub にリポジトリができ、要求定義の対話が始まる
    - 既存のアプリで、要求定義の対話が始まる（聞き手が答える）
+止めるときは args に "--stop"（サーバーを launchd から外し、fleet を止める）。
 結果は runs/M8-try/checks.json。新しいアプリの名前は、試しのリポジトリを消す道具で消せる形。
 """
 
@@ -155,8 +156,15 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="try_service.py")
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
     parser.add_argument("--no-check", action="store_true", help="置くだけで、確かめない")
+    parser.add_argument(
+        "--stop", action="store_true", help="常駐を止める（サーバーを launchd から外し、fleet を止める）"
+    )
     args = parser.parse_args(argv)
     root = args.root.resolve()
+    if args.stop:
+        launchd.uninstall()
+        stop_old_fleet(root)
+        return 0
     OUT.mkdir(parents=True, exist_ok=True)
     try:
         root.mkdir(parents=True, exist_ok=True)

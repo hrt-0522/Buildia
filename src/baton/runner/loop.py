@@ -59,6 +59,7 @@ from baton.runner.improve import DependencyBuilder, ImprovementBuilder, dependab
 
 log = logging.getLogger("baton.runner")
 
+SLOT_WAIT_S = 1.0
 SLOT_KINDS = ("agent", "review", "tests_must_fail", "plan", "interview", "research", "file")
 TaskBuilder = Callable[[str, TaskList, ExecPlan, ProjectInfo], list[TaskSpec]]
 FEEDBACK_LIMIT = 20_000
@@ -126,6 +127,8 @@ class Runner:
         make_improvement: ImprovementBuilder = improvement_task,
         make_dependency: DependencyBuilder = dependency_task,
         signal_poll_s: float = 300.0,
+        slots: threading.BoundedSemaphore | None = None,
+        name: str = "runner",
     ) -> None:
         self.store = store
         self.repo = repo
@@ -148,6 +151,8 @@ class Runner:
         self.make_improvement = make_improvement
         self.make_dependency = make_dependency
         self.signal_poll_s = signal_poll_s
+        self.slots = slots  # ほかのプロダクトのランナーと分け合うコンテナの枠（fleet。基本設計書 8.2 節）
+        self.name = name
         self._signals_at = 0.0
         self.stop = threading.Event()
 
@@ -922,9 +927,23 @@ class Runner:
             return None
         if not memory_ok():
             return time.time() + self.memory_wait_s
-        launched = self._launch(task_id)
-        running[pool.submit(self._run, launched)] = launched
+        if self.slots is not None and not self.slots.acquire(blocking=False):
+            return time.time() + SLOT_WAIT_S  # ほかのプロダクトが枠を使っている
+        try:
+            launched = self._launch(task_id)
+        except BaseException:
+            if self.slots is not None:
+                self.slots.release()
+            raise
+        running[pool.submit(self._run_in_slot, launched)] = launched
         return None
+
+    def _run_in_slot(self, launched: Launched) -> RunRecord:
+        try:
+            return self._run(launched)
+        finally:
+            if self.slots is not None:
+                self.slots.release()
 
     # ループ
 
@@ -961,7 +980,8 @@ class Runner:
         forever（常駐、#21）なら、終わっても止まらず、home/inbox の計画を拾い続ける。待つのは idle_s ずつにして、
         新しい計画と stop にすぐ気づく。stop が立ったら、動いている実行を待ってから終わる。
         """
-        with keep_awake(), ThreadPoolExecutor(max_workers=self.max_parallel) as pool:
+        pool = ThreadPoolExecutor(max_workers=self.max_parallel, thread_name_prefix=f"{self.name}-run")
+        with keep_awake(), pool:
             self._recover()
             self._open_spans()
             running: dict[Future[RunRecord], Launched] = {}

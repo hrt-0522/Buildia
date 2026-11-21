@@ -4,6 +4,8 @@
 - python -m baton.runner feature --request 要求書.md --id F001 --title 名前 --repo <プロダクト> [--new] --github
   要求書 1 つから、機能のグラフ（要件定義 → … → 計画）と、展開したタスクを最後まで動かす。
   --new は、GitHub にリポジトリを作り、--repo のフォルダ（まだ無いもの）に置く
+- python -m baton.runner fleet --root <baton の置き場所> --github
+  登録したプロダクト（<root>/products/）をまとめて常駐で動かす（M8）。新しいプロダクトの依頼も受け取る
 - python -m baton.runner daemon --repo <プロダクト> --home <状態の置き場所> --github
   常駐して、home/inbox/*.json の計画を拾って動かす（#21）。起こし方を home/runner.json に残し、
   サーバーは生きている印が古くなったら、それで起こし直す。home ごとに 1 つだけ動く
@@ -18,9 +20,10 @@ import json
 import logging
 import shutil
 import sys
+import threading
 from pathlib import Path
 
-from baton.adapters import git
+from baton.adapters import git, products
 from baton.adapters.containers import disk_problem, vm_available_mb, vm_free_disk_mb
 from baton.adapters.github import GitHub
 from baton.adapters.images import build_product_image, ensure_agent_image, prune_baton_images
@@ -28,13 +31,16 @@ from baton.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, re
 from baton.adapters.state import StateStore
 from baton.core.liveness import HEARTBEAT_S
 from baton.core.plan import Plan
+from baton.core.products import ProductInfo, ProductRequest
 from baton.roles import feature_flow
 from baton.runner.daemon import Heartbeat, acquire_lock
 from baton.runner.executors import DockerExecutor, Executor
+from baton.runner.fleet import Fleet
 from baton.runner.loop import Runner
 from baton.runner.product import init_product_repo
 
 DEFAULT_HOME = Path.home() / "Library" / "Application Support" / "baton"
+LOG_FORMAT = "%(asctime)s %(levelname)s %(message)s"
 
 
 def feature_plan(request: Path, feature_id: str, title: str) -> Plan:
@@ -82,6 +88,85 @@ def make_executor(name: str, plan: Plan | None, repo: Path, feature: bool = Fals
     return executor, None
 
 
+class _ProductLog(logging.Filter):
+    """そのプロダクトのスレッド（ランナーと、その実行のスレッド）の記録だけを通す。"""
+
+    def __init__(self, name: str) -> None:
+        super().__init__()
+        self.prefix = f"p:{name}"
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return (record.threadName or "").startswith(self.prefix)
+
+
+class _ProductRunner:
+    """プロダクト 1 つのランナー。動いている間、そのプロダクトの状態に生きている印を書く。"""
+
+    def __init__(self, runner: Runner, heartbeat_s: float) -> None:
+        self.runner = runner
+        self.stop = runner.stop
+        self.heartbeat_s = heartbeat_s
+
+    def run(self, forever: bool = False) -> None:
+        with Heartbeat(self.runner.store, self.heartbeat_s):
+            self.runner.run(forever=forever)
+
+
+def build_fleet(
+    root: Path,
+    executor: str,
+    github: bool,
+    max_parallel: int,
+    signal_poll_s: float,
+    heartbeat_s: float = HEARTBEAT_S,
+) -> Fleet:
+    """複数のプロダクトをまとめて動かす（M8、基本設計書 8.3 節）。コンテナを動かす道具とイメージは全部で 1 つ。"""
+    root = root.resolve()
+    run_executor, image = make_executor(executor, None, root, feature=True)
+    pat = read_secret(GITHUB_PAT_SERVICE) if github else None
+    handlers: dict[str, logging.Handler] = {}
+
+    def make_runner(info: ProductInfo, slots: threading.BoundedSemaphore) -> _ProductRunner:
+        home, repo = products.home_of(root, info.name), products.repo_of(root, info.name)
+        home.mkdir(parents=True, exist_ok=True)
+        handler = logging.FileHandler(home / "runner.log", encoding="utf-8")
+        handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        handler.addFilter(_ProductLog(info.name))
+        if old := handlers.pop(info.name, None):  # 落ちて起こし直すとき、記録の出口を重ねない
+            logging.getLogger().removeHandler(old)
+            old.close()
+        handlers[info.name] = handler
+        logging.getLogger().addHandler(handler)
+        if logging.getLogger("baton").getEffectiveLevel() > logging.INFO:
+            logging.getLogger("baton").setLevel(logging.INFO)  # プロダクトの記録には、進み具合（INFO）を残す
+        forge = None
+        if pat is not None:
+            owner, name = GitHub.parse_remote(git.remote_url(repo, "origin"))
+            forge = GitHub(owner, name, pat)
+        runner = Runner(
+            store=StateStore(home / "state.db"),
+            repo=repo,
+            home=home,
+            executor=run_executor,
+            forge=forge,
+            max_parallel=max_parallel,
+            memory_probe=(lambda: vm_available_mb(image)) if image else None,
+            signal_poll_s=signal_poll_s,
+            slots=slots,
+            name=f"p:{info.name}",
+        )
+        return _ProductRunner(runner, heartbeat_s)
+
+    def create_repo(request: ProductRequest, repo: Path) -> str:
+        if pat is None:
+            raise RuntimeError("新しいプロダクトのリポジトリを作るには --github が要る")
+        owner = GitHub("-", "-", pat).login()
+        init_product_repo(GitHub(owner, request.name, pat), repo, request.title, name=request.name)
+        return f"https://github.com/{owner}/{request.name}"
+
+    return Fleet(root, make_runner=make_runner, create_repo=create_repo, max_parallel=max_parallel)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m baton.runner")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -112,12 +197,39 @@ def _parser() -> argparse.ArgumentParser:
     dmn.add_argument(
         "--signal-poll-s", type=float, default=300.0, help="入口の Issue と Dependabot の PR を見る間隔（秒）"
     )
+    flt = sub.add_parser("fleet", help="登録したプロダクトをまとめて常駐で動かす（M8）")
+    flt.add_argument("--root", type=Path, default=DEFAULT_HOME, help="baton の置き場所（products/ と inbox/）")
+    flt.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
+    flt.add_argument("--max-parallel", type=int, default=2, help="同時に動かすコンテナの数（全部のプロダクトで）")
+    flt.add_argument("--github", action="store_true", help="PR・CI・マージとリポジトリの作成を本物の GitHub で行う")
+    flt.add_argument(
+        "--signal-poll-s", type=float, default=300.0, help="入口の Issue と Dependabot の PR を見る間隔（秒）"
+    )
     return parser
+
+
+def _run_fleet(args: argparse.Namespace) -> int:
+    root = args.root.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        level=logging.INFO,
+        format=LOG_FORMAT,
+        handlers=[logging.FileHandler(root / "fleet.log", encoding="utf-8"), logging.StreamHandler()],
+    )
+    lock = acquire_lock(root)
+    if lock is None:
+        logging.getLogger("baton.runner").info("この root では、もう fleet が動いている。何もしないで終わる")
+        return 0
+    with lock:
+        build_fleet(root, args.executor, args.github, args.max_parallel, args.signal_poll_s).run()
+    return 0
 
 
 def main(argv: list[str]) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
+    if args.command == "fleet":
+        return _run_fleet(args)
     if args.command == "feature":
         if not args.github:
             parser.error("feature には --github が要る（PR・CI・マージを GitHub で行うため）")
@@ -127,7 +239,7 @@ def main(argv: list[str]) -> int:
     args.home.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
         level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(message)s",
+        format=LOG_FORMAT,
         handlers=[logging.FileHandler(args.home / "runner.log", encoding="utf-8"), logging.StreamHandler()],
     )
     lock = None

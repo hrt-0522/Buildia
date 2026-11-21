@@ -19,16 +19,18 @@ def _git(cwd: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)
 
 
-def init_product_repo(host: RepoHost, path: Path, description: str, retries: int = 10) -> None:
-    """GitHub にリポジトリ（名前はフォルダの名前、private）を作り、path に最初のコミットを置いて main に push する。
+def init_product_repo(host: RepoHost, path: Path, description: str, retries: int = 10, name: str | None = None) -> None:
+    """GitHub にリポジトリ（名前は name。無ければフォルダの名前。private）を作り、path に最初のコミットを置いて
+    main に push する。
 
     path がもうあれば何もしない（上書きしない）。
     """
     if path.exists():
         raise FileExistsError(f"{path} はもうある。新しいプロダクトは、まだ無いフォルダを指定する")
-    host.create_repo(path.name, description)
+    name = name or path.name
+    host.create_repo(name, description)
     path.mkdir(parents=True)
-    (path / "README.md").write_text(f"# {path.name}\n\n{description}\n\nbaton が作るプロダクト。\n", encoding="utf-8")
+    (path / "README.md").write_text(f"# {name}\n\n{description}\n\nbaton が作るプロダクト。\n", encoding="utf-8")
     ident = ["-c", "user.name=baton", "-c", "user.email=baton@localhost"]
     _git(path, "init", "-q", "-b", "main")
     _git(path, *ident, "add", "-A")

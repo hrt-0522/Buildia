@@ -43,11 +43,11 @@
 <header class="doc-header">
   <div class="kicker">BATON · 基本設計書</div>
   <h1>baton 基本設計書</h1>
-  <p class="lead">要件定義書 v1.7 を、どんな部品で、どう動かして満たすかを決める。</p>
+  <p class="lead">要件定義書 v1.8 を、どんな部品で、どう動かして満たすかを決める。</p>
   <dl class="meta">
-    <dt>版</dt><dd>v1.7（2026-11-18）</dd>
+    <dt>版</dt><dd>v1.8（2026-11-21）</dd>
     <dt>状態</dt><dd><span class="badge ok">確定</span> 実装の順番は <code>notes/plan.md</code>（AI 向け）</dd>
-    <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.7</a></dd>
+    <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.8</a></dd>
   </dl>
 </header>
 
@@ -134,12 +134,12 @@
 <tbody>
 <tr>
 <td>baton サーバー</td>
-<td>画面と API を出す。要求定義の対話を受ける。ランナーが動いているかを見張り、落ちていたら起こし直す。launchd で常駐する</td>
-<td>グラフを動かさない（サーバーを再起動してもループは止まらない）</td>
+<td>画面と API を出す。プロダクトの一覧と、新しいプロダクトの依頼を受ける。プロダクトごとに要求定義の対話を受ける。ランナーが動いているかを見張り、落ちていたら起こし直す。launchd で常駐する</td>
+<td>グラフを動かさない（サーバーを再起動してもループは止まらない）。GitHub に書き込まない（リポジトリの作成もランナーがする）</td>
 </tr>
 <tr>
 <td>ランナー</td>
-<td>フェーズのグラフを動かす。同時に動かすエージェントを 2 つまでに保つ。コンテナの起動と破棄、チェックポイント、利用枠の待ち、push・PR・CI の結果の取得・マージ</td>
+<td>登録したプロダクトごとに、フェーズのグラフを動かす（1 つのプロセスでまとめて動かす。8.3）。同時に動かすエージェントを全体で 2 つまでに保つ。新しいプロダクトの依頼を受けて、リポジトリを作る。コンテナの起動と破棄、チェックポイント、利用枠の待ち、push・PR・CI の結果の取得・マージ</td>
 <td>推論しない。判断が要るところは、その役のエージェントを起こす</td>
 </tr>
 <tr>
@@ -271,19 +271,24 @@
 <td>コードと設計が同じ履歴に残る。あなたもプロダクトのリポジトリだけで設計を読める（15 節で確認）</td>
 </tr>
 <tr>
+<td>プロダクトの登録</td>
+<td><code>&lt;root&gt;/products/&lt;名前&gt;/product.json</code></td>
+<td>名前・題・リポジトリの URL・作った日。この置き場所があることが、登録されていること（v1.8）</td>
+</tr>
+<tr>
 <td>今の状態</td>
-<td><code>~/Library/Application Support/baton/state.db</code></td>
-<td>タスクの状態、試行の回数、PR との対応、人の確認待ち、フィンガープリント</td>
+<td><code>&lt;root&gt;/products/&lt;名前&gt;/home/state.db</code></td>
+<td>プロダクトごと。タスクの状態、試行の回数、PR との対応、人の確認待ち、フィンガープリント</td>
 </tr>
 <tr>
 <td>記録</td>
-<td><code>~/Library/Application Support/baton/runs/</code></td>
+<td><code>&lt;root&gt;/products/&lt;名前&gt;/home/runs/</code></td>
 <td>エージェントのメッセージ（JSONL）、トレース、コンテナのログ、CI のログの写し</td>
 </tr>
 <tr>
 <td>作業ツリー</td>
-<td><code>~/Library/Application Support/baton/work/</code></td>
-<td>プロダクトのリポジトリの clone と、エージェントの実行ごとの git worktree</td>
+<td><code>&lt;root&gt;/products/&lt;名前&gt;/repo/</code> と <code>home/work/</code></td>
+<td>プロダクトのリポジトリの clone と、タスクごとの git worktree</td>
 </tr>
 <tr>
 <td>秘密</td>
@@ -292,6 +297,7 @@
 </tr>
 </tbody>
 </table>
+<p><code>&lt;root&gt;</code> は baton の置き場所（既定は <code>~/Library/Application Support/baton</code>。変えられる）。Colima がマウントできるよう、ホームの下に置く。</p>
 </section>
 
 <section id="graph">
@@ -614,7 +620,7 @@
 </li>
 </ul>
 <h3>8.2 同時に動かす数</h3>
-<p>同時に動くエージェントのコンテナを 2 つまでにする（タスクの数ではなく、コンテナの数で数える）。空きができたら、計画の順で次の役を起こす。</p>
+<p>同時に動くエージェントのコンテナを 2 つまでにする（タスクの数ではなく、コンテナの数で数える。プロダクトがいくつあっても、全体で 2 つ）。空きができたら、計画の順で次の役を起こす。</p>
 <p>動かす Mac が MacBook Air（M3、メモリ 8GB）なので、要件の 3 から 2 に下げた（2026-11-15）。</p>
 <ul>
 <li>Colima の VM に割り当てるのは CPU 4、メモリ 4GB から始める（残りを macOS・ブラウザ・baton に残す）。スパイクで測って調整する</li>
@@ -629,8 +635,10 @@
 <li>エージェントの実行は途中から再開しない。中断したら、コンテナを捨て、作業ツリーをその実行の前のコミットに戻して、最初からやり直す。前の回の記録は消さずに残す（<code>-2</code>、<code>-3</code> …）</li>
 <li>利用枠の上限の返事が来たら、ランナー全体で新しい実行を起こすのを止め、戻る時刻まで待つ。戻る時刻が分からないときは、間隔を延ばしながら確かめる</li>
 <li>Mac の蓋が開いている間は、ランナーが caffeinate を持ち続ける</li>
-<li>ランナーは常駐し（<code>python -m baton.runner daemon</code>）、home の <code>inbox/</code> に置かれた計画を拾って動かす。home ごとに 1 つだけ動く（ファイルのロック）</li>
-<li>ランナーは 5 秒ごとに、生きている印（時刻とプロセスの番号）を状態に書く。サーバーは、印が 30 秒より古ければ、ランナーが残した起こし方（<code>runner.json</code>）で起こし直す。ランナーは別のセッションで起こすので、サーバーを止めてもランナーは止まらない</li>
+<li>ランナーは常駐し（<code>python -m baton.runner fleet --root &lt;root&gt;</code>）、登録したプロダクトごとにグラフを動かす。プロダクトごとの home の <code>inbox/</code> に置かれた計画を拾って動かす。root ごとに 1 つだけ動く（ファイルのロック）</li>
+<li>新しいプロダクトは、サーバーが <code>&lt;root&gt;/inbox/products/</code> に依頼（名前と題）を置き、ランナーが GitHub にリポジトリを作って登録する。作れなければ、理由を書いて <code>inbox/products/bad/</code> に移す。登録したら、そのプロダクトのグラフを動かし始める（要求定義の対話から）</li>
+<li>1 つのプロダクトの home だけを動かす形（<code>daemon</code>）も残す（試しと、1 つだけ動かしたいとき）</li>
+<li>ランナーは 5 秒ごとに、生きている印（時刻とプロセスの番号）を書く（fleet は <code>&lt;root&gt;/fleet.json</code>）。サーバーは、印が 30 秒より古ければ起こし直す。fleet は決まった形で起こす（一度も動いていなくても起こす）。ランナーは別のセッションで起こすので、サーバーを止めてもランナーは止まらない</li>
 </ul>
 </section>
 
@@ -848,7 +856,7 @@
 <tbody>
 <tr>
 <td>プロダクトの一覧</td>
-<td>プロダクトごとの機能、状態、確認待ちの数</td>
+<td>プロダクトごとの機能、状態、確認待ちの数。新しいプロダクトの入口（名前と題を入れると、リポジトリを作り、要求定義の対話へ進む）。以下の画面は、選んだプロダクトのもの（<code>/p/&lt;名前&gt;/…</code>）</td>
 </tr>
 <tr>
 <td>いま動いているもの</td>
@@ -998,6 +1006,11 @@
 <td>D6</td>
 <td>マージの方式</td>
 <td>squash マージ</td>
+</tr>
+<tr>
+<td>D7</td>
+<td>複数のプロダクトの動かし方（2026-11-21）</td>
+<td>1 つの常駐（fleet）が、登録したプロダクトをまとめて動かす。同時に動かす数は全体で数える。プロダクトごとに常駐を分けると、8GB の Mac で上限を守れないため</td>
 </tr>
 </tbody>
 </table>

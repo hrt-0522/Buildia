@@ -18,10 +18,11 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from baton.adapters import git, interviews
+from baton.adapters import git, interviews, products
 from baton.adapters.state import StateStore
 from baton.core.interview import INTERVIEW_ID, InboxItem
 from baton.core.liveness import alive
+from baton.core.products import ProductRequest
 from baton.core.schedule import blocked
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -517,3 +518,89 @@ def create_app(home: Path) -> FastAPI:
         return FileResponse(index, headers={"Cache-Control": "no-store"})
 
     return app
+
+
+# 複数のプロダクト（M8、基本設計書 12.2 節）
+
+
+def products_api(root: Path) -> APIRouter:
+    """アプリの一覧と、新しいアプリの依頼。サーバーは依頼を置くだけ（リポジトリはランナーが作る）。"""
+    api = APIRouter(prefix="/api")
+
+    @api.get("/health")
+    def health() -> dict[str, Any]:
+        return {"ok": True, "home": str(root)}
+
+    @api.get("/products")
+    def listed() -> dict[str, Any]:
+        rows = []
+        for info in products.listed(root):
+            db = products.home_of(root, info.name) / "state.db"
+            tasks = StateStore(db).tasks() if db.exists() else []
+            rows.append(
+                {
+                    **info.model_dump(),
+                    "tasks": len(tasks),
+                    "done": sum(t.status == "done" for t in tasks),
+                    "running": sum(t.status == "running" for t in tasks),
+                    "waiting": sum(t.status in ("waiting_human", "waiting_input") for t in tasks),
+                }
+            )
+        creating = [r.model_dump() for _, r in products.pending(root)]
+        beat = products.fleet_heartbeat(root)
+        return {"products": rows, "creating": creating, "fleet_alive": alive(beat, time.time())}
+
+    @api.post("/products", status_code=202)
+    def create(request: Request, body: ProductRequest) -> dict[str, str]:
+        _same_site(request)
+        try:
+            products.post(root, body)
+        except products.ProductExists as exc:
+            raise HTTPException(status_code=409, detail=f"{body.name} はもうある") from exc
+        return {"name": body.name}
+
+    return api
+
+
+class _ProductDispatch:
+    """/p/<名前>/… を、そのプロダクトの画面と API（create_app）に渡す。それ以外は一覧の側へ。"""
+
+    def __init__(self, root: Path, outer: FastAPI) -> None:
+        self.root = root
+        self.outer = outer
+        self.apps: dict[str, FastAPI] = {}
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] == "http" and (m := re.match(r"^/p/([a-z0-9-]+)(/.*)?$", scope["path"])):
+            name, rest = m.group(1), m.group(2) or "/"
+            if products.find(self.root, name) is None:
+                await Response(content='{"detail":"そのアプリは無い"}', status_code=404, media_type="application/json")(
+                    scope, receive, send
+                )
+                return
+            if name not in self.apps:
+                home = products.home_of(self.root, name)
+                home.mkdir(parents=True, exist_ok=True)
+                self.apps[name] = create_app(home)
+            await self.apps[name](dict(scope, path=rest, raw_path=rest.encode()), receive, send)
+            return
+        await self.outer(scope, receive, send)
+
+
+def create_root_app(root: Path) -> Any:
+    """複数のプロダクトを扱う画面（常駐の形）。"""
+    app = FastAPI(title="baton")
+    app.include_router(products_api(root))
+    if (STATIC / "assets").exists():
+        app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def screen(path: str) -> FileResponse:
+        if path.startswith("api/"):
+            raise HTTPException(status_code=404)
+        index = STATIC / "index.html"
+        if not index.exists():
+            raise HTTPException(status_code=503, detail="画面がまだ作られていない（ui/ で npm run build）")
+        return FileResponse(index, headers={"Cache-Control": "no-store"})
+
+    return _ProductDispatch(root, app)

@@ -1,3 +1,4 @@
+import { api } from "../lib/base";
 import { type Feature, useApi } from "../lib/api";
 import { TASK_STATUS } from "../lib/format";
 import { Badge, Loading, Title } from "./ui";
@@ -56,7 +57,7 @@ export function FeaturesPage() {
               <p className="mt-3 flex flex-wrap gap-3 text-sm">
                 {f.pages.map((p) =>
                   p.available ? (
-                    <a key={p.name} className="text-sky-700 underline" href={`/site/${f.feature_id}/${p.name}.html`}>
+                    <a key={p.name} className="text-sky-700 underline" href={api(`/site/${f.feature_id}/${p.name}.html`)}>
                       {p.label}
                     </a>
                   ) : (

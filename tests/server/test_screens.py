@@ -3,7 +3,6 @@
 Playwright の Chromium が無ければ飛ばす（CI では BATON_REQUIRE_BROWSER=1 で飛ばさない）。
 """
 
-import os
 import socket
 import threading
 import time
@@ -12,7 +11,7 @@ from pathlib import Path
 
 import pytest
 import uvicorn
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Page
 
 from baton.server.app import create_app
 
@@ -34,20 +33,6 @@ def base_url(home: Path) -> Iterator[str]:
     yield f"http://127.0.0.1:{port}"
     server.should_exit = True
     thread.join(timeout=5)
-
-
-@pytest.fixture(scope="module")
-def page(base_url: str) -> Iterator[Page]:
-    with sync_playwright() as p:
-        try:
-            browser = p.chromium.launch()
-        except Exception as exc:
-            if os.environ.get("BATON_REQUIRE_BROWSER") == "1":
-                raise
-            pytest.skip(f"Chromium が使えない：{exc}")
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
-        yield page
-        browser.close()
 
 
 def no_horizontal_scroll(page: Page) -> bool:

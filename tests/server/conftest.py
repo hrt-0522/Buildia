@@ -1,12 +1,17 @@
 """画面のテストの準備：M2 の作り物の実行を 1 回動かした home を作る。"""
 
+import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import Page, sync_playwright
 
+from baton.adapters import products
 from baton.adapters.state import StateStore
 from baton.core.models import FakeAction, RoleSpec
 from baton.core.plan import NodeSpec, Plan, TaskSpec
+from baton.core.products import ProductInfo, ProductRequest
 from baton.runner.loop import Runner
 from tests.helpers import InlineExecutor, make_repo
 
@@ -59,3 +64,30 @@ def home(tmp_path_factory: pytest.TempPathFactory) -> Path:
     store.add_improvement(7, "ベンチマークが基準より悪くなった", "duplicate", "test", "fp-e2e", related=5)
     (home / "runner.log").write_text("2026-11-16 02:00:00,000 INFO T1-design を起こす（実装役）\n", encoding="utf-8")
     return home
+
+
+@pytest.fixture(scope="session")
+def root(home: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """複数のプロダクトの置き場所（M8）。demo は上の home を使う。empty-app は登録したばかりで、まだ何も無い。"""
+    root = tmp_path_factory.mktemp("root")
+    products.register(
+        root, ProductInfo(name="demo", title="試しのアプリ", repo_url="https://github.com/o/demo", created_at=1)
+    )
+    (products.home_of(root, "demo")).symlink_to(home, target_is_directory=True)
+    products.register(root, ProductInfo(name="empty-app", title="空のアプリ", repo_url=None, created_at=2))
+    products.post(root, ProductRequest(name="coming-app", title="作っているアプリ"))
+    return root
+
+
+@pytest.fixture(scope="module")
+def page(base_url: str) -> Iterator[Page]:
+    with sync_playwright() as p:
+        try:
+            browser = p.chromium.launch()
+        except Exception as exc:
+            if os.environ.get("BATON_REQUIRE_BROWSER") == "1":
+                raise
+            pytest.skip(f"Chromium が使えない：{exc}")
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        yield page
+        browser.close()

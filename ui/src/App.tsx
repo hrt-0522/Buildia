@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { productOf } from "./lib/base";
 import { Link, usePath } from "./lib/router";
 import { FailuresPage } from "./pages/FailuresPage";
 import { FeaturesPage } from "./pages/FeaturesPage";
@@ -7,10 +9,12 @@ import { InterviewsPage } from "./pages/InterviewsPage";
 import { LogPage } from "./pages/LogPage";
 import { MetricsPage } from "./pages/MetricsPage";
 import { NowPage } from "./pages/NowPage";
+import { ProductsPage, useProducts } from "./pages/ProductsPage";
 import { RunPage } from "./pages/RunPage";
 import { RunsPage } from "./pages/RunsPage";
 import { TasksPage } from "./pages/TasksPage";
 import { TracesPage } from "./pages/TracesPage";
+import { Loading } from "./pages/ui";
 import { WaitingPage } from "./pages/WaitingPage";
 
 const NAV = [
@@ -46,14 +50,55 @@ function page(path: string) {
 }
 
 export function App() {
-  const path = usePath();
-  const current = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const full = usePath();
+  const { name, inner } = productOf(full);
+  const products = useProducts();
+  // 複数のアプリを扱う形（常駐。M8）なら、トップはアプリの一覧。1 つだけ見る形なら、いま動いているもの
+  if (name === null && full === "/" && !products.missing) {
+    return (
+      <Layout>
+        {products.data ? (
+          <ProductsPage data={products.data} reload={products.reload} />
+        ) : (
+          <Loading error={products.error} />
+        )}
+      </Layout>
+    );
+  }
+  const title = name ? (products.data?.products.find((p) => p.name === name)?.title ?? name) : null;
+  return (
+    <Layout product={name ? { name, title: title ?? name } : null} path={inner}>
+      {page(inner)}
+    </Layout>
+  );
+}
+
+function Layout({
+  children,
+  product = null,
+  path = null,
+}: {
+  children: ReactNode;
+  product?: { name: string; title: string } | null;
+  path?: string | null;
+}) {
+  const current = (href: string) => (href === "/" ? path === "/" : path?.startsWith(href) === true);
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900">
-      <aside className="sticky top-0 h-screen w-56 shrink-0 border-r border-slate-200 bg-white px-4 py-6">
-        <Link href="/" className="block text-lg font-bold">
+      <aside className="sticky top-0 h-screen w-56 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-4 py-6">
+        <Link href="/" raw className="block text-lg font-bold">
           baton
         </Link>
+        {product && (
+          <div className="mt-4 rounded bg-slate-100 px-2 py-2 text-sm" data-testid="current-product">
+            <p className="font-bold break-all">{product.title}</p>
+            <p className="font-mono text-xs text-slate-500">{product.name}</p>
+            <Link href="/" raw className="mt-1 block text-xs text-sky-700 underline">
+              アプリの一覧
+            </Link>
+          </div>
+        )}
+        {path !== null && (
         <nav aria-label="画面" className="mt-6">
           <ol className="space-y-1">
             {NAV.map((n) => (
@@ -69,9 +114,10 @@ export function App() {
             ))}
           </ol>
         </nav>
+        )}
       </aside>
       <main className="min-w-0 flex-1 px-10 py-8">
-        <div className="max-w-5xl">{page(path)}</div>
+        <div className="max-w-5xl">{children}</div>
       </main>
     </div>
   );

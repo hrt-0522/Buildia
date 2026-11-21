@@ -15,6 +15,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from baton.adapters import products
 from baton.adapters.state import StateStore
 from baton.core.liveness import STALE_S, alive
 
@@ -42,31 +43,58 @@ class Supervisor:
     def __init__(
         self,
         home: Path,
-        store: StateStore,
+        store: StateStore | None = None,
         stale_s: float = STALE_S,
         check_s: float = 10.0,
         spawn: Spawn | None = None,
+        beat: Callable[[], float | None] | None = None,
+        how: Callable[[], tuple[list[str], str] | None] | None = None,
     ) -> None:
         self.home = home
         self.store = store
         self.stale_s = stale_s
         self.check_s = check_s
         self.spawn = spawn or spawn_runner(home)
+        self.beat = beat or self._store_beat
+        self.how = how or self._runner_json
         self.stop = threading.Event()
         self._last_spawn: float | None = None
 
-    def check_once(self, now: float) -> None:
+    @classmethod
+    def for_fleet(cls, root: Path, stale_s: float = STALE_S, spawn: Spawn | None = None) -> "Supervisor":
+        """常駐（M8）：決まった形で fleet を見張る。一度も動いていなくても起こす。"""
+        argv = ["fleet", "--root", str(root), "--github"]
+        return cls(
+            root,
+            stale_s=stale_s,
+            spawn=spawn,
+            beat=lambda: products.fleet_heartbeat(root),
+            how=lambda: (argv, str(root)),
+        )
+
+    def _store_beat(self) -> float | None:
+        assert self.store is not None
+        beat = self.store.heartbeat()
+        return beat[0] if beat else None
+
+    def _runner_json(self) -> tuple[list[str], str] | None:
         config = self.home / "runner.json"
         if not config.exists():
+            return None
+        data = json.loads(config.read_text(encoding="utf-8"))
+        return list(data["argv"]), str(data["cwd"])
+
+    def check_once(self, now: float) -> None:
+        how = self.how()
+        if how is None:
             return
-        beat = self.store.heartbeat()
-        if alive(beat[0] if beat else None, now, self.stale_s):
+        beat = self.beat()
+        if alive(beat, now, self.stale_s):
             return
         if self._last_spawn is not None and now - self._last_spawn < self.stale_s:
             return  # 起こしたばかり。印が書かれるのを待つ
-        data = json.loads(config.read_text(encoding="utf-8"))
         log.warning("ランナーの生きている印が古い（%s）。起こし直す", beat)
-        self.spawn(list(data["argv"]), str(data["cwd"]))
+        self.spawn(*how)
         self._last_spawn = now
 
     def run(self) -> None:

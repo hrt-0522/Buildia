@@ -1,4 +1,5 @@
 import { type AnchorHTMLAttributes, useEffect, useState } from "react";
+import { withBase } from "./base";
 
 // 小さな道案内（ページは十数個だけなので、外の部品に頼らない）
 export function usePath(): string {
@@ -11,21 +12,23 @@ export function usePath(): string {
   return path;
 }
 
-export function navigate(href: string) {
-  window.history.pushState(null, "", href);
+// raw でなければ、今のアプリの頭を付ける（/p/<名前>/…）
+export function navigate(href: string, raw = false) {
+  window.history.pushState(null, "", raw ? href : withBase(href));
   window.dispatchEvent(new PopStateEvent("popstate"));
   window.scrollTo(0, 0);
 }
 
-export function Link({ href, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+export function Link({ href, raw, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; raw?: boolean }) {
+  const to = raw ? href : withBase(href);
   return (
     <a
-      href={href}
+      href={to}
       {...rest}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
-        navigate(href);
+        navigate(to, true);
       }}
     />
   );

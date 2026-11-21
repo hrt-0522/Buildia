@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api } from "./base";
 
 export type Task = { task_id: string; status: string; next_node: number; nodes: string[]; deps: string[]; blocked: boolean };
 
@@ -114,7 +115,7 @@ export type InterviewDetail = InterviewSummary & {
 };
 
 export async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(api(path), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return (await res.json()) as T;
 }
@@ -135,7 +136,7 @@ let source: EventSource | null = null;
 
 function connect() {
   if (source || typeof EventSource === "undefined") return;
-  source = new EventSource("/api/events");
+  source = new EventSource(api("/api/events"));
   source.addEventListener("changed", () => {
     version += 1;
     for (const l of listeners) l(version);
@@ -159,7 +160,7 @@ export function useApi<T>(path: string): { data: T | null; error: string | null 
   const [state, setState] = useState<{ data: T | null; error: string | null }>({ data: null, error: null });
   useEffect(() => {
     let alive = true;
-    fetch(path)
+    fetch(api(path))
       .then(async (res) => {
         if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
         return (await res.json()) as T;
@@ -184,3 +185,16 @@ export type Improvement = {
   at: number;
   task_status: string | null;
 };
+
+export type Product = {
+  name: string;
+  title: string;
+  repo_url: string | null;
+  created_at: number;
+  tasks: number;
+  done: number;
+  running: number;
+  waiting: number;
+};
+
+export type Products = { products: Product[]; creating: { name: string; title: string }[]; fleet_alive: boolean };

@@ -1,3 +1,4 @@
+import { api } from "../lib/base";
 import { useEffect, useRef, useState } from "react";
 import { useVersion } from "../lib/api";
 import { Title } from "./ui";
@@ -16,7 +17,7 @@ export function LogPage() {
         return;
       }
       busy.current = true;
-      fetch(`/api/log?offset=${offset.current}`)
+      fetch(api(`/api/log?offset=${offset.current}`))
         .then((r) => r.json() as Promise<{ text: string; offset: number }>)
         .then((d) => {
           offset.current = d.offset;

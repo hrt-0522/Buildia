@@ -9,6 +9,7 @@ import threading
 import time
 from pathlib import Path
 
+from baton.adapters import products
 from baton.adapters.state import StateStore
 from baton.core.models import FakeAction, RoleSpec
 from baton.core.plan import NodeSpec, Plan, TaskSpec
@@ -98,3 +99,18 @@ def test_a_killed_runner_is_started_again_and_continues(tmp_path: Path) -> None:
             if p.poll() is None:
                 p.kill()
                 p.wait()
+
+
+def test_the_fleet_is_started_even_before_it_ever_ran(tmp_path: Path) -> None:
+    """常駐（M8）では、決まった形で fleet を起こす。一度も動いていなくても起こす。"""
+    started: list[list[str]] = []
+    sup = Supervisor.for_fleet(tmp_path, stale_s=5, spawn=lambda argv, cwd: started.append(argv))
+    sup.check_once(now=100.0)
+    assert started == [["fleet", "--root", str(tmp_path), "--github"]]
+    sup.check_once(now=101.0)  # 起こしたばかり。印を待つ
+    assert len(started) == 1
+    products.set_fleet_heartbeat(tmp_path, 109.0, 1)
+    sup.check_once(now=110.0)
+    assert len(started) == 1
+    sup.check_once(now=120.0)
+    assert len(started) == 2

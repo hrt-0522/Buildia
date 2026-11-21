@@ -13,12 +13,12 @@ LABEL = "dev.baton.server"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 
 
-def plist_bytes(python: str, home: Path, workdir: Path, port: int) -> bytes:
+def plist_bytes(python: str, home: Path, workdir: Path, port: int, flag: str = "--home") -> bytes:
     log = str(home / "server.log")
     return plistlib.dumps(
         {
             "Label": LABEL,
-            "ProgramArguments": [python, "-m", "baton.server", "serve", "--home", str(home), "--port", str(port)],
+            "ProgramArguments": [python, "-m", "baton.server", "serve", flag, str(home), "--port", str(port)],
             "WorkingDirectory": str(workdir),
             "RunAtLoad": True,
             "KeepAlive": True,
@@ -47,7 +47,7 @@ def is_baton_health(body: Any, home: Path) -> bool:
     return isinstance(body, dict) and body.get("ok") is True and body.get("home") == str(home)
 
 
-def install(home: Path, port: int) -> Path:
+def install(home: Path, port: int, flag: str = "--home") -> Path:
     """plist を置き、launchd に読ませる（置き直すときは、先に外す）。
 
     ポートをほかのものが使っていたら断る。そのまま置くと、起動に失敗し続け、launchd が起こし直し続けるため。
@@ -64,7 +64,7 @@ def install(home: Path, port: int) -> Path:
     home.mkdir(parents=True, exist_ok=True)
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     domain = f"gui/{os.getuid()}"
-    PLIST.write_bytes(plist_bytes(sys.executable, home, Path.cwd(), port))
+    PLIST.write_bytes(plist_bytes(sys.executable, home, Path.cwd(), port, flag))
     subprocess.run(["launchctl", "bootstrap", domain, str(PLIST)], check=True)
     return PLIST
 

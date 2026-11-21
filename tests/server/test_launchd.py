@@ -48,3 +48,8 @@ def test_health_proves_it_is_this_baton(tmp_path: Path) -> None:
     assert is_baton_health({"ok": True, "home": str(tmp_path)}, tmp_path)
     assert not is_baton_health({"ok": True, "home": "/somewhere/else"}, tmp_path)
     assert not is_baton_health("<html>ほかのアプリ</html>", tmp_path)
+
+
+def test_the_service_runs_the_server_for_a_root() -> None:
+    data = plistlib.loads(plist_bytes("/py", Path("/r"), Path("/w"), 8765, flag="--root"))
+    assert data["ProgramArguments"] == ["/py", "-m", "baton.server", "serve", "--root", "/r", "--port", "8765"]

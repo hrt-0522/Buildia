@@ -1,0 +1,165 @@
+"""M8：baton を Mac に常駐させ、画面（API）からアプリを作って直せるかを確かめる。受け口から動かす：
+
+  {"kind": "try", "script": "try_service.py", "args": []}
+
+1. 置き場所（--root。既定は ~/Private/Tech/Dev/baton-home）に、tools/try_product.py で作ったプロダクトを、
+   動かしたときの場所のまま登録する（--import。作業ツリーが絶対の道で元を指すので、動かさずにつなぐ）
+2. サーバーを launchd で常駐させる（serve --root）。サーバーが fleet（ランナー）を起こす。前の fleet が
+   動いていれば止め、新しいコードで起こし直させる（main を新しくしたら、この道具をもう一度動かす）
+3. 確かめ（M8 の完了の条件）：
+   - アプリの一覧に、取り込んだプロダクトが出る
+   - 新しいアプリ（baton-trial-service-<日時>）を作ると、GitHub にリポジトリができ、要求定義の対話が始まる
+   - 既存のアプリで、要求定義の対話が始まる（聞き手が答える）
+結果は runs/M8-try/checks.json。新しいアプリの名前は、試しのリポジトリを消す道具で消せる形。
+"""
+
+import argparse
+import json
+import os
+import signal
+import sys
+import time
+import traceback
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from baton.adapters import git, products
+from baton.adapters.github import GitHub
+from baton.core.products import ProductInfo
+from baton.server import launchd
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "runs" / "M8-try"
+DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "baton-home"
+IMPORTS = [(ROOT / "runs" / "products" / "lightcycle-game", "光のバイクのネット対戦")]
+PORT = 8765
+
+
+def import_product(root: Path, folder: Path, title: str) -> None:
+    """try_product.py の置き場所（<folder>/<名前>/ がリポジトリ、<folder>/home/ が状態）を、そのまま登録する。"""
+    name = folder.name
+    if products.find(root, name) is not None:
+        return
+    repo = folder / name
+    owner, repo_name = GitHub.parse_remote(git.remote_url(repo, "origin"))
+    target = products.product_dir(root, name)
+    target.mkdir(parents=True, exist_ok=True)
+    products.home_of(root, name).symlink_to((folder / "home").resolve(), target_is_directory=True)
+    products.repo_of(root, name).symlink_to(repo.resolve(), target_is_directory=True)
+    info = ProductInfo(
+        name=name, title=title, repo_url=f"https://github.com/{owner}/{repo_name}", created_at=time.time()
+    )
+    products.register(root, info)
+
+
+def stop_old_fleet(root: Path) -> None:
+    """前に起こした fleet を止める（新しいコードで、サーバーに起こし直させる）。途中の実行は、起こし直したあとに
+    ランナーがやり直す（基本設計書 8.3 節）。"""
+    try:
+        pid = int(json.loads((root / "fleet.json").read_text(encoding="utf-8"))["pid"])
+    except (OSError, ValueError, KeyError):
+        return
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+
+
+def wait_for(fn: Any, timeout_s: float, every_s: float = 3.0) -> Any:
+    deadline = time.monotonic() + timeout_s
+    last: Exception | None = None
+    while time.monotonic() < deadline:
+        try:
+            if (value := fn()) is not None:
+                return value
+        except httpx.HTTPError as exc:
+            last = exc
+        time.sleep(every_s)
+    raise TimeoutError(f"{timeout_s} 秒待っても進まなかった（{last}）")
+
+
+def interview_answered(http: httpx.Client, name: str, title: str, text: str) -> dict[str, Any]:
+    """そのアプリで要求定義の対話を始め、聞き手が答えるまで待つ。"""
+    made = http.post(f"/p/{name}/api/interviews", json={"title": title, "text": text})
+    made.raise_for_status()
+    iid = made.json()["interview_id"]
+
+    def answered() -> dict[str, Any] | None:
+        detail = http.get(f"/p/{name}/api/interviews/{iid}").json()
+        speakers = [m["speaker"] for m in detail.get("messages", [])]
+        return detail if detail.get("status") in ("waiting_input", "waiting_human") and len(speakers) > 1 else None
+
+    return dict(wait_for(answered, 15 * 60, 10))
+
+
+def check(root: Path) -> dict[str, object]:
+    http = httpx.Client(base_url=f"http://127.0.0.1:{PORT}", timeout=30)
+    health = wait_for(lambda: http.get("/api/health").json(), 120)
+
+    def fleet_up() -> dict[str, Any] | None:
+        body: dict[str, Any] = http.get("/api/products").json()
+        return body if body["fleet_alive"] else None
+
+    listed = wait_for(fleet_up, 180)
+    new = time.strftime("baton-trial-service-%Y%m%d-%H%M%S")
+    res = http.post("/api/products", json={"name": new, "title": "M8 の確かめ（消してよい）"})
+    res.raise_for_status()
+
+    def registered() -> dict[str, Any] | None:
+        rows = {p["name"]: p for p in http.get("/api/products").json()["products"]}
+        return rows.get(new)
+
+    made = wait_for(registered, 5 * 60, 5)
+    text = "（baton の動作の確かめです）この対話は M8 の確かめのためのものです。最初の返事をもらえれば十分です。"
+    fresh = interview_answered(http, new, "M8 の確かめ", text)
+    existing = interview_answered(http, "lightcycle-game", "M8 の確かめ（返事だけ）", text)
+    names = [p["name"] for p in listed["products"]]
+    return {
+        "new_product": new,
+        "checks": {
+            "サーバーが常駐した（この root）": health.get("home") == str(root),
+            "ランナー（fleet）が動いている": listed["fleet_alive"] is True,
+            "一覧に lightcycle-game が出る": "lightcycle-game" in names,
+            "新しいアプリのリポジトリができた": bool(made.get("repo_url")),
+            "新しいアプリで要求定義の対話が始まった": fresh["status"] == "waiting_input",
+            "既存のアプリで要求定義の対話が始まった": existing["status"] == "waiting_input",
+        },
+        "replies": {
+            new: [m["text"][:300] for m in fresh["messages"] if m["speaker"] != "human"],
+            "lightcycle-game": [m["text"][:300] for m in existing["messages"] if m["speaker"] != "human"],
+        },
+    }
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="try_service.py")
+    parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
+    parser.add_argument("--no-check", action="store_true", help="置くだけで、確かめない")
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    OUT.mkdir(parents=True, exist_ok=True)
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        for folder, title in IMPORTS:
+            if folder.exists():
+                import_product(root, folder, title)
+        plist = launchd.install(root, PORT, "--root")
+        stop_old_fleet(root)
+        result: dict[str, object] = {"root": str(root), "plist": str(plist), "url": f"http://127.0.0.1:{PORT}"}
+        if not args.no_check:
+            result.update(check(root))
+    except BaseException:
+        (OUT / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+        (OUT / "checks.json").write_text(json.dumps({"passed": False, "stopped": "error.txt を見る"}), encoding="utf-8")
+        return 1
+    checks = result.get("checks", {})
+    assert isinstance(checks, dict)
+    result = {"passed": all(checks.values()), **result}
+    (OUT / "checks.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return 0 if result["passed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

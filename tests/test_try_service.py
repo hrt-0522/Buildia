@@ -46,3 +46,12 @@ def test_our_own_server_keeps_its_port(monkeypatch) -> None:  # type: ignore[no-
     monkeypatch.setattr(launchd, "port_in_use", lambda port: True)
     monkeypatch.setattr(try_service, "health_of", lambda port: {"ok": True, "home": "/r"} if port == 8766 else None)
     assert try_service.choose_port(Path("/r")) == 8766
+
+
+def test_the_service_can_be_stopped(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """M8-try-3 のあと、Mac のディスクがいっぱいなのに、常駐が改善項目を動かし続けた。受け口から止める。"""
+    calls: list[str] = []
+    monkeypatch.setattr(launchd, "uninstall", lambda: calls.append("uninstall"))
+    monkeypatch.setattr(try_service, "stop_old_fleet", lambda root: calls.append(f"stop {root}"))
+    assert try_service.main(["--root", str(tmp_path), "--stop"]) == 0
+    assert calls == ["uninstall", f"stop {tmp_path.resolve()}"]

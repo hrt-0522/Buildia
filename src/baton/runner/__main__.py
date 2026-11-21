@@ -127,7 +127,8 @@ def build_fleet(
     handlers: dict[str, logging.Handler] = {}
 
     def make_runner(info: ProductInfo, slots: threading.BoundedSemaphore) -> _ProductRunner:
-        home, repo = products.home_of(root, info.name), products.repo_of(root, info.name)
+        home = products.home_of(root, info.name).resolve()  # 取り込んだプロダクトは、元の場所へのリンク
+        repo = products.repo_of(root, info.name).resolve()
         home.mkdir(parents=True, exist_ok=True)
         handler = logging.FileHandler(home / "runner.log", encoding="utf-8")
         handler.setFormatter(logging.Formatter(LOG_FORMAT))

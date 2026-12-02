@@ -5,16 +5,16 @@ description = "要求定義から main へのマージまでを、AI エージ�
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "pydantic>=2.14",
+    "pydantic>=2.14.4",
     "docker>=7.2",
-    "fastapi>=0.163",
+    "fastapi>=0.165.0",
     "uvicorn>=0.54",
     "markdown-it-py>=4.0",
 ]
 
 [project.optional-dependencies]
 # エージェントのコンテナの中だけで使う（Claude Code の CLI を同梱していて大きい）
-agent = ["claude-agent-sdk==0.2.182"]
+agent = ["claude-agent-sdk==0.2.188"]
 
 [build-system]
 requires = ["hatchling>=1.33.0"]
@@ -25,24 +25,24 @@ packages = ["src/baton"]
 
 [dependency-groups]
 dev = [
-    "ruff>=0.17",
+    "ruff>=0.17.6",
     "mypy>=2.4",
     "pytest>=9.2",
-    "import-linter>=2.16",
+    "import-linter>=2.17",
     "actionlint-py>=1.7.12",
-    "types-pyyaml>=6.0",
-    "types-docker>=7.2",
-    "claude-agent-sdk==0.2.182",
+    "types-pyyaml>=6.0.12.20261122",
+    "types-docker>=7.2.0.20261122",
+    "claude-agent-sdk==0.2.188",
     "httpx>=0.28",
     "playwright>=1.65",
-    "zizmor>=1.32",
+    "zizmor>=1.33.1",
     "pip-audit>=2.10",
     { include-group = "docs" },
 ]
 # 設計文書のサイトを md から作る（tools/build_docs.py）
 docs = [
     "mdit-py-plugins>=0.5",
-    "pyyaml>=6.0",
+    "pyyaml>=6.0.4",
 ]
 
 [tool.uv]

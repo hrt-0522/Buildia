@@ -184,3 +184,34 @@ def test_the_fleet_command_runs_each_product_with_its_own_log(tmp_path: Path) ->
     assert "inbox から計画 P1 を拾った" in one
     assert "two-app" not in one  # ほかのプロダクトの記録は混ざらない
     assert (products.home_of(root, "two-app") / "runner.log").exists()
+
+
+def test_a_paused_product_is_stopped_and_not_restarted_until_resumed(tmp_path: Path) -> None:
+    """止めるスイッチ（M9、基本設計書 8.3・11.5 節）。"""
+    products.register(tmp_path, ProductInfo(name="one-app", title="1", repo_url=None, created_at=0))
+    runners: dict[str, FakeRunner] = {}
+    fleet = make_fleet(tmp_path, runners, [])
+    fleet.step()
+    first = runners["one-app"]
+    assert first.started.wait(5)
+    products.pause(tmp_path, "one-app", "人が止めた", at=1.0)
+    fleet.step()
+    assert first.stop.is_set()
+    fleet.runners["one-app"][1].join(5)
+    fleet.step()
+    assert runners["one-app"] is first  # 止めている間は起こさない
+    products.resume(tmp_path, "one-app")
+    fleet.step()
+    assert runners["one-app"] is not first
+    assert runners["one-app"].started.wait(5)
+    fleet.shutdown()
+
+
+def test_a_paused_product_is_not_started_at_all(tmp_path: Path) -> None:
+    products.register(tmp_path, ProductInfo(name="one-app", title="1", repo_url=None, created_at=0))
+    products.pause(tmp_path, "one-app", "人が止めた", at=1.0)
+    runners: dict[str, FakeRunner] = {}
+    fleet = make_fleet(tmp_path, runners, [])
+    fleet.step()
+    assert runners == {}
+    fleet.shutdown()

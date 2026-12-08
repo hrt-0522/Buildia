@@ -40,3 +40,21 @@ def test_a_request_for_an_existing_name_is_refused(tmp_path: Path) -> None:
     products.register(tmp_path, ProductInfo(name="taken-app", title="t", repo_url=None, created_at=0))
     with pytest.raises(products.ProductExists):
         products.post(tmp_path, ProductRequest(name="taken-app", title="t"))
+
+
+def test_a_product_can_be_paused_and_resumed(tmp_path: Path) -> None:
+    """止めるスイッチ（M9、基本設計書 11.5 節）：<root>/products/<名前>/paused.json。"""
+    products.register(tmp_path, ProductInfo(name="app", title="A", repo_url=None, created_at=0))
+    assert products.paused(tmp_path, "app") is None
+    products.pause(tmp_path, "app", "人が止めた", at=5.0)
+    state = products.paused(tmp_path, "app")
+    assert state is not None
+    assert (state.reason, state.at) == ("人が止めた", 5.0)
+    products.resume(tmp_path, "app")
+    assert products.paused(tmp_path, "app") is None
+    products.resume(tmp_path, "app")  # 止めていなくても困らない
+
+
+def test_product_settings_have_safe_defaults() -> None:
+    info = ProductInfo(name="app", title="A", repo_url=None, created_at=0)
+    assert (info.adopted, info.dependabot, info.daily_limit) == (False, True, 5)

@@ -544,6 +544,7 @@ def products_api(root: Path) -> APIRouter:
                     "done": sum(t.status == "done" for t in tasks),
                     "running": sum(t.status == "running" for t in tasks),
                     "waiting": sum(t.status in ("waiting_human", "waiting_input") for t in tasks),
+                    "paused": state.model_dump() if (state := products.paused(root, info.name)) else None,
                 }
             )
         creating = [r.model_dump() for _, r in products.pending(root)]
@@ -558,6 +559,25 @@ def products_api(root: Path) -> APIRouter:
         except products.ProductExists as exc:
             raise HTTPException(status_code=409, detail=f"{body.name} はもうある") from exc
         return {"name": body.name}
+
+    def _known(name: str) -> None:
+        if products.find(root, name) is None:
+            raise HTTPException(status_code=404, detail=f"{name} は無い")
+
+    @api.post("/products/{name}/pause")
+    def pause(name: str, request: Request) -> dict[str, bool]:
+        """止めるスイッチ（基本設計書 11.5 節）。fleet が次の周でランナーを止める。"""
+        _same_site(request)
+        _known(name)
+        products.pause(root, name, "画面から止めた", time.time())
+        return {"paused": True}
+
+    @api.post("/products/{name}/resume")
+    def resume(name: str, request: Request) -> dict[str, bool]:
+        _same_site(request)
+        _known(name)
+        products.resume(root, name)
+        return {"paused": False}
 
     return api
 

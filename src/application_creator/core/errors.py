@@ -6,3 +6,10 @@ class MergeRefusedError(RuntimeError):
 
     通信の失敗とは違い、CI のノードに戻って見直す。
     """
+
+
+class RepoGoneError(RuntimeError):
+    """プロダクトのリポジトリが見つからない（消された、または PAT で読めなくなった）。
+
+    5 分ごとに失敗を出し続けないように、ランナーはそのプロダクトを止める（基本設計書 11.5 節）。
+    """

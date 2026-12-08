@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from application_creator.adapters.github import GitHub, GitHubError
-from application_creator.core.errors import MergeRefusedError
+from application_creator.core.errors import MergeRefusedError, RepoGoneError
 
 SHA = "a" * 40
 
@@ -210,3 +210,19 @@ def test_close_pr_comments_then_closes(gh: GitHub, api: FakeApi) -> None:
     gh.close_pr(8, "K001 で取り込んだ")
     assert ("POST", "/repos/o/r/issues/8/comments", {"body": "K001 で取り込んだ"}) in api.calls
     assert ("PATCH", "/repos/o/r/pulls/8", {"state": "closed"}) in api.calls
+
+
+def test_a_deleted_repository_is_told_apart_from_other_failures() -> None:
+    """リポジトリが消えたら（404）、ランナーがそのプロダクトを止められるように、別の例外にする（11.5 節）。"""
+    gone = GitHub(
+        "o", "gone", "tok", transport=httpx.MockTransport(lambda r: httpx.Response(404, json={"message": "Not Found"}))
+    )
+    with pytest.raises(RepoGoneError, match="404"):
+        gone.signals()
+    broken = GitHub(
+        "o", "r", "tok", transport=httpx.MockTransport(lambda r: httpx.Response(500, json={"message": "x"}))
+    )
+    with pytest.raises(GitHubError) as info:
+        broken.signals()
+    assert not isinstance(info.value, RepoGoneError)
+    assert info.value.status == 500

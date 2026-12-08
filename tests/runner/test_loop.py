@@ -225,3 +225,37 @@ def test_low_memory_holds_new_containers_back(tmp_path: Path, home: Path) -> Non
     assert probes[:3] == [500.0, 600.0, 4000.0]
     assert len(waits) >= 2
     assert r.store.tasks()[0].status == "done"
+
+
+def test_low_disk_holds_new_containers_back(tmp_path: Path, home: Path) -> None:
+    """ディスクの空きが足りないうちは、次のコンテナを起こさずに待つ（基本設計書 11.5 節）。"""
+    repo = make_repo(tmp_path / "repo")
+    readings = iter(["Mac のディスクの空きが 900 MB しかない", "Mac のディスクの空きが 900 MB しかない", None])
+    probes: list[str | None] = []
+
+    def probe() -> str | None:
+        value = next(readings, None)
+        probes.append(value)
+        return value
+
+    r = runner(home, repo, disk_probe=probe, disk_check_s=0.0, disk_wait_s=0.05)
+    r.store.load_plan(Plan(plan_id="F001", tasks=[TaskSpec(task_id="T1", nodes=[node("a", write("src/a.py"))])]))
+    r.run()
+    assert probes[:3] == [probes[0], probes[1], None]
+    assert probes[0] is not None
+    assert r.store.tasks()[0].status == "done"
+
+
+def test_the_disk_is_measured_at_most_once_per_interval(tmp_path: Path, home: Path) -> None:
+    repo = make_repo(tmp_path / "repo")
+    calls: list[int] = []
+
+    def probe() -> str | None:
+        calls.append(1)
+        return None
+
+    r = runner(home, repo, disk_probe=probe, disk_check_s=3600.0)
+    tasks = [TaskSpec(task_id=f"T{i}", nodes=[node("a", write(f"src/{i}.py"))]) for i in range(3)]
+    r.store.load_plan(Plan(plan_id="F001", tasks=tasks))
+    r.run()
+    assert len(calls) == 1

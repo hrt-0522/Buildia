@@ -67,3 +67,17 @@ def test_the_fleet_is_alive_when_its_heartbeat_is_fresh(tmp_path: Path) -> None:
     products.set_fleet_heartbeat(tmp_path, time.time(), 1)
     assert TestClient(create_root_app(tmp_path)).get("/api/products").json()["fleet_alive"] is True
     assert json.loads((tmp_path / "fleet.json").read_text())["pid"] == 1
+
+
+def test_a_product_can_be_paused_and_resumed_from_the_screen(client: TestClient, root: Path) -> None:
+    """止めるスイッチ（M9、基本設計書 11.5 節）。"""
+    assert client.post("/api/products/demo/pause", json={}).status_code == 200
+    assert products.paused(root, "demo") is not None
+    rows = {p["name"]: p for p in client.get("/api/products").json()["products"]}
+    assert rows["demo"]["paused"]["reason"]
+    assert rows["empty-app"]["paused"] is None
+    assert client.post("/api/products/demo/resume", json={}).status_code == 200
+    assert products.paused(root, "demo") is None
+    assert client.post("/api/products/nope/pause", json={}).status_code == 404
+    res = client.post("/api/products/demo/pause", json={}, headers={"origin": "https://evil.example"})
+    assert res.status_code == 403

@@ -14,7 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # エージェントのコンテナの中だけで使う（Claude Code の CLI を同梱していて大きい）
-agent = ["claude-agent-sdk==0.2.182"]
+agent = ["claude-agent-sdk==0.2.189"]
 
 [build-system]
 requires = ["hatchling>=1.33.0"]
@@ -33,7 +33,7 @@ dev = [
     "actionlint-py>=1.7.12",
     "types-pyyaml>=6.0",
     "types-docker>=7.2",
-    "claude-agent-sdk==0.2.182",
+    "claude-agent-sdk==0.2.189",
     "httpx>=0.28",
     "playwright>=1.65",
     "zizmor>=1.32",

@@ -66,6 +66,11 @@ def improvement_ids(taken: set[str]) -> Iterator[str]:
 class ImprovementItem(Model):
     """起票役の出力（基本設計書 6 節）。ランナーが docs/baton/improvements/<ID>/item.md に書いて残す。"""
 
+    kind: Literal["fix", "feature"] = Field(
+        default="fix",
+        description="直し（バグ・小さな変更）なら fix、機能の追加なら feature（v1.9、11.4 節）。"
+        "feature はランナーが要件定義から流す。CI が立てた Issue は、いつも fix として扱われる",
+    )
     actionable: bool = Field(
         description="コードを直せば解決するか。直せない（環境・外のサービス・情報が足りない）なら false"
     )

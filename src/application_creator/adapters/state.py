@@ -399,6 +399,10 @@ class StateStore:
             (issue, title, verdict, kind, fingerprint, task_id, related, time.time()),
         )
 
+    def set_improvement(self, issue: int, verdict: str, task_id: str) -> None:
+        """入口の Issue の仕分けを変える（機能の追加に回したとき、閉じたとき。11.4 節）。"""
+        self._db.execute("UPDATE improvements SET verdict=?, task_id=? WHERE issue=?", (verdict, task_id, issue))
+
     def improvement(self, issue: int) -> ImprovementRow | None:
         row = self._db.execute(f"SELECT {IMPROVEMENT_COLUMNS} FROM improvements WHERE issue=?", (issue,)).fetchone()  # noqa: S608
         return ImprovementRow(*row) if row else None

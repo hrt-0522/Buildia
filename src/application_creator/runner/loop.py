@@ -36,7 +36,7 @@ from application_creator.core.feature import (
 )
 from application_creator.core.fingerprint import fingerprint
 from application_creator.core.flow import Decision, Progress, on_blame, on_failure, on_review, on_success
-from application_creator.core.improvement import ImprovementItem, item_markdown
+from application_creator.core.improvement import ImprovementItem, item_markdown, run_id_of
 from application_creator.core.interview import MAX_RESEARCH_PER_MESSAGE, InboxItem, ListenerTurn, ResearchNotes
 from application_creator.core.models import RoleSpec, RunRecord, RunSpec
 from application_creator.core.plan import NodeSpec, Plan, TaskSpec
@@ -61,7 +61,13 @@ log = logging.getLogger("application_creator.runner")
 
 SLOT_WAIT_S = 1.0
 DAY_S = 24 * 60 * 60
-COUNTED_VERDICTS = ("new", "dependency_merged", "dependency_failed")  # 1 日の上限で数える、自動で始めたもの
+COUNTED_VERDICTS = (
+    "new",
+    "dependency_merged",
+    "dependency_failed",
+    "feature",
+    "feature_done",
+)  # 1 日の上限で数える、自動で始めたもの
 SLOT_KINDS = ("agent", "review", "tests_must_fail", "plan", "interview", "research", "file")
 TaskBuilder = Callable[[str, TaskList, ExecPlan, ProjectInfo], list[TaskSpec]]
 FEEDBACK_LIMIT = 20_000
@@ -306,6 +312,23 @@ class Runner:
         if self.store.advance(task_id):
             self._end_task(task_id, "ok")
             log.info("%s：終わった", task_id)
+            self._close_finished_features()
+
+    def _close_finished_features(self) -> None:
+        """機能の追加に回した入口の Issue を、その機能のタスクがすべて終わったら閉じる（11.4 節）。"""
+        if self.forge is None:
+            return
+        states = self.store.tasks()
+        for row in self.store.improvements():
+            if row.verdict != "feature" or row.task_id is None:
+                continue
+            mine = [t for t in states if t.task_id == row.task_id or t.task_id.startswith(f"{row.task_id}-")]
+            if mine and all(t.status == "done" for t in mine) and any(t.task_id == row.task_id for t in mine):
+                self.forge.close_issue(
+                    row.issue, f"Application Creator：機能 {row.task_id} のタスクがすべて main に入った。"
+                )
+                self.store.set_improvement(row.issue, "feature_done", row.task_id)
+                log.info("機能 %s が終わったので、入口の Issue #%d を閉じた", row.task_id, row.issue)
 
     def _failed(self, task: TaskSpec, node_index: int, kind: str, detail: str, infra: bool = False) -> Decision:
         progress = self.store.progress(task.task_id)
@@ -642,11 +665,7 @@ class Runner:
         if self.store.task_state(iid).status == "running":
             log.warning("%s：聞き手が動いている間は始めない", iid)
             return
-        taken = {t.task_id for t in self.store.tasks()}
-        number = 1
-        while f"F{number:03d}" in taken:
-            number += 1
-        feature_id = f"F{number:03d}"
+        feature_id = self._next_feature_id()
         title = item.title or interview.title
         self.store.load_plan(
             Plan(plan_id=feature_id, tasks=[self.start_feature(feature_id, title, draft.read_text(encoding="utf-8"))])
@@ -654,6 +673,13 @@ class Runner:
         self.store.update_interview(iid, feature_id=feature_id)
         self.store.go_to(iid, 0, "done")
         log.info("%s の要求書で、機能 %s を始めた", iid, feature_id)
+
+    def _next_feature_id(self) -> str:
+        taken = {t.task_id for t in self.store.tasks()}
+        number = 1
+        while f"F{number:03d}" in taken:
+            number += 1
+        return f"F{number:03d}"
 
     def _interview_prompt(self, task_id: str, node: NodeSpec, folder: Path) -> str:
         interview = self.store.interview(task_id)
@@ -767,11 +793,32 @@ class Runner:
             self.store.go_to(task.task_id, index, "waiting_human")
             self._end_task(task.task_id, "error")
             return
+        signal = (launched.worktree / improvement_folder(task.task_id) / "signal.md").read_text(encoding="utf-8")
+        if item.kind == "feature" and run_id_of(signal) is None and progress.issue_number:
+            self._feature_from_issue(task, progress.issue_number, signal)
+            return
         rel = f"{improvement_folder(task.task_id)}/item.md"
         (launched.worktree / rel).write_text(item_markdown(progress.issue_number or 0, item), encoding="utf-8")
         docsite.render_changed(launched.worktree, [rel])
         git.commit_all(launched.worktree, f"docs(application-creator): {task.task_id} 改善項目")
         self._passed(task.task_id, progress)
+
+    def _feature_from_issue(self, task: TaskSpec, issue: int, signal: str) -> None:
+        """機能の追加の Issue：Issue を要求書にして、機能を要件定義から始める。改善項目は終える（11.4 節）。"""
+        row = self.store.improvement(issue)
+        title = row.title if row is not None else task.title
+        feature_id = self._next_feature_id()
+        self.store.load_plan(Plan(plan_id=feature_id, tasks=[self.start_feature(feature_id, title, signal)]))
+        self.store.set_improvement(issue, "feature", feature_id)
+        reason = f"機能の追加なので、機能 {feature_id} として要件定義から作る"
+        self.store.set_progress(task.task_id, replace(self.store.progress(task.task_id), reason=reason))
+        self.store.go_to(task.task_id, len(task.nodes), "done")
+        self._end_task(task.task_id, "ok")
+        if self.forge is not None:
+            self.forge.comment(
+                issue, f"Application Creator：{reason}。機能のタスクがすべて main に入ったら、この Issue を閉じる。"
+            )
+        log.info("入口の Issue #%d は機能の追加。%s を始めた", issue, feature_id)
 
     def _planned(self, task: TaskSpec, index: int, worktree: Path, record: RunRecord) -> None:
         """オーケストレーターの計画を、タスク一覧と照らして検査し、合えばタスクに展開して足す（基本設計書 8.1 節）。"""

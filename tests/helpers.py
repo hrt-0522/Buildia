@@ -162,7 +162,8 @@ class FakeForge:
         work = self.origin.parent / f"merge-{pr}"
         subprocess.run(["git", "clone", "-q", str(self.origin), str(work)], check=True)
         ident = ["-c", "user.name=application-creator", "-c", "user.email=application-creator@localhost"]
-        subprocess.run(["git", "merge", "-q", "--squash", sha], cwd=work, check=True, capture_output=True)
+        # main が進んでいると 3 方向のマージになり、名前の無い機械（CI）では git が名前を求める
+        subprocess.run(["git", *ident, "merge", "-q", "--squash", sha], cwd=work, check=True, capture_output=True)
         subprocess.run(["git", *ident, "commit", "-q", "-m", str(info["title"])], cwd=work, check=True)
         subprocess.run(["git", "push", "-q", "origin", "main"], cwd=work, check=True)
         info["merged"] = True

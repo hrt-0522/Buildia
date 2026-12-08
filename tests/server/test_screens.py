@@ -1,6 +1,6 @@
 """M3 の完了の条件：M2 の作り物の実行が、画面で時間軸とログとして見える。本物のブラウザ（Chromium）で確かめる。
 
-Playwright の Chromium が無ければ飛ばす（CI では BATON_REQUIRE_BROWSER=1 で飛ばさない）。
+Playwright の Chromium が無ければ飛ばす（CI では APPLICATION_CREATOR_REQUIRE_BROWSER=1 で飛ばさない）。
 """
 
 import socket
@@ -13,7 +13,7 @@ import pytest
 import uvicorn
 from playwright.sync_api import Page
 
-from baton.server.app import create_app
+from application_creator.server.app import create_app
 
 
 def free_port() -> int:

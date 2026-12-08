@@ -9,13 +9,13 @@ import json
 import subprocess
 from pathlib import Path
 
-from baton.adapters.interviews import post
-from baton.adapters.state import StateStore
-from baton.core.interview import InboxItem
-from baton.core.models import FakeAction, RoleSpec
-from baton.core.plan import NodeSpec, TaskSpec
-from baton.roles import interview_task
-from baton.runner.loop import Runner
+from application_creator.adapters.interviews import post
+from application_creator.adapters.state import StateStore
+from application_creator.core.interview import InboxItem
+from application_creator.core.models import FakeAction, RoleSpec
+from application_creator.core.plan import NodeSpec, TaskSpec
+from application_creator.roles import interview_task
+from application_creator.runner.loop import Runner
 from tests.helpers import InlineExecutor, make_repo
 
 

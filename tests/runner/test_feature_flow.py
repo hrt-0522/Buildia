@@ -6,12 +6,12 @@ import json
 import subprocess
 from pathlib import Path
 
-from baton.adapters.state import StateStore
-from baton.core.feature import ExecPlan, ProjectInfo, TaskList
-from baton.core.models import FakeAction
-from baton.core.plan import Plan, TaskSpec
-from baton.roles import feature_flow, feature_tasks
-from baton.runner.loop import Runner
+from application_creator.adapters.state import StateStore
+from application_creator.core.feature import ExecPlan, ProjectInfo, TaskList
+from application_creator.core.models import FakeAction
+from application_creator.core.plan import Plan, TaskSpec
+from application_creator.roles import feature_flow, feature_tasks
+from application_creator.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, foundation_files, make_origin
 
 REQUEST = "テキストを 2 つ読み、まとめて出したい。\n"

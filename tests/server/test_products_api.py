@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from baton.adapters import products
-from baton.server.app import create_root_app
+from application_creator.adapters import products
+from application_creator.server.app import create_root_app
 
 
 @pytest.fixture

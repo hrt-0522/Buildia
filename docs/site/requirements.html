@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>baton 要件定義書</title>
+<title>Application Creator 要件定義書</title>
 <link rel="stylesheet" href="assets/docs.css">
 </head>
 <body>
 <!-- docs/requirements.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">baton<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -39,8 +39,8 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">BATON · 要件定義書</div>
-  <h1>baton 要件定義書</h1>
+  <div class="kicker">APPLICATION CREATOR · 要件定義書</div>
+  <h1>Application Creator 要件定義書</h1>
   <p class="lead">コーディングAIエージェントのオーケストレーションシステム。</p>
   <dl class="meta">
     <dt>版</dt><dd>v1.8（2026-11-21）</dd>
@@ -54,7 +54,7 @@
 <h2><span class="num">1</span>目的</h2>
 <p>人が持ち込んだ新機能を、要求定義から main へのマージまで、AI エージェントが自律的なループで実装し続ける。</p>
 <p>加えて、運用で見つかった問題（E2E の失敗、本番のエラー、依存の更新、性能・品質の劣化）を、エージェントが自分で起票して直し続ける（継続的改善）。</p>
-<p>textbook-creator が「本」を作り、その過程を追跡できるのと同じように、baton は「ソフトウェア」を作り、その過程をすべて追跡できるようにする。</p>
+<p>textbook-creator が「本」を作り、その過程を追跡できるのと同じように、Application Creator は「ソフトウェア」を作り、その過程をすべて追跡できるようにする。</p>
 </section>
 
 <section id="scope">
@@ -144,7 +144,7 @@
 </table>
 <p>要求定義の対話は、人と Claude がこの要件定義書を作ったときのやり取りの形を、システムの機能として持つ。要件定義には人は入らず、エージェントが要求書から要件定義書を作る（基本設計書 D1）。</p>
 <h3>受け渡すものの形</h3>
-<p>読み手で形を分ける。baton 自身の文書と、baton がプロダクトのために作る文書の、両方に当てはめる。</p>
+<p>読み手で形を分ける。Application Creator 自身の文書と、Application Creator がプロダクトのために作る文書の、両方に当てはめる。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -228,14 +228,14 @@
 <section id="git">
 <h2><span class="num">7</span>Git と GitHub</h2>
 <ul>
-<li>プロダクトのリポジトリは baton が GitHub に作る（private）</li>
+<li>プロダクトのリポジトリは Application Creator が GitHub に作る（private）</li>
 <li>サブタスクごとにブランチを切る。名前は Conventional Branch（<code>&lt;type&gt;/&lt;description&gt;</code>）にタスク ID を入れる（例：<code>feature/T012-add-login</code>）</li>
 <li>コミットは Conventional Commits に従う</li>
 <li>依存のあるタスクは、スタックド PR にする</li>
 <li>タスクと改善項目は、1 つずつ GitHub の Issue にする。PR に <code>Closes #番号</code> を書いて Issue とつなぎ、マージで閉じる</li>
 <li>CI に合格したら、システムが main まで自動でマージする（squash マージ）</li>
 <li>main への変更は、すべて PR と CI を通す。main に直接 push しない</li>
-<li>baton 自身の開発も、この節と 5 節の約束（Issue・ブランチ・PR・CI・テストを先に書く）で進める</li>
+<li>Application Creator 自身の開発も、この節と 5 節の約束（Issue・ブランチ・PR・CI・テストを先に書く）で進める</li>
 </ul>
 </section>
 
@@ -253,10 +253,10 @@
 <section id="runtime">
 <h2><span class="num">9</span>実行環境</h2>
 <ul>
-<li>baton は手元の Mac で動かす</li>
+<li>Application Creator は手元の Mac で動かす</li>
 <li>Claude はサブスクリプションの利用枠で使う</li>
 <li>Mac の蓋が開いている間は caffeinate でスリープさせず、動き続ける。蓋を閉じたら止まるのは受け入れ、開いたら止まったところから再開する</li>
-<li>baton は Mac に常駐する（v1.8）。画面はいつでも開け、登録したすべてのプロダクトの仕事と改善を受け付ける。同時に動かすエージェントの数の上限は、プロダクトの数によらず全体で数える</li>
+<li>Application Creator は Mac に常駐する（v1.8）。画面はいつでも開け、登録したすべてのプロダクトの仕事と改善を受け付ける。同時に動かすエージェントの数の上限は、プロダクトの数によらず全体で数える</li>
 <li>GitHub への書き込みは PAT で行う。権限は、リポジトリの作成と、プロダクトのリポジトリへの push・PR・マージ。PAT はチャットや設定ファイルに書かず、Mac のキーチェーンか環境変数に置く</li>
 </ul>
 </section>
@@ -283,7 +283,7 @@
 <section id="ci">
 <h2><span class="num">11</span>CI</h2>
 <ul>
-<li>baton 自身の CI と、baton が作るプロダクトのリポジトリの CI の、両方を GitHub Actions（<code>.github/</code>）で作る</li>
+<li>Application Creator 自身の CI と、Application Creator が作るプロダクトのリポジトリの CI の、両方を GitHub Actions（<code>.github/</code>）で作る</li>
 <li>プロダクトのリポジトリの CI は、基本設計のエージェントが、基本設計で決めた言語・フレームワーク・テストの道具に合わせて書く</li>
 <li>単体テスト、lint、型検査、E2E（AWS Emulator を使う）、依存の脆弱性検査を行う</li>
 <li>CI は品質ゲートなので、<code>.github/</code> を変えてよいのは基本設計のフェーズだけにする。実装やテストを書くエージェントの PR が <code>.github/</code> を変えていたら、機械の検査で落とす</li>
@@ -293,7 +293,7 @@
 
 <section id="ui">
 <h2><span class="num">12</span>可視化（UI）</h2>
-<p>textbook-creator と同じ水準で、作る過程を追跡できるようにする。textbook-creator が画面から本を新しく作り、作った本を選んで直せるのと同じように、baton も画面からプロダクトを新しく作り、作ったプロダクトを選んで直せるようにする（v1.8）。</p>
+<p>textbook-creator と同じ水準で、作る過程を追跡できるようにする。textbook-creator が画面から本を新しく作り、作った本を選んで直せるのと同じように、Application Creator も画面からプロダクトを新しく作り、作ったプロダクトを選んで直せるようにする（v1.8）。</p>
 <ul>
 <li>プロダクトの一覧と、新しいプロダクトの作成</li>
 <li>今どのエージェントが、どのタスクを実装しているか</li>
@@ -310,7 +310,7 @@
 <p>なし（要件定義はここで確定）。</p>
 </section>
 
-<footer class="doc-footer">baton · docs/requirements.md</footer>
+<footer class="doc-footer">Application Creator · docs/requirements.md</footer>
 
 </main>
 </div>

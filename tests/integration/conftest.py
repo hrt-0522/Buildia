@@ -1,4 +1,7 @@
-"""コンテナを使うテストの準備。Docker が無ければ飛ばす（CI では BATON_REQUIRE_DOCKER=1 で、飛ばさずに落とす）。"""
+"""コンテナを使うテストの準備。Docker が無ければ飛ばす。
+
+CI では APPLICATION_CREATOR_REQUIRE_DOCKER=1 で、飛ばさずに落とす。
+"""
 
 import os
 import subprocess
@@ -6,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from baton.adapters.git import add_worktree
-from baton.adapters.images import build_agent_image
+from application_creator.adapters.git import add_worktree
+from application_creator.adapters.images import build_agent_image
 
-TEST_IMAGE = "baton-agent:test"
+TEST_IMAGE = "application-creator-agent:test"
 
 
 def docker_available() -> bool:
@@ -22,8 +25,8 @@ def docker_available() -> bool:
 @pytest.fixture(scope="session")
 def agent_image() -> str:
     if not docker_available():
-        if os.environ.get("BATON_REQUIRE_DOCKER") == "1":
-            pytest.fail("Docker が使えない（BATON_REQUIRE_DOCKER=1）")
+        if os.environ.get("APPLICATION_CREATOR_REQUIRE_DOCKER") == "1":
+            pytest.fail("Docker が使えない（APPLICATION_CREATOR_REQUIRE_DOCKER=1）")
         pytest.skip("Docker が使えない")
     build_agent_image(TEST_IMAGE, install_sdk=False, install_emulator=False)
     return TEST_IMAGE

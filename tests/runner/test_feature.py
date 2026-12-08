@@ -5,15 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from baton.adapters.state import StateStore
-from baton.core.models import FakeAction, RoleSpec, RunSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
-from baton.core.scope import out_of_scope
-from baton.roles import feature_flow
-from baton.runner import executors
-from baton.runner.__main__ import feature_plan, main
-from baton.runner.loop import Runner
-from baton.runner.product import init_product_repo
+from application_creator.adapters.state import StateStore
+from application_creator.core.models import FakeAction, RoleSpec, RunSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.core.scope import out_of_scope
+from application_creator.roles import feature_flow
+from application_creator.runner import executors
+from application_creator.runner.__main__ import feature_plan, main
+from application_creator.runner.loop import Runner
+from application_creator.runner.product import init_product_repo
 from tests.helpers import InlineExecutor, make_repo
 
 REQUEST = "CSV を読んで、列ごとの合計を出したい。\n"

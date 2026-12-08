@@ -1,0 +1,1017 @@
+"""ランナーのループ：計画のタスクを、依存の順に動かす。推論はしない（基本設計書 2・5・8 節）。
+
+- コンテナを使うノード（agent・tests_must_fail）は、同時に max_parallel 個まで。数えるのはコンテナ
+- コンテナを使わないノード（pull_request・ci・merge）は、ランナーがその場で行う。CI は時間をおいて見に行く
+- 状態はノードの切れ目ごとに SQLite に書く。落ちても、起こし直せば続きから動く
+- 中断した実行は途中から再開しない。残ったコンテナを消し、作業ツリーを最後のコミットに戻し、そのノードを最初から
+- 利用枠の上限の返事が来たら、新しいコンテナを起こすのを止め、戻る時刻まで待つ（CI を見に行くのは続ける）
+- 失敗したら、決まった規則（core.flow）で、やり直す・戻る・新しい試行・人の確認待ちを決める
+"""
+
+import functools
+import logging
+import shutil
+import threading
+import time
+from collections.abc import Callable
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from dataclasses import dataclass, replace
+from pathlib import Path
+from string import Template
+
+from pydantic import ValidationError
+
+from application_creator.adapters import docsite, git, interviews
+from application_creator.adapters.power import keep_awake
+from application_creator.adapters.state import StateStore
+from application_creator.core.errors import MergeRefusedError
+from application_creator.core.feature import (
+    PROJECT_FILE,
+    ExecPlan,
+    Findings,
+    ImplementationReport,
+    ProjectInfo,
+    TaskList,
+    check_exec_plan,
+)
+from application_creator.core.fingerprint import fingerprint
+from application_creator.core.flow import Decision, Progress, on_blame, on_failure, on_review, on_success
+from application_creator.core.improvement import ImprovementItem, item_markdown
+from application_creator.core.interview import MAX_RESEARCH_PER_MESSAGE, InboxItem, ListenerTurn, ResearchNotes
+from application_creator.core.models import RoleSpec, RunRecord, RunSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.core.schedule import backoff_s, ready
+from application_creator.core.scope import out_of_scope
+from application_creator.core.trace import Span, new_span_id
+from application_creator.core.validators import validate
+from application_creator.roles import (
+    dependency_task,
+    feature_flow,
+    feature_tasks,
+    improvement_folder,
+    improvement_task,
+    interview_task,
+)
+from application_creator.runner.daemon import take_inbox
+from application_creator.runner.executors import Checker, Cleanable, Executor
+from application_creator.runner.forge import Forge
+from application_creator.runner.improve import DependencyBuilder, ImprovementBuilder, dependabot, intake
+
+log = logging.getLogger("application_creator.runner")
+
+SLOT_WAIT_S = 1.0
+SLOT_KINDS = ("agent", "review", "tests_must_fail", "plan", "interview", "research", "file")
+TaskBuilder = Callable[[str, TaskList, ExecPlan, ProjectInfo], list[TaskSpec]]
+FEEDBACK_LIMIT = 20_000
+CI_MISSING = (
+    "CI が始まらなかった。このコミットで動いたワークフローが 1 つも無い。"
+    "`.github/workflows/` のワークフローが、push と pull_request のどちらでも動くかを確かめる。"
+)
+
+
+@dataclass(frozen=True)
+class Launched:
+    task_id: str
+    run_id: str
+    spec: RunSpec
+    node: NodeSpec
+    worktree: Path
+    started_ns: int
+    gate_tree: Path | None = None  # 結合タスクのゲート：この機能の実装が無い状態にテストを重ねた、一時の作業ツリー
+
+
+def _tests_passed(task: TaskSpec) -> str:
+    if task.fail_base:
+        return (
+            f"テストが、この機能の実装が無い状態（{task.fail_base[:12]}。機能の設計物と土台だけのコミット）"
+            "に重ねても通ってしまった。機能の動きを確かめていないテストかもしれない。\n\n"
+        )
+    return "テストが、実装の前に通ってしまった。何も検査していないテストかもしれない。\n\n"
+
+
+def _with_feedback(prompt: str, feedback: str) -> str:
+    if not feedback:
+        return prompt
+    return f"{prompt}\n\n## 前の回からの知らせ（直してほしいこと）\n\n{feedback[-FEEDBACK_LIMIT:]}"
+
+
+def with_setup(project: ProjectInfo | None, command: str) -> str:
+    """プロダクトの setup_command（依存を入れる）を先に動かす。新しい作業ツリーには node_modules などが無いため。"""
+    if project is None or not project.setup_command:
+        return command
+    return f"( {project.setup_command} ) && ( {command} )"
+
+
+class Runner:
+    def __init__(  # noqa: PLR0913 - 差し替えられる部品を受け取るため
+        self,
+        store: StateStore,
+        repo: Path,
+        home: Path,
+        executor: Executor,
+        *,
+        forge: Forge | None = None,
+        max_parallel: int = 2,
+        base: str = "main",
+        backoff: Callable[[int], float] = backoff_s,
+        sleep: Callable[[float], None] = time.sleep,
+        poll_s: float = 20.0,
+        memory_probe: Callable[[], float | None] | None = None,
+        min_free_mb: float = 2048,
+        memory_wait_s: float = 10.0,
+        build_tasks: TaskBuilder = feature_tasks,
+        idle_s: float = 2.0,
+        ci_start_timeout_s: float = 600.0,
+        make_interview: Callable[[str, str], TaskSpec] = interview_task,
+        start_feature: Callable[[str, str, str], TaskSpec] = feature_flow,
+        make_improvement: ImprovementBuilder = improvement_task,
+        make_dependency: DependencyBuilder = dependency_task,
+        signal_poll_s: float = 300.0,
+        slots: threading.BoundedSemaphore | None = None,
+        name: str = "runner",
+    ) -> None:
+        self.store = store
+        self.repo = repo
+        self.home = home
+        self.executor = executor
+        self.forge = forge
+        self.max_parallel = max_parallel
+        self.base = base
+        self.backoff = backoff
+        self.sleep = sleep
+        self.poll_s = poll_s
+        self.memory_probe = memory_probe
+        self.min_free_mb = min_free_mb
+        self.memory_wait_s = memory_wait_s
+        self.build_tasks = build_tasks
+        self.idle_s = idle_s
+        self.ci_start_timeout_s = ci_start_timeout_s
+        self.make_interview = make_interview
+        self.start_feature = start_feature
+        self.make_improvement = make_improvement
+        self.make_dependency = make_dependency
+        self.signal_poll_s = signal_poll_s
+        self.slots = slots  # ほかのプロダクトのランナーと分け合うコンテナの枠（fleet。基本設計書 8.2 節）
+        self.name = name
+        self._signals_at = 0.0
+        self.stop = threading.Event()
+
+    # 準備と片付け
+
+    def _has_origin(self) -> bool:
+        return bool(git.remote_url(self.repo, "origin"))
+
+    def _main_ref(self) -> str:
+        return f"origin/{self.base}" if self.forge is not None or self._has_origin() else self.base
+
+    def _stack_branch(self, task: TaskSpec) -> str | None:
+        """積む先のブランチ。積む先がもう main にマージされていれば None（main から始める）。"""
+        if task.stack_on is None or self.store.task_state(task.stack_on).status == "done":
+            return None
+        return self.store.task_spec(task.stack_on).branch()
+
+    def _worktree(self, task: TaskSpec) -> Path:
+        if task.nodes[0].kind == "interview":
+            path = self.home / "interviews" / task.task_id  # 対話はプロダクトのリポジトリを使わない
+            if not path.exists():
+                git.init_repo(path)
+            return path
+        path = self.home / "work" / task.task_id
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            base = self._stack_branch(task) or task.start_from or self.base
+            if self.forge is not None:
+                self.forge.fetch(self.repo)
+                base = f"origin/{base}"
+            elif self._has_origin():
+                git.fetch(self.repo, "origin")
+                base = f"origin/{base}"
+            git.add_worktree(self.repo, path, branch=task.branch(), base=base)
+        self._seed(task, path)
+        return path
+
+    def _seed(self, task: TaskSpec, worktree: Path) -> None:
+        """入力のファイル（要求書など）を置いてコミットする。途中で止まっても、次に呼ばれたときに置き直す。"""
+        stale = {
+            rel: text
+            for rel, text in task.seed.items()
+            if not (worktree / rel).exists() or (worktree / rel).read_text(encoding="utf-8") != text
+        }
+        if not stale:
+            return
+        for rel, text in stale.items():
+            (worktree / rel).parent.mkdir(parents=True, exist_ok=True)
+            (worktree / rel).write_text(text, encoding="utf-8")
+        docsite.render_changed(worktree, list(stale))
+        git.commit_all(worktree, f"docs(application-creator): {task.task_id} の入力（{', '.join(sorted(stale))}）")
+
+    def _recover(self) -> None:
+        # 落ちたランナーのコンテナは動き続けている。作業ツリーを戻す前に止めて消す（戻したあとに書かれないように）
+        if (interrupted := self.store.running_run_ids()) and isinstance(self.executor, Cleanable):
+            self.executor.cleanup(interrupted)
+        for task_id in self.store.recover():
+            worktree = self.home / "work" / task_id
+            if worktree.exists():
+                git.discard_changes(worktree)
+            log.info("中断していた %s を、最後のノードの切れ目から動かし直す", task_id)
+
+    # トレース
+
+    def _open_spans(self) -> None:
+        for plan_id, trace_id, span_id in self.store.plans():
+            span = self.store.span(span_id)
+            if span is None:
+                self.store.put_span(
+                    Span(
+                        trace_id=trace_id,
+                        span_id=span_id,
+                        parent_span_id=None,
+                        name=f"plan {plan_id}",
+                        start_ns=time.time_ns(),
+                    )
+                )
+            elif span.end_ns is not None:
+                self.store.put_span(span.model_copy(update={"end_ns": None, "status": "unset"}))
+
+    def _close_spans(self) -> None:
+        """動かせるものが無くなったら、計画のスパンを閉じる。すべて終わっていれば ok、残りがあれば error。"""
+        statuses = {t.status for t in self.store.tasks()}
+        status = "ok" if statuses <= {"done"} else "error"
+        for _, _, span_id in self.store.plans():
+            span = self.store.span(span_id)
+            if span is not None and span.end_ns is None:
+                self.store.put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}))
+
+    def _task_span(self, task_id: str) -> None:
+        trace_id, plan_span, task_span = self.store.plan_trace(task_id)
+        if self.store.span(task_span) is None:
+            self.store.put_span(
+                Span(
+                    trace_id=trace_id,
+                    span_id=task_span,
+                    parent_span_id=plan_span,
+                    name=f"task {task_id}",
+                    start_ns=time.time_ns(),
+                )
+            )
+
+    def _end_task(self, task_id: str, status: str) -> None:
+        _, _, task_span = self.store.plan_trace(task_id)
+        span = self.store.span(task_span)
+        if span is not None:
+            self.store.put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}))
+
+    def _run_span(
+        self, task_id: str, name: str, start_ns: int, ok: bool, attrs: dict[str, str | int | float | bool]
+    ) -> None:
+        trace_id, _, task_span = self.store.plan_trace(task_id)
+        self.store.put_span(
+            Span(
+                trace_id=trace_id,
+                span_id=new_span_id(),
+                parent_span_id=task_span,
+                name=name,
+                start_ns=start_ns,
+                end_ns=time.time_ns(),
+                status="ok" if ok else "error",
+                attributes=attrs,
+            )
+        )
+
+    # 進み方
+
+    def _passed(self, task_id: str, progress: Progress) -> None:
+        task = self.store.task_spec(task_id)
+        node = task.nodes[self.store.task_state(task_id).next_node].name
+        self.store.set_progress(task_id, on_success(progress, node))
+        self.store.set_unknown_reset_count(0)
+        if self.store.advance(task_id):
+            self._end_task(task_id, "ok")
+            log.info("%s：終わった", task_id)
+
+    def _failed(self, task: TaskSpec, node_index: int, kind: str, detail: str, infra: bool = False) -> Decision:
+        progress = self.store.progress(task.task_id)
+        fp = fingerprint(kind, detail)
+        decision = on_failure(task, node_index, progress, fp, detail, infra=infra)
+        self.store.add_failure(task.task_id, task.nodes[node_index].name, fp.kind, fp.id, detail, time.time())
+        log.info("%s：%s", task.task_id, decision.reason)
+        worktree = self.home / "work" / task.task_id
+        if decision.action == "new_attempt" and decision.progress.attempt_base and worktree.exists():
+            git.reset_hard(worktree, decision.progress.attempt_base)
+        self.store.set_progress(task.task_id, decision.progress)
+        if decision.action == "human":
+            self.store.go_to(task.task_id, decision.node_index, "waiting_human")
+            self._end_task(task.task_id, "error")
+            if self.forge and decision.progress.issue_number:
+                self.forge.comment(
+                    decision.progress.issue_number, f"人の確認待ち：{decision.reason}\n\n```\n{detail[-3000:]}\n```"
+                )
+        else:
+            self.store.go_to(task.task_id, decision.node_index)
+        return decision
+
+    # コンテナを使うノード
+
+    def _launch(self, task_id: str) -> Launched:
+        state = self.store.task_state(task_id)
+        task = self.store.task_spec(task_id)
+        node = task.nodes[state.next_node]
+        worktree = self._worktree(task)
+        self._task_span(task_id)
+        progress = self.store.progress(task_id)
+        if (
+            node.kind == "agent"
+            and progress.attempt_base is None
+            and any(n.kind == "ci" and n.back_to == node.name for n in task.nodes)
+        ):
+            # 実装の前のコミットを覚えておく（新しい試行は、ここからやり直す）
+            self.store.set_progress(task_id, replace(progress, attempt_base=git.head(worktree)))
+        run_id = self.store.start_run(task_id, state.next_node, node.name)
+        role = node.role or RoleSpec(name=task.role_name(state.next_node), writable=[])
+        prompt = node.prompt
+        if node.kind in ("interview", "research"):
+            prompt = self._interview_prompt(task_id, node, worktree)
+        if node.kind == "sync":
+            role = role.model_copy(update={"writable": list(progress.conflicts)})
+            files = "\n".join(f"- {f}" for f in progress.conflicts)
+            prompt = f"{prompt}\n\n## コンフリクトしたファイル（書いてよいのはここだけ）\n\n{files}"
+        spec = RunSpec(
+            run_id=run_id,
+            task_id=task_id,
+            role=role,
+            prompt=_with_feedback(prompt, progress.feedback),
+            fake_script=node.fake_script,
+            node=node.name,
+            attempt=self.store.attempt_of(run_id),
+            aws=task.aws,
+        )
+        log.info("%s を起こす（%s）", run_id, role.name if node.kind == "agent" else node.kind)
+        gate_tree = None
+        if node.kind == "tests_must_fail" and task.fail_base:
+            gate_tree = self._gate_tree(task, worktree)
+        return Launched(task_id, run_id, spec, node, worktree, time.time_ns(), gate_tree)
+
+    def _gate_tree(self, task: TaskSpec, worktree: Path) -> Path:
+        """この機能の実装が無い状態（fail_base）に、このタスクの役が書いたもの（テストと設計書）だけを重ねる。
+
+        重ねるのは、ゲートより前の役が書いてよい場所にあり、今のブランチの元（積む先のブランチか main）と
+        中身が違うファイル。積む先のブランチの実装は重ねない（M7 の Mac の確かめで、ゲートが回り続けた）。
+        """
+        assert task.fail_base
+        path = self.home / "work" / f"{task.task_id}-before"  # Colima がマウントできるよう、home の下に置く
+        git.add_detached(self.repo, path, task.fail_base)
+        gate = next(i for i, n in enumerate(task.nodes) if n.kind == "tests_must_fail")
+        writable = [w for n in task.nodes[:gate] if n.role for w in n.role.writable]
+        changed = set(git.differs_from(worktree, self._base_ref(task))) | set(git.changed_files(worktree))
+        ours = [rel for rel in changed if not out_of_scope([rel], writable, [])]
+        for rel in sorted(ours):
+            source, target = worktree / rel, path / rel
+            if source.is_file():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
+            elif target.exists():
+                target.unlink()
+        return path
+
+    def _base_ref(self, task: TaskSpec) -> str:
+        """このタスクのブランチの元：積む先のブランチ（まだマージされていなければ）か main。"""
+        branch = self._stack_branch(task) or self.base
+        return f"origin/{branch}" if self.forge is not None or self._has_origin() else branch
+
+    def _run(self, launched: Launched) -> RunRecord:
+        run_dir = self.home / "runs" / launched.run_id
+        if launched.node.kind == "tests_must_fail":
+            assert isinstance(self.executor, Checker)
+            assert launched.node.command
+            started = time.monotonic()
+            code, output = self.executor.check(
+                launched.run_id,
+                with_setup(self._project(launched.worktree), launched.node.command),
+                launched.gate_tree or launched.worktree,
+                run_dir,
+                aws=launched.spec.aws,
+            )
+            # 実装の前なので、テストは落ちるのが正しい（何も検査しないテストを防ぐ）
+            return RunRecord(
+                run_id=launched.run_id,
+                task_id=launched.task_id,
+                role=launched.spec.role.name,
+                verdict="passed" if code != 0 else "agent_error",
+                exit_code=code,
+                changed_files=[],
+                out_of_scope=[],
+                outcomes=[],
+                summary=output,
+                duration_s=round(time.monotonic() - started, 2),
+            )
+        return self.executor(launched.spec, launched.worktree, run_dir)
+
+    def _crashed(self, launched: Launched, exc: BaseException) -> RunRecord:
+        git.discard_changes(launched.worktree)
+        return RunRecord(
+            run_id=launched.run_id,
+            task_id=launched.task_id,
+            role=launched.spec.role.name,
+            verdict="container_error",
+            exit_code=None,
+            changed_files=[],
+            out_of_scope=[],
+            outcomes=[],
+            summary=f"{type(exc).__name__}: {exc}",
+            duration_s=round((time.time_ns() - launched.started_ns) / 1e9, 2),
+        )
+
+    def _settle(self, launched: Launched, future: Future[RunRecord]) -> None:
+        try:
+            record = future.result()
+        except Exception as exc:
+            log.exception("%s の実行でランナーの側が失敗した", launched.run_id)
+            record = self._crashed(launched, exc)
+        self.store.finish_run(launched.run_id, record)
+        if launched.gate_tree is not None:
+            git.remove_worktree(self.repo, launched.gate_tree)
+        attrs: dict[str, str | int | float | bool] = {
+            "verdict": record.verdict,
+            "role": record.role,
+            "node": launched.spec.node,
+            "attempt": launched.spec.attempt,
+            "duration_s": record.duration_s,
+        }
+        if record.usage:
+            attrs |= {f"tokens.{k}": v for k, v in record.usage.model_dump().items()}
+        self._run_span(
+            launched.task_id, f"run {launched.run_id}", launched.started_ns, record.verdict == "passed", attrs
+        )
+        log.info("%s：%s", launched.run_id, record.verdict)
+
+        task = self.store.task_spec(launched.task_id)
+        index = task.index_of(launched.node.name)
+        passed = {
+            "review": lambda: self._reviewed(task, index, record),
+            "interview": lambda: self._listened(task, index, launched, record),
+            "research": lambda: self._researched(task, index, launched, record),
+            "file": lambda: self._filed(task, index, launched, record),
+            "plan": lambda: self._planned(task, index, launched.worktree, record),
+            "sync": lambda: self._resolved(task, index, launched),
+            "agent": lambda: self._agent_passed(task, index, launched, record),
+        }
+        if record.verdict == "passed":
+            passed.get(
+                launched.node.kind, lambda: self._passed(launched.task_id, self.store.progress(launched.task_id))
+            )()
+        elif record.verdict == "rate_limited":
+            self._rate_limited(record)
+            self.store.set_task_status(launched.task_id, "pending")
+        elif launched.node.kind == "tests_must_fail":
+            self._failed(task, index, "tests_passed", _tests_passed(task) + record.summary)
+        else:
+            detail = "\n".join(
+                [record.summary]
+                + [
+                    f"範囲の外のファイル（変更は捨てた）：{', '.join(record.out_of_scope)}"
+                    if record.out_of_scope
+                    else ""
+                ]
+                + [o.error or "" for o in record.outcomes if not o.ok]
+            ).strip()
+            self._failed(task, index, record.verdict, detail or record.verdict)
+
+    def _agent_passed(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> None:
+        """役が合格した：戻り道か確かめ、書式を整え、設計物の HTML を作って、コミットする。"""
+        if launched.node.blame_to and self._blamed(task, index, launched, record):
+            return
+        if problem := self._format(launched, record.changed_files):
+            git.discard_changes(launched.worktree)
+            self._failed(task, index, "format", problem)
+            return
+        # 設計物を変えたら、人が読む HTML も同じコミットに入れる（正本と食い違わないように）
+        docsite.render_changed(launched.worktree, record.changed_files)
+        git.commit_all(launched.worktree, f"chore(application-creator): {launched.task_id} {launched.spec.node}")
+        self._passed(launched.task_id, self.store.progress(launched.task_id))
+
+    def _blamed(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> bool:
+        """役が「テストが誤り」と返したら、変更を捨てて、実装の前に戻し、テスト作成役に戻す（戻り道）。"""
+        try:
+            report = ImplementationReport.model_validate(record.structured)
+        except ValidationError:
+            return False  # 答えの形が無い・違う（構造化した出力を持たない役など）。ふつうに進める
+        if report.status != "tests_wrong":
+            return False
+        progress = self.store.progress(task.task_id)
+        decision = on_blame(task, index, progress, report.explanation, report.wrong_tests)
+        log.info("%s：%s", task.task_id, decision.reason)
+        git.discard_changes(launched.worktree)
+        if decision.action == "back" and progress.attempt_base:
+            git.reset_hard(launched.worktree, progress.attempt_base)
+        self.store.set_progress(task.task_id, decision.progress)
+        if decision.action == "human":
+            self.store.go_to(task.task_id, decision.node_index, "waiting_human")
+            self._end_task(task.task_id, "error")
+            if self.forge and progress.issue_number:
+                self.forge.comment(progress.issue_number, f"人の確認待ち：{decision.reason}\n\n{report.explanation}")
+        else:
+            self.store.go_to(task.task_id, decision.node_index)
+        return True
+
+    @staticmethod
+    def _project(worktree: Path) -> ProjectInfo | None:
+        try:
+            return ProjectInfo.model_validate_json((worktree / PROJECT_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValidationError):
+            return None
+
+    def _format(self, launched: Launched, changed: list[str]) -> str | None:
+        """プロダクトの format_command（project.json）をかける。直せないエラーが残れば、その知らせを返す。
+
+        書式は決まった手順なので、役の注意に任せずプログラムがかける。効かせるのは、このタスクで変えたファイル
+        （この役の変更と、このブランチのコミット）だけ。ほかのファイルへの変更は戻す。
+        前の役のファイルにもかけ直すのは、lint の答えが、あとの役の変更で変わることがあるため（import の並べ方は、
+        import する先のモジュールがあるかで変わる。M5 の Mac の確かめで、テストのファイルが実装のあとに CI で落ちた）。
+        """
+        project = self._project(launched.worktree)
+        if project is None:
+            return None  # 土台ができる前（要件定義・基本設計）は、整えない
+        if not project.format_command or not changed or all(c.startswith("docs/baton/") for c in changed):
+            return None  # Application Creator の設計書だけの変更には、プロダクトの書式の検査をかけない
+        if not isinstance(self.executor, Checker):
+            raise RuntimeError("書式を整えるには、コマンドを動かせる executor（Checker）が要る")
+        code, output = self.executor.check(
+            f"{launched.run_id}-format",
+            with_setup(project, project.format_command),
+            launched.worktree,
+            self.home / "runs" / launched.run_id / "format",
+            aws=False,
+            writable=True,
+        )
+        ours = set(changed) | set(git.changed_since(launched.worktree, self._main_ref()))
+        if others := sorted(set(git.changed_files(launched.worktree)) - ours):
+            git.restore(launched.worktree, others)
+        if code != 0:
+            return "書式と lint の検査で、自動で直せないエラーが残った。直してください。\n\n" + output[-FEEDBACK_LIMIT:]
+        return None
+
+    def _resolved(self, task: TaskSpec, index: int, launched: Launched) -> None:
+        """コンフリクト解消役が終わった。印が残っていなければ、書式を整えてコミットして push し、CI からやり直す。"""
+        worktree = launched.worktree
+        progress = self.store.progress(task.task_id)
+        if left := git.with_markers(worktree, progress.conflicts):
+            git.discard_changes(worktree)
+            self._failed(task, index, "conflict_markers", f"コンフリクトの印が残っている：{', '.join(left)}")
+            return
+        if problem := self._format(launched, git.changed_files(worktree)):
+            git.discard_changes(worktree)
+            self._failed(task, index, "format", problem)
+            return
+        git.commit_all(worktree, f"chore(application-creator): {task.task_id} コンフリクトを解消")
+        self._push_synced(task, index, replace(progress, conflicts=[]))
+
+    def _push_synced(self, task: TaskSpec, index: int, progress: Progress) -> None:
+        """main を取り込んだ先端を push し、PR のベースを main にして、CI からやり直す。"""
+        assert self.forge is not None
+        sha = self.forge.push(self.home / "work" / task.task_id, task.branch())
+        if progress.pr_number and progress.pr_base != self.base:
+            self.forge.set_pr_base(progress.pr_number, self.base)
+        node = task.nodes[index]
+        back = task.index_of(node.back_to) if node.back_to else index
+        self.store.set_progress(task.task_id, replace(on_success(progress, node.name), head_sha=sha, pr_base=self.base))
+        self.store.go_to(task.task_id, back)
+
+    def _reviewed(self, task: TaskSpec, index: int, record: RunRecord) -> None:
+        try:
+            found = Findings.model_validate(record.structured)
+        except ValidationError:
+            self._failed(task, index, "review_output", f"レビューの出力が形に合わない：{record.structured!r}"[:2000])
+            return
+        musts = [f"{f.where}：{f.what}" for f in found.findings if f.level == "must"]
+        decision = on_review(task, index, self.store.progress(task.task_id), musts)
+        log.info("%s：%s", task.task_id, decision.reason)
+        if decision.action == "pass":
+            self._passed(task.task_id, decision.progress)
+        else:
+            self.store.set_progress(task.task_id, decision.progress)
+            self.store.go_to(task.task_id, decision.node_index)
+
+    # 要求定義の対話（M6）
+
+    def _take_interviews(self) -> None:
+        """サーバーが inbox に置いた、人の発言と「この要求書で始める」を拾う。"""
+        for item in interviews.take(self.home):
+            if item.kind == "message":
+                self._heard(item)
+            else:
+                self._start_from_interview(item)
+
+    def _heard(self, item: InboxItem) -> None:
+        iid = item.interview_id
+        if self.store.interview(iid) is None:
+            self.store.load_plan(Plan(plan_id=iid, tasks=[self.make_interview(iid, item.title or iid)]))
+            self.store.ensure_interview(iid, item.title or iid)
+        if self.store.interview(iid).feature_id:  # type: ignore[union-attr]
+            log.warning("%s はもう機能を始めた。発言は受け取らない", iid)
+            return
+        self.store.add_interview_message(iid, "human", item.text)
+        self.store.update_interview(iid, research_count=0, questions=[])
+        self.store.go_to(iid, 0)  # 聞き手から
+        log.info("%s：人の発言を受けた", iid)
+
+    def _start_from_interview(self, item: InboxItem) -> None:
+        iid = item.interview_id
+        interview = self.store.interview(iid)
+        draft = self.home / "interviews" / iid / "request.md"
+        if interview is None or interview.feature_id or not draft.exists():
+            log.warning("%s：始められない（対話が無い、もう始めた、または要求書の下書きが無い）", iid)
+            return
+        if self.store.task_state(iid).status == "running":
+            log.warning("%s：聞き手が動いている間は始めない", iid)
+            return
+        taken = {t.task_id for t in self.store.tasks()}
+        number = 1
+        while f"F{number:03d}" in taken:
+            number += 1
+        feature_id = f"F{number:03d}"
+        title = item.title or interview.title
+        self.store.load_plan(
+            Plan(plan_id=feature_id, tasks=[self.start_feature(feature_id, title, draft.read_text(encoding="utf-8"))])
+        )
+        self.store.update_interview(iid, feature_id=feature_id)
+        self.store.go_to(iid, 0, "done")
+        log.info("%s の要求書で、機能 %s を始めた", iid, feature_id)
+
+    def _interview_prompt(self, task_id: str, node: NodeSpec, folder: Path) -> str:
+        interview = self.store.interview(task_id)
+        assert interview is not None
+        if node.kind == "research":
+            questions = "\n".join(f"- {q}" for q in interview.questions)
+            return Template(node.prompt).safe_substitute(questions=questions)
+        names = {"human": "人", "listener": "聞き手", "researcher": "調査役"}
+        talk = "\n\n".join(
+            f"### {names.get(m.speaker, m.speaker)}\n\n{m.text}" for m in self.store.interview_messages(task_id)
+        )
+        draft = folder / "request.md"
+        current = draft.read_text(encoding="utf-8") if draft.exists() else "（まだ無い）"
+        return f"{node.prompt}\n\n## 今までの対話\n\n{talk}\n\n## 今の要求書の下書き\n\n{current}"
+
+    def _listened(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> None:
+        """聞き手の答え：下書きを置いてコミットし、返事を残す。調べ物があれば調査役へ、無ければ人の返事を待つ。"""
+        try:
+            answer = ListenerTurn.model_validate(record.structured)
+        except ValidationError as exc:
+            self._failed(task, index, "listener_output", f"聞き手の出力が形に合わない：{exc}"[:2000])
+            return
+        (launched.worktree / "request.md").write_text(answer.request, encoding="utf-8")
+        git.commit_all(launched.worktree, f"docs(application-creator): {task.task_id} 要求書の下書き")
+        self.store.add_interview_message(task.task_id, "listener", answer.reply)
+        interview = self.store.interview(task.task_id)
+        assert interview is not None
+        self.store.update_interview(task.task_id, ready=answer.ready)
+        self.store.set_progress(task.task_id, on_success(self.store.progress(task.task_id), launched.node.name))
+        if answer.research and interview.research_count < MAX_RESEARCH_PER_MESSAGE:
+            self.store.update_interview(task.task_id, questions=answer.research)
+            self.store.go_to(task.task_id, task.index_of("research"))
+        else:
+            self.store.go_to(task.task_id, index, "waiting_input")
+            self._end_task(task.task_id, "ok")
+
+    def _researched(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> None:
+        """調査役のメモを残し（research.md にも足す）、聞き手に戻す。"""
+        try:
+            notes = ResearchNotes.model_validate(record.structured)
+        except ValidationError as exc:
+            self._failed(task, index, "research_output", f"調査役の出力が形に合わない：{exc}"[:2000])
+            return
+        with (launched.worktree / "research.md").open("a", encoding="utf-8") as f:
+            f.write(notes.notes.rstrip() + "\n\n")
+        git.commit_all(launched.worktree, f"docs(application-creator): {task.task_id} 調べたこと")
+        self.store.add_interview_message(task.task_id, "researcher", notes.notes)
+        interview = self.store.interview(task.task_id)
+        assert interview is not None
+        self.store.update_interview(task.task_id, research_count=interview.research_count + 1, questions=[])
+        self.store.set_progress(task.task_id, on_success(self.store.progress(task.task_id), launched.node.name))
+        self.store.go_to(task.task_id, task.index_of("listen"))
+
+    # 継続的改善（M7）
+
+    def take_signals(self, force: bool = False) -> None:
+        """プロダクトの入口の Issue を、signal_poll_s ごとに見て仕分ける（基本設計書 11.1 節）。"""
+        if self.forge is None or (not force and time.time() < self._signals_at):
+            return
+        self._signals_at = time.time() + self.signal_poll_s
+        try:
+            signals = self.forge.signals()
+            bumps = [p for p in self.forge.dependabot_prs() if self.store.improvement(int(p["number"])) is None]
+            if signals or bumps:
+                self.forge.fetch(self.repo)
+            for signal in signals:
+                if self.store.improvement(int(signal["number"])) is None:
+                    intake(self.store, self.forge, self.repo, self._main_ref(), signal, self.make_improvement)
+            for pr in bumps:
+                dependabot(self.store, self.forge, self.repo, self._main_ref(), pr, self.make_dependency)
+        except Exception:
+            log.exception("入口の Issue を見るのに失敗した。次の回にまた見る")
+
+    def _filed(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> None:
+        """起票役の答え：直せるものは item.md に書いて次へ。直せないものは、理由を Issue に書いて人の確認待ち。"""
+        try:
+            item = ImprovementItem.model_validate(record.structured)
+        except ValidationError as exc:
+            self._failed(task, index, "file_output", f"起票役の出力が形に合わない：{exc}"[:2000])
+            return
+        progress = self.store.progress(task.task_id)
+        if not item.actionable:
+            reason = f"起票役：コードを直しても解決しない。{item.reason}"
+            if self.forge is not None and progress.issue_number:
+                self.forge.comment(progress.issue_number, f"Application Creator：{reason}\n\n人の確認を待つ。")
+            self.store.set_progress(task.task_id, replace(progress, reason=reason))
+            self.store.go_to(task.task_id, index, "waiting_human")
+            self._end_task(task.task_id, "error")
+            return
+        rel = f"{improvement_folder(task.task_id)}/item.md"
+        (launched.worktree / rel).write_text(item_markdown(progress.issue_number or 0, item), encoding="utf-8")
+        docsite.render_changed(launched.worktree, [rel])
+        git.commit_all(launched.worktree, f"docs(application-creator): {task.task_id} 改善項目")
+        self._passed(task.task_id, progress)
+
+    def _planned(self, task: TaskSpec, index: int, worktree: Path, record: RunRecord) -> None:
+        """オーケストレーターの計画を、タスク一覧と照らして検査し、合えばタスクに展開して足す（基本設計書 8.1 節）。"""
+        node = task.nodes[index]
+        assert node.path is not None
+        try:
+            plan = ExecPlan.model_validate(record.structured)
+        except ValidationError as exc:
+            self._failed(task, index, "plan_output", f"計画の出力が形に合わない：{exc}"[:2000])
+            return
+        try:
+            task_list = TaskList.model_validate_json((worktree / node.path).read_text(encoding="utf-8"))
+            project = ProjectInfo.model_validate_json((worktree / PROJECT_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValidationError) as exc:
+            # 前のノードで検査してあるので、ここで落ちるのは役ではなく流れの食い違い。役にやり直させず、人に見てもらう
+            reason = f"タスク一覧かプロダクトの約束が読めない：{exc}"[:2000]
+            log.error("%s：%s", task.task_id, reason)
+            self.store.set_progress(task.task_id, replace(self.store.progress(task.task_id), reason=reason))
+            self.store.go_to(task.task_id, index, "waiting_human")
+            self._end_task(task.task_id, "error")
+            return
+        problems = check_exec_plan(task_list, plan)
+        if task_list.feature_id != task.task_id:
+            problems.append(f"タスク一覧の feature_id（{task_list.feature_id}）が機能の ID（{task.task_id}）と違う")
+        if problems:
+            detail = "計画が依存関係と合わない。直してください。\n" + "\n".join(f"- {p}" for p in problems)
+            self._failed(task, index, "plan", detail)
+            return
+        specs = self.build_tasks(task.task_id, task_list, plan, project)
+        # 結合タスクのテストは、この機能の実装が無い状態（今の main：設計物と土台だけ）で落ちることを確かめる
+        if self.forge is not None:
+            self.forge.fetch(self.repo)
+        before = git.rev_parse(self.repo, self._main_ref())
+        integration = {f"{task.task_id}-{t.id}" for t in task_list.tasks if t.kind == "integration"}
+        specs = [s.model_copy(update={"fail_base": before}) if s.task_id in integration else s for s in specs]
+        if not self.store.add_tasks(self.store.plan_of(task.task_id), specs):
+            log.info("%s：計画のタスクは、もう足してある", task.task_id)
+        log.info("%s：計画どおりに %d 個のタスクを足した（%s）", task.task_id, len(specs), plan.reason)
+        self._passed(task.task_id, self.store.progress(task.task_id))
+
+    def _rate_limited(self, record: RunRecord) -> None:
+        if record.resets_at is not None:
+            until, reason = record.resets_at, "利用枠の上限（戻る時刻つき）"
+        else:
+            n = self.store.unknown_reset_count()
+            until, reason = time.time() + self.backoff(n), "利用枠の上限（戻る時刻が分からない）"
+            self.store.set_unknown_reset_count(n + 1)
+        current = self.store.blocked_until() or 0
+        self.store.set_blocked_until(max(until, current), reason)
+        log.info("利用枠の上限。%.1f 秒待つ", max(until, current) - time.time())
+
+    # コンテナを使わないノード（GitHub）
+
+    def _program(self, task: TaskSpec, node_index: int) -> None:
+        """コンテナを使わないノード。GitHub との通信の失敗は、CI の失敗として数えず、少し待ってやり直す。"""
+        node = task.nodes[node_index]
+        started = time.time_ns()
+        self._task_span(task.task_id)
+        steps = {
+            "validate": self._validate,
+            "pull_request": self._pull_request,
+            "ci": self._ci,
+            "sync": self._sync,
+            "merge": self._merge,
+        }
+        try:
+            if node.kind != "validate" and self.forge is None:
+                raise RuntimeError(f"{node.kind} のノードには GitHub（forge）が要る")
+            steps[node.kind](task, node_index, started)
+        except MergeRefusedError as exc:
+            log.info("%s：マージの関門が断った（%s）", task.task_id, exc)
+            self._run_span(task.task_id, f"merge {task.task_id}", started, False, {"error": str(exc)})
+            self._failed(task, node_index, "merge", str(exc))
+        except Exception as exc:
+            log.exception("%s の %s で失敗した", task.task_id, node.kind)
+            self._run_span(task.task_id, f"{node.kind} {task.task_id}", started, False, {"error": str(exc)})
+            decision = self._failed(task, node_index, "github", f"{type(exc).__name__}: {exc}", infra=True)
+            if decision.action == "retry":
+                self.store.set_progress(task.task_id, replace(decision.progress, poll_at=time.time() + self.poll_s))
+
+    def _validate(self, task: TaskSpec, node_index: int, started: int) -> None:
+        node = task.nodes[node_index]
+        assert node.check is not None
+        assert node.path is not None
+        problems = validate(node.check, self._worktree(task), node.path)
+        self._run_span(task.task_id, f"validate {task.task_id}", started, not problems, {"check": node.check})
+        if problems:
+            self._failed(task, node_index, "validate", "設計物の形の検査で落ちた。\n" + "\n".join(problems))
+        else:
+            self._passed(task.task_id, self.store.progress(task.task_id))
+
+    def _pull_request(self, task: TaskSpec, node_index: int, started: int) -> None:
+        assert self.forge is not None
+        progress = self.store.progress(task.task_id)
+        worktree = self._worktree(task)
+        title = f"{task.task_id} {task.title}".strip()
+        issue = progress.issue_number or self.forge.ensure_issue(
+            title, f"Application Creator のタスク {task.task_id}。"
+        )
+        sha = self.forge.push(worktree, task.branch())
+        body = f"Application Creator のタスク {task.task_id}：{task.title}\n\nCloses #{issue}"
+        base = self._stack_branch(task) or self.base
+        pr = self.forge.ensure_pr(task.branch(), f"{task.branch_type}: {title}", body, base=base)
+        updated = replace(progress, issue_number=issue, pr_number=pr, head_sha=sha, poll_at=None, pr_base=base)
+        self.store.set_progress(task.task_id, updated)
+        self._run_span(task.task_id, f"pr {task.task_id}", started, True, {"pr": pr, "sha": sha})
+        self._passed(task.task_id, self.store.progress(task.task_id))
+
+    def _ci(self, task: TaskSpec, node_index: int, started: int) -> None:
+        assert self.forge is not None
+        progress = self.store.progress(task.task_id)
+        assert progress.head_sha
+        state, ci_log = self.forge.ci_status(progress.head_sha)
+        now = time.time()
+        if state == "missing":
+            since = progress.ci_missing_since or now
+            if now - since <= self.ci_start_timeout_s:
+                self.store.set_progress(
+                    task.task_id, replace(progress, ci_missing_since=since, poll_at=now + self.poll_s)
+                )
+                return
+            # 待ち続けない。中身は変えない（フィンガープリントを同じにして、2 回続けば人の確認待ちにする）
+            self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=None))
+            self._run_span(task.task_id, f"ci {task.task_id}", started, False, {"sha": progress.head_sha})
+            self._failed(task, node_index, "ci_missing", CI_MISSING)
+            return
+        if state == "pending":
+            self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=now + self.poll_s))
+            return
+        self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=None))
+        self._run_span(task.task_id, f"ci {task.task_id}", started, state == "success", {"sha": progress.head_sha})
+        if state == "success":
+            self._passed(task.task_id, self.store.progress(task.task_id))
+        else:
+            self._failed(task, node_index, "ci", ci_log)
+
+    def _sync(self, task: TaskSpec, node_index: int, started: int) -> None:
+        """積む先がマージされるのを待ち、main を取り込む（基本設計書 10.2 節、#17）。"""
+        assert self.forge is not None
+        progress = self.store.progress(task.task_id)
+        if task.stack_on and self.store.task_state(task.stack_on).status != "done":
+            self.store.set_progress(task.task_id, replace(progress, poll_at=time.time() + self.poll_s))
+            return
+        worktree = self._worktree(task)
+        self.forge.fetch(self.repo)
+        state, conflicts = git.merge(worktree, f"origin/{self.base}")
+        self._run_span(task.task_id, f"sync {task.task_id}", started, state != "conflict", {"result": state})
+        if state == "conflict":
+            # 印を残したままコミットする。解消役は、コンフリクトしたファイルだけを直す（範囲の検査がそのまま使える）
+            git.commit_all(worktree, f"chore(application-creator): {task.task_id} main を取り込む（コンフリクトあり）")
+            self.store.set_progress(task.task_id, replace(progress, conflicts=conflicts, poll_at=None))
+            log.info("%s：main を取り込んだらコンフリクトした（%s）", task.task_id, ", ".join(conflicts))
+        elif state == "merged" or progress.pr_base != self.base:
+            self._push_synced(task, node_index, replace(progress, poll_at=None))
+        else:
+            self._passed(task.task_id, replace(progress, poll_at=None))
+
+    def _merge(self, task: TaskSpec, node_index: int, started: int) -> None:
+        assert self.forge is not None
+        progress = self.store.progress(task.task_id)
+        assert progress.pr_number
+        assert progress.head_sha
+        self.forge.merge(progress.pr_number, progress.head_sha)
+        if progress.issue_number:
+            self.forge.close_issue(
+                progress.issue_number, f"PR #{progress.pr_number} を main にマージした（{progress.head_sha[:7]}）。"
+            )
+        if task.supersedes is not None:
+            self.forge.close_pr(
+                task.supersedes,
+                f"Application Creator：{task.task_id}（PR #{progress.pr_number}）で、この更新を取り込んだ。",
+            )
+        self._run_span(task.task_id, f"merge {task.task_id}", started, True, {"pr": progress.pr_number})
+        self._passed(task.task_id, self.store.progress(task.task_id))
+
+    def _memory_ok(self) -> bool:
+        """VM の空きメモリが、次のコンテナに足りるか（基本設計書 8.2 節）。測れなければ、足りるとみなす。"""
+        if self.memory_probe is None:
+            return True
+        free = self.memory_probe()
+        if free is not None and free < self.min_free_mb:
+            log.info("VM の空きメモリが %.0f MB（%.0f MB 要る）。次のコンテナを待たせる", free, self.min_free_mb)
+            return False
+        return True
+
+    def _launch_or_wait(
+        self,
+        task_id: str,
+        running: dict[Future[RunRecord], Launched],
+        pool: ThreadPoolExecutor,
+        blocked_until: float | None,
+        memory_ok: Callable[[], bool],
+    ) -> float | None:
+        """コンテナを使うノードを起こす。起こせないなら、いつ見直すかを返す（枠が空くのを待つときは None）。"""
+        if blocked_until is not None:
+            return blocked_until
+        if len(running) >= self.max_parallel:
+            return None
+        if not memory_ok():
+            return time.time() + self.memory_wait_s
+        if self.slots is not None and not self.slots.acquire(blocking=False):
+            return time.time() + SLOT_WAIT_S  # ほかのプロダクトが枠を使っている
+        try:
+            launched = self._launch(task_id)
+        except BaseException:
+            if self.slots is not None:
+                self.slots.release()
+            raise
+        running[pool.submit(self._run_in_slot, launched)] = launched
+        return None
+
+    def _run_in_slot(self, launched: Launched) -> RunRecord:
+        try:
+            return self._run(launched)
+        finally:
+            if self.slots is not None:
+                self.slots.release()
+
+    # ループ
+
+    def _step(self, running: dict[Future[RunRecord], Launched], pool: ThreadPoolExecutor) -> tuple[bool, list[float]]:
+        """動かせるノードを 1 周動かす。コンテナを使わないノードを進めたか、次に見直す時刻の一覧を返す。"""
+        now = time.time()
+        until = self.store.blocked_until()
+        if until is not None and until <= now:
+            self.store.set_blocked_until(None, None)
+            until = None
+        wake: list[float] = []
+        progressed = False
+        memory_ok = functools.cache(self._memory_ok)  # 1 周に 1 回だけ測る
+        for task_id in [] if self.stop.is_set() else ready(self.store.tasks(), capacity=10**6):
+            task = self.store.task_spec(task_id)
+            index = self.store.task_state(task_id).next_node
+            node = task.nodes[index]
+            resolving = node.kind == "sync" and bool(self.store.progress(task_id).conflicts)
+            if node.kind in SLOT_KINDS or resolving:
+                if (at := self._launch_or_wait(task_id, running, pool, until, memory_ok)) is not None:
+                    wake.append(at)
+                continue
+            poll_at = self.store.progress(task_id).poll_at
+            if poll_at is not None and poll_at > now:
+                wake.append(poll_at)
+                continue
+            self._program(task, index)
+            progressed = True
+        return progressed, wake
+
+    def run(self, forever: bool = False) -> None:
+        """動かせるタスクが無くなるまで動かす。
+
+        forever（常駐、#21）なら、終わっても止まらず、home/inbox の計画を拾い続ける。待つのは idle_s ずつにして、
+        新しい計画と stop にすぐ気づく。stop が立ったら、動いている実行を待ってから終わる。
+        """
+        pool = ThreadPoolExecutor(max_workers=self.max_parallel, thread_name_prefix=f"{self.name}-run")
+        with keep_awake(), pool:
+            self._recover()
+            self._open_spans()
+            running: dict[Future[RunRecord], Launched] = {}
+
+            def settle(timeout: float | None) -> None:
+                done, _ = wait(running, timeout=timeout, return_when=FIRST_COMPLETED)
+                for future in done:
+                    self._settle(running.pop(future), future)
+
+            while True:
+                if self.stop.is_set() and not running:
+                    break
+                if forever and not self.stop.is_set():
+                    take_inbox(self.home, self.store)
+                if not self.stop.is_set():
+                    self._take_interviews()
+                if forever and not self.stop.is_set():
+                    self.take_signals()
+                progressed, wake = self._step(running, pool)
+                if progressed:
+                    continue
+                if forever:
+                    wake.append(time.time() + self.idle_s)
+                if running:
+                    settle(max(0.0, min(wake) - time.time()) if wake else None)
+                elif wake:
+                    self.sleep(max(0.0, min(wake) - time.time()))
+                else:
+                    break
+            self._close_spans()

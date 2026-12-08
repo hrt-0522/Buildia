@@ -1,7 +1,7 @@
 """改善項目の入口（基本設計書 11 節）：Issue の中の CI の実行の印と、入口での仕分け。"""
 
-from baton.core.fingerprint import fingerprint
-from baton.core.improvement import KnownItem, improvement_ids, run_id_of, triage
+from application_creator.core.fingerprint import fingerprint
+from application_creator.core.improvement import KnownItem, improvement_ids, run_id_of, triage
 
 E2E_LOG = "FAILED tests/e2e/test_cli.py::test_toc - AssertionError\n"
 EMU_LOG = "botocore: operation PutBucketLifecycle is scaffolded but not implemented in this emulator\n"

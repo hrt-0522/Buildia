@@ -10,9 +10,9 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from baton.core.feature import ExecPlan, Findings, ImplementationReport, ProjectInfo, TaskList
-from baton.core.interview import ListenerTurn, ResearchNotes
-from baton.core.plan import Plan
+from application_creator.core.feature import ExecPlan, Findings, ImplementationReport, ProjectInfo, TaskList
+from application_creator.core.interview import ListenerTurn, ResearchNotes
+from application_creator.core.plan import Plan
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS: dict[str, type[BaseModel]] = {

@@ -9,8 +9,8 @@ import sys
 import time
 from pathlib import Path
 
-from baton.core.models import FakeAction, RoleSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.core.models import FakeAction, RoleSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
 from tests.helpers import make_repo
 
 ROLE = RoleSpec(name="実装役", writable=["src/*"])
@@ -21,7 +21,7 @@ def start(plan_file: Path, repo: Path, home: Path) -> subprocess.Popen[bytes]:
     cmd = [
         sys.executable,
         "-m",
-        "baton.runner",
+        "application_creator.runner",
         "run",
         "--plan",
         str(plan_file),

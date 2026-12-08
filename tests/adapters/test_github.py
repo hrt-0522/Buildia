@@ -6,8 +6,8 @@ from typing import Any
 import httpx
 import pytest
 
-from baton.adapters.github import GitHub, GitHubError
-from baton.core.errors import MergeRefusedError
+from application_creator.adapters.github import GitHub, GitHubError
+from application_creator.core.errors import MergeRefusedError
 
 SHA = "a" * 40
 
@@ -143,8 +143,11 @@ def test_merge_is_refused_when_the_head_moved(gh: GitHub, api: FakeApi) -> None:
 
 
 def test_owner_and_repo_come_from_the_remote_url() -> None:
-    assert GitHub.parse_remote("https://github.com/hrt-0522/baton.git") == ("hrt-0522", "baton")
-    assert GitHub.parse_remote("git@github.com:hrt-0522/baton.git") == ("hrt-0522", "baton")
+    assert GitHub.parse_remote("https://github.com/hrt-0522/Application-Creator.git") == (
+        "hrt-0522",
+        "Application-Creator",
+    )
+    assert GitHub.parse_remote("git@github.com:hrt-0522/Application-Creator.git") == ("hrt-0522", "Application-Creator")
     with pytest.raises(ValueError, match="GitHub"):
         GitHub.parse_remote("https://example.com/x/y.git")
 
@@ -160,7 +163,7 @@ def test_pr_base_can_be_moved_to_main(gh: GitHub, api: FakeApi) -> None:
     assert ("PATCH", "/repos/o/r/pulls/8", {"base": "main"}) in api.calls
 
 
-def test_signals_are_the_open_baton_issues_without_pull_requests(gh: GitHub, api: FakeApi) -> None:
+def test_signals_are_the_open_application_creator_issues_without_pull_requests(gh: GitHub, api: FakeApi) -> None:
     api.issues = [
         {"number": 3, "title": "E2E が main で落ちた", "body": "<!-- baton-run: 100 -->", "pull_request": None},
         {"number": 4, "title": "PR", "body": "", "pull_request": {"url": "x"}},

@@ -1,4 +1,4 @@
-"""試しで作ったリポジトリを消す道具：消してよいのは、baton の試しの名前だけ。"""
+"""試しで作ったリポジトリを消す道具：消してよいのは、Application Creator の試しの名前だけ。"""
 
 import pytest
 import try_delete_repos
@@ -9,11 +9,13 @@ def test_trial_repositories_may_be_deleted(name: str) -> None:
     assert try_delete_repos.deletable(name)
 
 
-@pytest.mark.parametrize("name", ["baton", "lightcycle-game", "textbook-creator", "baton-trial", "x-baton-trial-1", ""])
+@pytest.mark.parametrize(
+    "name", ["application_creator", "lightcycle-game", "textbook-creator", "baton-trial", "x-baton-trial-1", ""]
+)
 def test_other_repositories_are_never_deleted(name: str) -> None:
     assert not try_delete_repos.deletable(name)
 
 
 def test_the_tool_refuses_a_name_it_must_not_delete() -> None:
     with pytest.raises(SystemExit):
-        try_delete_repos.main(["baton"])
+        try_delete_repos.main(["application_creator"])

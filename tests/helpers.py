@@ -6,14 +6,14 @@ import subprocess
 import time
 from pathlib import Path
 
-from baton.adapters.containers import ContainerOutcome
-from baton.agent.__main__ import run as agent_run
-from baton.core import layout
-from baton.core.errors import MergeRefusedError
-from baton.core.feature import DEPENDABOT_FILE, PROJECT_FILE, SIGNALS_WORKFLOW, signals_template
-from baton.core.models import RunRecord, RunSpec
-from baton.runner.forge import CiState
-from baton.runner.single_run import finalize
+from application_creator.adapters.containers import ContainerOutcome
+from application_creator.agent.__main__ import run as agent_run
+from application_creator.core import layout
+from application_creator.core.errors import MergeRefusedError
+from application_creator.core.feature import DEPENDABOT_FILE, PROJECT_FILE, SIGNALS_WORKFLOW, signals_template
+from application_creator.core.models import RunRecord, RunSpec
+from application_creator.runner.forge import CiState
+from application_creator.runner.single_run import finalize
 
 
 class InlineExecutor:
@@ -161,7 +161,7 @@ class FakeForge:
             raise MergeRefusedError("CI が合格していない")
         work = self.origin.parent / f"merge-{pr}"
         subprocess.run(["git", "clone", "-q", str(self.origin), str(work)], check=True)
-        ident = ["-c", "user.name=baton", "-c", "user.email=baton@localhost"]
+        ident = ["-c", "user.name=application-creator", "-c", "user.email=application-creator@localhost"]
         subprocess.run(["git", "merge", "-q", "--squash", sha], cwd=work, check=True, capture_output=True)
         subprocess.run(["git", *ident, "commit", "-q", "-m", str(info["title"])], cwd=work, check=True)
         subprocess.run(["git", "push", "-q", "origin", "main"], cwd=work, check=True)

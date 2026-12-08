@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from baton.adapters import power
+from application_creator.adapters import power
 
 
 class FakeProcess:

@@ -1,6 +1,6 @@
 ---
-title: baton
-kicker: BATON
+title: Application Creator
+kicker: APPLICATION CREATOR
 lead: 人が決めた新機能を、要求定義から main へのマージまで、AI エージェントの自律的なループで実装し続けるオーケストレーションシステム。運用で見つかった問題も、エージェントが自分で起票して直し続ける。
 numbered: false
 ---

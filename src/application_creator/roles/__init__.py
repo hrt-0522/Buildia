@@ -1,0 +1,375 @@
+"""役（エージェント）の定義と、機能のグラフ・標準のタスクのグラフ（基本設計書 5・6 節）。
+
+役ごとに、書いてよい場所・守る場所・使える道具・モデル・指示（同じフォルダの .md）を持つ。
+モデルは版を固定した名前で書く。利用枠が足りないときも、下のモデルに落とさない（要件 6 節）。
+"""
+
+from importlib.resources import files
+from string import Template
+
+from application_creator.core.feature import (
+    EXEC_PLAN_SCHEMA,
+    FINDINGS_SCHEMA,
+    IMPLEMENTATION_SCHEMA,
+    PROJECT_FILE,
+    ExecPlan,
+    ProjectInfo,
+    TaskList,
+    signals_template,
+)
+from application_creator.core.improvement import IMPROVEMENT_SCHEMA
+from application_creator.core.interview import LISTENER_SCHEMA, RESEARCH_SCHEMA
+from application_creator.core.models import RoleSpec
+from application_creator.core.plan import NodeSpec, TaskSpec
+
+MODEL = "claude-opus-5-5"
+RESEARCH_MODEL = "claude-sonnet-5-5"
+TOOLS_READ = ["Read", "Glob", "Grep"]
+
+
+def _read(role: str) -> str:
+    return (files("application_creator.roles") / f"{role}.md").read_text(encoding="utf-8")
+
+
+def instructions(role: str, **values: str) -> str:
+    return Template(_read(role)).substitute(values)
+
+
+def detail_designer(task_id: str) -> RoleSpec:
+    return RoleSpec(
+        name="詳細設計役",
+        writable=[f"docs/baton/tasks/{task_id}/*"],
+        protected=[".github"],
+        tools=[*TOOLS_READ, "Write", "Edit"],
+        model=MODEL,
+    )
+
+
+def test_writer() -> RoleSpec:
+    return RoleSpec(
+        name="テスト作成役",
+        writable=["tests/*"],
+        protected=[".github", "docs/baton", "src"],
+        tools=[*TOOLS_READ, "Write", "Edit", "Bash"],
+        model=MODEL,
+    )
+
+
+def implementer() -> RoleSpec:
+    return RoleSpec(
+        name="実装役",
+        writable=["*"],
+        protected=["tests", ".github", "docs/baton"],
+        tools=[*TOOLS_READ, "Write", "Edit", "Bash"],
+        model=MODEL,
+        max_turns=60,
+        output_schema=IMPLEMENTATION_SCHEMA,
+    )
+
+
+def conflict_resolver() -> RoleSpec:
+    """書いてよい場所は、ランナーが動かすときにコンフリクトしたファイルにする。"""
+    return RoleSpec(
+        name="コンフリクト解消役",
+        writable=[],
+        protected=[".github"],
+        tools=[*TOOLS_READ, "Write", "Edit", "Bash"],
+        model=MODEL,
+    )
+
+
+def standard_task(
+    task_id: str,
+    title: str,
+    requirement: str,
+    test_command: str,
+    deps: list[str] | None = None,
+    stack_on: str | None = None,
+    aws: bool = False,
+) -> TaskSpec:
+    """詳細設計 → テスト作成 → テストが先に落ちる → 実装 → PR → CI → main の取り込み → マージ。"""
+    values = {"task_id": task_id, "title": title, "requirement": requirement, "test_command": test_command}
+    return TaskSpec(
+        task_id=task_id,
+        title=title,
+        deps=deps or [],
+        stack_on=stack_on,
+        aws=aws,
+        nodes=[
+            NodeSpec(name="design", role=detail_designer(task_id), prompt=instructions("detail_designer", **values)),
+            NodeSpec(name="tests", role=test_writer(), prompt=instructions("test_writer", **values)),
+            NodeSpec(name="tests-fail", kind="tests_must_fail", command=test_command, back_to="tests"),
+            NodeSpec(
+                name="implement",
+                role=implementer(),
+                prompt=instructions("implementer", **values),
+                blame_to="tests",
+            ),
+            NodeSpec(name="pr", kind="pull_request"),
+            NodeSpec(name="ci", kind="ci", back_to="implement"),
+            NodeSpec(
+                name="sync",
+                kind="sync",
+                role=conflict_resolver(),
+                prompt=instructions("conflict_resolver", **values),
+                back_to="ci",
+            ),
+            NodeSpec(name="merge", kind="merge", back_to="ci"),
+        ],
+    )
+
+
+# 機能のグラフの役（基本設計書 6 節の表）
+
+
+def requirements_writer(feature_id: str) -> RoleSpec:
+    folder = f"docs/baton/{feature_id}"
+    return RoleSpec(
+        name="要件定義役",
+        writable=[f"{folder}/requirements.md", f"{folder}/tasks.json"],
+        protected=[".github"],
+        tools=[*TOOLS_READ, "Write", "Edit"],
+        model=MODEL,
+    )
+
+
+def reviewer(name: str) -> RoleSpec:
+    """レビュー役は読むだけ。指摘は構造化した出力で返す。"""
+    return RoleSpec(name=name, writable=[], tools=TOOLS_READ, model=MODEL, output_schema=FINDINGS_SCHEMA)
+
+
+def basic_designer(feature_id: str) -> RoleSpec:
+    return RoleSpec(
+        name="基本設計役",
+        writable=[f"docs/baton/{feature_id}/basic-design.md"],
+        protected=[".github"],
+        tools=[*TOOLS_READ, "Write", "Edit"],
+        model=MODEL,
+    )
+
+
+def foundation_prompt_values() -> dict[str, str]:
+    return {"signals_workflow": signals_template()}
+
+
+def foundation(feature_id: str) -> RoleSpec:
+    """`.github/` を書けるのはこの役だけ。設計書は変えさせない。"""
+    return RoleSpec(
+        name="土台役",
+        writable=["*"],
+        protected=[f"docs/baton/{feature_id}"],
+        tools=[*TOOLS_READ, "Write", "Edit", "Bash"],
+        model=MODEL,
+        max_turns=60,
+    )
+
+
+def orchestrator() -> RoleSpec:
+    return RoleSpec(
+        name="オーケストレーター", writable=[], tools=TOOLS_READ, model=MODEL, output_schema=EXEC_PLAN_SCHEMA
+    )
+
+
+def feature_flow(feature_id: str, title: str, request: str) -> TaskSpec:
+    """機能のグラフ（基本設計書 5 節の図）：要件定義 → 基本設計 → 土台 → PR・CI・マージ → 計画と展開。
+
+    要求書は docs/baton/<機能>/request.md に置いて残す（ランナーが置く。どの役も書けない）。
+
+    設計物と土台は 1 つの PR で main に入れる。CI が土台を確かめる。計画は、それが main に入ってから立てる。
+    """
+    values = {"feature_id": feature_id, "title": title, "request": request}
+    folder = f"docs/baton/{feature_id}"
+    return TaskSpec(
+        task_id=feature_id,
+        title=title,
+        branch_type="docs",
+        seed={f"{folder}/request.md": request},
+        nodes=[
+            NodeSpec(
+                name="requirements",
+                role=requirements_writer(feature_id),
+                prompt=instructions("requirements_writer", **values),
+            ),
+            NodeSpec(
+                name="requirements-check",
+                kind="validate",
+                check="task_list",
+                path=f"{folder}/tasks.json",
+                back_to="requirements",
+            ),
+            NodeSpec(
+                name="requirements-review",
+                kind="review",
+                role=reviewer("要件レビュー役"),
+                prompt=instructions("requirements_reviewer", **values),
+                back_to="requirements",
+            ),
+            NodeSpec(name="design", role=basic_designer(feature_id), prompt=instructions("basic_designer", **values)),
+            NodeSpec(
+                name="design-review",
+                kind="review",
+                role=reviewer("基本設計レビュー役"),
+                prompt=instructions("design_reviewer", **values),
+                back_to="design",
+            ),
+            NodeSpec(
+                name="foundation",
+                role=foundation(feature_id),
+                prompt=instructions("foundation", **values, **foundation_prompt_values()),
+            ),
+            NodeSpec(name="project-check", kind="validate", check="project", path=PROJECT_FILE, back_to="foundation"),
+            NodeSpec(name="pr", kind="pull_request"),
+            NodeSpec(name="ci", kind="ci", back_to="foundation"),
+            NodeSpec(
+                name="sync",
+                kind="sync",
+                role=conflict_resolver(),
+                prompt=instructions(
+                    "conflict_resolver",
+                    task_id=feature_id,
+                    title=title,
+                    requirement=request,
+                    test_command="（docs/baton/project.json の test_command）",
+                ),
+                back_to="ci",
+            ),
+            NodeSpec(name="merge", kind="merge", back_to="ci"),
+            NodeSpec(
+                name="plan",
+                kind="plan",
+                role=orchestrator(),
+                prompt=instructions("orchestrator", **values),
+                path=f"{folder}/tasks.json",
+            ),
+        ],
+    )
+
+
+def feature_tasks(feature_id: str, task_list: TaskList, plan: ExecPlan, project: ProjectInfo) -> list[TaskSpec]:
+    """検査を通った計画を、計画の順に標準のタスクへ展開する。ID は <機能>-<タスク>。"""
+    items = {t.id: t for t in task_list.tasks}
+    stacks = {s.task: s.on for s in plan.stacks}
+    apart: dict[str, set[str]] = {}
+    for group in plan.exclusive:
+        for tid in group:
+            apart.setdefault(tid, set()).update(g for g in group if g != tid)
+    folder = f"docs/baton/{feature_id}"
+    specs = []
+    for tid in plan.order:
+        item = items[tid]
+        lines = [item.title, "", "受け入れ条件：", *(f"- {a}" for a in item.acceptance)]
+        if item.kind == "integration":
+            lines += [
+                "",
+                "これは結合タスク。機能全体を通して確かめる E2E テストを書き、通るようにする。",
+                "機能はほかのタスクでもう main に入っている。テストが先に落ちることは、プログラムが、"
+                "この機能の実装が無い状態（設計物と土台だけのコミット）にテストを重ねて確かめる。",
+            ]
+        lines += ["", f"要件定義書 `{folder}/requirements.md` と基本設計書 `{folder}/basic-design.md` に従う。"]
+        specs.append(
+            standard_task(
+                task_id=f"{feature_id}-{tid}",
+                title=item.title,
+                requirement="\n".join(lines),
+                test_command=project.test_command,
+                deps=[f"{feature_id}-{d}" for d in item.deps],
+                stack_on=f"{feature_id}-{stacks[tid]}" if tid in stacks else None,
+                aws=item.aws,
+            ).model_copy(update={"exclusive": [f"{feature_id}-{p}" for p in sorted(apart.get(tid, set()))]})
+        )
+    return specs
+
+
+# 要求定義の対話の役（基本設計書 6 節の表）
+
+
+def listener() -> RoleSpec:
+    return RoleSpec(name="聞き手", writable=[], tools=TOOLS_READ, model=MODEL, output_schema=LISTENER_SCHEMA)
+
+
+def researcher() -> RoleSpec:
+    """調べるだけ。Web を使う。ファイルは読まない・書かない。"""
+    return RoleSpec(
+        name="調査役", writable=[], tools=["WebSearch", "WebFetch"], model=RESEARCH_MODEL, output_schema=RESEARCH_SCHEMA
+    )
+
+
+def interview_task(interview_id: str, title: str) -> TaskSpec:
+    """要求定義の対話を、1 つのタスクとして持つ。聞き手 → （調べ物があれば）調査役 → 聞き手 → 人の返事待ち。
+
+    どのノードに進むかはランナーが決める（聞き手の答えの research と、調べた回数による）。調査役の指示の
+    $questions は、ランナーが調べ物の依頼で埋める。
+    """
+    return TaskSpec(
+        task_id=interview_id,
+        title=title,
+        nodes=[
+            NodeSpec(name="listen", kind="interview", role=listener(), prompt=instructions("listener", title=title)),
+            NodeSpec(name="research", kind="research", role=researcher(), prompt=_read("researcher")),
+        ],
+    )
+
+
+# 継続的改善の役（基本設計書 6・11 節）
+
+
+def filer() -> RoleSpec:
+    """入口の Issue と CI のログを読んで、改善項目を構造化した出力で返す。書かない。"""
+    return RoleSpec(
+        name="起票役", writable=[], tools=TOOLS_READ, model=RESEARCH_MODEL, output_schema=IMPROVEMENT_SCHEMA
+    )
+
+
+def improvement_folder(item_id: str) -> str:
+    return f"docs/baton/improvements/{item_id}"
+
+
+def improvement_task(item_id: str, title: str, signal: str, test_command: str) -> TaskSpec:
+    """改善項目：起票役 → 標準のタスクの流れ（詳細設計から。基本設計書 5.2 節）。
+
+    入口の Issue と CI のログは signal.md に置いて残す（ランナーが置く）。起票役の答えは、ランナーが item.md に書く。
+    """
+    folder = improvement_folder(item_id)
+    requirement = (
+        f"改善項目 `{folder}/item.md` を直す（再現・期待・範囲）。入口の Issue と CI のログは `{folder}/signal.md`。\n"
+        "直したことを確かめるテスト（再現の手順が落ちることを確かめるもの）を足す。"
+    )
+    base = standard_task(item_id, title, requirement, test_command)
+    file_node = NodeSpec(
+        name="file", kind="file", role=filer(), prompt=instructions("filer", item_id=item_id, folder=folder)
+    )
+    return base.model_copy(
+        update={"nodes": [file_node, *base.nodes], "branch_type": "fix", "seed": {f"{folder}/signal.md": signal}}
+    )
+
+
+def dependency_task(item_id: str, title: str, signal: str, test_command: str, branch: str, pr: int) -> TaskSpec:
+    """依存の更新で落ちた CI を直す改善項目。小さいので実装から入る（基本設計書 5.2 節）。
+
+    作業ツリーは Dependabot のブランチから始め（start_from）、マージしたら Dependabot の PR を閉じる（supersedes）。
+    """
+    folder = improvement_folder(item_id)
+    values = {"task_id": item_id, "title": title, "test_command": test_command, "folder": folder}
+    return TaskSpec(
+        task_id=item_id,
+        title=title,
+        branch_type="chore",
+        start_from=branch,
+        supersedes=pr,
+        seed={f"{folder}/signal.md": signal},
+        nodes=[
+            NodeSpec(name="implement", role=implementer(), prompt=instructions("dependency_fixer", **values)),
+            NodeSpec(name="pr", kind="pull_request"),
+            NodeSpec(name="ci", kind="ci", back_to="implement"),
+            NodeSpec(
+                name="sync",
+                kind="sync",
+                role=conflict_resolver(),
+                prompt=instructions(
+                    "conflict_resolver", task_id=item_id, title=title, requirement=title, test_command=test_command
+                ),
+                back_to="ci",
+            ),
+            NodeSpec(name="merge", kind="merge", back_to="ci"),
+        ],
+    )

@@ -1,11 +1,11 @@
-"""baton サーバーの API。状態（SQLite）と記録（runs/）を読むだけで、グラフは動かさない。"""
+"""Application Creator サーバーの API。状態（SQLite）と記録（runs/）を読むだけで、グラフは動かさない。"""
 
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from baton.server.app import create_app
+from application_creator.server.app import create_app
 
 
 @pytest.fixture

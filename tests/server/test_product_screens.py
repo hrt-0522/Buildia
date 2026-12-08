@@ -9,8 +9,8 @@ import pytest
 import uvicorn
 from playwright.sync_api import Page
 
-from baton.adapters import products
-from baton.server.app import create_root_app
+from application_creator.adapters import products
+from application_creator.server.app import create_root_app
 from tests.server.test_screens import free_port, no_horizontal_scroll
 
 

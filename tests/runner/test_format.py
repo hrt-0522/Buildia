@@ -9,10 +9,10 @@ import json
 import subprocess
 from pathlib import Path
 
-from baton.adapters.state import StateStore
-from baton.core.models import FakeAction, RoleSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
-from baton.runner.loop import Runner
+from application_creator.adapters.state import StateStore
+from application_creator.core.models import FakeAction, RoleSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.runner.loop import Runner
 from tests.helpers import InlineChecker, make_repo
 
 ROLE = RoleSpec(name="実装役", writable=["src/*"])
@@ -121,7 +121,7 @@ def test_the_setup_command_runs_before_the_format_command(tmp_path: Path) -> Non
     assert r.store.tasks()[0].status == "done"
 
 
-def test_a_change_only_to_baton_documents_is_not_formatted(tmp_path: Path) -> None:
+def test_a_change_only_to_application_creator_documents_is_not_formatted(tmp_path: Path) -> None:
     """詳細設計役は docs/baton/ だけを書く。プロダクトの書式の検査は、まだかけない。"""
     design = FakeAction(kind="write", path="docs/baton/tasks/T1/design.md", content="# 設計\n")
     designer = RoleSpec(name="詳細設計役", writable=["docs/baton/tasks/T1/*"])

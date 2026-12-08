@@ -1,9 +1,9 @@
 """標準のタスクのグラフ（基本設計書 5 節）：詳細設計 → テスト作成 → テストが先に落ちる → 実装 → PR → CI → マージ。"""
 
-from baton.core.feature import IMPLEMENTATION_SCHEMA, ExecPlan, ProjectInfo, TaskList
-from baton.core.plan import TaskSpec
-from baton.core.scope import out_of_scope
-from baton.roles import feature_flow, feature_tasks, standard_task
+from application_creator.core.feature import IMPLEMENTATION_SCHEMA, ExecPlan, ProjectInfo, TaskList
+from application_creator.core.plan import TaskSpec
+from application_creator.core.scope import out_of_scope
+from application_creator.roles import feature_flow, feature_tasks, standard_task
 
 
 def make() -> TaskSpec:

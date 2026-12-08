@@ -5,8 +5,8 @@ from pathlib import Path
 
 import try_service
 
-from baton.adapters import products
-from baton.server import launchd
+from application_creator.adapters import products
+from application_creator.server import launchd
 from tests.helpers import make_repo
 
 
@@ -32,7 +32,7 @@ def test_an_existing_product_is_registered_in_place(tmp_path: Path) -> None:
 
 
 def test_a_busy_port_is_skipped(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """M8-try-1：8765 をほかのもの（人が手で起こした baton など）が使っていて、設置が止まった。
+    """M8-try-1：8765 をほかのもの（人が手で起こした Application Creator など）が使っていて、設置が止まった。
 
     空いているポートを使う。
     """

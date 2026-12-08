@@ -9,10 +9,10 @@ import json
 import subprocess
 from pathlib import Path
 
-from baton.adapters.state import StateStore
-from baton.core.models import FakeAction, RoleSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
-from baton.runner.loop import Runner
+from application_creator.adapters.state import StateStore
+from application_creator.core.models import FakeAction, RoleSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.runner.loop import Runner
 from tests.helpers import FakeForge, InlineExecutor, make_origin
 
 IMPL = RoleSpec(name="実装役", writable=["*"], protected=[".github"])

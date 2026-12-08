@@ -99,7 +99,7 @@ def sections(body: str, numbered: bool) -> tuple[str, list[tuple[str, str]]]:
 def sidebar(current: str, toc: list[tuple[str, str]]) -> str:
     lines = [
         '<aside class="sidebar">',
-        '  <a class="site-title" href="index.html">baton<span>設計文書</span></a>',
+        '  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>',
         '  <nav aria-label="文書">',
         '    <ol class="site-nav">',
     ]
@@ -157,7 +157,7 @@ def build_page(md: MarkdownIt, docs: Path, name: str) -> str:
 
 {body}
 
-<footer class="doc-footer">baton · docs/{name}.md</footer>
+<footer class="doc-footer">Application Creator · docs/{name}.md</footer>
 
 </main>
 </div>

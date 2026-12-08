@@ -1,13 +1,21 @@
-"""baton サーバーを launchd で常駐させる（基本設計書 2 節）。plist の中身を確かめる。"""
+"""Application Creator サーバーを launchd で常駐させる（基本設計書 2 節）。plist の中身を確かめる。"""
 
 import plistlib
 import socket
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from baton.server.launchd import LABEL, PortInUseError, install, is_baton_health, plist_bytes
+from application_creator.server import launchd
+from application_creator.server.launchd import (
+    LABEL,
+    PortInUseError,
+    install,
+    is_application_creator_health,
+    plist_bytes,
+)
 
 
 def test_plist_runs_the_server_and_keeps_it_alive(tmp_path: Path) -> None:
@@ -18,7 +26,7 @@ def test_plist_runs_the_server_and_keeps_it_alive(tmp_path: Path) -> None:
     assert data["ProgramArguments"] == [
         "/x/.venv/bin/python",
         "-m",
-        "baton.server",
+        "application_creator.server",
         "serve",
         "--home",
         str(tmp_path / "home"),
@@ -44,15 +52,24 @@ def test_install_refuses_a_port_someone_else_uses(tmp_path: Path, monkeypatch: p
             install(tmp_path / "home", port)
 
 
-def test_health_proves_it_is_this_baton(tmp_path: Path) -> None:
-    assert is_baton_health({"ok": True, "home": str(tmp_path)}, tmp_path)
-    assert not is_baton_health({"ok": True, "home": "/somewhere/else"}, tmp_path)
-    assert not is_baton_health("<html>ほかのアプリ</html>", tmp_path)
+def test_health_proves_it_is_this_application_creator(tmp_path: Path) -> None:
+    assert is_application_creator_health({"ok": True, "home": str(tmp_path)}, tmp_path)
+    assert not is_application_creator_health({"ok": True, "home": "/somewhere/else"}, tmp_path)
+    assert not is_application_creator_health("<html>ほかのアプリ</html>", tmp_path)
 
 
 def test_the_service_runs_the_server_for_a_root() -> None:
     data = plistlib.loads(plist_bytes("/py", Path("/r"), Path("/w"), 8765, flag="--root"))
-    assert data["ProgramArguments"] == ["/py", "-m", "baton.server", "serve", "--root", "/r", "--port", "8765"]
+    assert data["ProgramArguments"] == [
+        "/py",
+        "-m",
+        "application_creator.server",
+        "serve",
+        "--root",
+        "/r",
+        "--port",
+        "8765",
+    ]
 
 
 def test_the_service_gets_the_path_to_find_docker() -> None:
@@ -61,3 +78,26 @@ def test_the_service_gets_the_path_to_find_docker() -> None:
         plist_bytes("/py", Path("/r"), Path("/w"), 8765, flag="--root", path="/opt/homebrew/bin:/usr/bin")
     )
     assert data["EnvironmentVariables"] == {"PATH": "/opt/homebrew/bin:/usr/bin"}
+
+
+def test_install_removes_the_server_installed_under_the_old_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Baton から Application Creator に名前を変えた。
+
+    古い名前（dev.baton.server）で置いた常駐が残ると、同じポートを取り合う。
+    """
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(launchd, "PLIST", tmp_path / f"{launchd.LABEL}.plist")
+    monkeypatch.setattr(launchd, "OLD_PLIST", tmp_path / "dev.baton.server.plist")
+    launchd.OLD_PLIST.write_bytes(b"old")
+    calls: list[list[str]] = []
+    monkeypatch.setattr(subprocess, "run", lambda args, **_: calls.append(args))
+    monkeypatch.setattr(launchd, "port_in_use", lambda port: False)
+    launchd.install(tmp_path / "home", 8765)
+    assert not launchd.OLD_PLIST.exists()
+    assert launchd.PLIST.exists()
+    assert calls[0][:2] == ["launchctl", "bootout"]
+    assert calls[0][-1] == str(tmp_path / "dev.baton.server.plist")
+    assert calls[-1][:2] == ["launchctl", "bootstrap"]

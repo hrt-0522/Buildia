@@ -25,12 +25,12 @@ from pathlib import Path
 import httpx
 import uvicorn
 
-from baton.adapters.github import GitHub
-from baton.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
-from baton.adapters.state import StateStore
-from baton.runner.__main__ import main as runner_main
-from baton.runner.product import init_product_repo
-from baton.server.app import create_app
+from application_creator.adapters.github import GitHub
+from application_creator.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
+from application_creator.adapters.state import StateStore
+from application_creator.runner.__main__ import main as runner_main
+from application_creator.runner.product import init_product_repo
+from application_creator.server.app import create_app
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M6-try"

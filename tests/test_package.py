@@ -4,7 +4,13 @@ import importlib
 
 import pytest
 
-LAYERS = ["baton.core", "baton.agent", "baton.adapters", "baton.runner", "baton.server"]
+LAYERS = [
+    "application_creator.core",
+    "application_creator.agent",
+    "application_creator.adapters",
+    "application_creator.runner",
+    "application_creator.server",
+]
 
 
 @pytest.mark.parametrize("name", LAYERS)

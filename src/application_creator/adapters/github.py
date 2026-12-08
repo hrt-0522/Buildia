@@ -126,6 +126,10 @@ class GitHub:
                 return int(issue["number"])
         return int(self._post("/issues", {"title": title, "body": body, "labels": [TASK_LABEL]})["number"])
 
+    def open_issue(self, title: str, body: str, labels: list[str]) -> int:
+        """Issue を立てる（試しの道具が、人の代わりに入口の Issue を立てるとき）。"""
+        return int(self._post("/issues", {"title": title, "body": body, "labels": labels})["number"])
+
     def signals(self) -> list[dict[str, Any]]:
         """運用のシグナル：開いている、ラベル application-creator（前の名前 baton も）の Issue。PR は除く（11.1）。"""
         found: dict[int, dict[str, Any]] = {}

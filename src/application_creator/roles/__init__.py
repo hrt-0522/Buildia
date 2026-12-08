@@ -310,6 +310,51 @@ def interview_task(interview_id: str, title: str) -> TaskSpec:
     )
 
 
+# 既存のリポジトリの取り込み（v1.9、基本設計書 11.3 節）
+
+ADOPTION_ID = "A001"
+
+
+def adopter() -> RoleSpec:
+    """`docs/baton/project.json`・`.baton/`・`.github/` だけを書く。アプリのコードは直さない。"""
+    return RoleSpec(
+        name="取り込み役",
+        writable=[PROJECT_FILE, ".baton/*", ".github/*"],
+        tools=[*TOOLS_READ, "Write", "Edit", "Bash"],
+        model=MODEL,
+        max_turns=40,
+    )
+
+
+def adoption_task(title: str) -> TaskSpec:
+    """取り込みのタスク：取り込み役 → 形の検査 → PR → CI → マージ。マージされたら、入口の Issue を見始める。"""
+    return TaskSpec(
+        task_id=ADOPTION_ID,
+        title=f"{title} を Application Creator に取り込む",
+        branch_type="chore",
+        nodes=[
+            NodeSpec(name="adopt", role=adopter(), prompt=instructions("adopter", title=title)),
+            NodeSpec(name="adopt-check", kind="validate", check="adopted_project", path=PROJECT_FILE, back_to="adopt"),
+            NodeSpec(name="pr", kind="pull_request"),
+            NodeSpec(name="ci", kind="ci", back_to="adopt"),
+            NodeSpec(
+                name="sync",
+                kind="sync",
+                role=conflict_resolver(),
+                prompt=instructions(
+                    "conflict_resolver",
+                    task_id=ADOPTION_ID,
+                    title=title,
+                    requirement="取り込み（docs/baton/project.json・.baton/・.github/）",
+                    test_command="（docs/baton/project.json の test_command）",
+                ),
+                back_to="ci",
+            ),
+            NodeSpec(name="merge", kind="merge", back_to="ci"),
+        ],
+    )
+
+
 # 継続的改善の役（基本設計書 6・11 節）
 
 

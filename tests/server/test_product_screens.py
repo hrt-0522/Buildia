@@ -63,3 +63,25 @@ def test_an_interview_starts_inside_the_chosen_app(page: Page, base_url: str) ->
     page.goto(base_url + "/p/empty-app/interviews")
     page.get_by_role("heading", name="要求定義").wait_for()
     assert "空のアプリ" in page.get_by_test_id("current-product").inner_text()
+
+
+def test_an_existing_repository_can_be_adopted_from_the_screen(page: Page, base_url: str, root: Path) -> None:
+    """既存のリポジトリを取り込む（M9、基本設計書 11.3 節）。"""
+    page.goto(base_url + "/")
+    page.get_by_label("取り込むリポジトリ（owner/名前）").fill("Owner/Old_Tool")
+    page.get_by_role("button", name="取り込む").click()
+    page.get_by_test_id("creating-old-tool").wait_for()
+    assert "取り込んでいます" in page.get_by_test_id("creating-old-tool").inner_text()
+    assert any(r.adopt == "Owner/Old_Tool" for _, r in products.pending(root))
+
+
+def test_an_app_can_be_paused_and_resumed_from_the_screen(page: Page, base_url: str, root: Path) -> None:
+    """止めるスイッチ（M9、基本設計書 11.5 節）。"""
+    page.goto(base_url + "/")
+    card = page.get_by_test_id("product-empty-app")
+    card.get_by_role("button", name="自動の仕事を止める").click()
+    card.get_by_text("止めている").wait_for()
+    assert products.paused(root, "empty-app") is not None
+    card.get_by_role("button", name="自動の仕事を動かす").click()
+    card.get_by_role("button", name="自動の仕事を止める").wait_for()
+    assert products.paused(root, "empty-app") is None

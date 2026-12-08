@@ -721,6 +721,9 @@ class Runner:
                 bumps = [p for p in self.forge.dependabot_prs() if self.store.improvement(int(p["number"])) is None]
             if signals or bumps:
                 self.forge.fetch(self.repo)
+                if git.show_file(self.repo, self._main_ref(), PROJECT_FILE) is None:
+                    log.info("main に %s がまだ無い（取り込みの途中）。入口の Issue は、あとで見る", PROJECT_FILE)
+                    return
             for signal in signals:
                 if not self._within_daily_limit():
                     return

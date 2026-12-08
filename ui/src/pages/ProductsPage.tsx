@@ -34,6 +34,26 @@ export function ProductsPage({ data, reload }: { data: Products; reload: () => v
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
   const [note, setNote] = useState<string | null>(null);
+  const [repo, setRepo] = useState("");
+  const [adoptNote, setAdoptNote] = useState<string | null>(null);
+
+  async function adopt(e: FormEvent) {
+    e.preventDefault();
+    setAdoptNote("送っています…");
+    try {
+      await postJson("/api/products/adopt", { repo });
+      setAdoptNote(null);
+      setRepo("");
+      reload();
+    } catch (err) {
+      setAdoptNote(`取り込めませんでした：${String(err)}`);
+    }
+  }
+
+  async function toggle(name: string, paused: boolean) {
+    await postJson(`/api/products/${name}/${paused ? "resume" : "pause"}`, {});
+    reload();
+  }
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -73,7 +93,10 @@ export function ProductsPage({ data, reload }: { data: Products; reload: () => v
                   <span>終わった {p.done}</span>
                   {p.running > 0 && <Badge tone="busy">動いている {p.running}</Badge>}
                   {p.waiting > 0 && <Badge tone="wait">確認待ち {p.waiting}</Badge>}
+                  {p.adopted && <Badge tone="good">取り込んだリポジトリ</Badge>}
+                  {p.paused && <Badge tone="bad">止めている</Badge>}
                 </p>
+                {p.paused && <p className="mt-1 text-xs text-slate-600">{p.paused.reason}</p>}
                 <p className="mt-2 flex gap-3 text-xs">
                   <Link href={`/p/${p.name}/interviews`} className="text-sky-700 underline">
                     要求定義（仕様を変える・機能を足す）
@@ -84,6 +107,15 @@ export function ProductsPage({ data, reload }: { data: Products; reload: () => v
                     </a>
                   )}
                 </p>
+                <p className="mt-2">
+                  <button
+                    type="button"
+                    onClick={() => void toggle(p.name, p.paused !== null)}
+                    className="rounded border border-slate-300 px-2 py-1 text-xs"
+                  >
+                    {p.paused ? "自動の仕事を動かす" : "自動の仕事を止める"}
+                  </button>
+                </p>
               </li>
             ))}
             {data.creating.map((c) => (
@@ -91,7 +123,7 @@ export function ProductsPage({ data, reload }: { data: Products; reload: () => v
                 <p className="font-bold">{c.title}</p>
                 <p className="mt-1 font-mono text-xs text-slate-500">{c.name}</p>
                 <p className="mt-2">
-                  <Badge tone="busy">リポジトリを作っています</Badge>
+                  <Badge tone="busy">{c.adopt ? "取り込んでいます" : "リポジトリを作っています"}</Badge>
                 </p>
               </li>
             ))}
@@ -129,6 +161,32 @@ export function ProductsPage({ data, reload }: { data: Products; reload: () => v
             {note && <span className="text-sm text-slate-600">{note}</span>}
           </div>
           <p className="text-xs text-slate-500">名前は GitHub のリポジトリの名前になります（private で作ります）。</p>
+        </form>
+      </Section>
+      <Section title="既存のリポジトリを取り込む">
+        <form onSubmit={adopt} className="grid max-w-xl gap-3 rounded border border-slate-200 bg-white p-4">
+          <label className="grid gap-1 text-sm">
+            <span>取り込むリポジトリ（owner/名前）</span>
+            <input
+              value={repo}
+              onChange={(e) => setRepo(e.target.value)}
+              required
+              pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+"
+              placeholder="hrt-0522/my-tool"
+              className="rounded border border-slate-300 px-2 py-1 font-mono"
+            />
+          </label>
+          <div className="flex items-center gap-3">
+            <button type="submit" className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white">
+              取り込む
+            </button>
+            {adoptNote && <span className="text-sm text-slate-600">{adoptNote}</span>}
+          </div>
+          <p className="text-xs text-slate-500">
+            取り込むと、テストの動かし方などを書いた PR が自動で作られ、マージされます。そのあと、ラベル
+            <code className="mx-1 font-mono">baton</code>
+            を付けた Issue を自動で実装します。
+          </p>
         </form>
       </Section>
     </>

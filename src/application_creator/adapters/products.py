@@ -13,6 +13,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from application_creator.core.plan import Plan
 from application_creator.core.products import PAUSED_FILE, PRODUCT_FILE, PausedInfo, ProductInfo, ProductRequest
 
 
@@ -70,6 +71,15 @@ def paused(root: Path, name: str) -> PausedInfo | None:
         return None
     except (ValidationError, OSError):
         return PausedInfo(reason="止めるスイッチが読めない（壊れている）", at=0.0)  # 読めなくても、止めている側に倒す
+
+
+def queue_plan(root: Path, name: str, plan: Plan) -> None:
+    """プロダクトの home の inbox に計画を置く。ランナーが拾って動かす（8.3 節）。"""
+    inbox = home_of(root, name) / "inbox"
+    inbox.mkdir(parents=True, exist_ok=True)
+    tmp = inbox / f".{plan.plan_id}.json.tmp"
+    tmp.write_text(plan.model_dump_json(), encoding="utf-8")
+    tmp.replace(inbox / f"{plan.plan_id}.json")
 
 
 def find(root: Path, name: str) -> ProductInfo | None:

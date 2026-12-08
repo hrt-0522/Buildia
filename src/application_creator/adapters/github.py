@@ -232,6 +232,15 @@ class GitHub:
         result: dict[str, Any] = self._get(f"/pulls/{number}")
         return result
 
+    def default_branch(self) -> str:
+        """リポジトリの既定のブランチ（取り込むとき。11.3 節）。読めなければ GitHubError。"""
+        return str(_check(self._http.get(self._path(""))).json()["default_branch"])
+
+    def clone(self, path: Path) -> None:
+        """リポジトリを path に clone する（トークンは環境変数で渡す）。"""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "-q", self.url, str(path)], env=self.git_env(), check=True, capture_output=True)
+
     def create_repo(self, name: str, description: str) -> None:
         """プロダクトのリポジトリを作る（private）。"""
         _check(self._http.post("/user/repos", json={"name": name, "description": description, "private": True}))

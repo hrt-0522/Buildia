@@ -22,6 +22,7 @@ import logging
 import shutil
 import sys
 import threading
+import time
 from pathlib import Path
 
 from application_creator.adapters import git, products
@@ -56,9 +57,12 @@ class DiskSpaceError(RuntimeError):
     pass
 
 
+def _host_free_mb() -> float:
+    return shutil.disk_usage(Path.home()).free / 1024 / 1024
+
+
 def _check_disk(image: str | None) -> None:
-    host = shutil.disk_usage(Path.home()).free / 1024 / 1024
-    problem = disk_problem(host, vm_free_disk_mb(image) if image else None)
+    problem = disk_problem(_host_free_mb(), vm_free_disk_mb(image) if image else None)
     if problem:
         raise DiskSpaceError(problem)
 
@@ -162,6 +166,12 @@ def build_fleet(
             signal_poll_s=signal_poll_s,
             slots=slots,
             name=f"p:{info.name}",
+            daily_limit=info.daily_limit,
+            take_dependabot=info.dependabot,
+            on_repo_gone=lambda reason: products.pause(
+                root, info.name, f"GitHub のリポジトリが見つからない：{reason}", time.time()
+            ),
+            disk_probe=lambda: disk_problem(_host_free_mb(), vm_free_disk_mb(image) if image else None),
         )
         return _ProductRunner(runner, heartbeat_s)
 

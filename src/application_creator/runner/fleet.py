@@ -88,6 +88,11 @@ class Fleet:
         self._take_requests()
         for info in products.listed(self.root):
             current = self.runners.get(info.name)
+            if products.paused(self.root, info.name) is not None:
+                if current is not None and not current[0].stop.is_set():
+                    current[0].stop.set()  # 止めるスイッチ（11.5 節）。動いている実行は、終わるまで待ってから止まる
+                    log.info("プロダクト %s を止めた（止めるスイッチ）", info.name)
+                continue
             if current is None or not current[1].is_alive():
                 self._start(info)
 

@@ -24,7 +24,7 @@ from pydantic import ValidationError
 from application_creator.adapters import docsite, git, interviews
 from application_creator.adapters.power import keep_awake
 from application_creator.adapters.state import StateStore
-from application_creator.core.errors import MergeRefusedError
+from application_creator.core.errors import MergeRefusedError, RepoGoneError
 from application_creator.core.feature import (
     PROJECT_FILE,
     ExecPlan,
@@ -60,6 +60,8 @@ from application_creator.runner.improve import DependencyBuilder, ImprovementBui
 log = logging.getLogger("application_creator.runner")
 
 SLOT_WAIT_S = 1.0
+DAY_S = 24 * 60 * 60
+COUNTED_VERDICTS = ("new", "dependency_merged", "dependency_failed")  # 1 日の上限で数える、自動で始めたもの
 SLOT_KINDS = ("agent", "review", "tests_must_fail", "plan", "interview", "research", "file")
 TaskBuilder = Callable[[str, TaskList, ExecPlan, ProjectInfo], list[TaskSpec]]
 FEEDBACK_LIMIT = 20_000
@@ -129,6 +131,13 @@ class Runner:
         signal_poll_s: float = 300.0,
         slots: threading.BoundedSemaphore | None = None,
         name: str = "runner",
+        daily_limit: int | None = None,
+        daily_window_s: float = DAY_S,
+        take_dependabot: bool = True,
+        on_repo_gone: Callable[[str], None] | None = None,
+        disk_probe: Callable[[], str | None] | None = None,
+        disk_check_s: float = 60.0,
+        disk_wait_s: float = 60.0,
     ) -> None:
         self.store = store
         self.repo = repo
@@ -153,6 +162,15 @@ class Runner:
         self.signal_poll_s = signal_poll_s
         self.slots = slots  # ほかのプロダクトのランナーと分け合うコンテナの枠（fleet。基本設計書 8.2 節）
         self.name = name
+        # 回り続けない仕組み（基本設計書 11.5 節）
+        self.daily_limit = daily_limit  # None なら数えない
+        self.daily_window_s = daily_window_s
+        self.take_dependabot = take_dependabot
+        self.on_repo_gone = on_repo_gone
+        self.disk_probe = disk_probe
+        self.disk_check_s = disk_check_s
+        self.disk_wait_s = disk_wait_s
+        self._disk: tuple[float, str | None] | None = None  # 測った時刻と、そのときの知らせ
         self._signals_at = 0.0
         self.stop = threading.Event()
 
@@ -697,17 +715,38 @@ class Runner:
             return
         self._signals_at = time.time() + self.signal_poll_s
         try:
-            signals = self.forge.signals()
-            bumps = [p for p in self.forge.dependabot_prs() if self.store.improvement(int(p["number"])) is None]
+            signals = [s for s in self.forge.signals() if self.store.improvement(int(s["number"])) is None]
+            bumps = []
+            if self.take_dependabot:
+                bumps = [p for p in self.forge.dependabot_prs() if self.store.improvement(int(p["number"])) is None]
             if signals or bumps:
                 self.forge.fetch(self.repo)
             for signal in signals:
-                if self.store.improvement(int(signal["number"])) is None:
-                    intake(self.store, self.forge, self.repo, self._main_ref(), signal, self.make_improvement)
+                if not self._within_daily_limit():
+                    return
+                intake(self.store, self.forge, self.repo, self._main_ref(), signal, self.make_improvement)
             for pr in bumps:
+                if not self._within_daily_limit():
+                    return
                 dependabot(self.store, self.forge, self.repo, self._main_ref(), pr, self.make_dependency)
+        except RepoGoneError as exc:
+            log.error("リポジトリが見つからない。このプロダクトを止める：%s", exc)
+            if self.on_repo_gone is not None:
+                self.on_repo_gone(str(exc))
+            self.stop.set()
         except Exception:
             log.exception("入口の Issue を見るのに失敗した。次の回にまた見る")
+
+    def _within_daily_limit(self) -> bool:
+        """自動で始めた改善項目と Dependabot のマージが、直近の窓で上限に届いていないか（基本設計書 11.5 節）。"""
+        if self.daily_limit is None:
+            return True
+        since = time.time() - self.daily_window_s
+        used = sum(1 for row in self.store.improvements() if row.verdict in COUNTED_VERDICTS and row.at >= since)
+        if used < self.daily_limit:
+            return True
+        log.warning("1 日の上限（%d）に届いた。残りの Issue と PR は、空いたら拾う", self.daily_limit)
+        return False
 
     def _filed(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> None:
         """起票役の答え：直せるものは item.md に書いて次へ。直せないものは、理由を Issue に書いて人の確認待ち。"""
@@ -915,6 +954,17 @@ class Runner:
             return False
         return True
 
+    def _disk_ok(self) -> bool:
+        """ディスクの空きが足りるか（11.5 節）。測るのは disk_check_s に 1 回まで。測れなければ足りるとみなす。"""
+        if self.disk_probe is None:
+            return True
+        now = time.time()
+        if self._disk is None or now - self._disk[0] >= self.disk_check_s:
+            self._disk = (now, self.disk_probe())
+            if self._disk[1]:
+                log.warning("%s。次のコンテナを待たせる", self._disk[1])
+        return self._disk[1] is None
+
     def _launch_or_wait(
         self,
         task_id: str,
@@ -922,12 +972,15 @@ class Runner:
         pool: ThreadPoolExecutor,
         blocked_until: float | None,
         memory_ok: Callable[[], bool],
+        disk_ok: Callable[[], bool] = lambda: True,
     ) -> float | None:
         """コンテナを使うノードを起こす。起こせないなら、いつ見直すかを返す（枠が空くのを待つときは None）。"""
         if blocked_until is not None:
             return blocked_until
         if len(running) >= self.max_parallel:
             return None
+        if not disk_ok():
+            return time.time() + self.disk_wait_s
         if not memory_ok():
             return time.time() + self.memory_wait_s
         if self.slots is not None and not self.slots.acquire(blocking=False):
@@ -960,13 +1013,14 @@ class Runner:
         wake: list[float] = []
         progressed = False
         memory_ok = functools.cache(self._memory_ok)  # 1 周に 1 回だけ測る
+        disk_ok = functools.cache(self._disk_ok)
         for task_id in [] if self.stop.is_set() else ready(self.store.tasks(), capacity=10**6):
             task = self.store.task_spec(task_id)
             index = self.store.task_state(task_id).next_node
             node = task.nodes[index]
             resolving = node.kind == "sync" and bool(self.store.progress(task_id).conflicts)
             if node.kind in SLOT_KINDS or resolving:
-                if (at := self._launch_or_wait(task_id, running, pool, until, memory_ok)) is not None:
+                if (at := self._launch_or_wait(task_id, running, pool, until, memory_ok, disk_ok)) is not None:
                     wake.append(at)
                 continue
             poll_at = self.store.progress(task_id).poll_at

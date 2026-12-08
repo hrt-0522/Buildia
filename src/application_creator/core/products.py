@@ -12,6 +12,8 @@ from application_creator.core.models import Model
 
 PRODUCT_NAME = r"^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$"
 PRODUCT_FILE = "product.json"
+PAUSED_FILE = "paused.json"
+DAILY_LIMIT = 5
 
 
 class ProductRequest(Model):
@@ -28,3 +30,15 @@ class ProductInfo(Model):
     title: str
     repo_url: str | None = Field(description="GitHub のリポジトリの URL")
     created_at: float
+    adopted: bool = Field(default=False, description="既存のリポジトリを取り込んだものか（v1.9、11.3 節）")
+    dependabot: bool = Field(default=True, description="Dependabot の PR を扱うか（取り込んだものは既定で false）")
+    daily_limit: int = Field(
+        default=DAILY_LIMIT, ge=0, description="24 時間に自動で始める改善項目と Dependabot のマージの数（11.5 節）"
+    )
+
+
+class PausedInfo(Model):
+    """止めるスイッチ（<root>/products/<名前>/paused.json。基本設計書 11.5 節）。あれば、自動の仕事を止めている。"""
+
+    reason: str
+    at: float

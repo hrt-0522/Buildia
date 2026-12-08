@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from application_creator.core.products import PRODUCT_FILE, ProductInfo, ProductRequest
+from application_creator.core.products import PAUSED_FILE, PRODUCT_FILE, PausedInfo, ProductInfo, ProductRequest
 
 
 class ProductExists(ValueError):
@@ -48,6 +48,28 @@ def listed(root: Path) -> list[ProductInfo]:
         except (ValidationError, OSError):
             continue
     return out
+
+
+def pause(root: Path, name: str, reason: str, at: float) -> None:
+    """止めるスイッチを入れる。fleet はそのプロダクトのランナーを止め、外すまで起こさない。"""
+    folder = product_dir(root, name)
+    tmp = folder / f".{PAUSED_FILE}.tmp"
+    tmp.write_text(PausedInfo(reason=reason, at=at).model_dump_json(indent=2), encoding="utf-8")
+    tmp.replace(folder / PAUSED_FILE)
+
+
+def resume(root: Path, name: str) -> None:
+    (product_dir(root, name) / PAUSED_FILE).unlink(missing_ok=True)
+
+
+def paused(root: Path, name: str) -> PausedInfo | None:
+    path = product_dir(root, name) / PAUSED_FILE
+    try:
+        return PausedInfo.model_validate_json(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (ValidationError, OSError):
+        return PausedInfo(reason="止めるスイッチが読めない（壊れている）", at=0.0)  # 読めなくても、止めている側に倒す
 
 
 def find(root: Path, name: str) -> ProductInfo | None:

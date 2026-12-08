@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 import httpx
 
-from application_creator.core.errors import MergeRefusedError
+from application_creator.core.errors import MergeRefusedError, RepoGoneError
 from application_creator.core.fingerprint import strip_line_stamps
 from application_creator.core.improvement import SIGNAL_LABEL
 
@@ -22,6 +22,7 @@ API = "https://api.github.com"
 TASK_LABEL = "baton-task"
 DEPENDABOT = "dependabot[bot]"
 LOG_LIMIT = 30_000
+HTTP_NOT_FOUND = 404
 OK_CONCLUSIONS = {"success", "neutral", "skipped"}
 REMOTE = re.compile(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$")
 
@@ -32,6 +33,10 @@ CiState = Literal["missing", "pending", "success", "failure"]
 class GitHubError(RuntimeError):
     """GitHub の API が失敗した。GitHub が返した理由（message）を入れる。"""
 
+    def __init__(self, message: str, status: int = 0) -> None:
+        super().__init__(message)
+        self.status = status
+
 
 def _check(res: httpx.Response) -> httpx.Response:
     if res.is_success:
@@ -40,7 +45,7 @@ def _check(res: httpx.Response) -> httpx.Response:
         reason = res.json().get("message", "")
     except ValueError:
         reason = res.text[:500]
-    raise GitHubError(f"{res.request.method} {res.request.url.path}：{res.status_code} {reason}")
+    raise GitHubError(f"{res.request.method} {res.request.url.path}：{res.status_code} {reason}", res.status_code)
 
 
 class GitHub:
@@ -123,7 +128,12 @@ class GitHub:
 
     def signals(self) -> list[dict[str, Any]]:
         """運用のシグナル：開いている、ラベル baton の Issue（PR は除く。基本設計書 11.1 節）。"""
-        issues = self._get("/issues", labels=SIGNAL_LABEL, state="open", per_page=100)
+        try:
+            issues = self._get("/issues", labels=SIGNAL_LABEL, state="open", per_page=100)
+        except GitHubError as exc:
+            if exc.status == HTTP_NOT_FOUND:
+                raise RepoGoneError(str(exc)) from exc  # リポジトリが消えた（11.5 節）
+            raise
         return [
             {"number": int(i["number"]), "title": i["title"], "body": i.get("body") or ""}
             for i in issues

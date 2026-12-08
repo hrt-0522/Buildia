@@ -173,9 +173,9 @@ def test_signals_are_the_open_application_creator_issues_without_pull_requests(g
         {"number": 3, "title": "E2E が main で落ちた", "body": "<!-- baton-run: 100 -->"},
         {"number": 5, "title": "人が書いた", "body": ""},
     ]
-    request = api.requests[-1]
-    assert request.url.params["labels"] == "baton"
-    assert request.url.params["state"] == "open"
+    asked = [r.url.params["labels"] for r in api.requests if r.url.path == "/repos/o/r/issues"]
+    assert asked == ["application-creator", "baton"]  # 新しい名前のラベルと、前の名前のラベルの両方を読む
+    assert all(r.url.params["state"] == "open" for r in api.requests)
 
 
 def test_run_log_brings_the_failed_jobs_of_one_workflow_run(gh: GitHub, api: FakeApi) -> None:

@@ -290,7 +290,7 @@ fine-grained PAT にする。Application Creator が新しいリポジトリを�
 
 ### 11.1 入口を GitHub Issues にそろえる
 
-運用のシグナルは、すべてプロダクトのリポジトリの Issue（ラベル `baton`）として入れる。Application Creator は Issue を定期的に見て、起票役が改善項目に直す。
+運用のシグナルは、すべてプロダクトのリポジトリの Issue（ラベル `application-creator`）として入れる。前の名前のラベル `baton` も、同じものとして読む（今あるリポジトリと、定期のシグナルのひな形が使っているため。#94 で移す）。Application Creator は Issue を定期的に見て、起票役が改善項目に直す。
 
 {.label-first}
 | シグナル | 誰が Issue を立てるか |
@@ -299,7 +299,7 @@ fine-grained PAT にする。Application Creator が新しいリポジトリを�
 | 依存の更新 | Dependabot が PR を作る。CI が通ればランナーがマージし、落ちたら改善項目にする |
 | 性能・品質の劣化 | CI のベンチマークが基準より悪くなったら、CI が立てる |
 | 本番のエラー | あなたの側の監視（デプロイは Application Creator の外なので）。Issue を立てる口だけ用意する |
-| 直してほしいこと、足してほしい機能 | あなた。Issue を立てて、ラベル `baton` を付ける（v1.9）。ラベルの無い Issue は見ない |
+| 直してほしいこと、足してほしい機能 | あなた。Issue を立てて、ラベル `application-creator` を付ける（v1.9）。ラベルの無い Issue は見ない |
 
 E2E とベンチマークの Issue を立てるワークフロー（`.github/workflows/baton-signals.yml`）は、Application Creator がひな形を持ち、土台役に渡す。土台役は、プロダクトの道具を入れる手順（`BATON_FILL`）だけを埋める。main への push と毎日動き、`project.json` の `e2e_command` と `bench_command` を動かす。落ちたら、別の job（`report`）が Issue を立てる（同じ題の Issue が開いていればコメントを足す）。`report` は、落ちた job のログが出そろってから動く。土台役は `.github/dependabot.yml` も書く。形の検査（project-check）が、2 つのコマンド、ひな形の埋め残しと `report` がひな形のままであること、Dependabot の設定をプログラムで確かめる。
 
@@ -425,4 +425,4 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | D6 | マージの方式 | squash マージ |
 | D7 | 複数のプロダクトの動かし方（2026-11-21） | 1 つの常駐（fleet）が、登録したプロダクトをまとめて動かす。同時に動かす数は全体で数える。プロダクトごとに常駐を分けると、8GB の Mac で上限を守れないため |
 | D8 | 設計書の種類をそろえるか（2026-12-08） | そろえる。全プロダクトで同じ 12 種類、1 種類に 1 スキル（5.3 節）。中身の深さはそろえない |
-| D9 | 手持ちのリポジトリの、どの Issue を実装するか（2026-12-08） | あなたがラベル `baton` を付けたものだけ。手持ちのリポジトリには、メモや相談など、実装してほしくない Issue も混ざるため |
+| D9 | 手持ちのリポジトリの、どの Issue を実装するか（2026-12-08） | あなたがラベル `application-creator` を付けたものだけ。手持ちのリポジトリには、メモや相談など、実装してほしくない Issue も混ざるため |

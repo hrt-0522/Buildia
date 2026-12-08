@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from baton.adapters import products
-from baton.core.products import ProductInfo, ProductRequest
+from application_creator.adapters import products
+from application_creator.core.products import ProductInfo, ProductRequest
 
 
 def test_registered_products_are_listed_by_name(tmp_path: Path) -> None:

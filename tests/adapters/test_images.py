@@ -1,6 +1,6 @@
 """エージェントのイメージは、コードの版に合わせる（古いイメージを使って、指示の形が合わなくなるのを防ぐ）。
 
-Mac での M3 の確かめで、M1 のときに作った baton-agent:dev を使い続け、
+Mac での M3 の確かめで、M1 のときに作った application-creator-agent:dev を使い続け、
 新しいランナーの指示（from_attempt・aws）を古い起動プログラムが受け付けずに止まった。
 """
 
@@ -10,14 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from baton.adapters import images
+from application_creator.adapters import images
 
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     real = images.ROOT
-    copy = tmp_path / "baton"
-    for rel in ("src/baton", "images/agent"):
+    copy = tmp_path / "application_creator"
+    for rel in ("src/application_creator", "images/agent"):
         shutil.copytree(real / rel, copy / rel, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(real / "uv.lock", copy / "uv.lock")
     return copy
@@ -25,8 +25,8 @@ def root(tmp_path: Path) -> Path:
 
 def test_tag_changes_when_the_code_changes(root: Path) -> None:
     before = images.agent_image_tag(install_sdk=True, install_emulator=True, root=root)
-    assert before.startswith("baton-agent:")
-    (root / "src/baton/core/models.py").write_text("# 変えた\n", encoding="utf-8")
+    assert before.startswith("application-creator-agent:")
+    (root / "src/application_creator/core/models.py").write_text("# 変えた\n", encoding="utf-8")
     assert images.agent_image_tag(install_sdk=True, install_emulator=True, root=root) != before
 
 
@@ -41,8 +41,8 @@ def test_tag_changes_with_what_is_installed(root: Path) -> None:
 
 def test_pycache_does_not_change_the_tag(root: Path) -> None:
     before = images.agent_image_tag(install_sdk=False, install_emulator=False, root=root)
-    (root / "src/baton/__pycache__").mkdir()
-    (root / "src/baton/__pycache__/x.pyc").write_bytes(b"\0")
+    (root / "src/application_creator/__pycache__").mkdir()
+    (root / "src/application_creator/__pycache__/x.pyc").write_bytes(b"\0")
     assert images.agent_image_tag(install_sdk=False, install_emulator=False, root=root) == before
 
 
@@ -65,23 +65,25 @@ def test_ensure_builds_only_when_missing(monkeypatch: pytest.MonkeyPatch) -> Non
     assert built == [first]
 
 
-def test_old_baton_images_are_the_ones_to_remove() -> None:
+def test_old_application_creator_images_are_the_ones_to_remove() -> None:
     """M5 の 5 回目の Mac の確かめで、Mac のディスクがいっぱいになった。コードが変わるたびにエージェントの
     イメージを作り、試すたびにプロダクトのイメージを作るのに、古いものを消していなかった。"""
 
     names = [
-        "baton-agent:aaaa",
-        "baton-agent:bbbb",
-        "baton-product:cccc",
+        "application-creator-agent:aaaa",
+        "application-creator-agent:bbbb",
+        "application-creator-product:cccc",
+        "baton-agent:eeee",  # 名前を変える前（Baton のころ）のもの
         "baton-product-repo:dddd",  # 前の版の名前（M4 まで）
         "baton-spike-01:latest",  # M0 のスパイク
-        "python:3.12-slim",  # baton のものではないので、触らない
-        "someone/baton-agent:x",
+        "python:3.12-slim",  # Application Creator のものではないので、触らない
+        "someone/application-creator-agent:x",
         "<none>:<none>",
     ]
-    assert images.stale_baton_images(names, keep={"baton-agent:bbbb"}) == [
-        "baton-agent:aaaa",
-        "baton-product:cccc",
+    assert images.stale_application_creator_images(names, keep={"application-creator-agent:bbbb"}) == [
+        "application-creator-agent:aaaa",
+        "application-creator-product:cccc",
+        "baton-agent:eeee",
         "baton-product-repo:dddd",
         "baton-spike-01:latest",
     ]

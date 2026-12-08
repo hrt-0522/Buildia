@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from baton.core.feature import DEPENDABOT_FILE, PROJECT_FILE, SIGNALS_WORKFLOW, signals_template
-from baton.core.validators import validate
-from baton.roles import foundation_prompt_values
+from application_creator.core.feature import DEPENDABOT_FILE, PROJECT_FILE, SIGNALS_WORKFLOW, signals_template
+from application_creator.core.validators import validate
+from application_creator.roles import foundation_prompt_values
 from tests.helpers import write_foundation
 
 

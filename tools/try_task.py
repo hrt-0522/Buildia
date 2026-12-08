@@ -10,7 +10,7 @@
   checks.json   合否と、確かめたこと（リポジトリの URL も）
   error.txt     途中で止まったときの、止まった場所（traceback）
   home/         ランナーの状態（state.db、runs/、runner.log）。画面で見るなら：
-                uv run python -m baton.server serve --home runs/M4-try/home --port <空いているポート>
+                uv run python -m application_creator.server serve --home runs/M4-try/home --port <空いているポート>
 """
 
 import json
@@ -21,22 +21,22 @@ import time
 import traceback
 from pathlib import Path
 
-from baton.adapters.github import GitHub
-from baton.adapters.images import build_product_image, ensure_agent_image
-from baton.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
-from baton.adapters.state import StateStore
-from baton.core.models import FakeAction
-from baton.core.plan import Plan, TaskSpec
-from baton.roles import standard_task
-from baton.runner.executors import DockerExecutor
-from baton.runner.loop import Runner
+from application_creator.adapters.github import GitHub
+from application_creator.adapters.images import build_product_image, ensure_agent_image
+from application_creator.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
+from application_creator.adapters.state import StateStore
+from application_creator.core.models import FakeAction
+from application_creator.core.plan import Plan, TaskSpec
+from application_creator.roles import standard_task
+from application_creator.runner.executors import DockerExecutor
+from application_creator.runner.loop import Runner
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M4-try"
 TEST_COMMAND = "python -m pytest -q -p no:cacheprovider"
 
 FILES = {
-    "README.md": "# baton の試し（M4）\n\nbaton が作る、試しのプロダクト。\n",
+    "README.md": "# Application Creator の試し（M4）\n\nApplication Creator が作る、試しのプロダクト。\n",
     ".gitignore": "__pycache__/\n.pytest_cache/\n",
     "pyproject.toml": (
         '[project]\nname = "calc"\nversion = "0.0.0"\n\n'
@@ -89,12 +89,12 @@ def git(cwd: Path, *args: str, env: dict[str, str] | None = None) -> str:
 
 
 def make_repo(gh: GitHub) -> Path:
-    gh.create_repo(gh.repo, "baton の試し（M4）。baton が自動で作った")
+    gh.create_repo(gh.repo, "Application Creator の試し（M4）。Application Creator が自動で作った")
     repo = OUT / "repo"
     for rel, text in FILES.items():
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text(text, encoding="utf-8")
-    ident = ["-c", "user.name=baton", "-c", "user.email=baton@localhost"]
+    ident = ["-c", "user.name=application-creator", "-c", "user.email=application-creator@localhost"]
     git(repo, "init", "-q", "-b", "main")
     git(repo, *ident, "add", "-A")
     git(repo, *ident, "commit", "-q", "-m", "chore: 試しのプロダクトの土台")

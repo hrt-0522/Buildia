@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>baton 基本設計書</title>
+<title>Application Creator 基本設計書</title>
 <link rel="stylesheet" href="assets/docs.css">
 </head>
 <body>
 <!-- docs/basic-design.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">baton<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -41,8 +41,8 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">BATON · 基本設計書</div>
-  <h1>baton 基本設計書</h1>
+  <div class="kicker">APPLICATION CREATOR · 基本設計書</div>
+  <h1>Application Creator 基本設計書</h1>
   <p class="lead">要件定義書 v1.8 を、どんな部品で、どう動かして満たすかを決める。</p>
   <dl class="meta">
     <dt>版</dt><dd>v1.8（2026-11-21）</dd>
@@ -66,7 +66,7 @@
 <h2><span class="num">2</span>全体の構成</h2>
 <p>Mac の上で、常駐するサーバーとランナーが動き、エージェントは 1 つずつ別のコンテナで動く。GitHub への書き込みはコンテナの外（ランナー）だけが行う。</p>
 <figure class="diagram">
-<svg aria-label="baton の全体構成図" role="img" viewbox="0 0 860 420">
+<svg aria-label="Application Creator の全体構成図" role="img" viewbox="0 0 860 420">
 <defs>
 <marker id="ar" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10">
 <path class="d-arrow" d="M0,0 L10,5 L0,10 z"></path>
@@ -79,7 +79,7 @@
 <text class="d-text bold" text-anchor="middle" x="105" y="76">ブラウザ</text>
 <text class="d-text small" text-anchor="middle" x="105" y="94">画面（UI）</text>
 <rect class="d-box host" height="56" rx="8" width="170" x="230" y="52"></rect>
-<text class="d-text bold" text-anchor="middle" x="315" y="76">baton サーバー</text>
+<text class="d-text bold" text-anchor="middle" x="315" y="76">Application Creator サーバー</text>
 <text class="d-text small" text-anchor="middle" x="315" y="94">API・画面・見張り（launchd）</text>
 <rect class="d-box host" height="70" rx="8" width="170" x="230" y="150"></rect>
 <text class="d-text bold" text-anchor="middle" x="315" y="176">ランナー</text>
@@ -133,7 +133,7 @@
 </thead>
 <tbody>
 <tr>
-<td>baton サーバー</td>
+<td>Application Creator サーバー</td>
 <td>画面と API を出す。プロダクトの一覧と、新しいプロダクトの依頼を受ける。プロダクトごとに要求定義の対話を受ける。ランナーが動いているかを見張り、落ちていたら起こし直す。launchd で常駐する</td>
 <td>グラフを動かさない（サーバーを再起動してもループは止まらない）。GitHub に書き込まない（リポジトリの作成もランナーがする）</td>
 </tr>
@@ -195,7 +195,7 @@
 <tr>
 <td>設計物の HTML</td>
 <td>markdown-it-py で md から、JSON は決まった表の形で作る（Jinja2 は使わない。表が小さく、テンプレートの道具を足すほどではないため）</td>
-<td>要件どおり、人と AI が読む設計書は md、プログラムが検査するものは JSON を正本にし、HTML は決まった手順で作る。baton 自身の文書と同じ道具を使う</td>
+<td>要件どおり、人と AI が読む設計書は md、プログラムが検査するものは JSON を正本にし、HTML は決まった手順で作る。Application Creator 自身の文書と同じ道具を使う</td>
 </tr>
 <tr>
 <td>コンテナ</td>
@@ -230,7 +230,7 @@
 <tbody>
 <tr>
 <td>プロダクト</td>
-<td>baton が作る 1 つのソフトウェア。GitHub のリポジトリ 1 つに対応する</td>
+<td>Application Creator が作る 1 つのソフトウェア。GitHub のリポジトリ 1 つに対応する</td>
 <td><code>weather-cli</code></td>
 </tr>
 <tr>
@@ -297,7 +297,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>&lt;root&gt;</code> は baton の置き場所（既定は <code>~/Library/Application Support/baton</code>。変えられる）。Colima がマウントできるよう、ホームの下に置く。</p>
+<p><code>&lt;root&gt;</code> は Application Creator の置き場所（既定は <code>~/Library/Application Support/baton</code>。変えられる）。Colima がマウントできるよう、ホームの下に置く。</p>
 </section>
 
 <section id="graph">
@@ -623,7 +623,7 @@
 <p>同時に動くエージェントのコンテナを 2 つまでにする（タスクの数ではなく、コンテナの数で数える。プロダクトがいくつあっても、全体で 2 つ）。空きができたら、計画の順で次の役を起こす。</p>
 <p>動かす Mac が MacBook Air（M3、メモリ 8GB）なので、要件の 3 から 2 に下げた（2026-11-15）。</p>
 <ul>
-<li>Colima の VM に割り当てるのは CPU 4、メモリ 4GB から始める（残りを macOS・ブラウザ・baton に残す）。スパイクで測って調整する</li>
+<li>Colima の VM に割り当てるのは CPU 4、メモリ 4GB から始める（残りを macOS・ブラウザ・Application Creator に残す）。スパイクで測って調整する</li>
 <li>コンテナ 1 つごとにメモリの上限を付ける。テストの道具やエミュレーターが暴れても、ほかのコンテナを巻き込まない</li>
 <li>ランナーは、VM の空きメモリが足りないときは、上限の 2 に届いていなくても次のコンテナを起こさずに待つ</li>
 <li>決めた値（2026-11-17、Mac での M4 の確かめで測った）：役のコンテナのメモリの最大は、小さなタスクで 225〜300 MB（詳細設計役 253 MB・テスト作成役 225 MB・実装役 301 MB）。コンテナごとの上限は 1.5 GB のままにする（プロダクトのテストやエミュレーターの分を見込む）。VM の空き（MemAvailable）が 2 GB を切ったら、次のコンテナを待たせる。大きなプロダクトのタスクで測ったら、見直す</li>
@@ -635,7 +635,7 @@
 <li>エージェントの実行は途中から再開しない。中断したら、コンテナを捨て、作業ツリーをその実行の前のコミットに戻して、最初からやり直す。前の回の記録は消さずに残す（<code>-2</code>、<code>-3</code> …）</li>
 <li>利用枠の上限の返事が来たら、ランナー全体で新しい実行を起こすのを止め、戻る時刻まで待つ。戻る時刻が分からないときは、間隔を延ばしながら確かめる</li>
 <li>Mac の蓋が開いている間は、ランナーが caffeinate を持ち続ける</li>
-<li>ランナーは常駐し（<code>python -m baton.runner fleet --root &lt;root&gt;</code>）、登録したプロダクトごとにグラフを動かす。プロダクトごとの home の <code>inbox/</code> に置かれた計画を拾って動かす。root ごとに 1 つだけ動く（ファイルのロック）</li>
+<li>ランナーは常駐し（<code>python -m application_creator.runner fleet --root &lt;root&gt;</code>）、登録したプロダクトごとにグラフを動かす。プロダクトごとの home の <code>inbox/</code> に置かれた計画を拾って動かす。root ごとに 1 つだけ動く（ファイルのロック）</li>
 <li>新しいプロダクトは、サーバーが <code>&lt;root&gt;/inbox/products/</code> に依頼（名前と題）を置き、ランナーが GitHub にリポジトリを作って登録する。作れなければ、理由を書いて <code>inbox/products/bad/</code> に移す。登録したら、そのプロダクトのグラフを動かし始める（要求定義の対話から）</li>
 <li>1 つのプロダクトの home だけを動かす形（<code>daemon</code>）も残す（試しと、1 つだけ動かしたいとき）</li>
 <li>ランナーは 5 秒ごとに、生きている印（時刻とプロセスの番号）を書く（fleet は <code>&lt;root&gt;/fleet.json</code>）。サーバーは、印が 30 秒より古ければ起こし直す。fleet は決まった形で起こす（一度も動いていなくても起こす）。ランナーは別のセッションで起こすので、サーバーを止めてもランナーは止まらない</li>
@@ -646,7 +646,7 @@
 <h2><span class="num">9</span>サンドボックス</h2>
 <h3>9.1 イメージ</h3>
 <ul>
-<li><strong>土台のイメージ</strong>：Linux、git、Claude Code、Agent SDK、baton のエージェント用の小さな起動プログラム、AWS Emulator（Linux 版）</li>
+<li><strong>土台のイメージ</strong>：Linux、git、Claude Code、Agent SDK、Application Creator のエージェント用の小さな起動プログラム、AWS Emulator（Linux 版）</li>
 <li><strong>プロダクトのイメージ</strong>：土台の上に、プロダクトの devcontainer（または Dockerfile）で言語と道具を足す。基本設計の土台役が書き、ランナーがビルドしてキャッシュする</li>
 </ul>
 <h3>9.2 コンテナに渡すもの</h3>
@@ -694,7 +694,7 @@
 <section id="github">
 <h2><span class="num">10</span>GitHub との連携</h2>
 <h3>10.1 PAT の権限</h3>
-<p>fine-grained PAT にする。baton が新しいリポジトリを作るので、対象は「All repositories」になる。</p>
+<p>fine-grained PAT にする。Application Creator が新しいリポジトリを作るので、対象は「All repositories」になる。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -749,7 +749,7 @@
 <section id="improvement">
 <h2><span class="num">11</span>継続的改善</h2>
 <h3>11.1 入口を GitHub Issues にそろえる</h3>
-<p>運用のシグナルは、すべてプロダクトのリポジトリの Issue（ラベル <code>baton</code>）として入れる。baton は Issue を定期的に見て、起票役が改善項目に直す。</p>
+<p>運用のシグナルは、すべてプロダクトのリポジトリの Issue（ラベル <code>baton</code>）として入れる。Application Creator は Issue を定期的に見て、起票役が改善項目に直す。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -772,11 +772,11 @@
 </tr>
 <tr>
 <td>本番のエラー</td>
-<td>あなたの側の監視（デプロイは baton の外なので）。Issue を立てる口だけ用意する</td>
+<td>あなたの側の監視（デプロイは Application Creator の外なので）。Issue を立てる口だけ用意する</td>
 </tr>
 </tbody>
 </table>
-<p>E2E とベンチマークの Issue を立てるワークフロー（<code>.github/workflows/baton-signals.yml</code>）は、baton がひな形を持ち、土台役に渡す。土台役は、プロダクトの道具を入れる手順（<code>BATON_FILL</code>）だけを埋める。main への push と毎日動き、<code>project.json</code> の <code>e2e_command</code> と <code>bench_command</code> を動かす。落ちたら、別の job（<code>report</code>）が Issue を立てる（同じ題の Issue が開いていればコメントを足す）。<code>report</code> は、落ちた job のログが出そろってから動く。土台役は <code>.github/dependabot.yml</code> も書く。形の検査（project-check）が、2 つのコマンド、ひな形の埋め残しと <code>report</code> がひな形のままであること、Dependabot の設定をプログラムで確かめる。</p>
+<p>E2E とベンチマークの Issue を立てるワークフロー（<code>.github/workflows/baton-signals.yml</code>）は、Application Creator がひな形を持ち、土台役に渡す。土台役は、プロダクトの道具を入れる手順（<code>BATON_FILL</code>）だけを埋める。main への push と毎日動き、<code>project.json</code> の <code>e2e_command</code> と <code>bench_command</code> を動かす。落ちたら、別の job（<code>report</code>）が Issue を立てる（同じ題の Issue が開いていればコメントを足す）。<code>report</code> は、落ちた job のログが出そろってから動く。土台役は <code>.github/dependabot.yml</code> も書く。形の検査（project-check）が、2 つのコマンド、ひな形の埋め残しと <code>report</code> がひな形のままであること、Dependabot の設定をプログラムで確かめる。</p>
 <p>入口での仕分けは、プログラムが決める。ランナーは 5 分ごとに Issue を見る。CI が立てた Issue には、落ちたワークフローの実行の印（<code>&lt;!-- baton-run: ID --&gt;</code>）があるので、そのログを取ってフィンガープリント（11.2）を作る。人が立てた Issue は、題と本文から作る。</p>
 <table class="label-first">
 <thead>
@@ -909,7 +909,7 @@
 </thead>
 <tbody>
 <tr>
-<td>baton 自身</td>
+<td>Application Creator 自身</td>
 <td>pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査。セキュリティの検査（オープンソースの道具。版を固定する）：ruff の S 規則（bandit の規則）、zizmor（ワークフロー）、pip-audit と npm audit（依存の脆弱性）、gitleaks（履歴のすべての秘密）。セキュリティの検査は週に 1 回も動かす</td>
 </tr>
 <tr>
@@ -1016,7 +1016,7 @@
 </table>
 </section>
 
-<footer class="doc-footer">baton · docs/basic-design.md</footer>
+<footer class="doc-footer">Application Creator · docs/basic-design.md</footer>
 
 </main>
 </div>

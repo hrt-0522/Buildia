@@ -6,11 +6,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from baton.adapters.state import StateStore
-from baton.core.feature import ExecPlan, ProjectInfo, TaskList, check_exec_plan
-from baton.core.plan import Plan
-from baton.core.validators import validate
-from baton.roles import feature_tasks
+from application_creator.adapters.state import StateStore
+from application_creator.core.feature import ExecPlan, ProjectInfo, TaskList, check_exec_plan
+from application_creator.core.plan import Plan
+from application_creator.core.validators import validate
+from application_creator.roles import feature_tasks
 from tests.helpers import write_foundation
 
 

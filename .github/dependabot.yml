@@ -1,5 +1,5 @@
-# baton 自身の依存の更新（#48：直した版が出たら、ここから PR が来る）。
-# 画面の依存（npm）を上げると、書き出した画面（src/baton/server/static）も作り直しが要る。CI が食い違いを落とすので、
+# Application Creator 自身の依存の更新（#48：直した版が出たら、ここから PR が来る）。
+# 画面の依存（npm）を上げると、書き出した画面（src/application_creator/server/static）も作り直しが要る。CI が食い違いを落とすので、
 # その PR は手で作り直してから入れる。
 version: 2
 updates:

@@ -7,12 +7,12 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Page, sync_playwright
 
-from baton.adapters import products
-from baton.adapters.state import StateStore
-from baton.core.models import FakeAction, RoleSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
-from baton.core.products import ProductInfo, ProductRequest
-from baton.runner.loop import Runner
+from application_creator.adapters import products
+from application_creator.adapters.state import StateStore
+from application_creator.core.models import FakeAction, RoleSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.core.products import ProductInfo, ProductRequest
+from application_creator.runner.loop import Runner
 from tests.helpers import InlineExecutor, make_repo
 
 ROLE = RoleSpec(name="実装役", writable=["src/*"])
@@ -85,7 +85,7 @@ def page(base_url: str) -> Iterator[Page]:
         try:
             browser = p.chromium.launch()
         except Exception as exc:
-            if os.environ.get("BATON_REQUIRE_BROWSER") == "1":
+            if os.environ.get("APPLICATION_CREATOR_REQUIRE_BROWSER") == "1":
                 raise
             pytest.skip(f"Chromium が使えない：{exc}")
         page = browser.new_page(viewport={"width": 1280, "height": 900})

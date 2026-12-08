@@ -1,4 +1,4 @@
-"""M8：baton を Mac に常駐させ、画面（API）からアプリを作って直せるかを確かめる。受け口から動かす：
+"""M8：Application Creator を Mac に常駐させ、画面（API）からアプリを作って直せるかを確かめる。受け口から動かす：
 
   {"kind": "try", "script": "try_service.py", "args": []}
 
@@ -26,10 +26,10 @@ from typing import Any
 
 import httpx
 
-from baton.adapters import git, products
-from baton.adapters.github import GitHub
-from baton.core.products import ProductInfo
-from baton.server import launchd
+from application_creator.adapters import git, products
+from application_creator.adapters.github import GitHub
+from application_creator.core.products import ProductInfo
+from application_creator.server import launchd
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M8-try"
@@ -77,7 +77,7 @@ def health_of(port: int) -> dict[str, Any] | None:
 
 
 def choose_port(root: Path) -> int:
-    """空いているポート。この root の baton がもう動いていれば、そのポート。"""
+    """空いているポート。この root の Application Creator がもう動いていれば、そのポート。"""
     for port in PORTS:
         if not launchd.port_in_use(port):
             return port
@@ -131,7 +131,10 @@ def check(root: Path, port: int) -> dict[str, object]:
         return rows.get(new)
 
     made = wait_for(registered, 5 * 60, 5)
-    text = "（baton の動作の確かめです）この対話は M8 の確かめのためのものです。最初の返事をもらえれば十分です。"
+    text = (
+        "（Application Creator の動作の確かめです）この対話は M8 の確かめのためのものです。"
+        "最初の返事をもらえれば十分です。"
+    )
     fresh = interview_answered(http, new, "M8 の確かめ", text)
     existing = interview_answered(http, "lightcycle-game", "M8 の確かめ（返事だけ）", text)
     names = [p["name"] for p in listed["products"]]

@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from baton.adapters.state import StateStore
-from baton.core.models import FakeAction, RoleSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
-from baton.runner.__main__ import _parser
-from baton.runner.daemon import Heartbeat, acquire_lock, take_inbox
-from baton.runner.loop import Runner
+from application_creator.adapters.state import StateStore
+from application_creator.core.models import FakeAction, RoleSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.runner.__main__ import _parser
+from application_creator.runner.daemon import Heartbeat, acquire_lock, take_inbox
+from application_creator.runner.loop import Runner
 from tests.helpers import InlineExecutor, make_repo
 
 

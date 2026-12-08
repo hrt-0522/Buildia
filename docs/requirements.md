@@ -1,6 +1,6 @@
 ---
-title: baton 要件定義書
-kicker: BATON · 要件定義書
+title: Application Creator 要件定義書
+kicker: APPLICATION CREATOR · 要件定義書
 lead: コーディングAIエージェントのオーケストレーションシステム。
 numbered: true
 meta:
@@ -17,7 +17,7 @@ meta:
 
 加えて、運用で見つかった問題（E2E の失敗、本番のエラー、依存の更新、性能・品質の劣化）を、エージェントが自分で起票して直し続ける（継続的改善）。
 
-textbook-creator が「本」を作り、その過程を追跡できるのと同じように、baton は「ソフトウェア」を作り、その過程をすべて追跡できるようにする。
+textbook-creator が「本」を作り、その過程を追跡できるのと同じように、Application Creator は「ソフトウェア」を作り、その過程をすべて追跡できるようにする。
 
 {#scope}
 ## 範囲
@@ -54,7 +54,7 @@ textbook-creator が「本」を作り、その過程を追跡できるのと同
 
 ### 受け渡すものの形
 
-読み手で形を分ける。baton 自身の文書と、baton がプロダクトのために作る文書の、両方に当てはめる。
+読み手で形を分ける。Application Creator 自身の文書と、Application Creator がプロダクトのために作る文書の、両方に当てはめる。
 
 {.label-first}
 | 読み手 | 形 | 例 |
@@ -105,14 +105,14 @@ textbook-creator が「本」を作り、その過程を追跡できるのと同
 {#git}
 ## Git と GitHub
 
-- プロダクトのリポジトリは baton が GitHub に作る（private）
+- プロダクトのリポジトリは Application Creator が GitHub に作る（private）
 - サブタスクごとにブランチを切る。名前は Conventional Branch（`<type>/<description>`）にタスク ID を入れる（例：`feature/T012-add-login`）
 - コミットは Conventional Commits に従う
 - 依存のあるタスクは、スタックド PR にする
 - タスクと改善項目は、1 つずつ GitHub の Issue にする。PR に `Closes #番号` を書いて Issue とつなぎ、マージで閉じる
 - CI に合格したら、システムが main まで自動でマージする（squash マージ）
 - main への変更は、すべて PR と CI を通す。main に直接 push しない
-- baton 自身の開発も、この節と 5 節の約束（Issue・ブランチ・PR・CI・テストを先に書く）で進める
+- Application Creator 自身の開発も、この節と 5 節の約束（Issue・ブランチ・PR・CI・テストを先に書く）で進める
 
 {#improvement}
 ## 継続的改善
@@ -126,10 +126,10 @@ textbook-creator が「本」を作り、その過程を追跡できるのと同
 {#runtime}
 ## 実行環境
 
-- baton は手元の Mac で動かす
+- Application Creator は手元の Mac で動かす
 - Claude はサブスクリプションの利用枠で使う
 - Mac の蓋が開いている間は caffeinate でスリープさせず、動き続ける。蓋を閉じたら止まるのは受け入れ、開いたら止まったところから再開する
-- baton は Mac に常駐する（v1.8）。画面はいつでも開け、登録したすべてのプロダクトの仕事と改善を受け付ける。同時に動かすエージェントの数の上限は、プロダクトの数によらず全体で数える
+- Application Creator は Mac に常駐する（v1.8）。画面はいつでも開け、登録したすべてのプロダクトの仕事と改善を受け付ける。同時に動かすエージェントの数の上限は、プロダクトの数によらず全体で数える
 - GitHub への書き込みは PAT で行う。権限は、リポジトリの作成と、プロダクトのリポジトリへの push・PR・マージ。PAT はチャットや設定ファイルに書かず、Mac のキーチェーンか環境変数に置く
 
 {#sandbox}
@@ -149,7 +149,7 @@ textbook-creator が「本」を作り、その過程を追跡できるのと同
 {#ci}
 ## CI
 
-- baton 自身の CI と、baton が作るプロダクトのリポジトリの CI の、両方を GitHub Actions（`.github/`）で作る
+- Application Creator 自身の CI と、Application Creator が作るプロダクトのリポジトリの CI の、両方を GitHub Actions（`.github/`）で作る
 - プロダクトのリポジトリの CI は、基本設計のエージェントが、基本設計で決めた言語・フレームワーク・テストの道具に合わせて書く
 - 単体テスト、lint、型検査、E2E（AWS Emulator を使う）、依存の脆弱性検査を行う
 - CI は品質ゲートなので、`.github/` を変えてよいのは基本設計のフェーズだけにする。実装やテストを書くエージェントの PR が `.github/` を変えていたら、機械の検査で落とす
@@ -158,7 +158,7 @@ textbook-creator が「本」を作り、その過程を追跡できるのと同
 {#ui}
 ## 可視化（UI）
 
-textbook-creator と同じ水準で、作る過程を追跡できるようにする。textbook-creator が画面から本を新しく作り、作った本を選んで直せるのと同じように、baton も画面からプロダクトを新しく作り、作ったプロダクトを選んで直せるようにする（v1.8）。
+textbook-creator と同じ水準で、作る過程を追跡できるようにする。textbook-creator が画面から本を新しく作り、作った本を選んで直せるのと同じように、Application Creator も画面からプロダクトを新しく作り、作ったプロダクトを選んで直せるようにする（v1.8）。
 
 - プロダクトの一覧と、新しいプロダクトの作成
 - 今どのエージェントが、どのタスクを実装しているか

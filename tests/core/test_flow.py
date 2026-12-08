@@ -3,10 +3,10 @@
 import pytest
 from pydantic import ValidationError
 
-from baton.core.fingerprint import Fingerprint, fingerprint
-from baton.core.flow import MAX_NODE_FAILURES, Progress, on_failure, on_review, on_success
-from baton.core.models import RoleSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.core.fingerprint import Fingerprint, fingerprint
+from application_creator.core.flow import MAX_NODE_FAILURES, Progress, on_failure, on_review, on_success
+from application_creator.core.models import RoleSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
 
 ROLE = RoleSpec(name="r", writable=["*"])
 TASK = TaskSpec(

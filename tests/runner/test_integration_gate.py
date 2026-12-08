@@ -12,10 +12,10 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from baton.adapters.state import StateStore
-from baton.core.models import FakeAction, RoleSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
-from baton.runner.loop import Runner
+from application_creator.adapters.state import StateStore
+from application_creator.core.models import FakeAction, RoleSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.runner.loop import Runner
 from tests.helpers import InlineChecker, make_repo
 
 ID = ["-c", "user.name=t", "-c", "user.email=t@example.com"]

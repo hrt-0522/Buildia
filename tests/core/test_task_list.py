@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from baton.core.feature import TaskList
-from baton.core.validators import validate
+from application_creator.core.feature import TaskList
+from application_creator.core.validators import validate
 
 SCHEMA = Path(__file__).resolve().parents[2] / "schemas" / "tasks.schema.json"
 

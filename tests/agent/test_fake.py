@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from baton.agent.fake import run_fake
-from baton.core.models import FakeAction
+from application_creator.agent.fake import run_fake
+from application_creator.core.models import FakeAction
 
 
 def test_write_and_bash_are_done_in_order(tmp_path: Path) -> None:
@@ -70,7 +70,7 @@ def test_from_attempt_skips_earlier_runs(tmp_path: Path) -> None:
 
 
 def test_memory_peak_is_read_from_the_cgroup(tmp_path: Path) -> None:
-    from baton.agent.__main__ import memory_peak_mb  # noqa: PLC0415
+    from application_creator.agent.__main__ import memory_peak_mb  # noqa: PLC0415
 
     (tmp_path / "memory.peak").write_text(str(256 * 1024 * 1024))
     assert memory_peak_mb(tmp_path) == 256.0

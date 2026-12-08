@@ -1,4 +1,5 @@
-"""M3 の確かめ：Mac で baton サーバーを launchd で常駐させ、作り物の実行が画面と API で見えるかを確かめる。
+"""M3 の確かめ：Mac で Application Creator サーバーを launchd で常駐させ、
+作り物の実行が画面と API で見えるかを確かめる。
 
 利用枠は使わない。
 
@@ -6,7 +7,7 @@
 
 結果はすべて runs/M3-try/ に残す（checks.json・error.txt・home/）。確かめたあとも、サーバーは動かしたままにする
 （http://127.0.0.1:8765 をブラウザで開くと、この確かめの実行が見える）。外すときは：
-  uv run python -m baton.server uninstall-launchd
+  uv run python -m application_creator.server uninstall-launchd
 8765 をほかのアプリが使っていたら、空いている次のポートを使う（checks.json の url）。
 """
 
@@ -20,13 +21,13 @@ import traceback
 import urllib.request
 from pathlib import Path
 
-from baton.adapters.images import ensure_agent_image
-from baton.adapters.state import StateStore
-from baton.core.models import FakeAction, RoleSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
-from baton.runner.executors import DockerExecutor
-from baton.runner.loop import Runner
-from baton.server import launchd
+from application_creator.adapters.images import ensure_agent_image
+from application_creator.adapters.state import StateStore
+from application_creator.core.models import FakeAction, RoleSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.runner.executors import DockerExecutor
+from application_creator.runner.loop import Runner
+from application_creator.server import launchd
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M3-try"
@@ -73,13 +74,13 @@ def get(path: str) -> tuple[int, str]:
 
 
 def wait_health(home: Path, seconds: float) -> bool:
-    """返事が、この home の baton のものになるまで待つ（ほかのアプリの 200 を取り違えない）。"""
+    """返事が、この home の Application Creator のものになるまで待つ（ほかのアプリの 200 を取り違えない）。"""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         status, body = get("/api/health")
         if status == 200:
             try:
-                if launchd.is_baton_health(json.loads(body), home):
+                if launchd.is_application_creator_health(json.loads(body), home):
                     return True
             except json.JSONDecodeError:
                 pass
@@ -99,7 +100,7 @@ def try_once() -> dict[str, bool]:
     repo, home = OUT / "repo", OUT / "home"
     repo.mkdir(parents=True)
     (repo / "README.md").write_text("# M3 の確かめ\n")
-    ident = ["-c", "user.name=baton", "-c", "user.email=baton@example.com"]
+    ident = ["-c", "user.name=application-creator", "-c", "user.email=Application Creator@example.com"]
     for args in (["init", "-q", "-b", "main"], [*ident, "add", "-A"], [*ident, "commit", "-q", "-m", "init"]):
         subprocess.run(["git", *args], cwd=repo, check=True)
     store = StateStore(home / "state.db")

@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from baton.adapters import interviews
-from baton.adapters.state import StateStore
-from baton.core.interview import InboxItem
-from baton.core.models import RoleSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
-from baton.server.app import create_app
+from application_creator.adapters import interviews
+from application_creator.adapters.state import StateStore
+from application_creator.core.interview import InboxItem
+from application_creator.core.models import RoleSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.server.app import create_app
 
 LOCAL = {"Origin": "http://testserver"}
 

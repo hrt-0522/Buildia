@@ -1,4 +1,4 @@
-# baton（AI 向けの入口）
+# Application Creator（AI 向けの入口）
 
 人が決めた新機能を、要求定義から main へのマージまで、AI エージェントの自律的なループで実装し続けるオーケストレーションシステム。
 
@@ -32,30 +32,30 @@
 
 - 進め方：Issue → ブランチ → テストを書いて落ちることを確かめる → 実装 → 手元で検査 → PR（`Closes #N`）→ CI → squash マージ。main に直接 push しない
 - テストを先に書く（約束）。完了の条件をテストにし、実装の前に落ちることを確かめる。コミットは分けなくてよい。PR の説明に「先に落ちたこと」を書く
-- この約束は baton 自身にも、baton が作るプロダクトにも当てはめる（要件定義書 5・7 節）
+- この約束は Application Creator 自身にも、Application Creator が作るプロダクトにも当てはめる（要件定義書 5・7 節）
 - 後の段に回すことは、回すと決めたその場で Issue にする（ラベル `後回し`）。本文に、理由・完了の条件・回した先の段を書き、回した先の段の Issue にもコメントでつなぐ。段の Issue は、回されてきた Issue を片付けてから閉じる。PR の説明に書くだけで終わらせない
 - ブランチ名は Conventional Branch（`feature/…`、`fix/…`、`docs/…`、`chore/…`）、コミットと PR のタイトルは Conventional Commits
 - 動かす Mac は MacBook Air（M3、メモリ 8GB）。コンテナは Colima。同時に動かすエージェントは 2 つまで
 - 品質を最優先にする。品質を確かめるのに要るなら、利用枠（Claude のプラン）を使ってよい。ただし作り物の役で確かめられることは、先に作り物で確かめる
-- Mac で動かすもの（Colima・キーチェーン・本物の役）は、**Mac の受け口**（`python -m baton.jobs`、launchd で常駐）に頼む。接続済みのフォルダの `runs/jobs/<ID>.json` に依頼を置くと、見張りが動かす。人にコマンドを打ってもらわない
+- Mac で動かすもの（Colima・キーチェーン・本物の役）は、**Mac の受け口**（`python -m application_creator.jobs`、launchd で常駐）に頼む。接続済みのフォルダの `runs/jobs/<ID>.json` に依頼を置くと、見張りが動かす。人にコマンドを打ってもらわない
   - 依頼の種類：`{"kind": "update"}`（main の最新にする。git pull と uv sync）、`{"kind": "try", "script": "try_….py", "args": [...]}`（`tools/try_*.py` を動かす）。main にマージしたら、先に update を頼む
   - 動いている依頼を止めるには、`runs/jobs/stop/<ID>`（中身は空でよい）を置く。終わり方は `stopped`。試しが同じところを回り続けたら、すぐ止める
   - 結果は `runs/<ID>.log`（出力）と `runs/jobs/done/<ID>.json`（終わり方）。見張りが生きているかは `runs/jobs/status.json`（`at` が古ければ止まっている）
-  - 人に頼むのは、見張りが止まっているとき、または最初の設置（`uv run python -m baton.jobs install`）だけ。そのときも、頼むコマンドには必ず `> runs/<名前>.log 2>&1` を付ける。人に画面の出力を写してもらわない
-- 常駐の baton（M8）：置き場所は `~/Private/Tech/Dev/baton-home`、画面の URL は `runs/M8-try/checks.json` の `url`（ふつうは `http://127.0.0.1:8765`。ふさがっていれば次の空き）。設置と作り直しは受け口で `try_service.py`（main を新しくしたら、update のあとにもう一度動かす。サーバーと fleet が新しいコードで起き直す）。プロダクトの記録は `baton-home/products/<名前>/home/`
+  - 人に頼むのは、見張りが止まっているとき、または最初の設置（`uv run python -m application_creator.jobs install`）だけ。そのときも、頼むコマンドには必ず `> runs/<名前>.log 2>&1` を付ける。人に画面の出力を写してもらわない
+- 常駐の Application Creator（M8）：置き場所は `~/Private/Tech/Dev/baton-home`、画面の URL は `runs/M8-try/checks.json` の `url`（ふつうは `http://127.0.0.1:8765`。ふさがっていれば次の空き）。設置と作り直しは受け口で `try_service.py`（main を新しくしたら、update のあとにもう一度動かす。サーバーと fleet が新しいコードで起き直す）。プロダクトの記録は `baton-home/products/<名前>/home/`
 - Mac の Colima がコンテナに見せるのはホームの下だけ。マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（`/var/folders/…`）に置かない
 
 ## コードの約束
 
-- `src/baton/` は層に分ける。`core`（ほかに依存しない）、`agent`（コンテナの中。core だけ）、`adapters`（外の世界とのつなぎ。core だけ）、`runner`、`server`（runner と server は互いを import しない）。向きは `pyproject.toml` の import-linter の約束で検査する
-- 画面は `ui/`（React・TypeScript・Vite・Tailwind）。`npm run build` で `src/baton/server/static/` に書き出し、それもコミットする（Mac では Node なしで動かすため。CI で作り直して食い違いを検査する）。画面のテストは本物のブラウザ（Playwright の Chromium）で、`tests/server/test_screens.py`。無ければ飛ばす（CI では `BATON_REQUIRE_BROWSER=1` で飛ばさない）
-- コンテナを使うテスト（`tests/integration/`）は Docker が要る。無ければ飛ばす（CI では `BATON_REQUIRE_DOCKER=1` で飛ばさない）。TLS を検査するプロキシの内側でイメージを作るときは、`BATON_EXTRA_CA_CERT` に証明書のパスを入れる
+- `src/application_creator/` は層に分ける。`core`（ほかに依存しない）、`agent`（コンテナの中。core だけ）、`adapters`（外の世界とのつなぎ。core だけ）、`runner`、`server`（runner と server は互いを import しない）。向きは `pyproject.toml` の import-linter の約束で検査する
+- 画面は `ui/`（React・TypeScript・Vite・Tailwind）。`npm run build` で `src/application_creator/server/static/` に書き出し、それもコミットする（Mac では Node なしで動かすため。CI で作り直して食い違いを検査する）。画面のテストは本物のブラウザ（Playwright の Chromium）で、`tests/server/test_screens.py`。無ければ飛ばす（CI では `APPLICATION_CREATOR_REQUIRE_BROWSER=1` で飛ばさない）
+- コンテナを使うテスト（`tests/integration/`）は Docker が要る。無ければ飛ばす（CI では `APPLICATION_CREATOR_REQUIRE_DOCKER=1` で飛ばさない）。TLS を検査するプロキシの内側でイメージを作るときは、`APPLICATION_CREATOR_EXTRA_CA_CERT` に証明書のパスを入れる
 - コミットの前に、CI と同じ検査を手元で通す：
 
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports && uv run pytest && uv run python tools/build_docs.py --check && uv run python tools/build_schemas.py --check && uv run actionlint
-(cd ui && npm ci && npm run typecheck && npm test && npm run build && git diff --exit-code -- ../src/baton/server/static)
+(cd ui && npm ci && npm run typecheck && npm test && npm run build && git diff --exit-code -- ../src/application_creator/server/static)
 # セキュリティ（秘密の検査 gitleaks は Docker が要るので CI だけ）
 uv run zizmor --offline .github/workflows && uv export --frozen --no-hashes --no-emit-project --all-groups > /tmp/req.txt && uv run pip-audit -r /tmp/req.txt --strict --no-deps --disable-pip && (cd ui && npm audit --omit=dev --audit-level=high)
 ```

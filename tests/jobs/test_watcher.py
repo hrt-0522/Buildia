@@ -2,7 +2,7 @@
 
 人に Mac でコマンドを打ってもらう代わりに、決まった種類の依頼だけを動かす（何でも動かせる形にはしない）。
 - try：tools/try_*.py を動かす（Colima・キーチェーン・本物の役を使う確かめ）
-- update：baton を main の最新にする（git pull --ff-only と uv sync）。そのあと見張りは自分を起こし直す
+- update：Application Creator を main の最新にする（git pull --ff-only と uv sync）。そのあと見張りは自分を起こし直す
 結果は runs/<依頼の ID>.log と runs/jobs/done/<依頼の ID>.json に残す。
 """
 
@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from baton.jobs.launchd import LABEL, plist_bytes
-from baton.jobs.watcher import Watcher, parse_job
+from application_creator.jobs.launchd import LABEL, plist_bytes
+from application_creator.jobs.watcher import Watcher, parse_job
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -25,8 +25,11 @@ def git(cwd: Path, *args: str) -> str:
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    """baton の写し（tools/ と runs/ がある）。uv の代わりに、引数の「run」を飛ばして動かす小さなスクリプトを置く。"""
-    root = tmp_path / "baton"
+    """Application Creator の写し（tools/ と runs/ がある）。
+
+    uv の代わりに、引数の「run」を飛ばして動かす小さなスクリプトを置く。
+    """
+    root = tmp_path / "application_creator"
     (root / "tools").mkdir(parents=True)
     (root / "tools" / "try_echo.py").write_text(
         "import sys\nprint('動いた', *sys.argv[1:])\nsys.exit(3 if 'fail' in sys.argv else 0)\n", encoding="utf-8"
@@ -142,7 +145,7 @@ def test_the_launch_agent_keeps_the_watcher_alive_with_the_users_path(tmp_path: 
     assert data["ProgramArguments"] == [
         "/x/.venv/bin/python",
         "-m",
-        "baton.jobs",
+        "application_creator.jobs",
         "watch",
         "--root",
         str(tmp_path),

@@ -6,11 +6,11 @@
 import json
 from pathlib import Path
 
-from baton.adapters.state import StateStore
-from baton.core.models import FakeAction, RoleSpec
-from baton.core.plan import NodeSpec, TaskSpec
-from baton.roles import improvement_task
-from baton.runner.loop import Runner
+from application_creator.adapters.state import StateStore
+from application_creator.core.models import FakeAction, RoleSpec
+from application_creator.core.plan import NodeSpec, TaskSpec
+from application_creator.roles import improvement_task
+from application_creator.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, make_origin
 
 E2E_LOG = "FAILED tests/test_calc.py::test_add - AssertionError\n"

@@ -8,7 +8,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # AWS Emulator（Linux 版、基本設計書 9.4 節）。CPU に合うもの（Apple シリコンの Colima では arm64）を入れる。
-# AWS を使うタスクのコンテナでだけ起動する（python -m baton.agent.emulator）
+# AWS を使うタスクのコンテナでだけ起動する（python -m application_creator.agent.emulator）
 ENV EMULATOR_TELEMETRY=off
 RUN --mount=type=secret,id=extra_ca \
     if [ "$INSTALL_EMULATOR" = "1" ]; then \
@@ -22,7 +22,7 @@ RUN --mount=type=secret,id=extra_ca \
     fi
 
 # uv.lock から書き出した版をそのまま入れる（requirements.txt は build_agent_image が渡す）
-# extra_ca は、TLS を検査するプロキシの内側でビルドするときだけ渡す証明書（BATON_EXTRA_CA_CERT）。ふだんは空
+# extra_ca は、TLS を検査するプロキシの内側でビルドするときだけ渡す証明書（APPLICATION_CREATOR_EXTRA_CA_CERT）。ふだんは空
 COPY --from=reqs requirements.txt /tmp/requirements.txt
 RUN --mount=type=secret,id=extra_ca \
     if [ -s /run/secrets/extra_ca ]; then export PIP_CERT=/run/secrets/extra_ca; fi; \
@@ -30,13 +30,13 @@ RUN --mount=type=secret,id=extra_ca \
 
 # ふつうのユーザーで動かす。読み取り専用のマウントは root でも書けないが、権限も小さくしておく
 RUN useradd --uid 1000 --create-home agent \
- && mkdir -p /work /baton/input /baton/output \
- && chown agent:agent /work /baton/output
+ && mkdir -p /work /application-creator/input /application-creator/output \
+ && chown agent:agent /work /application-creator/output
 
-COPY src/baton /opt/baton/baton
-ENV PYTHONPATH=/opt/baton \
+COPY src/application_creator /opt/application_creator/application_creator
+ENV PYTHONPATH=/opt/application_creator \
     PYTHONDONTWRITEBYTECODE=1
 
 USER agent
 WORKDIR /work
-ENTRYPOINT ["python", "-m", "baton.agent"]
+ENTRYPOINT ["python", "-m", "application_creator.agent"]

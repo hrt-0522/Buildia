@@ -2,12 +2,12 @@
 
 import pytest
 
-from baton.core.env import FORBIDDEN_PREFIXES, container_env, forbidden_keys
+from application_creator.core.env import FORBIDDEN_PREFIXES, container_env, forbidden_keys
 
 
 def test_only_listed_keys_are_passed() -> None:
     env = container_env(run_id="A-1", claude_token=None)
-    assert set(env) == {"BATON_RUN_ID", "HOME"}
+    assert set(env) == {"APPLICATION_CREATOR_RUN_ID", "HOME"}
 
 
 def test_claude_token_is_passed_only_when_given() -> None:

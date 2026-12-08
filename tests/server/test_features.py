@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from baton.adapters.state import StateStore
-from baton.core.models import RoleSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
-from baton.server.app import create_app
+from application_creator.adapters.state import StateStore
+from application_creator.core.models import RoleSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.server.app import create_app
 
 ROLE = RoleSpec(name="要件定義役", writable=["docs/baton/*"])
 

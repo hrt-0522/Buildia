@@ -6,12 +6,12 @@ GitHub の代わりに FakeForge（裸のリポジトリ。CI は push された
 import subprocess
 from pathlib import Path
 
-from baton.adapters.state import StateStore
-from baton.core.errors import MergeRefusedError
-from baton.core.models import FakeAction, RoleSpec
-from baton.core.plan import NodeSpec, Plan, TaskSpec
-from baton.runner.forge import CiState
-from baton.runner.loop import Runner
+from application_creator.adapters.state import StateStore
+from application_creator.core.errors import MergeRefusedError
+from application_creator.core.models import FakeAction, RoleSpec
+from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.runner.forge import CiState
+from application_creator.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, make_origin
 
 DESIGNER = RoleSpec(name="詳細設計役", writable=["docs/baton/*"])

@@ -81,3 +81,17 @@ def test_a_product_can_be_paused_and_resumed_from_the_screen(client: TestClient,
     assert client.post("/api/products/nope/pause", json={}).status_code == 404
     res = client.post("/api/products/demo/pause", json={}, headers={"origin": "https://evil.example"})
     assert res.status_code == 403
+
+
+def test_an_existing_repository_is_adopted_by_the_runner_not_the_server(tmp_path: Path) -> None:
+    """既存のリポジトリを取り込む（M9、基本設計書 11.3 節）。"""
+    client = TestClient(create_root_app(tmp_path))
+    res = client.post("/api/products/adopt", json={"repo": "Owner/My_App"})
+    assert res.status_code == 202
+    assert res.json()["name"] == "my-app"
+    [(_, request)] = products.pending(tmp_path)
+    assert (request.name, request.adopt, request.title) == ("my-app", "Owner/My_App", "My_App")
+    assert client.post("/api/products/adopt", json={"repo": "Owner/My_App"}).status_code == 409
+    assert client.post("/api/products/adopt", json={"repo": "not a repo"}).status_code == 422
+    other = client.post("/api/products/adopt", json={"repo": "o/x-y"}, headers={"origin": "https://evil.example"})
+    assert other.status_code == 403

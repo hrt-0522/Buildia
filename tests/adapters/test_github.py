@@ -226,3 +226,16 @@ def test_a_deleted_repository_is_told_apart_from_other_failures() -> None:
         broken.signals()
     assert not isinstance(info.value, RepoGoneError)
     assert info.value.status == 500
+
+
+def test_the_default_branch_of_an_adopted_repository_is_read() -> None:
+    """取り込むリポジトリの既定のブランチ（M9、11.3 節）。読めなければ GitHubError（依頼を bad/ に移す）。"""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/repos/o/old":
+            return httpx.Response(200, json={"default_branch": "master"})
+        return httpx.Response(404, json={"message": "Not Found"})
+
+    assert GitHub("o", "old", "tok", transport=httpx.MockTransport(answer)).default_branch() == "master"
+    with pytest.raises(GitHubError, match="404"):
+        GitHub("o", "nope", "tok", transport=httpx.MockTransport(answer)).default_branch()

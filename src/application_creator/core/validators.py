@@ -28,7 +28,11 @@ def _shape(model: type[Model]) -> Callable[[object], list[str]]:
     return check
 
 
-CHECKS: dict[str, Callable[[object], list[str]]] = {"task_list": _shape(TaskList), "project": _shape(ProjectInfo)}
+CHECKS: dict[str, Callable[[object], list[str]]] = {
+    "task_list": _shape(TaskList),
+    "project": _shape(ProjectInfo),
+    "adopted_project": _shape(ProjectInfo),
+}
 
 
 def _foundation(worktree: Path, data: object) -> list[str]:
@@ -54,6 +58,21 @@ def _foundation(worktree: Path, data: object) -> list[str]:
     return problems
 
 
+ADOPTED_IMAGE = ".baton/Dockerfile"
+WORKFLOWS = ".github/workflows"
+
+
+def _adopted(worktree: Path) -> list[str]:
+    """取り込んだリポジトリ（v1.9、11.3 節）：役のイメージと、CI のワークフローがあること。"""
+    problems = []
+    if not (worktree / ADOPTED_IMAGE).is_file():
+        problems.append(f"{ADOPTED_IMAGE} が無い。このプロダクトの言語と道具を入れる")
+    flows = worktree / WORKFLOWS
+    if not flows.is_dir() or not [*flows.glob("*.yml"), *flows.glob("*.yaml")]:
+        problems.append(f"{WORKFLOWS} に CI が無い。テストを動かす最小の CI を置く")
+    return problems
+
+
 def validate(check: str, worktree: Path, path: str) -> list[str]:
     target = worktree / path
     if not target.exists():
@@ -65,4 +84,6 @@ def validate(check: str, worktree: Path, path: str) -> list[str]:
     problems = [f"{path}：{p}" for p in CHECKS[check](data)]
     if check == "project":
         problems += _foundation(worktree, data)
+    if check == "adopted_project":
+        problems += _adopted(worktree)
     return problems

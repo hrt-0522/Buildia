@@ -22,7 +22,7 @@ from application_creator.adapters import git, interviews, products
 from application_creator.adapters.state import StateStore
 from application_creator.core.interview import INTERVIEW_ID, InboxItem
 from application_creator.core.liveness import alive
-from application_creator.core.products import ProductRequest
+from application_creator.core.products import GITHUB_REPO, ProductRequest, name_from_repo
 from application_creator.core.schedule import blocked
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -342,6 +342,11 @@ def feature_api(home: Path, store: StateStore) -> APIRouter:
     return api
 
 
+class Adopt(BaseModel):
+    repo: str = Field(pattern=GITHUB_REPO, description="取り込むリポジトリ（owner/名前）")
+    title: str = Field(default="", max_length=80)
+
+
 class NewInterview(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     text: str = Field(min_length=1, max_length=20_000)
@@ -559,6 +564,20 @@ def products_api(root: Path) -> APIRouter:
         except products.ProductExists as exc:
             raise HTTPException(status_code=409, detail=f"{body.name} はもうある") from exc
         return {"name": body.name}
+
+    @api.post("/products/adopt", status_code=202)
+    def adopt(request: Request, body: Adopt) -> dict[str, str]:
+        """既存のリポジトリを取り込む依頼（11.3 節）。clone と登録はランナーが行う（サーバーは GitHub に触らない）。"""
+        _same_site(request)
+        name = name_from_repo(body.repo)
+        try:
+            wanted = ProductRequest(name=name, title=body.title or body.repo.split("/")[-1], adopt=body.repo)
+            products.post(root, wanted)
+        except products.ProductExists as exc:
+            raise HTTPException(status_code=409, detail=f"{name} はもうある") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"name": name}
 
     def _known(name: str) -> None:
         if products.find(root, name) is None:

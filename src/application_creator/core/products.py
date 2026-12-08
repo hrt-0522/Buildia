@@ -6,11 +6,15 @@ GitHub のリポジトリ 1 つに対応する。
 画面の URL（/p/<名前>/）に使うので、小文字・数字・ハイフンだけにする。
 """
 
-from pydantic import Field
+import re
+
+from pydantic import Field, field_validator
 
 from application_creator.core.models import Model
 
 PRODUCT_NAME = r"^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$"
+MIN_NAME = 2
+GITHUB_REPO = r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
 PRODUCT_FILE = "product.json"
 PAUSED_FILE = "paused.json"
 DAILY_LIMIT = 5
@@ -21,6 +25,24 @@ class ProductRequest(Model):
 
     name: str = Field(pattern=PRODUCT_NAME, description="リポジトリの名前（小文字・数字・ハイフン、2〜40 文字）")
     title: str = Field(min_length=1, max_length=80, description="人が読む題")
+    adopt: str | None = Field(
+        default=None,
+        pattern=GITHUB_REPO,
+        description="既存のリポジトリを取り込むなら、その `owner/名前`（v1.9、基本設計書 11.3 節）。無ければ新しく作る",
+    )
+
+    @field_validator("adopt")
+    @classmethod
+    def _no_dot_parts(cls, value: str | None) -> str | None:
+        if value is not None and any(part in (".", "..") for part in value.split("/")):
+            raise ValueError("リポジトリの名前に . と .. は使えない")
+        return value
+
+
+def name_from_repo(repo: str) -> str:
+    """取り込むリポジトリ（owner/名前）から、プロダクトの名前を作る。小文字にし、使えない文字はハイフンにする。"""
+    slug = re.sub(r"[^a-z0-9]+", "-", repo.rsplit("/", maxsplit=1)[-1].lower()).strip("-")[:40].strip("-")
+    return slug if len(slug) >= MIN_NAME else f"{slug or 'repo'}-app"
 
 
 class ProductInfo(Model):
@@ -30,6 +52,7 @@ class ProductInfo(Model):
     title: str
     repo_url: str | None = Field(description="GitHub のリポジトリの URL")
     created_at: float
+    base: str = Field(default="main", description="main にあたるブランチ（取り込んだリポジトリは、その既定のブランチ）")
     adopted: bool = Field(default=False, description="既存のリポジトリを取り込んだものか（v1.9、11.3 節）")
     dependabot: bool = Field(default=True, description="Dependabot の PR を扱うか（取り込んだものは既定で false）")
     daily_limit: int = Field(

@@ -195,6 +195,12 @@ export type Product = {
   done: number;
   running: number;
   waiting: number;
+  adopted: boolean;
+  paused: { reason: string; at: number } | null;
 };
 
-export type Products = { products: Product[]; creating: { name: string; title: string }[]; fleet_alive: boolean };
+export type Products = {
+  products: Product[];
+  creating: { name: string; title: string; adopt: string | null }[];
+  fleet_alive: boolean;
+};

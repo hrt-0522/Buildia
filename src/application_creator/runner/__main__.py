@@ -162,6 +162,7 @@ def build_fleet(
             executor=run_executor,
             forge=forge,
             max_parallel=max_parallel,
+            base=info.base,
             memory_probe=(lambda: vm_available_mb(image)) if image else None,
             signal_poll_s=signal_poll_s,
             slots=slots,
@@ -182,7 +183,18 @@ def build_fleet(
         init_product_repo(GitHub(owner, request.name, pat), repo, request.title, name=request.name)
         return f"https://github.com/{owner}/{request.name}"
 
-    return Fleet(root, make_runner=make_runner, create_repo=create_repo, max_parallel=max_parallel)
+    def adopt_repo(request: ProductRequest, repo: Path) -> tuple[str, str]:
+        if pat is None or request.adopt is None:
+            raise RuntimeError("既存のリポジトリを取り込むには --github が要る")
+        owner, name = request.adopt.split("/")
+        gh = GitHub(owner, name, pat)
+        base = gh.default_branch()  # PAT で読めなければ、ここで落ちる（理由を書いて bad/ に移す）
+        gh.clone(repo)
+        return f"https://github.com/{owner}/{name}", base
+
+    return Fleet(
+        root, make_runner=make_runner, create_repo=create_repo, adopt_repo=adopt_repo, max_parallel=max_parallel
+    )
 
 
 def _parser() -> argparse.ArgumentParser:

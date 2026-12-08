@@ -17,7 +17,9 @@ from pathlib import Path
 from typing import Protocol
 
 from application_creator.adapters import products
+from application_creator.core.plan import Plan
 from application_creator.core.products import ProductInfo, ProductRequest
+from application_creator.roles import ADOPTION_ID, adoption_task
 
 log = logging.getLogger("application_creator.runner")
 
@@ -30,6 +32,11 @@ class ProductRunner(Protocol):
 
 MakeRunner = Callable[[ProductInfo, threading.BoundedSemaphore], ProductRunner]
 CreateRepo = Callable[[ProductRequest, Path], str]
+AdoptRepo = Callable[[ProductRequest, Path], tuple[str, str]]  # clone して、URL と既定のブランチを返す
+
+
+def _no_adopt(request: ProductRequest, repo: Path) -> tuple[str, str]:
+    raise RuntimeError("このランナーは、既存のリポジトリを取り込めない（--github が要る）")
 
 
 class Fleet:
@@ -38,6 +45,7 @@ class Fleet:
         root: Path,
         make_runner: MakeRunner,
         create_repo: CreateRepo,
+        adopt_repo: AdoptRepo = _no_adopt,
         max_parallel: int = 2,
         idle_s: float = 5.0,
         now: Callable[[], float] = time.time,
@@ -45,6 +53,7 @@ class Fleet:
         self.root = root
         self.make_runner = make_runner
         self.create_repo = create_repo
+        self.adopt_repo = adopt_repo
         self.slots = threading.BoundedSemaphore(max_parallel)
         self.idle_s = idle_s
         self.now = now
@@ -57,17 +66,34 @@ class Fleet:
             if folder.exists():
                 products.set_aside(path, f"{request.name} はもう登録されている")
                 continue
+            repo = products.repo_of(self.root, request.name)
             try:
-                url = self.create_repo(request, products.repo_of(self.root, request.name))
+                if request.adopt is not None:
+                    url, base = self.adopt_repo(request, repo)
+                else:
+                    url, base = self.create_repo(request, repo), "main"
             except Exception as exc:
-                log.exception("新しいプロダクト %s のリポジトリを作れなかった", request.name)
+                log.exception("プロダクト %s のリポジトリを用意できなかった", request.name)
                 shutil.rmtree(folder, ignore_errors=True)
-                products.set_aside(path, f"リポジトリを作れなかった：{exc}")
+                verb = "取り込め" if request.adopt is not None else "作れ"
+                products.set_aside(path, f"リポジトリを{verb}なかった：{exc}")
                 continue
-            info = ProductInfo(name=request.name, title=request.title, repo_url=url, created_at=self.now())
+            adopted = request.adopt is not None
+            info = ProductInfo(
+                name=request.name,
+                title=request.title,
+                repo_url=url,
+                created_at=self.now(),
+                base=base,
+                adopted=adopted,
+                dependabot=not adopted,  # 取り込んだものは既定で扱わない（11.3 節）
+            )
             products.register(self.root, info)
+            if adopted:
+                plan = Plan(plan_id=ADOPTION_ID, tasks=[adoption_task(request.title)])
+                products.queue_plan(self.root, request.name, plan)
             products.done(path)
-            log.info("新しいプロダクト %s を登録した（%s）", request.name, url)
+            log.info("プロダクト %s を登録した（%s%s）", request.name, url, "、取り込み" if adopted else "")
 
     def _start(self, info: ProductInfo) -> None:
         runner = self.make_runner(info, self.slots)

@@ -43,11 +43,11 @@
 <header class="doc-header">
   <div class="kicker">APPLICATION CREATOR · 基本設計書</div>
   <h1>Application Creator 基本設計書</h1>
-  <p class="lead">要件定義書 v1.8 を、どんな部品で、どう動かして満たすかを決める。</p>
+  <p class="lead">要件定義書 v1.9 を、どんな部品で、どう動かして満たすかを決める。</p>
   <dl class="meta">
-    <dt>版</dt><dd>v1.8（2026-11-21）</dd>
+    <dt>版</dt><dd>v1.9（2026-12-08）</dd>
     <dt>状態</dt><dd><span class="badge ok">確定</span> 実装の順番は <code>notes/plan.md</code>（AI 向け）</dd>
-    <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.8</a></dd>
+    <dt>入力</dt><dd><a href="requirements.html">要件定義書 v1.9</a></dd>
   </dl>
 </header>
 
@@ -230,7 +230,7 @@
 <tbody>
 <tr>
 <td>プロダクト</td>
-<td>Application Creator が作る 1 つのソフトウェア。GitHub のリポジトリ 1 つに対応する</td>
+<td>Application Creator が作る、または取り込んだ 1 つのソフトウェア。GitHub のリポジトリ 1 つに対応する</td>
 <td><code>weather-cli</code></td>
 </tr>
 <tr>
@@ -273,7 +273,12 @@
 <tr>
 <td>プロダクトの登録</td>
 <td><code>&lt;root&gt;/products/&lt;名前&gt;/product.json</code></td>
-<td>名前・題・リポジトリの URL・作った日。この置き場所があることが、登録されていること（v1.8）</td>
+<td>名前・題・リポジトリの URL・作った日。この置き場所があることが、登録されていること（v1.8）。取り込んだか、main にあたるブランチ（取り込んだものは、その既定のブランチ）、Dependabot の PR を扱うか、1 日の上限（v1.9、11.3・11.5）</td>
+</tr>
+<tr>
+<td>止めるスイッチ</td>
+<td><code>&lt;root&gt;/products/&lt;名前&gt;/paused.json</code></td>
+<td>あれば、そのプロダクトの自動の仕事を止めている。理由と時刻（v1.9、11.5）</td>
 </tr>
 <tr>
 <td>今の状態</td>
@@ -420,6 +425,97 @@
 <li><strong>改善項目</strong>：詳細設計から入る。小さすぎて詳細設計が要らない種類（依存の更新など）は、実装から入る</li>
 <li><strong>機能をまたぐ整合</strong>：要件定義が、機能全体の E2E テストを書く「結合タスク」を最後に 1 つ作る。整合したかどうかは、その E2E が CI で通るかで決める</li>
 </ul>
+<h3>5.3 設計書の種類をそろえる</h3>
+<p>どのプロダクトでも、設計書は同じ 12 種類を、同じ見出しで持つ（2026-12-08、D8）。中身の深さはプロダクトごとに変えてよく、決まっていないところは「未定」と書いてよい。形（そろっているか、見出しがあるか、前置きが正しいか）はプログラムが検査する。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>番号</th>
+<th>設計書</th>
+<th>いつ</th>
+<th>対象外にできるか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>基本設計書（全体の構成、道具、モジュール、非機能の目標）</td>
+<td>機能ごとに書き足す</td>
+<td>できない</td>
+</tr>
+<tr>
+<td>2</td>
+<td>画面設計書（CLI ならコマンド）</td>
+<td>機能ごとに書き足す</td>
+<td>画面も CLI も無いとき</td>
+</tr>
+<tr>
+<td>3</td>
+<td>API 設計書（OpenAPI・AsyncAPI、エラーコード）</td>
+<td>機能ごとに書き足す</td>
+<td>API もイベントも無いとき</td>
+</tr>
+<tr>
+<td>4</td>
+<td>データモデル設計書（ER 図、項目の辞書、状態遷移）</td>
+<td>機能ごとに書き足す</td>
+<td>保存するデータが無いとき</td>
+</tr>
+<tr>
+<td>5</td>
+<td>クラス図</td>
+<td>機能ごとに書き足す</td>
+<td>できない</td>
+</tr>
+<tr>
+<td>6</td>
+<td>シーケンス図</td>
+<td>機能ごとに書き足す</td>
+<td>できない</td>
+</tr>
+<tr>
+<td>7</td>
+<td>インフラ・配置設計書（クラウドに寄らない論理構成と、載せ先ごとの対応表）</td>
+<td>機能ごとに書き足す</td>
+<td>手元だけで動くとき</td>
+</tr>
+<tr>
+<td>8</td>
+<td>テスト設計書（E2E のシナリオ、要件とテストの対応）</td>
+<td>機能ごとに書き足す</td>
+<td>できない</td>
+</tr>
+<tr>
+<td>9</td>
+<td>運用・監視設計書</td>
+<td>機能ごとに書き足す</td>
+<td>できない</td>
+</tr>
+<tr>
+<td>10</td>
+<td>詳細設計書</td>
+<td>タスクごと</td>
+<td>できない</td>
+</tr>
+<tr>
+<td>11</td>
+<td>セキュリティ設計書</td>
+<td>機能ごとに書き足す</td>
+<td>できない</td>
+</tr>
+<tr>
+<td>12</td>
+<td>設計判断の記録（ADR）</td>
+<td>大きな選択のたび</td>
+<td>できない（最低 1 枚）</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>置き場所は、プロダクトのリポジトリの <code>docs/design/</code> に 1 組。機能ごとに書き足し、各設計書の「変更の記録」に 1 行残す</li>
+<li>1 種類に 1 つのスキル（<code>src/application_creator/skills/&lt;種類&gt;/</code> の <code>SKILL.md</code> とひな形 <code>template.md</code>）がある。1 回の実行で書く設計書は 1 つだけにする</li>
+<li>種類・見出し・検査は <code>src/application_creator/core/design_docs.py</code>。役の流れへの組み込みは #97</li>
+</ul>
 </section>
 
 <section id="roles">
@@ -523,9 +619,16 @@
 <tr>
 <td>起票役</td>
 <td>運用</td>
-<td>運用のシグナル（Issue・CI のログ）→ 改善項目（再現、期待、範囲）</td>
+<td>運用のシグナル（Issue・CI のログ）→ 直しか機能の追加か。直しなら改善項目（再現、期待、範囲）</td>
 <td>なし</td>
 <td>Sonnet</td>
+</tr>
+<tr>
+<td>取り込み役</td>
+<td>運用</td>
+<td>取り込んだリポジトリ → プロダクトの約束（<code>docs/baton/project.json</code>）と、無ければ最小の CI</td>
+<td><code>docs/baton/project.json</code> と <code>.github/</code> だけ</td>
+<td>Opus</td>
 </tr>
 </tbody>
 </table>
@@ -638,6 +741,7 @@
 <li>ランナーは常駐し（<code>python -m application_creator.runner fleet --root &lt;root&gt;</code>）、登録したプロダクトごとにグラフを動かす。プロダクトごとの home の <code>inbox/</code> に置かれた計画を拾って動かす。root ごとに 1 つだけ動く（ファイルのロック）</li>
 <li>新しいプロダクトは、サーバーが <code>&lt;root&gt;/inbox/products/</code> に依頼（名前と題）を置き、ランナーが GitHub にリポジトリを作って登録する。作れなければ、理由を書いて <code>inbox/products/bad/</code> に移す。登録したら、そのプロダクトのグラフを動かし始める（要求定義の対話から）</li>
 <li>1 つのプロダクトの home だけを動かす形（<code>daemon</code>）も残す（試しと、1 つだけ動かしたいとき）</li>
+<li>止めるスイッチ（<code>paused.json</code>、11.5）のあるプロダクトは、fleet がランナーを起こさない。動いていれば止める（動いている実行は終わるまで待つ）。スイッチを外せば、次の周で起こす</li>
 <li>ランナーは 5 秒ごとに、生きている印（時刻とプロセスの番号）を書く（fleet は <code>&lt;root&gt;/fleet.json</code>）。サーバーは、印が 30 秒より古ければ起こし直す。fleet は決まった形で起こす（一度も動いていなくても起こす）。ランナーは別のセッションで起こすので、サーバーを止めてもランナーは止まらない</li>
 </ul>
 </section>
@@ -774,6 +878,10 @@
 <td>本番のエラー</td>
 <td>あなたの側の監視（デプロイは Application Creator の外なので）。Issue を立てる口だけ用意する</td>
 </tr>
+<tr>
+<td>直してほしいこと、足してほしい機能</td>
+<td>あなた。Issue を立てて、ラベル <code>baton</code> を付ける（v1.9）。ラベルの無い Issue は見ない</td>
+</tr>
 </tbody>
 </table>
 <p>E2E とベンチマークの Issue を立てるワークフロー（<code>.github/workflows/baton-signals.yml</code>）は、Application Creator がひな形を持ち、土台役に渡す。土台役は、プロダクトの道具を入れる手順（<code>BATON_FILL</code>）だけを埋める。main への push と毎日動き、<code>project.json</code> の <code>e2e_command</code> と <code>bench_command</code> を動かす。落ちたら、別の job（<code>report</code>）が Issue を立てる（同じ題の Issue が開いていればコメントを足す）。<code>report</code> は、落ちた job のログが出そろってから動く。土台役は <code>.github/dependabot.yml</code> も書く。形の検査（project-check）が、2 つのコマンド、ひな形の埋め残しと <code>report</code> がひな形のままであること、Dependabot の設定をプログラムで確かめる。</p>
@@ -800,7 +908,7 @@
 </tr>
 <tr>
 <td>新しい</td>
-<td>改善項目（<code>K001</code> …）にする。起票役 → 詳細設計 → テスト → 実装 → PR（<code>Closes #入口の Issue</code>）→ CI → マージ</td>
+<td>起票役が、直しか機能の追加かを分ける（11.4）。直しなら改善項目（<code>K001</code> …）にする。起票役 → 詳細設計 → テスト → 実装 → PR（<code>Closes #入口の Issue</code>）→ CI → マージ</td>
 </tr>
 </tbody>
 </table>
@@ -814,6 +922,55 @@
 <li><strong>止める規則</strong>：同じタスクの同じノードで、同じフィンガープリントが 2 回続いたら止めて、人の確認待ちにする（上限に届く前でも止める）。あいだに直す役が合格しても、続きは切れない（CI が落ちる → 実装役が直す → CI が同じ失敗、は 2 回続いたとみなす）。そのノード自身が合格したら切れる。フィンガープリントがぶれて「同じ」と見なせなくても回り続けないように、CI 以外のノードは、同じノードが 4 回落ちたら止める（そのノードが合格したら数え直す）。エミュレーター未対応はコードを直す対象にしない（すぐ人の確認待ち）</li>
 <li>人の確認待ちにしたら、タスクの Issue に理由と失敗のログを書く</li>
 </ul>
+<h3>11.3 既存のリポジトリを取り込む（v1.9）</h3>
+<p>手持ちの GitHub のリポジトリを、プロダクトとして登録できるようにする。</p>
+<ul>
+<li>画面の「既存のリポジトリを取り込む」で、リポジトリ（<code>owner/名前</code>）を入れる。サーバーは <code>&lt;root&gt;/inbox/products/</code> に依頼（<code>adopt</code>）を置く</li>
+<li>fleet はリポジトリを作らず、clone して登録する（<code>product.json</code> の <code>adopted</code> を true）。プロダクトの名前は、リポジトリの名前を小文字にし、使えない文字をハイフンにしたもの。同じ名前が登録済みか、PAT で読めないリポジトリなら、理由を書いて <code>inbox/products/bad/</code> に移す</li>
+<li>登録したら、ランナーは取り込みのタスク（<code>A001</code>）を 1 つ積む。取り込み役が、リポジトリを読んで <code>docs/baton/project.json</code>（依存を入れる・書式・テストのコマンド）を書く。CI のワークフローが無ければ、テストを動かす最小の CI も書く。ランナーは <code>project.json</code> の形を検査し、ふだんの関門（7 節）でテストを動かしてから PR を出す。CI が通ればマージする（10.2）</li>
+<li>取り込み役はアプリのコードを直さない。もともとテストが落ちているリポジトリは、2 回落ちたところで人の確認待ちにする（11.2 の止める規則）</li>
+<li>取り込みのタスクがマージされるまで、入口の Issue は見ない（改善項目には <code>project.json</code> が要るため）</li>
+<li>取り込んだリポジトリでは、Dependabot の PR を既定で扱わない（<code>product.json</code> の <code>dependabot</code> を false）。土台役が書いた、更新をまとめる設定が無いため。画面で入れられる</li>
+</ul>
+<h3>11.4 直しと機能の追加を分ける（v1.9）</h3>
+<p>人が立てた Issue には、バグの直しも、機能の追加も入る。どちらかを決めるのは推論なので、起票役が決める（出力の <code>kind</code>：<code>fix</code> か <code>feature</code>）。</p>
+<ul>
+<li><code>fix</code>：今までどおり改善項目にする（11.1）</li>
+<li><code>feature</code>：ランナーは、Issue の題と本文を要求書にして、機能（<code>F…</code>）を始める。要求定義の対話は飛ばし、要件定義から流す（5 節）。機能のタスクがすべてマージされたら、入口の Issue を閉じる</li>
+<li>どちらにしたかと ID を、入口の Issue に書く。CI が立てた Issue（印のあるもの）は、いつも <code>fix</code> にする</li>
+</ul>
+<h3>11.5 回り続けない仕組み（v1.9）</h3>
+<p>2026-11-26 に、Dependabot の PR と、その直しのマージで、CI が回り続けた。Mac のディスクも満杯になり、常駐を止めた。同じことを繰り返さないように、次の仕組みを持つ。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>仕組み</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>止めるスイッチ</td>
+<td><code>&lt;root&gt;/products/&lt;名前&gt;/paused.json</code>（理由と時刻）。画面と API（<code>POST /api/products/&lt;名前&gt;/pause</code>・<code>resume</code>）で切り替える。止めている間は、Issue も PR も見ない（8.3）</td>
+</tr>
+<tr>
+<td>1 日の上限</td>
+<td>プロダクトごとに、24 時間に自動で始める改善項目・機能と、Dependabot の PR のマージを数える（既定 5。<code>product.json</code> の <code>daily_limit</code>）。上限に届いたら、Issue や PR に手を付けずに残し、空いたら拾う。届いたことは記録と画面に出す</td>
+</tr>
+<tr>
+<td>ディスクの空き</td>
+<td>新しいコンテナを起こす前に、Mac と Colima の VM のディスクの空きを測る（1 分に 1 回まで）。4 GB を切ったら、起こさずに待つ（メモリの待ちと同じ、8.2）。これまでは動き出すときにしか測っていなかった</td>
+</tr>
+<tr>
+<td>リポジトリが消えた</td>
+<td>GitHub がリポジトリに 404 を返したら、ランナーはそのプロダクトを止める（止めるスイッチに理由を書く）。5 分ごとに失敗を出し続けない</td>
+</tr>
+<tr>
+<td>Dependabot</td>
+<td>取り込んだリポジトリでは既定で扱わない（11.3）</td>
+</tr>
+</tbody>
+</table>
 </section>
 
 <section id="observability">
@@ -856,7 +1013,7 @@
 <tbody>
 <tr>
 <td>プロダクトの一覧</td>
-<td>プロダクトごとの機能、状態、確認待ちの数。新しいプロダクトの入口（名前と題を入れると、リポジトリを作り、要求定義の対話へ進む）。以下の画面は、選んだプロダクトのもの（<code>/p/&lt;名前&gt;/…</code>）</td>
+<td>プロダクトごとの機能、状態、確認待ちの数、止めているか。新しいプロダクトの入口（名前と題を入れると、リポジトリを作り、要求定義の対話へ進む）と、既存のリポジトリを取り込む入口（11.3）。止めるスイッチ（11.5）。以下の画面は、選んだプロダクトのもの（<code>/p/&lt;名前&gt;/…</code>）</td>
 </tr>
 <tr>
 <td>いま動いているもの</td>
@@ -1011,6 +1168,16 @@
 <td>D7</td>
 <td>複数のプロダクトの動かし方（2026-11-21）</td>
 <td>1 つの常駐（fleet）が、登録したプロダクトをまとめて動かす。同時に動かす数は全体で数える。プロダクトごとに常駐を分けると、8GB の Mac で上限を守れないため</td>
+</tr>
+<tr>
+<td>D8</td>
+<td>設計書の種類をそろえるか（2026-12-08）</td>
+<td>そろえる。全プロダクトで同じ 12 種類、1 種類に 1 スキル（5.3 節）。中身の深さはそろえない</td>
+</tr>
+<tr>
+<td>D9</td>
+<td>手持ちのリポジトリの、どの Issue を実装するか（2026-12-08）</td>
+<td>あなたがラベル <code>baton</code> を付けたものだけ。手持ちのリポジトリには、メモや相談など、実装してほしくない Issue も混ざるため</td>
 </tr>
 </tbody>
 </table>

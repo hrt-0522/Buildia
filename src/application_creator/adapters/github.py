@@ -16,7 +16,7 @@ import httpx
 
 from application_creator.core.errors import MergeRefusedError, RepoGoneError
 from application_creator.core.fingerprint import strip_line_stamps
-from application_creator.core.improvement import SIGNAL_LABEL
+from application_creator.core.improvement import SIGNAL_LABELS
 
 API = "https://api.github.com"
 TASK_LABEL = "baton-task"
@@ -127,16 +127,20 @@ class GitHub:
         return int(self._post("/issues", {"title": title, "body": body, "labels": [TASK_LABEL]})["number"])
 
     def signals(self) -> list[dict[str, Any]]:
-        """運用のシグナル：開いている、ラベル baton の Issue（PR は除く。基本設計書 11.1 節）。"""
-        try:
-            issues = self._get("/issues", labels=SIGNAL_LABEL, state="open", per_page=100)
-        except GitHubError as exc:
-            if exc.status == HTTP_NOT_FOUND:
-                raise RepoGoneError(str(exc)) from exc  # リポジトリが消えた（11.5 節）
-            raise
+        """運用のシグナル：開いている、ラベル application-creator（前の名前 baton も）の Issue。PR は除く（11.1）。"""
+        found: dict[int, dict[str, Any]] = {}
+        for label in SIGNAL_LABELS:
+            try:
+                issues = self._get("/issues", labels=label, state="open", per_page=100)
+            except GitHubError as exc:
+                if exc.status == HTTP_NOT_FOUND:
+                    raise RepoGoneError(str(exc)) from exc  # リポジトリが消えた（11.5 節）
+                raise
+            for i in issues:
+                found.setdefault(int(i["number"]), i)
         return [
-            {"number": int(i["number"]), "title": i["title"], "body": i.get("body") or ""}
-            for i in issues
+            {"number": number, "title": i["title"], "body": i.get("body") or ""}
+            for number, i in sorted(found.items())
             if not i.get("pull_request")
         ]
 

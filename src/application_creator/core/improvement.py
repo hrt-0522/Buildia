@@ -17,7 +17,9 @@ from application_creator.core.fingerprint import Fingerprint
 from application_creator.core.models import Model
 
 IMPROVEMENT_ID = r"^K[0-9]{3,}$"
-SIGNAL_LABEL = "baton"
+SIGNAL_LABEL = "application-creator"
+OLD_SIGNAL_LABEL = "baton"  # 前の名前。今あるリポジトリと、定期のシグナルのひな形が使う（#94 で移す）
+SIGNAL_LABELS = (SIGNAL_LABEL, OLD_SIGNAL_LABEL)
 EMULATOR_LABEL = "emulator-unsupported"
 RUN_MARKER = re.compile(r"<!--\s*baton-run:\s*(\d+)\s*-->")
 

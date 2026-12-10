@@ -96,7 +96,7 @@ def test_an_existing_folder_is_not_overwritten(tmp_path: Path) -> None:
 def test_the_image_follows_each_worktree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """土台役が .baton/Dockerfile を足したら、そのあとのタスクはその道具の入ったイメージで動く。"""
     used: list[str] = []
-    monkeypatch.setattr(executors, "run_once", lambda spec, wt, rd, image, claude_token: used.append(image))
+    monkeypatch.setattr(executors, "run_once", lambda spec, wt, rd, image, claude_token, **_: used.append(image))
 
     def check(*args: object, image: str, aws: bool, writable: bool) -> tuple[int, str]:
         used.append(image)

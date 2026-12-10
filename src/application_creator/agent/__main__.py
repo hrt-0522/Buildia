@@ -11,6 +11,7 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from application_creator.agent.fake import run_fake
 from application_creator.core import layout
@@ -41,6 +42,13 @@ def run(spec: RunSpec, workdir: Path, output: Path) -> AgentResult:
 def _run(spec: RunSpec, workdir: Path, output: Path) -> AgentResult:
     if spec.traceparent:
         os.environ["TRACEPARENT"] = spec.traceparent  # Claude Code のトレースを、ランナーの実行のスパンの子にする
+    # Claude Code の記録に、どのタスクのどの試行かの印を付ける（観測の約束 1）
+    stamp = {
+        "app_creator.task.id": spec.task_id,
+        "app_creator.attempt": str(spec.attempt),
+        "app_creator.node": spec.node,
+    }
+    os.environ["OTEL_RESOURCE_ATTRIBUTES"] = ",".join(f"{k}={quote(v, safe='')}" for k, v in stamp.items() if v)
     record = Recorder(output / layout.MESSAGES_FILE)
     record({"type": "start", "run_id": spec.run_id, "task_id": spec.task_id, "role": spec.role.name})
     if spec.fake_script is not None:

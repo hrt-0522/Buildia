@@ -1,0 +1,111 @@
+"""OpenTelemetry Collector を Docker（Mac では Colima）で常駐させる（docs/observability.md、#113）。
+
+受け口は Mac の中（127.0.0.1）にだけ開く。役のコンテナは、同じネットワークに入れて名前（collector）で届く。
+記録は <root>/telemetry/{traces,metrics,logs}.jsonl（OTLP の JSON Lines）。Colima がコンテナに見せるのは
+ホームの下だけなので、root はホームの下に置く。
+"""
+
+import time
+import urllib.error
+import urllib.request
+from importlib.resources import files
+from pathlib import Path
+
+import docker
+import docker.errors
+from docker.models.containers import Container
+
+from application_creator.adapters.containers import DockerContainers
+
+# 版をダイジェストで固定する（タグは書き換えられることがあるため）。上げるときは両方を変える
+IMAGE = (
+    "otel/opentelemetry-collector-contrib:0.166.0"
+    "@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f"
+)
+NAME = "application-creator-collector"
+NETWORK = "application-creator"
+ALIAS = "collector"
+MOUNT = "/telemetry"
+CONFIG_TARGET = "/etc/otelcol-contrib/config.yaml"
+MEMORY = "256m"  # 8GB の Mac のため小さく。設定の memory_limiter（200MiB）より上にする
+PORT = 4318
+AGENT_ENDPOINT = f"http://{ALIAS}:{PORT}"
+
+
+def config_text() -> str:
+    return (files("application_creator.adapters") / "collector.yaml").read_text(encoding="utf-8")
+
+
+def _client(client: docker.DockerClient | None) -> docker.DockerClient:
+    return client or DockerContainers().client
+
+
+def _ensure_network(client: docker.DockerClient) -> None:
+    if not client.networks.list(names=[NETWORK]):
+        client.networks.create(NETWORK, driver="bridge")
+
+
+def _existing(client: docker.DockerClient, name: str) -> Container | None:
+    try:
+        return client.containers.get(name)
+    except docker.errors.NotFound:
+        return None
+
+
+def ensure(root: Path, *, client: docker.DockerClient | None = None, port: int = PORT, name: str = NAME) -> str:
+    """Collector を起こす（同じイメージで動いていれば、そのまま）。ランナーとサーバーの送り先を返す。"""
+    docker_client = _client(client)
+    _ensure_network(docker_client)
+    folder = root / "telemetry"
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0o777)  # Collector はコンテナの中のふつうのユーザーで書く
+    config = folder / "collector.yaml"
+    config.write_text(config_text(), encoding="utf-8")
+    current = _existing(docker_client, name)
+    if current is not None and current.status == "running" and current.attrs["Config"]["Image"] == IMAGE:
+        return f"http://127.0.0.1:{port}"
+    if current is not None:
+        current.remove(force=True)
+    docker_client.containers.run(  # type: ignore[call-overload]  # docker の型の networking_config が狭い
+        IMAGE,
+        name=name,
+        detach=True,
+        network=NETWORK,
+        ports={f"{PORT}/tcp": ("127.0.0.1", port)},
+        mounts=[
+            docker.types.Mount(MOUNT, str(folder), type="bind"),
+            docker.types.Mount(CONFIG_TARGET, str(config), type="bind", read_only=True),
+        ],
+        mem_limit=MEMORY,
+        restart_policy={"Name": "unless-stopped"},
+        labels={"application_creator.role": "collector"},
+        # 役のコンテナは名前（collector）で届く。試しに起こす別の名前のものには付けない（名前がぶつかるため）
+        networking_config={NETWORK: docker_client.api.create_endpoint_config(aliases=[ALIAS] if name == NAME else [])},
+    )
+    return f"http://127.0.0.1:{port}"
+
+
+def wait_ready(endpoint: str, timeout_s: float = 60.0) -> None:
+    """受け口が開くまで待つ（中身の無い OTLP を送って、返事が来れば開いている）。"""
+    if not endpoint.startswith("http://127.0.0.1:"):
+        raise ValueError(f"Collector の受け口は Mac の中だけ（{endpoint}）")
+    deadline = time.time() + timeout_s
+    while True:
+        try:
+            request = urllib.request.Request(  # noqa: S310 - 上で http://127.0.0.1 だけに絞った
+                f"{endpoint}/v1/traces", data=b"{}", headers={"Content-Type": "application/json"}, method="POST"
+            )
+            with urllib.request.urlopen(request, timeout=2):  # noqa: S310 - 同じ
+                return
+        except urllib.error.HTTPError:
+            return  # 受け口は開いている（中身が空なので断られただけ）
+        except OSError:
+            if time.time() > deadline:
+                raise
+            time.sleep(0.5)
+
+
+def stop(*, client: docker.DockerClient | None = None, name: str = NAME) -> None:
+    current = _existing(_client(client), name)
+    if current is not None:
+        current.remove(force=True)

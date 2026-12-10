@@ -200,3 +200,25 @@ class _NullTelemetry:
 
 
 NULL_TELEMETRY: TelemetrySink = _NullTelemetry()
+
+
+def agent_env(endpoint: str) -> dict[str, str]:
+    """役のコンテナの Claude Code に渡す観測の設定。
+
+    送り先だけを渡し、認証情報と中身（プロンプト・道具の入出力）は渡さない。
+
+    トレースは beta（CLAUDE_CODE_ENHANCED_TELEMETRY_BETA）。親のスパンは RunSpec.traceparent から TRACEPARENT にする。
+    """
+    return {
+        "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+        "CLAUDE_CODE_ENHANCED_TELEMETRY_BETA": "1",
+        "OTEL_TRACES_EXPORTER": "otlp",
+        "OTEL_METRICS_EXPORTER": "otlp",
+        "OTEL_LOGS_EXPORTER": "otlp",
+        "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+        "OTEL_EXPORTER_OTLP_ENDPOINT": endpoint,
+        "OTEL_SERVICE_NAME": "application-creator-agent",
+        "OTEL_METRIC_EXPORT_INTERVAL": "10000",
+        "OTEL_LOGS_EXPORT_INTERVAL": "5000",
+        "OTEL_TRACES_EXPORT_INTERVAL": "5000",
+    }

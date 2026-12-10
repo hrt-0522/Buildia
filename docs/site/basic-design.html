@@ -537,7 +537,7 @@
 <li>1 種類に 1 つのスキル（<code>src/application_creator/skills/&lt;種類&gt;/</code> の <code>SKILL.md</code> とひな形 <code>template.md</code>）がある。1 回の実行で書く設計書は 1 つだけにする</li>
 <li>種類・見出し・検査は <code>src/application_creator/core/design_docs.py</code>。役の流れへの組み込みは #97</li>
 <li>設計書は、もっと大きな「32 本の標準の文書の表」（Textbook Creator と同じ型。arc42・ISO/IEC 25010・ISO/IEC/IEEE 29148・運用の文書）の一部にあたる。表と検査は <code>src/application_creator/core/doc_catalog.py</code>。Application Creator 自身の表は <a href="documents.html">文書の一覧</a></li>
-<li>プロダクトも <code>docs/documents.md</code> に同じ 32 本の表を持つ（スキル <code>documents</code> にひな形）。設計書が受け持つ行（構成要素 → 基本設計書とクラス図、実行時の振る舞い → シーケンス図、観測・SLO・運用の手順 → 運用・監視設計書 など）には設計書へのリンクを書く。対応は <code>core/design_docs.py</code> の <code>COVERED_BY</code>、検査は <code>validate_documents</code>（設計書の 1 組の検査に含む）</li>
+<li>プロダクトも <code>docs/documents.md</code> に同じ 32 本の表を持つ（スキル <code>documents</code> にひな形）。設計書が受け持つ行（構成要素 → 基本設計書とクラス図、実行時の振る舞い → シーケンス図、観測・SLO・運用の手順 → 運用・監視設計書 など）には設計書へのリンクを書く。対応は <code>core/design_docs.py</code> の <code>COVERED_BY</code>。表の検査は <code>validate_documents</code>（どのプロダクトにも同じ。取り込んだリポジトリの <code>docs/README.md</code> の表も読む。11.8）、設計書へのリンクの検査は設計書の 1 組の検査（<code>validate_design_set</code>）</li>
 </ul>
 </section>
 
@@ -930,6 +930,10 @@
 <td>CI のベンチマークが基準より悪くなったら、CI が立てる</td>
 </tr>
 <tr>
+<td>AI の出来の劣化</td>
+<td>AI を使うプロダクトの評価の CI が、基準より悪くなったら立てる（11.7）</td>
+</tr>
+<tr>
 <td>本番のエラー</td>
 <td>あなたの側の監視（デプロイは Application Creator の外なので）。Issue を立てる口だけ用意する</td>
 </tr>
@@ -1051,7 +1055,7 @@
 </tr>
 <tr>
 <td>約束の検査のワークフロー</td>
-<td><code>.github/workflows/baton-contracts.yml</code>。ひな形は <code>core/baton-contracts.yml</code>。<code>contracts</code> の job が <code>contract_command</code> を動かす（PR と main）。<code>freshness</code> の job が、コードを変えた PR に docs/ の変更か「文書の変更なし：&lt;理由&gt;」を求める（Dependabot の PR は見ない）</td>
+<td><code>.github/workflows/baton-contracts.yml</code>。ひな形は <code>core/baton-contracts.yml</code>。<code>contracts</code> の job が <code>contract_command</code> を動かす（PR と main）。<code>api</code> の job が、HTTP の API（<code>api/openapi.json</code>）があるときだけ、書き方を Spectral で、壊す変更を oasdiff で確かめる（#156）。<code>freshness</code> の job が、コードを変えた PR に docs/ の変更か「文書の変更なし：&lt;理由&gt;」を求める（Dependabot の PR は見ない）</td>
 <td>ひな形を写し、<code>BATON_FILL</code> だけ埋める</td>
 </tr>
 <tr>
@@ -1063,10 +1067,67 @@
 </table>
 <ul>
 <li>土台役に渡す決まりは、1 つの文書（<code>roles/_product_baseline.md</code>）にまとめ、指示に差し込む。言語ごとの書き方は役に任せる</li>
-<li>形の検査（project-check）が、<code>contract_command</code> が空でないこと、ワークフローに <code>BATON_FILL</code> が残っていないこと、<code>freshness</code> の job と Collector の設定がひな形のままであることを確かめる</li>
+<li>形の検査（project-check）が、<code>contract_command</code> が空でないこと、ワークフローに <code>BATON_FILL</code> が残っていないこと、<code>api</code> と <code>freshness</code> の job と Collector の設定がひな形のままであることを確かめる</li>
+<li><code>api</code> の job（#156）：道具は Docker のイメージ（<code>stoplight/spectral</code>・<code>tufin/oasdiff</code>）をダイジェストで固定し、ネットワークを切って動かす。言語を問わない。ルールは <code>api/spectral.yaml</code> があればそれ、無ければ Spectral の標準（<code>spectral:oas</code> の recommended）で、error だけで落とす。oasdiff は PR の向け先の <code>api/openapi.json</code> と比べる（向け先に無ければ比べない）。API が無いプロダクトでは何もしない</li>
 <li>取り込んだリポジトリ（<code>project_adopted</code>）では求めない。アプリのコードに観測を足すかは、持ち主が決める（Dependabot と同じ、11.3）。足したときは、同じ形で確かめる</li>
-<li>鮮度の検査では、<code>docs/</code> の下のどれかが変わっていれば「文書も直した」とみなす。Application Creator の PR は設計物（<code>docs/baton/</code>）を含むので通る。人の PR を止めるのが主な目的</li>
+<li>鮮度の検査では、<code>docs/</code> の下（<code>docs/baton/</code> を除く）のどれかが変わっていれば「文書も直した」とみなす。<code>docs/baton/</code> はタスクごとの設計物なので数えない（#158）。役の PR も、コードだけを変えれば止まる</li>
+<li>役の PR で文書を直さなくてよいとき：実装役が、構造化した出力の <code>docs_unchanged</code> に理由を 1 行で返す。ランナーは、PR の差分にコードがあり、プロダクトの文書が無いときだけ（freshness の job と同じ決まり。<code>core/feature.py</code> の <code>needs_docs_note</code>）、PR の本文に「文書の変更なし：&lt;理由&gt;」を入れる。理由が無ければ入れず、CI が落ちて実装役に戻る。前の試行の PR があれば、push の前に本文を直す（CI が新しい本文を読むように）。機能の PR（要件・基本設計と土台）は、決まった理由（設計は <code>docs/baton/&lt;機能&gt;/</code> にある）を持つ</li>
 <li>作り物の役で確かめる：作り物の土台役が小さな Python のひな形（<code>tests/fixtures/product_sample</code>）を置くと、約束のテストと鮮度の検査が作り物の CI で通り、OTLP で記録が届く（<code>tests/runner/test_product_baseline.py</code>。本物の Collector は <code>tests/integration/test_collector.py</code>）</li>
+</ul>
+<h3>11.7 AI を使うプロダクトの評価（M16）</h3>
+<p>プロダクトが AI のモデル（LLM など）を使うなら、評価の問題のセットと回帰の CI を、土台役が最初から作る。Application Creator 自身の評価（<a href="evaluation.html">評価の設計</a>）と同じ考え方を、言語を問わない形で渡す。</p>
+<ul>
+<li><strong>決め方</strong>：基本設計役が、基本設計書の「言語・フレームワーク・道具」に「AI のモデル：使う／使わない」を書く。土台役は、使うなら <code>project.json</code> に <code>uses_ai: true</code> と <code>eval_command</code> を書く。プログラムは <code>uses_ai</code> だけを見る。AI を使わないプロダクトは何も変わらない</li>
+</ul>
+<table class="label-first">
+<thead>
+<tr>
+<th>もの</th>
+<th>中身</th>
+<th>誰が書くか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>問題のセット</td>
+<td><code>evals/suite.json</code>。名前・版・問題（<code>input</code> と、<code>expected</code> か <code>criteria</code>）。一度使った版は書き換えない</td>
+<td>土台役（プロダクトのもの）</td>
+</tr>
+<tr>
+<td>採点</td>
+<td><code>eval_command</code>。問題を解かせて採点し、<code>evals/results.jsonl</code> に 1 行 1 つ、<code>gen_ai.evaluation.result</code> の形で書く。モデルは <code>gen_ai.request.model</code>、採点役の種類は <code>app_creator.evaluator.kind</code>（<code>machine</code>・<code>llm_judge</code>・<code>human</code>）</td>
+<td>土台役</td>
+</tr>
+<tr>
+<td>基準</td>
+<td><code>evals/baseline.json</code>。問題のセットの版と SHA-256、ゆとり、モデルごとの項目の平均</td>
+<td>比べる台本の <code>baseline</code> で作る</td>
+</tr>
+<tr>
+<td>比べる台本</td>
+<td><code>.baton/evals_compare.py</code>（ひな形は <code>core/evals_compare.py</code>。標準ライブラリだけ）</td>
+<td>そのまま写す</td>
+</tr>
+<tr>
+<td>回帰のワークフロー</td>
+<td><code>.github/workflows/baton-evals.yml</code>（ひな形は <code>core/baton-evals.yml</code>）。PR・main・毎日、評価 → 比べる。main と毎日の回で落ちたら、<code>report</code> の job がラベル <code>application-creator</code> の Issue を立てる</td>
+<td>ひな形を写し、<code>BATON_FILL</code> だけ埋める</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>合否はプログラム</strong>：比べる台本が、機械の採点（<code>machine</code>）の項目の平均を、そのモデルの基準と比べる。「基準 − ゆとり」を下回れば悪くなった（終わり方 1）。採点が足りない・問題のセットが基準と違う・形が違うときは比べられない（終わり方 2）。LLM の採点役と人の点は「参考」として出すだけで、基準にも合否にも使わない</li>
+<li><strong>モデルと鍵</strong>：役のコンテナには鍵もネットワークも無い。だから <code>eval_command</code> は、鍵が無いと作り物のモデル（決まった答え）で動くように作り、土台役は作り物のモデルの基準を作る。本物のモデルの基準が無い回は比べない（警告だけ）。人が確かめて <code>baseline</code> で足すと、そこから比べる。鍵は人がリポジトリの secrets に入れ、<code>evals</code> の job の env で渡す</li>
+<li><strong>入口</strong>：Issue の本文に、実行の印（<code>&lt;!-- baton-run: ID --&gt;</code>）と、悪くなった項目の印（<code>&lt;!-- application-creator-eval: 名前,名前 --&gt;</code>）を付ける。名前は英小文字・数字・<code>_</code> だけ（ワークフローでも確かめる）。ランナーは、項目の名前だけでフィンガープリントを作る（<code>core/fingerprint.py</code> の <code>eval_fingerprint</code>）。点が違っても同じ項目なら 1 つの改善項目にまとめ、直したあとにまた来れば人の確認待ち（11.1 の SLO と同じ）。起票役は、実行の印から取った CI のログ（どの問題で何点か）を読む。評価が動かなかったとき（終わり方 2・<code>eval_command</code> の失敗）は「評価が動かなかった」の Issue で、ふつうの CI の失敗と同じに仕分ける</li>
+<li><strong>形の検査</strong>（project-check）：<code>uses_ai</code> が true なら、<code>eval_command</code>、問題のセットと基準の形、基準が問題のセットの版と SHA-256 に合うこと、比べる台本がひな形のままであること、ワークフローに <code>BATON_FILL</code> が無く「評価」の step から下がひな形のままであることを確かめる（<code>core/validators.py</code> の <code>_evals</code>。形は <code>core/product_evals.py</code>）。取り込んだリポジトリでは求めない（置いたら同じように検査する）</li>
+<li><strong>作り物の役で確かめる</strong>：作り物の土台役が、作り物のモデルを使う小さなアプリ（<code>tests/fixtures/ai_product_sample</code>）と評価の土台を置くと、作り物の CI で評価と比べる step が通って main に入る。モデルを変えて悪くすると、比べる step が落ち、<code>report</code> の job の run（作り物の gh）が印の付いた Issue を立て、ランナーが改善項目にする。2 回目は同じ改善項目にまとめる（<code>tests/runner/test_product_evals.py</code>）</li>
+</ul>
+<h3>11.8 取り込んだリポジトリの文書の表（M16）</h3>
+<p>32 本の文書の表は、新しいプロダクトは <code>docs/documents.md</code> に置く。取り込んだリポジトリには、Textbook Creator（型の元）のように <code>docs/README.md</code> に同じ表を持つものもある。表の見出しの行（<code>| 区分 | 文書 | 書くこと | 型 | 場所 |</code>）がある方を読む（<code>core/design_docs.py</code> の <code>documents_table</code>）。</p>
+<ul>
+<li>取り込みの形の検査（<code>adopted_project</code>）は、表があれば新しいプロダクトと同じ検査（32 行・リンク先がある・「まだ：#番号」・「要らない：理由」）をかける。表が無いリポジトリには求めない</li>
+<li>設計書の組（11 種類）へのリンクを求めるのは、Application Creator の設計書の組を持つプロダクト（<code>validate_design_set</code>）だけ</li>
+<li>本物の Textbook Creator で確かめる：受け口で <code>try_documents.py &lt;clone の場所&gt;</code>（<code>runs/M16-documents/checks.json</code>）。テストは表の写し（<code>tests/fixtures/textbook_creator_docs/README.md</code>）で確かめる</li>
 </ul>
 </section>
 

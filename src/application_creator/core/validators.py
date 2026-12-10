@@ -6,6 +6,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from application_creator.core.design_docs import documents_table, validate_documents
 from application_creator.core.feature import (
     COLLECTOR_FILE,
     CONTRACTS_WORKFLOW,
@@ -16,11 +17,22 @@ from application_creator.core.feature import (
     ProjectInfo,
     TaskList,
     collector_template,
-    freshness_job,
+    contracts_fixed_part,
     report_job,
     slo_workflow,
 )
 from application_creator.core.models import Model
+from application_creator.core.product_evals import (
+    EVAL_BASELINE,
+    EVAL_SUITE,
+    EVALS_COMPARE,
+    EVALS_WORKFLOW,
+    EvalBaseline,
+    EvalSuite,
+    evals_compare_script,
+    evals_fixed_part,
+    suite_sha256,
+)
 
 
 def _shape(model: type[Model]) -> Callable[[object], list[str]]:
@@ -69,7 +81,7 @@ def _contracts(worktree: Path, data: object, adopted: bool) -> list[str]:
     problems = []
     if not command:
         problems.append("contract_command が空。観測と API の約束のテストを動かすコマンドを書く")
-    problems += _workflow(worktree, CONTRACTS_WORKFLOW, freshness_job(), "freshness")
+    problems += _workflow(worktree, CONTRACTS_WORKFLOW, contracts_fixed_part(), "api と freshness")
     if not collector.exists():
         problems.append(f"{COLLECTOR_FILE} が無い。Collector の設定をひな形のまま置く")
     elif collector.read_text(encoding="utf-8").strip() != collector_template().strip():
@@ -107,7 +119,48 @@ def _foundation(worktree: Path, data: object, adopted: bool = False) -> list[str
     problems += _workflow(worktree, SIGNALS_WORKFLOW, report_job(), "report")
     if not adopted and not (worktree / DEPENDABOT_FILE).exists():
         problems.append(f"{DEPENDABOT_FILE} が無い。プロダクトの依存の種類ごとに、週に 1 回の更新を書く")
-    return problems + _contracts(worktree, data, adopted)
+    return problems + _contracts(worktree, data, adopted) + _evals(worktree, data, adopted)
+
+
+def _json_file(worktree: Path, rel: str, model: type[Model]) -> tuple[list[str], Model | None]:
+    path = worktree / rel
+    if not path.exists():
+        return [f"{rel} が無い"], None
+    try:
+        return [], model.model_validate_json(path.read_text(encoding="utf-8"))
+    except ValidationError as exc:
+        return [f"{rel}：{'.'.join(str(p) for p in e['loc']) or '全体'}：{e['msg']}" for e in exc.errors()], None
+
+
+def _evals(worktree: Path, data: object, adopted: bool) -> list[str]:
+    """AI を使うプロダクトの評価の土台（M16、基本設計書 11.7 節）。uses_ai が true のときだけ見る。
+
+    取り込んだリポジトリでは求めない（置いたら同じように検査する）。AI を使わないプロダクトは何も変わらない。
+    """
+    if not (isinstance(data, dict) and data.get("uses_ai")):
+        return []
+    pieces = (EVAL_SUITE, EVAL_BASELINE, EVALS_COMPARE, EVALS_WORKFLOW)
+    if adopted and not (data.get("eval_command") or any((worktree / rel).exists() for rel in pieces)):
+        return []
+    problems = (
+        [] if data.get("eval_command") else ["eval_command が空。評価の問題のセットを解かせて採点するコマンドを書く"]
+    )
+    suite_problems, suite = _json_file(worktree, EVAL_SUITE, EvalSuite)
+    base_problems, base = _json_file(worktree, EVAL_BASELINE, EvalBaseline)
+    problems += suite_problems + base_problems
+    if isinstance(suite, EvalSuite) and isinstance(base, EvalBaseline):
+        digest = suite_sha256((worktree / EVAL_SUITE).read_bytes())
+        if (base.suite_version, base.suite_sha256) != (suite.version, digest):
+            problems.append(
+                f"{EVAL_BASELINE} が {EVAL_SUITE} と合わない。問題のセットを変えたら版を上げ、"
+                f"python3 {EVALS_COMPARE} baseline で基準を作り直す"
+            )
+    compare = worktree / EVALS_COMPARE
+    if not compare.exists():
+        problems.append(f"{EVALS_COMPARE} が無い。比べる台本をひな形のまま置く")
+    elif compare.read_text(encoding="utf-8") != evals_compare_script():
+        problems.append(f"{EVALS_COMPARE} が、ひな形と違う。ひな形のまま置く")
+    return problems + _workflow(worktree, EVALS_WORKFLOW, evals_fixed_part(), "評価から下")
 
 
 ADOPTED_IMAGE = ".baton/Dockerfile"
@@ -122,6 +175,10 @@ def _adopted(worktree: Path) -> list[str]:
     flows = worktree / WORKFLOWS
     if not flows.is_dir() or not [*flows.glob("*.yml"), *flows.glob("*.yaml")]:
         problems.append(f"{WORKFLOWS} に CI が無い。テストを動かす最小の CI を置く")
+    # 32 本の文書の表を持っていれば（docs/documents.md か、Textbook Creator のように docs/README.md）、
+    # 新しいプロダクトと同じ文書の型の検査を、読むだけで通す（M16）。表が無いリポジトリには求めない
+    if documents_table(worktree) is not None:
+        problems += validate_documents(worktree)
     return problems
 
 

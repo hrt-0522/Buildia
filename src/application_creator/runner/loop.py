@@ -12,6 +12,7 @@ import contextlib
 import functools
 import logging
 import shutil
+import subprocess
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
@@ -40,6 +41,7 @@ from application_creator.core.feature import (
     ProjectInfo,
     TaskList,
     check_exec_plan,
+    needs_docs_note,
 )
 from application_creator.core.fingerprint import fingerprint
 from application_creator.core.flow import Decision, Progress, on_blame, on_failure, on_review, on_success
@@ -133,6 +135,16 @@ def _tests_passed(task: TaskSpec) -> str:
             "に重ねても通ってしまった。機能の動きを確かめていないテストかもしれない。\n\n"
         )
     return "テストが、実装の前に通ってしまった。何も検査していないテストかもしれない。\n\n"
+
+
+DOCS_NOTE_LIMIT = 300
+
+
+def pr_body(task_id: str, title: str, issue: int, docs_note: str) -> str:
+    """PR の本文。docs_note があれば「文書の変更なし：<理由>」を 1 行で足す（CI の文書の鮮度の検査が読む。#158）。"""
+    body = f"Application Creator のタスク {task_id}：{title}\n\nCloses #{issue}"
+    note = " ".join(docs_note.split())[:DOCS_NOTE_LIMIT]
+    return f"{body}\n\n文書の変更なし：{note}" if note else body
 
 
 def _with_feedback(prompt: str, feedback: str) -> str:
@@ -677,6 +689,7 @@ class Runner:
         """役が合格した：戻り道か確かめ、書式を整え、設計物の HTML を作って、コミットする。"""
         if launched.node.blame_to and self._blamed(task, index, launched, record):
             return
+        self._remember_docs_note(launched.task_id, record)
         if problem := self._format(launched, record.changed_files):
             git.discard_changes(launched.worktree)
             self._failed(task, index, "format", problem)
@@ -685,6 +698,25 @@ class Runner:
         docsite.render_changed(launched.worktree, record.changed_files)
         git.commit_all(launched.worktree, f"chore(application-creator): {launched.task_id} {launched.spec.node}")
         self._passed(launched.task_id, self.store.progress(launched.task_id))
+
+    def _remember_docs_note(self, task_id: str, record: RunRecord) -> None:
+        """実装役の答えの docs_unchanged を覚える（次の PR の本文に入れる。#158）。答えるたびに置き換える。"""
+        try:
+            report = ImplementationReport.model_validate(record.structured)
+        except ValidationError:
+            return
+        progress = self.store.progress(task_id)
+        self.store.set_progress(task_id, replace(progress, docs_note=report.docs_unchanged))
+
+    def _docs_note(self, task: TaskSpec, node: NodeSpec, worktree: Path, base: str) -> str:
+        """PR の本文に入れる、文書を直さない理由。差分にコードがあり、プロダクトの文書が無いときだけ（#158）。"""
+        try:
+            changed = git.changed_since(worktree, f"origin/{base}")
+        except subprocess.CalledProcessError:
+            changed = git.changed_since(worktree, self._main_ref())
+        if not needs_docs_note(changed):
+            return ""
+        return self.store.progress(task.task_id).docs_note or node.docs_note
 
     def _blamed(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> bool:
         """役が「テストが誤り」と返したら、変更を捨てて、実装の前に戻し、テスト作成役に戻す（戻り道）。"""
@@ -1132,9 +1164,12 @@ class Runner:
         issue = progress.issue_number or self.forge.ensure_issue(
             title, f"Application Creator のタスク {task.task_id}。"
         )
-        sha = self.forge.push(worktree, task.branch())
-        body = f"Application Creator のタスク {task.task_id}：{task.title}\n\nCloses #{issue}"
         base = self._stack_branch(task) or self.base
+        body = pr_body(task.task_id, task.title, issue, self._docs_note(task, task.nodes[node_index], worktree, base))
+        if progress.pr_number:
+            # 前の試行の PR がある：push の前に本文を直す（CI の pull_request の出来事が、新しい本文を持つように）
+            self.forge.set_pr_body(progress.pr_number, body)
+        sha = self.forge.push(worktree, task.branch())
         pr = self.forge.ensure_pr(task.branch(), f"{task.branch_type}: {title}", body, base=base)
         updated = replace(progress, issue_number=issue, pr_number=pr, head_sha=sha, poll_at=None, pr_base=base)
         self.store.set_progress(task.task_id, updated)

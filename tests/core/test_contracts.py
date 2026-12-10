@@ -22,8 +22,10 @@ from application_creator.core.feature import (
     SIGNALS_WORKFLOW,
     ProjectInfo,
     collector_template,
+    contracts_fixed_part,
     contracts_template,
     freshness_job,
+    needs_docs_note,
     signals_template,
 )
 from application_creator.core.validators import validate
@@ -125,7 +127,7 @@ def workflow(text: str) -> dict[str, Any]:
 def test_the_contracts_job_runs_the_contract_command() -> None:
     jobs = workflow(contracts_template())["jobs"]
     assert ".contract_command" in jobs["contracts"]["steps"][-1]["run"]
-    assert set(jobs) == {"contracts", "freshness"}
+    assert set(jobs) == {"contracts", "api", "freshness"}
 
 
 def test_the_pr_body_reaches_the_script_through_env_only() -> None:
@@ -282,3 +284,132 @@ def test_changes_without_code_pass(repo: Path, files: dict[str, str]) -> None:
 def test_dependabot_updates_are_not_checked(repo: Path) -> None:
     base = change(repo, {"requirements.txt": "x==2\n"})
     assert fresh(repo, base, head_ref="dependabot/pip/x-2").returncode == 0
+
+
+def test_docs_under_docs_baton_do_not_count(repo: Path) -> None:
+    """役の PR はいつも docs/baton/ の設計物を含む。それだけでは「文書を直した」にしない（#158）。"""
+    base = change(repo, {"src/app.py": "x = 2\n", "docs/baton/F001/basic-design.md": "# 基本設計書\n"})
+    done = fresh(repo, base)
+    assert done.returncode == 1
+    assert "src/app.py" in done.stdout
+
+
+def test_docs_beside_docs_baton_still_count(repo: Path) -> None:
+    base = change(
+        repo, {"src/app.py": "x = 2\n", "docs/baton/F001/x.md": "x\n", "docs/design/01-basic-design.md": "y\n"}
+    )
+    assert fresh(repo, base).returncode == 0
+
+
+@pytest.mark.parametrize(
+    ("files", "needed"),
+    [
+        (["src/app.py"], True),
+        (["src/app.py", "docs/baton/F001/basic-design.md", "docs/baton/project.json"], True),
+        (["src/app.py", "docs/design/01-basic-design.md"], False),
+        (["tests/test_app.py", "README.md", ".github/workflows/ci.yml", ".baton/Dockerfile"], False),
+        (["docs/baton/F001/tasks.json"], False),
+        ([], False),
+    ],
+)
+def test_the_runner_reads_the_diff_the_same_way_as_the_freshness_job(
+    repo: Path, files: list[str], needed: bool
+) -> None:
+    """ランナーが PR の本文に「文書の変更なし」を入れるかの判定は、freshness の job と同じ決まり。"""
+    assert needs_docs_note(files) is needed
+    if files:
+        base = change(repo, {rel: "changed\n" for rel in files})
+        assert (fresh(repo, base).returncode == 1) is needed
+
+
+# API の書き方と壊す変更（Spectral と oasdiff。#156）
+
+
+def test_the_fixed_jobs_are_api_and_freshness_at_the_end() -> None:
+    template = contracts_template()
+    assert template.endswith(contracts_fixed_part())
+    assert contracts_fixed_part().startswith("  api:")
+    assert contracts_fixed_part().endswith(freshness_job())
+    assert "BATON_FILL" not in contracts_fixed_part()
+
+
+def test_the_api_job_must_be_kept_as_it_is(tmp_path: Path) -> None:
+    write_foundation(tmp_path)
+    path = tmp_path / CONTRACTS_WORKFLOW
+    path.write_text(path.read_text(encoding="utf-8").replace("--fail-on ERR", "--fail-on WARN"), encoding="utf-8")
+    assert any("api" in p for p in validate("project", tmp_path, PROJECT_FILE))
+
+
+def test_the_api_tools_are_pinned_by_digest() -> None:
+    script = api_script()
+    for image in ("stoplight/spectral@sha256:", "tufin/oasdiff@sha256:"):
+        assert image in script
+    assert script.count("--network none") == 2
+
+
+def api_script() -> str:
+    steps = workflow(contracts_template())["jobs"]["api"]["steps"]
+    script: str = steps[-1]["run"]
+    return script
+
+
+@pytest.fixture
+def fake_docker(tmp_path: Path) -> Path:
+    """docker の作り物：呼ばれた引数を 1 行ずつ書き、0 で終わる。"""
+    log = tmp_path / "docker.log"
+    docker = tmp_path / "bin" / "docker"
+    docker.parent.mkdir()
+    docker.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> {log}\n', encoding="utf-8")
+    docker.chmod(0o755)
+    return log
+
+
+def run_api(root: Path, tmp_path: Path, base: str = "") -> subprocess.CompletedProcess[str]:
+    temp = tmp_path / "runner-temp"
+    temp.mkdir(exist_ok=True)
+    env = os.environ | {
+        "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}",
+        "RUNNER_TEMP": str(temp),
+        "EVENT": "pull_request" if base else "push",
+        "BASE_SHA": base,
+    }
+    return subprocess.run(["bash", "-c", api_script()], cwd=root, env=env, capture_output=True, text=True, check=False)
+
+
+def test_a_product_without_an_api_is_not_checked(repo: Path, tmp_path: Path, fake_docker: Path) -> None:
+    base = change(repo, {"src/app.py": "x = 2\n"})
+    done = run_api(repo, tmp_path, base)
+    assert done.returncode == 0, done.stderr
+    assert not fake_docker.exists()
+
+
+def test_an_api_is_linted_and_compared_with_the_base(repo: Path, tmp_path: Path, fake_docker: Path) -> None:
+    (repo / "api").mkdir()
+    (repo / "api" / "openapi.json").write_text('{"openapi": "3.1.0"}\n', encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "api")
+    base = change(repo, {"api/openapi.json": '{"openapi": "3.1.0", "info": {}}\n'})
+    done = run_api(repo, tmp_path, base)
+    assert done.returncode == 0, done.stderr
+    calls = fake_docker.read_text(encoding="utf-8").splitlines()
+    assert len(calls) == 2
+    assert "stoplight/spectral" in calls[0]
+    assert "lint" in calls[0]
+    assert "tufin/oasdiff" in calls[1]
+    assert "breaking" in calls[1]
+
+
+def test_the_first_api_is_linted_but_not_compared(repo: Path, tmp_path: Path, fake_docker: Path) -> None:
+    base = change(repo, {"api/openapi.json": '{"openapi": "3.1.0"}\n'})
+    assert run_api(repo, tmp_path, base).returncode == 0
+    calls = fake_docker.read_text(encoding="utf-8").splitlines()
+    assert len(calls) == 1
+    assert "spectral" in calls[0]
+
+
+def test_the_product_ruleset_is_used_when_present(repo: Path, tmp_path: Path, fake_docker: Path) -> None:
+    (repo / "api").mkdir()
+    (repo / "api" / "openapi.json").write_text('{"openapi": "3.1.0"}\n', encoding="utf-8")
+    (repo / "api" / "spectral.yaml").write_text("extends: [[spectral:oas, all]]\n", encoding="utf-8")
+    assert run_api(repo, tmp_path).returncode == 0
+    assert "/work/api/spectral.yaml" in fake_docker.read_text(encoding="utf-8")

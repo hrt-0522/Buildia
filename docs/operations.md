@@ -105,6 +105,12 @@ Application Creator を動かし続けるための今の手順を表す。コー
 - 画面に出す：`--telemetry` を付けると Collector に送る。常駐と同じ root（`baton-home`）を使えば、評価の画面に設定のバージョンごとの外からの採点が並ぶ
 - 問題を直したいとき：版のフォルダは書き換えない。`v<N+1>` を作り、`uv run python tools/lock_suite.py <名前>@v<N+1>` で台帳に足す
 
+### 取り込んだリポジトリの文書の表
+
+手持ちのリポジトリが、32 本の文書の表の検査を読むだけで通るかを確かめる（[基本設計書 11.8](basic-design.md#improvement)）。
+
+- 受け口に `{"kind": "try", "script": "try_documents.py", "args": ["<clone の場所>"]}`（例：Textbook Creator）。`runs/M16-documents/checks.json` の `ok` と `problems` を見る。リポジトリには何も書かない
+
 ### 戻す
 
 main に入った変更で壊れたときは、その PR を戻す PR（`git revert`）を作り、同じ流れ（CI → squash マージ）で入れてから、上の 1〜3 をやり直す。手元だけを前のコミットに戻すことはしない。戻したら、[障害の振り返り](postmortems.md) に書く。

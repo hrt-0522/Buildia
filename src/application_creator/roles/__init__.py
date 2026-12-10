@@ -27,6 +27,14 @@ from application_creator.core.improvement import IMPROVEMENT_SCHEMA
 from application_creator.core.interview import LISTENER_SCHEMA, MAX_RESEARCH_PER_MESSAGE, RESEARCH_SCHEMA
 from application_creator.core.models import RoleSpec
 from application_creator.core.plan import NodeSpec, TaskSpec
+from application_creator.core.product_evals import (
+    EVAL_BASELINE,
+    EVAL_SUITE,
+    EVALS_COMPARE,
+    EVALS_WORKFLOW,
+    evals_compare_script,
+    evals_template,
+)
 
 MODEL = "claude-opus-5-5"
 RESEARCH_MODEL = "claude-sonnet-5-5"
@@ -179,6 +187,19 @@ CONTRACTS_STEP_ADOPTED = (
 )
 
 
+# AI を使うプロダクトの評価の土台（M16、#118）
+EVALS_STEP = (
+    f"基本設計書でプロダクトが AI のモデルを使うと決めていたら、評価の土台を置く（下の「AI を使うプロダクトの評価」。"
+    f"プログラムが検査する）。`{PROJECT_FILE}` に `uses_ai: true` と `eval_command` を書く。"
+    "AI を使わないなら、`uses_ai` は書かないか false にし、何も置かない"
+)
+EVALS_STEP_ADOPTED = (
+    "評価の土台（下の「AI を使うプロダクトの評価」）は、取り込んだリポジトリなので求めない。"
+    f"基本設計書で足すと決めたときだけ、新しいプロダクトと同じ形で置く（`{EVAL_SUITE}`・`{EVAL_BASELINE}`・"
+    f"`{EVALS_COMPARE}`・`{EVALS_WORKFLOW}`。置いたら同じように検査する）"
+)
+
+
 def foundation_prompt_values(adopted: bool = False) -> dict[str, str]:
     return {
         "signals_workflow": signals_template(),
@@ -188,6 +209,9 @@ def foundation_prompt_values(adopted: bool = False) -> dict[str, str]:
         "collector_config": collector_template(),
         "slo_workflow": slo_workflow(),
         "product_baseline": PRODUCT_BASELINE,
+        "evals_step": EVALS_STEP_ADOPTED if adopted else EVALS_STEP,
+        "evals_workflow": evals_template(),
+        "evals_compare": evals_compare_script(),
     }
 
 
@@ -265,7 +289,11 @@ def feature_flow(feature_id: str, title: str, request: str, adopted: bool = Fals
                 path=PROJECT_FILE,
                 back_to="foundation",
             ),
-            NodeSpec(name="pr", kind="pull_request"),
+            NodeSpec(
+                name="pr",
+                kind="pull_request",
+                docs_note=f"機能の要件と基本設計の PR。設計は {folder}/ に置いた（土台のコードはそれに合わせたもの）",
+            ),
             NodeSpec(name="ci", kind="ci", back_to="foundation"),
             NodeSpec(
                 name="sync",

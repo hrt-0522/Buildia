@@ -6,7 +6,9 @@
 
 from importlib.resources import files
 from string import Template
+from typing import Any
 
+from application_creator.core.design_docs import DESIGN_DOCS
 from application_creator.core.feature import (
     DEPENDABOT_FILE,
     EXEC_PLAN_SCHEMA,
@@ -19,7 +21,7 @@ from application_creator.core.feature import (
     signals_template,
 )
 from application_creator.core.improvement import IMPROVEMENT_SCHEMA
-from application_creator.core.interview import LISTENER_SCHEMA, RESEARCH_SCHEMA
+from application_creator.core.interview import LISTENER_SCHEMA, MAX_RESEARCH_PER_MESSAGE, RESEARCH_SCHEMA
 from application_creator.core.models import RoleSpec
 from application_creator.core.plan import NodeSpec, TaskSpec
 
@@ -439,3 +441,34 @@ def dependency_task(item_id: str, title: str, signal: str, test_command: str, br
             NodeSpec(name="merge", kind="merge", back_to="ci"),
         ],
     )
+
+
+def config_snapshot() -> dict[str, Any]:
+    """設定のバージョン（観測の約束 1）に入れるもの：結果を左右する設定のすべて。
+
+    役の指示の文面と、役の定義（モデル・道具・書いてよい場所。このファイル）、スキルの中身、
+    設計書の種類の一覧、上限。core.telemetry.config_version でこの JSON の指紋にする。
+    """
+    roles = files("application_creator.roles")
+    skills = files("application_creator.skills")
+    return {
+        "models": {"default": MODEL, "research": RESEARCH_MODEL},
+        "roles": {
+            entry.name: entry.read_text(encoding="utf-8")
+            for entry in sorted(roles.iterdir(), key=lambda e: e.name)
+            if entry.name.endswith((".md", ".py"))
+        },
+        "skills": {
+            f"{kind.name}/{entry.name}": entry.read_text(encoding="utf-8")
+            for kind in sorted(skills.iterdir(), key=lambda e: e.name)
+            if kind.is_dir() and not kind.name.startswith("__")
+            for entry in sorted(kind.iterdir(), key=lambda e: e.name)
+            if entry.name.endswith(".md")
+        },
+        "design_docs": [[d.key, list(d.headings), d.may_skip, d.per] for d in DESIGN_DOCS],
+        "limits": {
+            "max_rounds": TaskSpec.model_fields["max_rounds"].default,
+            "max_attempts": TaskSpec.model_fields["max_attempts"].default,
+            "max_research_per_message": MAX_RESEARCH_PER_MESSAGE,
+        },
+    }

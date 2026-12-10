@@ -966,7 +966,7 @@
 <tbody>
 <tr>
 <td>止めるスイッチ</td>
-<td><code>&lt;root&gt;/products/&lt;名前&gt;/paused.json</code>（理由と時刻）。画面と API（<code>POST /api/products/&lt;名前&gt;/pause</code>・<code>resume</code>）で切り替える。止めている間は、Issue も PR も見ない（8.3）</td>
+<td><code>&lt;root&gt;/products/&lt;名前&gt;/paused.json</code>（理由と時刻）。画面と API（<code>POST /api/v1/products/&lt;名前&gt;/pause</code>・<code>resume</code>）で切り替える。止めている間は、Issue も PR も見ない（8.3）</td>
 </tr>
 <tr>
 <td>1 日の上限</td>
@@ -1019,7 +1019,7 @@
 </tbody>
 </table>
 <h3>12.2 画面</h3>
-<p>画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（<code>/api/quality</code>・<code>/api/evaluation</code>、<code>adapters/analysis.py</code>）。</p>
+<p>画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（<code>/api/v1/products/&lt;名前&gt;/quality</code>・<code>…/evaluation</code>、<code>adapters/analysis.py</code>）。画面は API（<a href="api.html">API の設計</a>）だけを読む。答えの型は OpenAPI（<code>api/openapi.json</code>）から作った <code>ui/src/lib/schema.ts</code> を使う。</p>
 <table class="label-first">
 <thead>
 <tr>

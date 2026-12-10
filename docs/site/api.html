@@ -50,7 +50,7 @@
   <h1>API の設計</h1>
   <p class="lead">画面・CLI・これからの MCP が通る、1 つの型付きの API（/api/v1）の決まり。バージョン・型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト。</p>
   <dl class="meta">
-    <dt>状態</dt><dd><span class="badge draft">M13 で作っている</span> 決まりは決めた。コードは #115 で作っている</dd>
+    <dt>状態</dt><dd><span class="badge draft">M13 で作っている</span> /api/v1・型・失敗の形・一覧・約束の検査は済。鍵と操作の記録は #115 で作っている</dd>
     <dt>関係する文書</dt><dd><a href="security.html">セキュリティ</a>・<a href="requirements.html#fr">要件定義書：機能の要件の番号</a>・<a href="observability.html">観測の設計</a></dd>
   </dl>
 </header>
@@ -90,49 +90,49 @@
 <td>置き場所</td>
 <td>画面と API の操作は、すべて <code>/api/v1</code> の下に移す</td>
 <td>テスト</td>
-<td>M13 で作っている</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>バージョン</td>
 <td>v1 の中では足す変更だけ。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る</td>
 <td>oasdiff（CI で main の <code>api/openapi.json</code> と比べる）</td>
-<td>M13 で作っている</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>約束の正本</td>
-<td>コード（FastAPI と Pydantic）が正本。<code>uv run python tools/build_openapi.py</code> で <code>api/openapi.json</code> に書き出してコミットする。CI は <code>--check</code> で食い違いを落とす</td>
+<td>コード（FastAPI と Pydantic、<code>server/schemas.py</code>）が正本。<code>uv run python tools/build_openapi.py</code> で <code>api/openapi.json</code> と画面の型（<code>ui/src/lib/schema.ts</code>）に書き出してコミットする。CI は <code>--check</code> で食い違いを落とす</td>
 <td>CI</td>
-<td>M13 で作っている</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>書き方の検査</td>
-<td>Spectral（<code>api/spectral.yaml</code>）：すべての操作に operationId、名前は snake_case、送る中身と答えに型、失敗は problem+json、<code>x-requirements</code> に FR の番号</td>
+<td>Spectral（<code>api/spectral.yaml</code>、ui/ で <code>npm run api-lint</code>）：すべての操作に operationId とまとまり（tags）、名前は snake_case、送る中身と答えに型、失敗は problem+json、<code>x-requirements</code> に FR の番号、<code>list_</code> の操作は cursor と limit を持つ</td>
 <td>CI</td>
-<td>M13 で作っている</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>operation_id</td>
 <td>Python の関数の名前（snake_case）。重ねない。CLI のコマンドとこれからの MCP の道具の名前の元</td>
 <td>Spectral・テスト</td>
-<td>M13 で作っている</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>型</td>
 <td>送る中身と答えは、全部 Pydantic のモデル。送る中身は知らない項目を断る（<code>extra=&quot;forbid&quot;</code>）</td>
 <td>Spectral・テスト</td>
-<td>M13 で作っている</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>失敗</td>
 <td>Problem Details（RFC 9457、<code>application/problem+json</code>）に <code>code</code> を足す（下の表）</td>
 <td>Spectral・テスト</td>
-<td>M13 で作っている</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>一覧</td>
 <td><code>?cursor=&amp;limit=</code> で区切り、答えは <code>{items, next_cursor}</code>。limit は 1〜200、既定 50。次が無ければ <code>next_cursor</code> は null</td>
 <td>テスト・Schemathesis</td>
-<td>M13 で作っている</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>鍵</td>
@@ -150,7 +150,7 @@
 <td>要件との対応</td>
 <td>どの操作も、満たす要件の番号を <code>x-requirements</code> に書く（<a href="#requirements">要件との対応</a>）</td>
 <td>Spectral・テスト</td>
-<td>M13 で作っている</td>
+<td>済（#115）</td>
 </tr>
 </tbody>
 </table>
@@ -167,8 +167,8 @@
 <tbody>
 <tr>
 <td><code>validation_failed</code></td>
-<td>422</td>
-<td>送る中身が型に合わない。知らない項目がある</td>
+<td>422・400</td>
+<td>送る中身が型に合わない。知らない項目がある。JSON として読めない（400）</td>
 </tr>
 <tr>
 <td><code>unauthorized</code></td>
@@ -186,6 +186,11 @@
 <td>プロダクトや対話などが無い</td>
 </tr>
 <tr>
+<td><code>method_not_allowed</code></td>
+<td>405</td>
+<td>その道に、そのメソッドは無い（<code>Allow</code> に使えるメソッドを書く）</td>
+</tr>
+<tr>
 <td><code>conflict</code></td>
 <td>409</td>
 <td>同じ名前のプロダクトがもうある、など</td>
@@ -197,6 +202,53 @@
 </tr>
 </tbody>
 </table>
+<h3 id="paths">道の形</h3>
+<table class="label-first">
+<thead>
+<tr>
+<th>まとまり（tags）</th>
+<th>道</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>service</td>
+<td><code>GET /api/v1/health</code>・<code>GET /api/v1/fleet</code></td>
+<td>生きているか（health は置き場所の印だけを返し、パスは出さない）、作っている途中のアプリ</td>
+</tr>
+<tr>
+<td>products</td>
+<td><code>/api/v1/products</code>・<code>/api/v1/adoptions</code>・<code>/api/v1/products/{product}</code>（<code>pause</code>・<code>resume</code>）</td>
+<td>アプリの一覧・作る・取り込む・止める</td>
+</tr>
+<tr>
+<td>state</td>
+<td><code>/api/v1/products/{product}/overview</code>・<code>runs</code>・<code>log</code>・<code>events</code></td>
+<td>いま動いているもの・実行・ランナーのログ・変わったことの知らせ（Server-Sent Events）</td>
+</tr>
+<tr>
+<td>work</td>
+<td><code>…/tasks</code>・<code>waiting</code>・<code>failures</code>・<code>features</code>・<code>improvements</code></td>
+<td>タスク・確認待ち・失敗・機能・改善項目</td>
+</tr>
+<tr>
+<td>interviews</td>
+<td><code>…/interviews</code></td>
+<td>要求定義の対話</td>
+</tr>
+<tr>
+<td>observe</td>
+<td><code>…/traces</code>・<code>metrics/roles</code>・<code>metrics/tasks</code>・<code>quality</code>・<code>evaluation</code></td>
+<td>トレース・メトリクス・品質と費用・評価</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>約束は <code>GET /api/v1/openapi.json</code>、読める説明は <code>/api/v1/docs</code></li>
+<li>画面は <code>/</code>（アプリの一覧）と <code>/p/&lt;名前&gt;/…</code>。API に当たらない GET には画面（index.html）を返す。設計物の HTML は <code>/p/&lt;名前&gt;/site/…</code></li>
+<li>1 つだけ見る形（<code>serve --home</code>）でも API は同じ形で、その置き場所を名前 <code>local</code> のアプリとして見せる</li>
+</ul>
 </section>
 
 <section id="keys">
@@ -281,7 +333,7 @@
 </tr>
 <tr>
 <td>実装が約束どおりの答えを返さない</td>
-<td>Schemathesis が OpenAPI から入力を作り、作り物の置き場所（fake home）に向けて動かす（<code>tests/server/test_contract.py</code>）</td>
+<td>Schemathesis が OpenAPI から入力を作り、作り物の置き場所（fake home）に向けて動かす（<code>tests/server/test_contract.py</code>。終わらない知らせの流れ <code>stream_events</code> は外す）</td>
 <td>CI</td>
 </tr>
 <tr>

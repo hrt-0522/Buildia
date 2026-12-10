@@ -1,0 +1,131 @@
+// API の型（tools/build_openapi.py が api/openapi.json から作る。手で直さない）
+
+/** 受け付けた（ランナーが後で拾う）。 */
+export type Accepted = { name: string; };
+
+export type Adoption = { repo: string; title?: string; };
+
+export type Attempts = { merged: number; mean: number | null; };
+
+export type ConfigScore = { config_version: string; gates: GateLabels; pass_rate: number | null; merged: number; attempts_mean: number | null; external: number | null; };
+
+/** 作っている途中のアプリ（ランナーがまだ受け取っていない依頼）。 */
+export type Creating = { name: string; title: string; adopt: string | null; };
+
+export type Evaluation = { configs: ConfigScore[]; };
+
+export type Failure = { task_id: string; fingerprint: string; kind: string; node: string; count: number; first_at: number; last_at: number; detail: string; fixed_by: FixedBy | null; };
+
+export type FailurePage = { items: Failure[]; next_cursor: string | null; };
+
+export type Feature = { feature_id: string; title: string; status: string; phases: Phase[]; tasks: TaskCount; pages: FeatureLink[]; };
+
+/** 機能の設計物のページ。 */
+export type FeatureLink = { name: string; label: string; available: boolean; };
+
+export type FeaturePage = { items: Feature[]; next_cursor: string | null; };
+
+export type FixedBy = { run_id: string; summary: string; };
+
+/** fleet（ランナーをまとめて動かすもの）の様子。 */
+export type Fleet = { alive: boolean; heartbeat: number | null; creating: Creating[]; };
+
+export type GateCount = { gate: string; label: string; count: number; };
+
+export type GateLabels = { pass: number; fail: number; human: number; };
+
+export type Health = { ok: boolean; instance: string; };
+
+export type Improvement = { issue: number; title: string; verdict: string; kind: string; fingerprint: string; task_id: string | null; related: number | null; at: number; task_status: string | null; };
+
+export type ImprovementPage = { items: Improvement[]; next_cursor: string | null; };
+
+export type InterviewCreated = { interview_id: string; };
+
+export type InterviewDetail = { interview_id: string; title: string; status: string; ready: boolean; feature_id: string | null; messages: Message[]; pending: string[]; starting: boolean; draft: string | null; };
+
+export type InterviewSummary = { interview_id: string; title: string; status: string; ready: boolean; feature_id: string | null; };
+
+export type InterviewSummaryPage = { items: InterviewSummary[]; next_cursor: string | null; };
+
+export type LogChunk = { text: string; offset: number; };
+
+export type Message = { speaker: string; text: string; at: number; };
+
+export type NewInterview = { title: string; text: string; };
+
+export type NewProduct = { name: string; title: string; };
+
+export type Ok = { ok: boolean; };
+
+export type Overview = { tasks: OverviewTask[]; running: Run[]; blocked_until: number | null; blocked_reason: string | null; max_parallel: number; runner: RunnerState; };
+
+export type OverviewTask = { task_id: string; status: string; next_node: number; nodes: string[]; deps: string[]; blocked: boolean; };
+
+export type PauseState = { paused: boolean; };
+
+export type Paused = { reason: string; at: number; };
+
+export type Phase = { name: string; kind: string; state: "done" | "current" | "todo"; };
+
+/** 失敗の形（RFC 9457 の Problem Details に code を足したもの）。入口は code で分け、detail を人に見せる。 */
+export type Problem = { type?: string; title: string; status: number; detail: string; instance?: string | null; code: "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "internal"; };
+
+/** 登録したアプリ 1 つと、そのタスクの数。 */
+export type Product = { name: string; title: string; repo_url: string | null; created_at: number; adopted: boolean; tasks: number; done: number; running: number; waiting: number; paused: Paused | null; };
+
+/** アプリ 1 つ。repo_url は登録したもの、無ければリポジトリの origin から出す。 */
+export type ProductDetail = { name: string; title: string; repo_url: string | null; created_at: number; adopted: boolean; tasks: number; done: number; running: number; waiting: number; paused: Paused | null; };
+
+export type ProductPage = { items: Product[]; next_cursor: string | null; };
+
+export type Quality = { slo: SloReport | null; gates: GateCount[]; attempts: Attempts; waits: WaitTotal[]; tokens: TokenTotal[]; cost_usd: number; };
+
+export type RoleMetrics = { role: string; runs: number; passed: number; first_runs: number; first_passed: number; duration_s: number; input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number; cost_usd: number; max_memory_peak_mb: number | null; };
+
+export type RoleMetricsPage = { items: RoleMetrics[]; next_cursor: string | null; };
+
+export type Run = { run_id: string; task_id: string; node_index: number; node_name: string; role: string; attempt: number; status: string; verdict: string | null; started_at: number; ended_at: number | null; resets_at: number | null; duration_s: number | null; input_tokens: number | null; output_tokens: number | null; cache_creation_input_tokens: number | null; cache_read_input_tokens: number | null; cost_usd: number | null; memory_peak_mb: number | null; };
+
+export type RunDetail = { run: Run; record: Record<string, unknown> | null; messages: Record<string, unknown>[]; container_log: string; };
+
+export type RunPage = { items: Run[]; next_cursor: string | null; };
+
+export type RunnerState = { alive: boolean; heartbeat: number | null; pid: number | null; };
+
+export type Said = { text: string; };
+
+export type SloAlert = { key: string; window_s: number; consumed: number | null; threshold: number; };
+
+export type SloObjective = { key: string; title: string; target: number; good: number; total: number; ratio: number | null; met: boolean | null; budget_left: number | null; alerts: SloAlert[]; };
+
+export type SloReport = { at: number; objectives: SloObjective[]; };
+
+export type Span = { trace_id: string; span_id: string; parent_span_id: string | null; name: string; start_ns: number; end_ns?: number | null; status?: "unset" | "ok" | "error"; attributes?: Record<string, string | number | boolean>; links?: SpanLink[]; };
+
+/** ほかのトレースのスパンへのリンク（仕事の単位のトレースと、機能のトレースを両方向につなぐ。#136）。 */
+export type SpanLink = { trace_id: string; span_id: string; };
+
+export type Start = { title?: string; };
+
+export type TaskCount = { total: number; done: number; };
+
+export type TaskItem = { task_id: string; title: string; status: string; node: string | null; deps: string[]; stack_on: string | null; blocked: boolean; branch: string; pr_number: number | null; issue_number: number | null; head_sha: string | null; attempt: number; rounds: number; reason: string; };
+
+export type TaskItemPage = { items: TaskItem[]; next_cursor: string | null; };
+
+export type TaskMetrics = { task_id: string; runs: number; max_attempt: number; duration_s: number; cost_usd: number; tokens: number; };
+
+export type TaskMetricsPage = { items: TaskMetrics[]; next_cursor: string | null; };
+
+export type TokenTotal = { type: string; model: string; count: number; };
+
+export type Trace = { trace_id: string; name: string; spans: Span[]; };
+
+export type TracePage = { items: Trace[]; next_cursor: string | null; };
+
+export type WaitTotal = { kind: string; count: number; seconds: number; };
+
+export type Waiting = { task_id: string; title: string; node: string | null; reason: string; detail: string; notes: string[]; pr_number: number | null; issue_number: number | null; last_run_id: string | null; };
+
+export type WaitingPage = { items: Waiting[]; next_cursor: string | null; };

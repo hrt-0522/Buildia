@@ -86,7 +86,7 @@
 <p>ランナーのログは、タスクを扱っている間はそのタスクのスパンの ID 付きで OTLP にも送る</p>
 </li>
 <li>
-<p>画面の「トレース」は、SQLite の表を <code>/api/traces</code> で読む。「品質と費用」と「評価」は、Collector のファイルを DuckDB で読む（<code>/api/quality</code>・<code>/api/evaluation</code>）</p>
+<p>画面の「トレース」は、SQLite の表を API（<code>/api/v1/products/&lt;名前&gt;/traces</code>）で読む。「品質と費用」と「評価」は、Collector のファイルを DuckDB で読む（<code>…/quality</code>・<code>…/evaluation</code>）</p>
 </li>
 <li>
 <p>コンテナの中のエージェントのメッセージは、実行ごとの JSONL に残す（<a href="basic-design.html#observability">基本設計書 12.1</a>）</p>

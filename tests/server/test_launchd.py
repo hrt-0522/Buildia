@@ -13,6 +13,7 @@ from application_creator.server.launchd import (
     LABEL,
     PortInUseError,
     install,
+    instance_of,
     is_application_creator_health,
     plist_bytes,
 )
@@ -53,8 +54,8 @@ def test_install_refuses_a_port_someone_else_uses(tmp_path: Path, monkeypatch: p
 
 
 def test_health_proves_it_is_this_application_creator(tmp_path: Path) -> None:
-    assert is_application_creator_health({"ok": True, "home": str(tmp_path)}, tmp_path)
-    assert not is_application_creator_health({"ok": True, "home": "/somewhere/else"}, tmp_path)
+    assert is_application_creator_health({"ok": True, "instance": instance_of(tmp_path)}, tmp_path)
+    assert not is_application_creator_health({"ok": True, "instance": instance_of(tmp_path / "x")}, tmp_path)
     assert not is_application_creator_health("<html>ほかのアプリ</html>", tmp_path)
 
 

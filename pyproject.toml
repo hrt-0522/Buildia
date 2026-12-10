@@ -42,6 +42,7 @@ dev = [
     "playwright>=1.65",
     "zizmor>=1.32",
     "pip-audit>=2.10",
+    "schemathesis>=4",
     { include-group = "docs" },
 ]
 # 設計文書のサイトを md から作る（tools/build_docs.py）

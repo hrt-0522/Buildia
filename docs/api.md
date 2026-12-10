@@ -4,7 +4,7 @@ kicker: APPLICATION CREATOR · API の設計
 lead: 画面・CLI・これからの MCP が通る、1 つの型付きの API（/api/v1）の決まり。バージョン・型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト。
 numbered: true
 meta:
-  - [状態, '<span class="badge draft">M13 で作っている</span> 決まりは決めた。コードは #115 で作っている']
+  - [状態, '<span class="badge draft">M13 で作っている</span> /api/v1・型・失敗の形・一覧・約束の検査は済。鍵と操作の記録は #115 で作っている']
   - [関係する文書, '[セキュリティ](security.md)・[要件定義書：機能の要件の番号](requirements.md#fr)・[観測の設計](observability.md)']
 ---
 
@@ -35,17 +35,17 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 {.label-first}
 | 決まり | 中身 | 見張り | 状態 |
 |---|---|---|---|
-| 置き場所 | 画面と API の操作は、すべて `/api/v1` の下に移す | テスト | M13 で作っている |
-| バージョン | v1 の中では足す変更だけ。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る | oasdiff（CI で main の `api/openapi.json` と比べる） | M13 で作っている |
-| 約束の正本 | コード（FastAPI と Pydantic）が正本。`uv run python tools/build_openapi.py` で `api/openapi.json` に書き出してコミットする。CI は `--check` で食い違いを落とす | CI | M13 で作っている |
-| 書き方の検査 | Spectral（`api/spectral.yaml`）：すべての操作に operationId、名前は snake_case、送る中身と答えに型、失敗は problem+json、`x-requirements` に FR の番号 | CI | M13 で作っている |
-| operation_id | Python の関数の名前（snake_case）。重ねない。CLI のコマンドとこれからの MCP の道具の名前の元 | Spectral・テスト | M13 で作っている |
-| 型 | 送る中身と答えは、全部 Pydantic のモデル。送る中身は知らない項目を断る（`extra="forbid"`） | Spectral・テスト | M13 で作っている |
-| 失敗 | Problem Details（RFC 9457、`application/problem+json`）に `code` を足す（下の表） | Spectral・テスト | M13 で作っている |
-| 一覧 | `?cursor=&limit=` で区切り、答えは `{items, next_cursor}`。limit は 1〜200、既定 50。次が無ければ `next_cursor` は null | テスト・Schemathesis | M13 で作っている |
+| 置き場所 | 画面と API の操作は、すべて `/api/v1` の下に移す | テスト | 済（#115） |
+| バージョン | v1 の中では足す変更だけ。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る | oasdiff（CI で main の `api/openapi.json` と比べる） | 済（#115） |
+| 約束の正本 | コード（FastAPI と Pydantic、`server/schemas.py`）が正本。`uv run python tools/build_openapi.py` で `api/openapi.json` と画面の型（`ui/src/lib/schema.ts`）に書き出してコミットする。CI は `--check` で食い違いを落とす | CI | 済（#115） |
+| 書き方の検査 | Spectral（`api/spectral.yaml`、ui/ で `npm run api-lint`）：すべての操作に operationId とまとまり（tags）、名前は snake_case、送る中身と答えに型、失敗は problem+json、`x-requirements` に FR の番号、`list_` の操作は cursor と limit を持つ | CI | 済（#115） |
+| operation_id | Python の関数の名前（snake_case）。重ねない。CLI のコマンドとこれからの MCP の道具の名前の元 | Spectral・テスト | 済（#115） |
+| 型 | 送る中身と答えは、全部 Pydantic のモデル。送る中身は知らない項目を断る（`extra="forbid"`） | Spectral・テスト | 済（#115） |
+| 失敗 | Problem Details（RFC 9457、`application/problem+json`）に `code` を足す（下の表） | Spectral・テスト | 済（#115） |
+| 一覧 | `?cursor=&limit=` で区切り、答えは `{items, next_cursor}`。limit は 1〜200、既定 50。次が無ければ `next_cursor` は null | テスト・Schemathesis | 済（#115） |
 | 鍵 | `/api/v1/health` と `/api/v1/session` 以外は、すべて鍵が要る（[鍵](#keys)） | テスト | M13 で作っている |
 | 記録 | 書き換える操作は、すべて記録する（[操作の記録](#audit)） | テスト | M13 で作っている |
-| 要件との対応 | どの操作も、満たす要件の番号を `x-requirements` に書く（[要件との対応](#requirements)） | Spectral・テスト | M13 で作っている |
+| 要件との対応 | どの操作も、満たす要件の番号を `x-requirements` に書く（[要件との対応](#requirements)） | Spectral・テスト | 済（#115） |
 
 ### 失敗の形
 
@@ -54,12 +54,30 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 {.label-first}
 | code | HTTP | いつ |
 |---|---|---|
-| `validation_failed` | 422 | 送る中身が型に合わない。知らない項目がある |
+| `validation_failed` | 422・400 | 送る中身が型に合わない。知らない項目がある。JSON として読めない（400） |
 | `unauthorized` | 401 | 鍵が無い・違う・取り消された |
 | `forbidden` | 403 | 鍵の範囲が足りない。書き込みで Origin が合わない |
 | `not_found` | 404 | プロダクトや対話などが無い |
+| `method_not_allowed` | 405 | その道に、そのメソッドは無い（`Allow` に使えるメソッドを書く） |
 | `conflict` | 409 | 同じ名前のプロダクトがもうある、など |
 | `internal` | 500 | サーバーの失敗。中身（例外の文）は返さず、記録に残す |
+
+{#paths}
+### 道の形
+
+{.label-first}
+| まとまり（tags） | 道 | 中身 |
+|---|---|---|
+| service | `GET /api/v1/health`・`GET /api/v1/fleet` | 生きているか（health は置き場所の印だけを返し、パスは出さない）、作っている途中のアプリ |
+| products | `/api/v1/products`・`/api/v1/adoptions`・`/api/v1/products/{product}`（`pause`・`resume`） | アプリの一覧・作る・取り込む・止める |
+| state | `/api/v1/products/{product}/overview`・`runs`・`log`・`events` | いま動いているもの・実行・ランナーのログ・変わったことの知らせ（Server-Sent Events） |
+| work | `…/tasks`・`waiting`・`failures`・`features`・`improvements` | タスク・確認待ち・失敗・機能・改善項目 |
+| interviews | `…/interviews` | 要求定義の対話 |
+| observe | `…/traces`・`metrics/roles`・`metrics/tasks`・`quality`・`evaluation` | トレース・メトリクス・品質と費用・評価 |
+
+- 約束は `GET /api/v1/openapi.json`、読める説明は `/api/v1/docs`
+- 画面は `/`（アプリの一覧）と `/p/<名前>/…`。API に当たらない GET には画面（index.html）を返す。設計物の HTML は `/p/<名前>/site/…`
+- 1 つだけ見る形（`serve --home`）でも API は同じ形で、その置き場所を名前 `local` のアプリとして見せる
 
 {#keys}
 ## 入口ごとの鍵
@@ -105,7 +123,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | 型・失敗の形・operation_id・`x-requirements` の書き漏れ | Spectral（`api/spectral.yaml`） | CI |
 | `api/openapi.json` がコードとずれている | `tools/build_openapi.py --check` | CI |
 | 前のバージョンの呼び出し側を壊す変更 | oasdiff で main の `api/openapi.json` と比べる | CI |
-| 実装が約束どおりの答えを返さない | Schemathesis が OpenAPI から入力を作り、作り物の置き場所（fake home）に向けて動かす（`tests/server/test_contract.py`） | CI |
+| 実装が約束どおりの答えを返さない | Schemathesis が OpenAPI から入力を作り、作り物の置き場所（fake home）に向けて動かす（`tests/server/test_contract.py`。終わらない知らせの流れ `stream_events` は外す） | CI |
 | 鍵の無い操作が通る | 全部の操作を鍵なしで呼び、401 になることを確かめるテスト | CI |
 | 要件と操作の対応がずれる | `x-requirements` と要件定義書の番号を照らすテスト | CI |
 

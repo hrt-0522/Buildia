@@ -3,7 +3,7 @@
 import sqlite3
 from pathlib import Path
 
-from application_creator.adapters.state import StateStore
+from application_creator.adapters.state import StateStore, add_links
 from application_creator.core.improvement import KnownItem
 from application_creator.core.models import RoleSpec, RunRecord, Usage
 from application_creator.core.plan import NodeSpec, Plan, TaskSpec
@@ -114,3 +114,13 @@ def test_improvements_are_recorded_and_known_items_follow_their_task(tmp_path: P
     assert store.known_items() == [KnownItem(issue=3, fingerprint="fp1", done=False)]
     store.go_to("K001", 0, "done")
     assert store.known_items() == [KnownItem(issue=3, fingerprint="fp1", done=True)]
+
+
+def test_two_connections_can_both_bring_an_old_state_up_to_date(tmp_path: Path) -> None:
+    """リンク（#136）より前の状態を、2 つの接続が同時に開いても落ちない（サーバーの一覧と画面が同時に読んだとき）。"""
+    db = tmp_path / "state.db"
+    store = StateStore(db)
+    raw = sqlite3.connect(db)
+    add_links(raw, columns=set())  # 列を読んだ後に、ほかの接続が先に足した
+    raw.close()
+    assert store.spans() == []

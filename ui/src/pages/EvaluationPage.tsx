@@ -1,23 +1,14 @@
-import { useApi } from "../lib/api";
+import { type Evaluation, useApi } from "../lib/api";
 import { Loading, Section, Title } from "./ui";
 
 // 評価の枠（どの設定が良いか）：設定のバージョンごとに並べる。外からの採点は M15（#117）で入る
-
-type Config = {
-  config_version: string;
-  gates: { pass: number; fail: number; human: number };
-  pass_rate: number | null;
-  merged: number;
-  attempts_mean: number | null;
-  external: number | null;
-};
 
 function pct(x: number | null): string {
   return x === null ? "—" : `${(x * 100).toFixed(1)}%`;
 }
 
 export function EvaluationPage() {
-  const { data, error } = useApi<{ configs: Config[] }>("/api/evaluation");
+  const { data, error } = useApi<Evaluation>("/evaluation");
   if (!data) return <Loading error={error} />;
   return (
     <>

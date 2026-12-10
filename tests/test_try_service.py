@@ -44,8 +44,16 @@ def test_a_busy_port_is_skipped(monkeypatch) -> None:  # type: ignore[no-untyped
 
 def test_our_own_server_keeps_its_port(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setattr(launchd, "port_in_use", lambda port: True)
-    monkeypatch.setattr(try_service, "health_of", lambda port: {"ok": True, "home": "/r"} if port == 8766 else None)
+    mine = {"ok": True, "instance": launchd.instance_of(Path("/r"))}
+    monkeypatch.setattr(try_service, "health_of", lambda port: mine if port == 8766 else None)
     assert try_service.choose_port(Path("/r")) == 8766
+
+
+def test_the_server_of_the_previous_version_is_also_ours(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """前の版のサーバー（/api/health がパスを返す）が動いていても、同じポートに置き直す。"""
+    monkeypatch.setattr(launchd, "port_in_use", lambda port: True)
+    monkeypatch.setattr(try_service, "health_of", lambda port: {"ok": True, "home": "/r"} if port == 8767 else None)
+    assert try_service.choose_port(Path("/r")) == 8767
 
 
 def test_the_service_can_be_stopped(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]

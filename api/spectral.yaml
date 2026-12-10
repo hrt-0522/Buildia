@@ -1,0 +1,70 @@
+# API の書き方の検査（docs/api.md#rules）。ui/ で npm run api-lint。CI でも動かす
+extends: [["spectral:oas", recommended]]
+rules:
+  # 使う人は本人 1 人。問い合わせ先は書かない
+  info-contact: off
+
+  operation-id-snake-case:
+    description: operationId は Python の関数の名前（snake_case）。CLI のコマンドと MCP の道具の名前の元
+    severity: error
+    given: "$.paths[*][get,put,post,delete,patch]"
+    then:
+      field: operationId
+      function: pattern
+      functionOptions:
+        match: "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+
+  operation-requirements:
+    description: どの操作も、満たす要件の番号（FR-xx）を x-requirements に書く
+    severity: error
+    given: "$.paths[*][get,put,post,delete,patch]"
+    then:
+      - field: x-requirements
+        function: truthy
+      - field: x-requirements
+        function: schema
+        functionOptions:
+          schema:
+            type: array
+            minItems: 1
+            items: { type: string, pattern: "^FR-[0-9]{2}$" }
+
+  problem-details:
+    description: 失敗の答えは application/problem+json の Problem
+    severity: error
+    given: "$.paths[*][get,put,post,delete,patch].responses[?(@property >= '400' && @property <= '599')]"
+    then:
+      field: "content.application/problem+json.schema.$ref"
+      function: pattern
+      functionOptions:
+        match: "^#/components/schemas/Problem$"
+
+  success-has-schema:
+    description: うまくいった答えには型がある
+    severity: error
+    given: "$.paths[*][get,put,post,delete,patch].responses[?(@property >= '200' && @property < '300')].content[*]"
+    then:
+      field: schema
+      function: truthy
+
+  request-body-has-schema:
+    description: 送る中身には型がある
+    severity: error
+    given: "$.paths[*][put,post,patch].requestBody.content[*]"
+    then:
+      field: schema
+      function: truthy
+
+  lists-are-paged:
+    description: 一覧（list_ で始まる操作）は cursor と limit で区切る
+    severity: error
+    given: "$.paths[*].get[?(@.operationId && @.operationId.startsWith('list_'))]"
+    then:
+      field: parameters
+      function: schema
+      functionOptions:
+        schema:
+          type: array
+          allOf:
+            - contains: { properties: { name: { const: cursor } } }
+            - contains: { properties: { name: { const: limit } } }

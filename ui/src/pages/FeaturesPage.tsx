@@ -1,5 +1,5 @@
-import { api } from "../lib/base";
-import { type Feature, useApi } from "../lib/api";
+import { withBase } from "../lib/base";
+import { type Feature, useList } from "../lib/api";
 import { TASK_STATUS } from "../lib/format";
 import { Badge, Loading, Title } from "./ui";
 
@@ -25,7 +25,7 @@ const DOT: Record<string, string> = {
 };
 
 export function FeaturesPage() {
-  const { data, error } = useApi<Feature[]>("/api/features");
+  const { data, error } = useList<Feature>("/features");
   if (!data) return <Loading error={error} />;
   return (
     <>
@@ -57,7 +57,7 @@ export function FeaturesPage() {
               <p className="mt-3 flex flex-wrap gap-3 text-sm">
                 {f.pages.map((p) =>
                   p.available ? (
-                    <a key={p.name} className="text-sky-700 underline" href={api(`/site/${f.feature_id}/${p.name}.html`)}>
+                    <a key={p.name} className="text-sky-700 underline" href={withBase(`/site/${f.feature_id}/${p.name}.html`)}>
                       {p.label}
                     </a>
                   ) : (

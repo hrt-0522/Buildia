@@ -10,7 +10,7 @@ function statusOf(t: Overview["tasks"][number]) {
 }
 
 export function NowPage() {
-  const { data, error } = useApi<Overview>("/api/overview");
+  const { data, error } = useApi<Overview>("/overview");
   if (!data) return <Loading error={error} />;
   const slots = Array.from({ length: data.max_parallel }, (_, i) => data.running[i] ?? null);
   const waiting = data.blocked_until !== null && data.blocked_until * 1000 > Date.now();

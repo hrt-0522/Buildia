@@ -87,8 +87,8 @@ export function App() {
   const full = usePath();
   const { name, inner } = productOf(full);
   const products = useProducts();
-  // 複数のアプリを扱う形（常駐。M8）なら、トップはアプリの一覧。1 つだけ見る形なら、いま動いているもの
-  if (name === null && full === "/" && !products.missing) {
+  // トップはアプリの一覧（1 つだけ見る形でも、そのアプリが 1 つ並ぶ）
+  if (name === null && full === "/") {
     return (
       <Layout>
         {products.data ? (

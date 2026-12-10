@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from application_creator.server import launchd
 from application_creator.server.app import create_app
 
 
@@ -14,11 +15,17 @@ def client(home: Path) -> TestClient:
 
 
 def test_health(client: TestClient, home: Path) -> None:
-    assert client.get("/api/health").json() == {"ok": True, "home": str(home)}
+    assert client.get("/api/v1/health").json() == {"ok": True, "instance": launchd.instance_of(home)}
+
+
+def test_one_home_is_shown_as_one_product(client: TestClient) -> None:
+    """1 つだけ見る形（serve --home）でも、API は同じ形。アプリ local が 1 つ並ぶ。"""
+    assert [p["name"] for p in client.get("/api/v1/products").json()["items"]] == ["local"]
+    assert client.get("/api/v1/products/other/overview").status_code == 404
 
 
 def test_overview_shows_tasks_and_waiting(client: TestClient) -> None:
-    body = client.get("/api/overview").json()
+    body = client.get("/api/v1/products/local/overview").json()
     assert {t["task_id"]: t["status"] for t in body["tasks"]} == {
         "T1": "done",
         "T2": "done",
@@ -34,7 +41,7 @@ def test_overview_shows_tasks_and_waiting(client: TestClient) -> None:
 
 
 def test_runs_list_has_verdicts_and_numbers(client: TestClient) -> None:
-    runs = client.get("/api/runs").json()
+    runs = client.get("/api/v1/products/local/runs").json()["items"]
     by_id = {r["run_id"]: r for r in runs}
     assert set(by_id) == {"T1-design", "T1-impl", "T2-impl", "T2-impl-2", "T3-impl", "T3-impl-2"}
     assert by_id["T2-impl"]["verdict"] == "rate_limited"
@@ -44,7 +51,7 @@ def test_runs_list_has_verdicts_and_numbers(client: TestClient) -> None:
 
 
 def test_run_detail_has_record_messages_and_log(client: TestClient) -> None:
-    body = client.get("/api/runs/T1-impl").json()
+    body = client.get("/api/v1/products/local/runs/T1-impl").json()
     assert body["run"]["run_id"] == "T1-impl"
     assert body["record"]["verdict"] == "passed"
     kinds = [m["type"] for m in body["messages"]]
@@ -55,16 +62,16 @@ def test_run_detail_has_record_messages_and_log(client: TestClient) -> None:
 
 
 def test_unknown_run_is_404(client: TestClient) -> None:
-    assert client.get("/api/runs/NOPE").status_code == 404
+    assert client.get("/api/v1/products/local/runs/NOPE").status_code == 404
 
 
 def test_run_id_cannot_escape_the_runs_folder(client: TestClient) -> None:
-    assert client.get("/api/runs/..%2F..%2Fetc").status_code == 404
+    assert client.get("/api/v1/products/local/runs/..%2F..%2Fetc").status_code == 404
 
 
 def test_traces_are_trees(client: TestClient) -> None:
     """トレースは仕事の単位（タスクの試行）ごと。機能のトレースとリンクで両方向につながる（#136）。"""
-    traces = client.get("/api/traces").json()
+    traces = client.get("/api/v1/products/local/traces").json()["items"]
     by_name = {t["name"]: t for t in traces}
     assert {"plan F001", "task T1"} <= set(by_name)
     plan = by_name["plan F001"]["spans"][0]
@@ -79,17 +86,17 @@ def test_traces_are_trees(client: TestClient) -> None:
 
 
 def test_metrics_by_role(client: TestClient) -> None:
-    metrics = client.get("/api/metrics").json()
+    metrics = {m["role"]: m for m in client.get("/api/v1/products/local/metrics/roles").json()["items"]}
     assert metrics["実装役"]["runs"] == 6
     assert metrics["実装役"]["passed"] == 3
 
 
 def test_runner_log_is_read_incrementally(client: TestClient, home: Path) -> None:
-    first = client.get("/api/log").json()
+    first = client.get("/api/v1/products/local/log").json()
     assert "T1-design を起こす" in first["text"]
     with (home / "runner.log").open("a", encoding="utf-8") as f:
         f.write("2026-11-16 02:00:01,000 INFO 足した行\n")
-    second = client.get("/api/log", params={"offset": first["offset"]}).json()
+    second = client.get("/api/v1/products/local/log", params={"offset": first["offset"]}).json()
     assert second["text"] == "2026-11-16 02:00:01,000 INFO 足した行\n"
 
 
@@ -103,17 +110,17 @@ def test_screen_is_served(client: TestClient) -> None:
 
 def test_plan_span_tells_if_every_task_finished(client: TestClient) -> None:
     """計画のスパンは、終えたら結果を持つ。タスクが 1 つでも失敗していれば error。"""
-    spans = client.get("/api/traces").json()[0]["spans"]
+    spans = client.get("/api/v1/products/local/traces").json()["items"][0]["spans"]
     assert next(s for s in spans if s["name"] == "plan F001")["status"] == "error"
 
 
 def test_overview_says_whether_the_runner_is_alive(client: TestClient) -> None:
-    runner = client.get("/api/overview").json()["runner"]
+    runner = client.get("/api/v1/products/local/overview").json()["runner"]
     assert runner == {"alive": False, "heartbeat": None, "pid": None}
 
 
 def test_tasks_carry_what_the_task_graph_shows(client: TestClient) -> None:
-    tasks = {t["task_id"]: t for t in client.get("/api/tasks").json()["tasks"]}
+    tasks = {t["task_id"]: t for t in client.get("/api/v1/products/local/tasks").json()["items"]}
     assert set(tasks) == {"T1", "T2", "T3", "T4"}
     t4 = tasks["T4"]
     assert t4["deps"] == ["T3"]
@@ -128,7 +135,7 @@ def test_tasks_carry_what_the_task_graph_shows(client: TestClient) -> None:
 
 
 def test_waiting_lists_stopped_tasks_with_the_reason_and_the_last_message(client: TestClient) -> None:
-    waiting = client.get("/api/waiting").json()
+    waiting = client.get("/api/v1/products/local/waiting").json()["items"]
     assert [w["task_id"] for w in waiting] == ["T3"]
     w = waiting[0]
     assert w["node"] == "impl"
@@ -138,7 +145,7 @@ def test_waiting_lists_stopped_tasks_with_the_reason_and_the_last_message(client
 
 
 def test_failures_are_grouped_by_fingerprint(client: TestClient) -> None:
-    failures = client.get("/api/failures").json()
+    failures = client.get("/api/v1/products/local/failures").json()["items"]
     scope = [f for f in failures if f["task_id"] == "T3"]
     assert len(scope) == 1  # 同じフィンガープリントは 1 つにまとめる
     f = scope[0]
@@ -151,11 +158,11 @@ def test_failures_are_grouped_by_fingerprint(client: TestClient) -> None:
 
 
 def test_metrics_include_first_pass_and_per_task_numbers(client: TestClient) -> None:
-    roles = client.get("/api/metrics").json()
+    roles = {m["role"]: m for m in client.get("/api/v1/products/local/metrics/roles").json()["items"]}
     impl = roles["実装役"]
     assert impl["first_runs"] == 4  # T1-design・T1-impl・T2-impl・T3-impl（1 回目の実行）
     assert impl["first_passed"] == 2  # T2 は利用枠、T3 は範囲の外で、1 回目は合格しなかった
-    tasks = {t["task_id"]: t for t in client.get("/api/metrics/tasks").json()}
+    tasks = {t["task_id"]: t for t in client.get("/api/v1/products/local/metrics/tasks").json()["items"]}
     assert tasks["T3"]["runs"] == 2
     assert tasks["T3"]["max_attempt"] == 2
     assert tasks["T1"]["runs"] == 2
@@ -163,7 +170,7 @@ def test_metrics_include_first_pass_and_per_task_numbers(client: TestClient) -> 
 
 
 def test_improvements_show_the_triage_and_the_task(client: TestClient) -> None:
-    rows = {r["issue"]: r for r in client.get("/api/improvements").json()["items"]}
+    rows = {r["issue"]: r for r in client.get("/api/v1/products/local/improvements").json()["items"]}
     assert rows[5]["verdict"] == "new"
     assert rows[5]["task_id"] == "T1"
     assert rows[5]["task_status"] == "done"

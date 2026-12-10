@@ -1,4 +1,4 @@
-import { useApi } from "../lib/api";
+import { useList } from "../lib/api";
 import { seconds, VERDICT } from "../lib/format";
 import { layoutTrace, type SpanData } from "../lib/timeline";
 import { Loading, Section, Title } from "./ui";
@@ -22,7 +22,7 @@ function linked(t: Trace, names: Map<string, string>): { trace_id: string; name:
 }
 
 export function TracesPage() {
-  const { data, error } = useApi<Trace[]>("/api/traces");
+  const { data, error } = useList<Trace>("/traces");
   if (!data) return <Loading error={error} />;
   const now = Date.now() * 1e6;
   const names = new Map(data.map((t) => [t.trace_id, t.name]));

@@ -134,6 +134,17 @@ class MessageRow:
     at: float
 
 
+def add_links(db: sqlite3.Connection, columns: set[str]) -> None:
+    """リンク（#136）より前に作った状態に、列を足す。ほかの接続が同時に足していても落ちない。"""
+    if "links" in columns:
+        return
+    try:
+        db.execute("ALTER TABLE spans ADD COLUMN links TEXT NOT NULL DEFAULT '[]'")
+    except sqlite3.OperationalError as exc:
+        if "duplicate column" not in str(exc):
+            raise
+
+
 class StateStore:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -141,9 +152,7 @@ class StateStore:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA busy_timeout=5000")
         self._db.executescript(SCHEMA)
-        columns = {r[1] for r in self._db.execute("PRAGMA table_info(spans)")}
-        if "links" not in columns:  # リンク（#136）より前に作った状態
-            self._db.execute("ALTER TABLE spans ADD COLUMN links TEXT NOT NULL DEFAULT '[]'")
+        add_links(self._db, {r[1] for r in self._db.execute("PRAGMA table_info(spans)")})
 
     # 計画とタスク
 

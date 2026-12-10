@@ -27,7 +27,7 @@ meta:
 - 終わったスパンは、同じ ID・同じ親・同じ時刻で OTLP にも送る（`Runner._put_span`）。バージョンの印（約束 1）を付け、関門の判定（ノードの実行・設計物の形・CI・マージ）を評価の記録（約束 3）として、そのスパンの出来事にする。送り先（`OTEL_EXPORTER_OTLP_ENDPOINT`）が無ければ送らない
 - メトリクスは、関門の判定の数・利用枠の待ち時間・マージまでの試行の数を送る
 - ランナーのログは、タスクを扱っている間はそのタスクのスパンの ID 付きで OTLP にも送る
-- 画面の「トレース」は、SQLite の表を `/api/traces` で読む。「品質と費用」と「評価」は、Collector のファイルを DuckDB で読む（`/api/quality`・`/api/evaluation`）
+- 画面の「トレース」は、SQLite の表を API（`/api/v1/products/<名前>/traces`）で読む。「品質と費用」と「評価」は、Collector のファイルを DuckDB で読む（`…/quality`・`…/evaluation`）
 - コンテナの中のエージェントのメッセージは、実行ごとの JSONL に残す（[基本設計書 12.1](basic-design.md#observability)）
 
 - サーバーは、操作のスパンを送り、依頼に `traceparent` を書く（[文脈の引き継ぎ](#traces)）

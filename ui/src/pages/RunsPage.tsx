@@ -1,10 +1,10 @@
-import { type Run, useApi } from "../lib/api";
+import { type Run, useList } from "../lib/api";
 import { clock, RUN_STATUS, seconds, tokens, usd, VERDICT } from "../lib/format";
 import { Link } from "../lib/router";
 import { Badge, Loading, Title, verdictTone } from "./ui";
 
 export function RunsPage() {
-  const { data, error } = useApi<Run[]>("/api/runs");
+  const { data, error } = useList<Run>("/runs");
   if (!data) return <Loading error={error} />;
   return (
     <>

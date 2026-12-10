@@ -101,7 +101,7 @@ def test_an_interview_message_starts_the_interview_in_the_servers_trace(tmp_path
 def test_the_server_records_the_operation_and_hands_its_context_to_the_runner(tmp_path: Path) -> None:
     sink = RecordingTelemetry()
     client = TestClient(create_root_app(tmp_path, telemetry=sink))
-    assert client.post("/api/products", json={"name": "todo", "title": "やること"}).status_code == 202
+    assert client.post("/api/v1/products", json={"name": "todo", "title": "やること"}).status_code == 202
     ((span, stamp, _),) = sink.spans
     assert span.name == "product create"
     assert stamp.product == "todo"
@@ -116,8 +116,8 @@ def test_the_server_hands_its_context_with_an_interview_message(tmp_path: Path) 
         ProductInfo(name="todo", title="t", repo_url="https://github.com/o/todo", created_at=1.0),
     )
     client = TestClient(create_root_app(tmp_path, telemetry=sink))
-    response = client.post("/p/todo/api/interviews", json={"text": "作りたい", "title": "t"})
-    assert response.status_code == 200
+    response = client.post("/api/v1/products/todo/interviews", json={"text": "作りたい", "title": "t"})
+    assert response.status_code == 201
     ((span, stamp, _),) = sink.spans
     assert span.name == "interview message"
     assert stamp.product == "todo"

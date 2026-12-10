@@ -1,10 +1,10 @@
-import { type Failure, useApi } from "../lib/api";
+import { type Failure, useList } from "../lib/api";
 import { clock, FAILURE_KIND } from "../lib/format";
 import { Link } from "../lib/router";
 import { Badge, Loading, Title } from "./ui";
 
 export function FailuresPage() {
-  const { data, error } = useApi<Failure[]>("/api/failures");
+  const { data, error } = useList<Failure>("/failures");
   if (!data) return <Loading error={error} />;
   return (
     <>

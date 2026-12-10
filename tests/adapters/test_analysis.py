@@ -4,6 +4,7 @@
 """
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 
 from application_creator.adapters import analysis
@@ -127,3 +128,134 @@ def test_a_fake_outage_rings_the_alert(tmp_path: Path) -> None:
     write(tmp_path, "logs-2.jsonl", [log_line(*more)])
     resolved = analysis.check(tmp_path, runs, now=NOW + 7 * 3600, merges=[])
     assert [(a["key"], a["state"]) for a in resolved] == [("fleet_up", "resolved")]
+
+
+# メトリクス（品質と費用・評価の画面。#114）
+
+
+def metric_line(
+    name: str,
+    points: list[dict[str, object]],
+    *,
+    kind: str = "sum",
+    resource: Mapping[str, object] | None = None,
+) -> str:
+    def point(p: dict[str, object]) -> dict[str, object]:
+        out: dict[str, object] = {
+            "startTimeUnixNano": str(int(float(str(p.get("start", 0))) * 1e9)),
+            "timeUnixNano": str(int(float(str(p["at"])) * 1e9)),
+            "attributes": [{"key": k, "value": _value(v)} for k, v in dict(p.get("attrs", {})).items()],  # type: ignore[call-overload]
+        }
+        if kind == "histogram":
+            out |= {"count": str(p["count"]), "sum": p["sum"]}
+        else:
+            out |= {"asInt": str(p["value"])} if isinstance(p["value"], int) else {"asDouble": p["value"]}
+        return out
+
+    body = {"dataPoints": [point(p) for p in points]}
+    return json.dumps(
+        {
+            "resourceMetrics": [
+                {
+                    "resource": {"attributes": [{"key": k, "value": _value(v)} for k, v in (resource or {}).items()]},
+                    "scopeMetrics": [{"scope": {"name": "x"}, "metrics": [{"name": name, kind: body}]}],
+                }
+            ]
+        }
+    )
+
+
+def gate(name: str, label: str, value: int, at: float, product: str = "todo", config: str = "c1") -> dict[str, object]:
+    attrs = {
+        t.EVALUATION_NAME: name,
+        t.EVALUATION_LABEL: label,
+        t.EVALUATOR_KIND: "gate",
+        t.PRODUCT: product,
+        t.CONFIG_VERSION: config,
+    }
+    return {"at": at, "value": value, "attrs": attrs}
+
+
+def test_cumulative_points_are_counted_once_per_series(tmp_path: Path) -> None:
+    """累積のメトリクスは、送るたびに同じ数を含む。系列ごとに最後の値を使う。起こし直し（start が変わる）は足す。"""
+    write(
+        tmp_path,
+        "metrics.jsonl",
+        [
+            metric_line(t.GATE_VERDICTS, [gate("ci", "pass", 1, 10)]),
+            metric_line(t.GATE_VERDICTS, [gate("ci", "pass", 3, 20)]),
+            metric_line(t.GATE_VERDICTS, [gate("ci", "pass", 2, 40) | {"start": 30}]),  # 起こし直したあと
+            metric_line(t.GATE_VERDICTS, [gate("ci", "fail", 1, 20)]),
+            metric_line(t.GATE_VERDICTS, [gate("ci", "pass", 7, 20, product="other")]),
+        ],
+    )
+    q = analysis.quality(tmp_path, product="todo", task_ids=set())
+    assert q["gates"] == [
+        {"gate": "ci", "label": "fail", "count": 1},
+        {"gate": "ci", "label": "pass", "count": 5},
+    ]
+
+
+def test_quality_has_attempts_waits_tokens_and_cost(tmp_path: Path) -> None:
+    stamp = {t.PRODUCT: "todo", t.CONFIG_VERSION: "c1"}
+    agent = {t.TASK_ID: "T1"}
+    write(
+        tmp_path,
+        "metrics.jsonl",
+        [
+            metric_line(t.ATTEMPTS_TO_MERGE, [{"at": 5, "count": 2, "sum": 3.0, "attrs": stamp}], kind="histogram"),
+            metric_line(
+                t.WAIT_DURATION,
+                [{"at": 5, "count": 1, "sum": 60.0, "attrs": stamp | {t.WAIT_KIND: "rate_limit"}}],
+                kind="histogram",
+            ),
+            metric_line(
+                "claude_code.token.usage",
+                [{"at": 5, "value": 1000, "attrs": {"type": "input", "model": "m"}}],
+                resource=agent,
+            ),
+            metric_line("claude_code.cost.usage", [{"at": 5, "value": 0.25, "attrs": {"model": "m"}}], resource=agent),
+            metric_line(
+                "claude_code.cost.usage", [{"at": 5, "value": 9.0, "attrs": {"model": "m"}}], resource={t.TASK_ID: "X"}
+            ),
+        ],
+    )
+    q = analysis.quality(tmp_path, product="todo", task_ids={"T1"})
+    assert q["attempts"] == {"merged": 2, "mean": 1.5}
+    assert q["waits"] == [{"kind": "rate_limit", "count": 1, "seconds": 60.0}]
+    assert q["tokens"] == [{"type": "input", "model": "m", "count": 1000}]
+    assert q["cost_usd"] == 0.25
+
+
+def test_evaluation_compares_config_versions(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        "metrics.jsonl",
+        [
+            metric_line(
+                t.GATE_VERDICTS,
+                [
+                    gate("ci", "pass", 3, 10, config="c1"),
+                    gate("ci", "fail", 1, 10, config="c1"),
+                    gate("ci", "pass", 1, 10, config="c2"),
+                ],
+            ),
+            metric_line(
+                t.ATTEMPTS_TO_MERGE,
+                [{"at": 10, "count": 2, "sum": 2.0, "attrs": {t.PRODUCT: "todo", t.CONFIG_VERSION: "c2"}}],
+                kind="histogram",
+            ),
+        ],
+    )
+    configs = analysis.evaluation(tmp_path, product="todo")
+    assert [c["config_version"] for c in configs] == ["c1", "c2"]
+    assert configs[0]["gates"] == {"pass": 3, "fail": 1, "human": 0}
+    assert configs[0]["pass_rate"] == 0.75
+    assert configs[1]["attempts_mean"] == 1.0
+    assert configs[0]["external"] is None  # 外からの採点は M15（#117）
+
+
+def test_no_metrics_files(tmp_path: Path) -> None:
+    q = analysis.quality(tmp_path / "missing", product="todo", task_ids=set())
+    assert q == {"gates": [], "attempts": {"merged": 0, "mean": None}, "waits": [], "tokens": [], "cost_usd": 0.0}
+    assert analysis.evaluation(tmp_path / "missing", product="todo") == []

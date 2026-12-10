@@ -197,3 +197,159 @@ def check(folder: Path, runs: Path, *, now: float | None = None, merges: Sequenc
             for row in added:
                 out.write(json.dumps(row, ensure_ascii=False) + "\n")
     return added
+
+
+# メトリクス（品質と費用・評価の画面。#114）
+
+_POINTS_SQL = """
+WITH lines AS (SELECT json AS j FROM read_ndjson_objects($files, ignore_errors = true)),
+resource_metrics AS (SELECT unnest(CAST(j -> 'resourceMetrics' AS JSON[])) AS r FROM lines),
+scope_metrics AS (
+    SELECT r -> 'resource' AS res, unnest(CAST(r -> 'scopeMetrics' AS JSON[])) AS s FROM resource_metrics
+),
+metrics AS (SELECT res, unnest(CAST(s -> 'metrics' AS JSON[])) AS m FROM scope_metrics),
+points AS (
+    SELECT
+        res,
+        m ->> 'name' AS name,
+        unnest(
+            CAST(
+                coalesce(m -> 'sum' -> 'dataPoints', m -> 'gauge' -> 'dataPoints', m -> 'histogram' -> 'dataPoints')
+                AS JSON[]
+            )
+        ) AS p
+    FROM metrics
+)
+SELECT
+    name,
+    CAST(p -> 'attributes' AS VARCHAR),
+    CAST(res -> 'attributes' AS VARCHAR),
+    CAST(coalesce(p ->> 'startTimeUnixNano', '0') AS UBIGINT),
+    CAST(coalesce(p ->> 'timeUnixNano', '0') AS UBIGINT),
+    coalesce(TRY_CAST(p ->> 'asInt' AS DOUBLE), TRY_CAST(p ->> 'asDouble' AS DOUBLE)),
+    TRY_CAST(p ->> 'count' AS BIGINT),
+    TRY_CAST(p ->> 'sum' AS DOUBLE)
+FROM points
+"""
+
+
+@dataclass(frozen=True)
+class Point:
+    """メトリクスの点 1 つ。sum と gauge は value、histogram は count と total。"""
+
+    name: str
+    attributes: dict[str, Value]
+    resource: dict[str, Value]
+    start: float
+    at: float
+    value: float | None = None
+    count: int | None = None
+    total: float | None = None
+
+
+def points(folder: Path) -> list[Point]:
+    paths = files(folder, "metrics") if folder.is_dir() else []
+    if not paths:
+        return []
+    with duckdb.connect() as db:
+        rows = db.execute(_POINTS_SQL, {"files": paths}).fetchall()
+    return [
+        Point(name, _attributes(attrs), _attributes(res), start / 1e9, at / 1e9, value, count, total)
+        for name, attrs, res, start, at, value, count, total in rows
+    ]
+
+
+def _latest(found: Sequence[Point]) -> list[Point]:
+    """累積のメトリクスは送るたびに同じ数を含む。系列（名前・属性・リソース・始まり）ごとに最後の点だけを使う。
+
+    プロセスを起こし直すと始まりが変わるので、別の系列として足される。
+    """
+    last: dict[tuple[str, str, str, float], Point] = {}
+    for p in found:
+        key = (p.name, json.dumps(p.attributes, sort_keys=True), json.dumps(p.resource, sort_keys=True), p.start)
+        if key not in last or p.at >= last[key].at:
+            last[key] = p
+    return list(last.values())
+
+
+def _of(p: Point, product: str | None) -> bool:
+    """そのプロダクトの点か。product が None（1 つだけ動かす形）なら、すべて。"""
+    return product is None or p.attributes.get(t.PRODUCT) == product
+
+
+def quality(folder: Path, *, product: str | None, task_ids: set[str]) -> dict[str, Any]:
+    """品質と費用（良くなっているか）。役のコンテナの Claude Code のメトリクスは、そのプロダクトのタスクのものだけ。"""
+    found = _latest(points(folder))
+    mine = [p for p in found if _of(p, product)]
+    agent = [p for p in found if p.resource.get(t.TASK_ID) in task_ids]
+
+    gates: dict[tuple[str, str], int] = {}
+    for p in mine:
+        if p.name == t.GATE_VERDICTS:
+            key = (str(p.attributes.get(t.EVALUATION_NAME, "")), str(p.attributes.get(t.EVALUATION_LABEL, "")))
+            gates[key] = gates.get(key, 0) + int(p.value or 0)
+    attempts = [p for p in mine if p.name == t.ATTEMPTS_TO_MERGE]
+    merged = sum(p.count or 0 for p in attempts)
+    waits: dict[str, tuple[int, float]] = {}
+    for p in mine:
+        if p.name == t.WAIT_DURATION:
+            kind = str(p.attributes.get(t.WAIT_KIND, ""))
+            count, seconds = waits.get(kind, (0, 0.0))
+            waits[kind] = (count + (p.count or 0), seconds + (p.total or 0.0))
+    tokens: dict[tuple[str, str], float] = {}
+    for p in agent:
+        if p.name == "claude_code.token.usage":
+            key = (str(p.attributes.get("type", "")), str(p.attributes.get("model", "")))
+            tokens[key] = tokens.get(key, 0.0) + (p.value or 0.0)
+    return {
+        "gates": [{"gate": g, "label": label, "count": n} for (g, label), n in sorted(gates.items())],
+        "attempts": {
+            "merged": merged,
+            "mean": sum(p.total or 0.0 for p in attempts) / merged if merged else None,
+        },
+        "waits": [{"kind": k, "count": c, "seconds": s} for k, (c, s) in sorted(waits.items())],
+        "tokens": [{"type": ty, "model": m, "count": int(n)} for (ty, m), n in sorted(tokens.items())],
+        "cost_usd": sum(p.value or 0.0 for p in agent if p.name == "claude_code.cost.usage"),
+    }
+
+
+def evaluation(folder: Path, *, product: str | None) -> list[dict[str, Any]]:
+    """評価の枠（どの設定が良いか）：設定のバージョンごとの、関門の判定とマージまでの試行の数。
+
+    外からの採点（隠した受け入れテストなど）は M15（#117）で external に入る。今は None。
+    """
+    found = [p for p in _latest(points(folder)) if _of(p, product)]
+    configs: dict[str, dict[str, Any]] = {}
+
+    def row(version: str) -> dict[str, Any]:
+        return configs.setdefault(
+            version,
+            {"config_version": version, "gates": {"pass": 0, "fail": 0, "human": 0}, "merged": 0, "attempts": 0.0},
+        )
+
+    for p in found:
+        version = str(p.attributes.get(t.CONFIG_VERSION, ""))
+        if not version:
+            continue
+        if p.name == t.GATE_VERDICTS:
+            label = str(p.attributes.get(t.EVALUATION_LABEL, ""))
+            if label in t.GATE_LABELS:
+                row(version)["gates"][label] += int(p.value or 0)
+        elif p.name == t.ATTEMPTS_TO_MERGE:
+            row(version)["merged"] += p.count or 0
+            row(version)["attempts"] += p.total or 0.0
+    out = []
+    for version in sorted(configs):
+        c = configs[version]
+        judged = sum(c["gates"].values())
+        out.append(
+            {
+                "config_version": version,
+                "gates": c["gates"],
+                "pass_rate": c["gates"]["pass"] / judged if judged else None,
+                "merged": c["merged"],
+                "attempts_mean": c["attempts"] / c["merged"] if c["merged"] else None,
+                "external": None,
+            }
+        )
+    return out

@@ -3,6 +3,7 @@
 Playwright の Chromium が無ければ飛ばす（CI では APPLICATION_CREATOR_REQUIRE_BROWSER=1 で飛ばさない）。
 """
 
+import json
 import socket
 import threading
 import time
@@ -13,7 +14,9 @@ import pytest
 import uvicorn
 from playwright.sync_api import Page
 
+from application_creator.core import telemetry as t
 from application_creator.server.app import create_app
+from tests.adapters.test_analysis import gate, metric_line, write
 
 
 def free_port() -> int:
@@ -23,9 +26,46 @@ def free_port() -> int:
 
 
 @pytest.fixture(scope="module")
-def base_url(home: Path) -> Iterator[str]:
+def observe(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """観測の記録の作り物（品質と費用・評価の画面）。SLO は fleet が書く runs/slo.json の形。"""
+    root = tmp_path_factory.mktemp("observe")
+    folder = root / "telemetry"
+    verdicts = [gate("ci", "pass", 3, 10), gate("ci", "fail", 1, 10), gate("merge", "pass", 2, 10, config="c2")]
+    write(folder, "metrics.jsonl", [metric_line(t.GATE_VERDICTS, verdicts)])
+    slo_rows = [
+        {
+            "key": "fleet_up",
+            "title": "fleet が止まらない",
+            "target": 0.99,
+            "good": 50,
+            "total": 60,
+            "ratio": 50 / 60,
+            "met": False,
+            "budget_left": -15.6,
+            "alerts": [{"window_s": 3600, "consumed": 1.2, "threshold": 0.02}],
+        },
+        {
+            "key": "intake",
+            "title": "入口の Issue を 15 分以内に仕分ける",
+            "target": 0.99,
+            "good": 0,
+            "total": 0,
+            "ratio": None,
+            "met": None,
+            "budget_left": None,
+            "alerts": [],
+        },
+    ]
+    (root / "runs").mkdir()
+    (root / "runs" / "slo.json").write_text(json.dumps({"at": 1, "objectives": slo_rows}), encoding="utf-8")
+    return folder
+
+
+@pytest.fixture(scope="module")
+def base_url(home: Path, observe: Path) -> Iterator[str]:
     port = free_port()
-    server = uvicorn.Server(uvicorn.Config(create_app(home), host="127.0.0.1", port=port, log_level="warning"))
+    app = create_app(home, product="", observe=observe)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     while not server.started:
@@ -127,7 +167,7 @@ def test_failures_page_lists_fingerprints(page: Page, base_url: str) -> None:
 
 def test_metrics_page_shows_roles_and_tasks(page: Page, base_url: str) -> None:
     page.goto(base_url + "/metrics")
-    page.get_by_role("heading", name="メトリクス").wait_for()
+    page.get_by_role("heading", name="役ごとの数").wait_for()
     row = page.get_by_test_id("metric-role-実装役")
     assert "6" in row.inner_text()
     assert page.get_by_test_id("metric-task").count() == 3  # T4 はまだ動いていない
@@ -160,4 +200,32 @@ def test_improvements_page_lists_the_signals(page: Page, base_url: str) -> None:
     assert "改善項目にした" in new.inner_text()
     assert "T1" in new.inner_text()
     assert "エミュレーター未対応" in page.get_by_test_id("improvement").filter(has_text="（S3）").inner_text()
+    assert no_horizontal_scroll(page)
+
+
+def test_the_screens_are_grouped_by_question(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/")
+    for group in ("状態", "トレース", "品質と費用", "評価"):
+        assert page.get_by_test_id(f"nav-{group}").is_visible()
+    assert "このタスクはなぜ落ちたか" in page.get_by_test_id("nav-トレース").inner_text()
+
+
+def test_quality_page_shows_slo_gates_and_cost(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/quality")
+    page.get_by_role("heading", name="品質と費用").wait_for()
+    fleet = page.get_by_test_id("slo-fleet_up")
+    assert "83.3%" in fleet.inner_text()
+    assert "1 時間で予算の 120.0%" in fleet.inner_text()
+    assert "数えるものがまだない" in page.get_by_test_id("slo-intake").inner_text()
+    ci = page.get_by_test_id("gate-ci").inner_text()
+    assert "3" in ci
+    assert "1" in ci
+    assert no_horizontal_scroll(page)
+
+
+def test_evaluation_page_lists_config_versions(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/evaluation")
+    page.get_by_role("heading", name="評価").wait_for()
+    assert "75.0%" in page.get_by_test_id("config-c1").inner_text()
+    assert "M15 で入る" in page.get_by_test_id("config-c2").inner_text()
     assert no_horizontal_scroll(page)

@@ -27,7 +27,7 @@ meta:
 - 終わったスパンは、同じ ID・同じ親・同じ時刻で OTLP にも送る（`Runner._put_span`）。バージョンの印（約束 1）を付け、関門の判定（ノードの実行・設計物の形・CI・マージ）を評価の記録（約束 3）として、そのスパンの出来事にする。送り先（`OTEL_EXPORTER_OTLP_ENDPOINT`）が無ければ送らない
 - メトリクスは、関門の判定の数・利用枠の待ち時間・マージまでの試行の数を送る
 - ランナーのログは、タスクを扱っている間はそのタスクのスパンの ID 付きで OTLP にも送る
-- 画面の「トレース」は、SQLite の表を `/api/traces` で読む
+- 画面の「トレース」は、SQLite の表を `/api/traces` で読む。「品質と費用」と「評価」は、Collector のファイルを DuckDB で読む（`/api/quality`・`/api/evaluation`）
 - コンテナの中のエージェントのメッセージは、実行ごとの JSONL に残す（[基本設計書 12.1](basic-design.md#observability)）
 
 - サーバーは、操作のスパンを送り、依頼に `traceparent` を書く（[文脈の引き継ぎ](#traces)）
@@ -35,7 +35,7 @@ meta:
 - `--telemetry` を付けて `run`・`feature`・`daemon`・`fleet` を動かすと、Collector のコンテナを起こし（`adapters/collector.py`）、ランナーの記録をそこへ送る（[集め方と置き場](#store)）
 - 本物の役のコンテナには、Claude Code の OTel を Collector へ送る環境変数（`core/telemetry.py` の `agent_env`）と、タスクの印（`OTEL_RESOURCE_ATTRIBUTES`）と `TRACEPARENT` を渡す。中身（プロンプトや出力）を送る設定は入れない。作り物の役には渡さない
 
-足りないところ：画面はまだ SQLite を読む（DuckDB で読む画面は M12）。
+足りないところ：トレース・実行の一覧・役ごとの数の画面は、まだ SQLite を読む（[移り方](#migration) の 5）。
 
 {#shape}
 ## 全体の形（これから）
@@ -132,7 +132,7 @@ meta:
 | `app_creator.ci.duration` | CI を待った時間 |
 | `app_creator.container.memory.max`・`app_creator.disk.free` | コンテナの最大メモリとディスクの空き |
 
-M11 で入れたのは、関門の判定・試行の数・待ち時間（利用枠）。残り（CI の時間を含む）は M12 で画面と一緒に入れる。止まっていた時間は、メトリクスではなく下の SLO の出来事から数える。
+M11 で入れたのは、関門の判定・試行の数・待ち時間（利用枠）。トークンと額は、役のコンテナの Claude Code のメトリクス（`claude_code.token.usage`・`claude_code.cost.usage`）を読む。残り（CI の時間・人の確認待ち・リードタイム・メモリとディスク）は、評価の基盤の機械の採点と一緒に入れる（M15、#143）。止まっていた時間は、メトリクスではなく下の SLO の出来事から数える。
 
 {#logs}
 ## ログ
@@ -173,7 +173,7 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 1. 約束 1〜3 を型で書き、名前の一覧にバージョンを付ける。契約テストを足す
 2. ランナーとサーバーが OTel の API でスパン・関門の判定・メトリクスを出す。SDK は入口で組み立てる。今の SQLite のスパンと OTLP を**両方**書く
 3. Collector を常駐させ、ファイルに書く。依頼のファイルと役のコンテナに `traceparent` を渡す。作り物の役で 1 タスクを流して、ファイルにバージョンの印つきのトレース・メトリクス・ログが出ることを確かめる（`tests/integration/test_collector.py`。CI は本物の Collector で動かす）
-4. メトリクスの残りと、DuckDB で読む画面（M12）
+4. DuckDB で読む画面（品質と費用・評価。M12）
 5. 画面を移し終えたら、SQLite のスパンをやめる
 
 {#open}

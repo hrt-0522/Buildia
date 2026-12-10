@@ -30,7 +30,8 @@
           <li><a href="#requirements">5. 要件との対応</a></li>
           <li><a href="#tests">6. テストと見張り</a></li>
           <li><a href="#entries">7. 入口ごと</a></li>
-          <li><a href="#future">8. これから</a></li>
+          <li><a href="#products">8. プロダクトが持つもの</a></li>
+          <li><a href="#future">9. これから</a></li>
         </ol>
       </li>
       <li><a href="observability.html">観測の設計</a></li>
@@ -398,11 +399,44 @@
 </table>
 </section>
 
+<section id="products">
+<h2><span class="num">8</span>プロダクトが持つもの</h2>
+<p>Application Creator が作る新しいプロダクトに HTTP の API があれば、同じ考え方の約束を持たせる（M14、<a href="basic-design.html#improvement">基本設計書 11.6</a>）。言語を問わないので、道具は土台役が選ぶ。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>決まり</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>約束の正本</td>
+<td>OpenAPI 3.1 を <code>api/openapi.json</code> に置く。コードから書き出せる道具なら、コードから書き出して食い違いを落とす</td>
+</tr>
+<tr>
+<td>失敗の形</td>
+<td>Problem Details（RFC 9457、<code>application/problem+json</code>）に <code>code</code> を足す</td>
+</tr>
+<tr>
+<td>テスト</td>
+<td>約束のテスト（<code>project.json</code> の <code>contract_command</code>）で、実装の答え（失敗も）が <code>api/openapi.json</code> に合うかを確かめる。PR と main で、ワークフロー <code>baton-contracts</code> が動かす</td>
+</tr>
+<tr>
+<td>API が無いとき</td>
+<td>API の約束のテストは要らない。基本設計書にそう書く</td>
+</tr>
+</tbody>
+</table>
+<p>設計書のスキル <code>api</code>（API 設計書）も、置き場所を <code>api/openapi.json</code> にそろえた。Spectral と oasdiff は、まだプロダクトに求めない（言語と道具に寄るため。#156 で決める）。</p>
+</section>
+
 <section id="future">
-<h2><span class="num">8</span>これから</h2>
+<h2><span class="num">9</span>これから</h2>
 <ul>
 <li>鍵をたくさん出すようになったら、鍵を出す役を OpenID Connect に替える。範囲の名前（read・operate・admin）はそのまま使う</li>
 <li>ネットワーク越しの MCP は OAuth 2.1 にする</li>
+<li>プロダクトの API にも、書き方の検査（Spectral）と壊す変更の検出（oasdiff）を、ひな形のワークフローで渡すか決める（#156）</li>
 <li>人ごと・プロダクトごとの権限は、使う人が増えたときに決める（<a href="stakeholders.html#scale">利用者と関係者</a>）</li>
 </ul>
 </section>

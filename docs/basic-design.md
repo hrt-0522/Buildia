@@ -148,7 +148,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 要件レビュー役 | 要件定義 | 要件定義書・タスク一覧 → 指摘 | なし（読むだけ） | Opus |
 | 基本設計役 | 基本設計 | 要件定義書 → 基本設計書（言語・構成・道具、モジュールの分け方とその間の約束、共通のデータモデル） | `docs/baton/` | Opus |
 | 基本設計レビュー役 | 基本設計 | 基本設計書 → 指摘 | なし | Opus |
-| 土台役 | 基本設計 | 基本設計書 → リポジトリの土台、devcontainer、`.github/` の CI | リポジトリ全体（`.github/` を書けるのはこの役だけ） | Opus |
+| 土台役 | 基本設計 | 基本設計書 → リポジトリの土台、devcontainer、`.github/` の CI、観測と API の約束の土台（11.6） | リポジトリ全体（`.github/` を書けるのはこの役だけ） | Opus |
 | オーケストレーター | 計画 | タスク一覧・基本設計書・今の状態 → 実行の計画（順番、スタック、割り当て） | なし（構造化した出力だけ） | Opus |
 | 詳細設計役 | タスク | タスク・基本設計書 → 詳細設計書（クラス、シーケンス図、データモデルの詳細、変えるファイル、受け入れ条件、テストの観点） | `docs/baton/` のそのタスクのフォルダ | Opus |
 | テスト作成役 | タスク | 詳細設計書 → テストコード | テストのフォルダだけ | Opus |
@@ -361,12 +361,30 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | リポジトリが消えた | GitHub がリポジトリに 404 を返したら、ランナーはそのプロダクトを止める（止めるスイッチに理由を書く）。5 分ごとに失敗を出し続けない |
 | Dependabot | 取り込んだリポジトリでは既定で扱わない（11.3） |
 
+### 11.6 プロダクトの観測と API の約束（M14）
+
+新しいプロダクトは、どれも同じ観測と API の約束の土台を持つ。Application Creator 自身と同じ決まり（[観測の設計](observability.md#products)・[API の設計](api.md#products)）を、言語を問わない形で渡す。
+
+{.label-first}
+| もの | 中身 | 誰が書くか |
+|---|---|---|
+| 観測の初期化 | 言語の公式の OpenTelemetry の SDK。設定は標準の `OTEL_*`。リソースは `service.name`・`service.version`・`deployment.environment.name`。`OTEL_EXPORTER_OTLP_ENDPOINT` があるときだけ OTLP/HTTP で送る。仕事 1 つに根のスパン 1 つ。評価は `gen_ai.evaluation.result` | 土台役 |
+| 約束のテスト | `project.json` の `contract_command`。メモリへの書き出しで、リソース・スパン・出来事の形を確かめる。HTTP の API があれば、`api/openapi.json` と Problem Details に答えが合うかも確かめる | 土台役 |
+| 約束の検査のワークフロー | `.github/workflows/baton-contracts.yml`。ひな形は `core/baton-contracts.yml`。`contracts` の job が `contract_command` を動かす（PR と main）。`freshness` の job が、コードを変えた PR に docs/ の変更か「文書の変更なし：<理由>」を求める（Dependabot の PR は見ない） | ひな形を写し、`BATON_FILL` だけ埋める |
+| Collector の設定 | `.baton/collector.yaml`。Application Creator 自身と同じもの（`core/collector.yaml`） | ひな形のまま写す |
+
+- 土台役に渡す決まりは、1 つの文書（`roles/_product_baseline.md`）にまとめ、指示に差し込む。言語ごとの書き方は役に任せる
+- 形の検査（project-check）が、`contract_command` が空でないこと、ワークフローに `BATON_FILL` が残っていないこと、`freshness` の job と Collector の設定がひな形のままであることを確かめる
+- 取り込んだリポジトリ（`project_adopted`）では求めない。アプリのコードに観測を足すかは、持ち主が決める（Dependabot と同じ、11.3）。足したときは、同じ形で確かめる
+- 鮮度の検査では、`docs/` の下のどれかが変わっていれば「文書も直した」とみなす。Application Creator の PR は設計物（`docs/baton/`）を含むので通る。人の PR を止めるのが主な目的
+- 作り物の役で確かめる：作り物の土台役が小さな Python のひな形（`tests/fixtures/product_sample`）を置くと、約束のテストと鮮度の検査が作り物の CI で通り、OTLP で記録が届く（`tests/runner/test_product_baseline.py`。本物の Collector は `tests/integration/test_collector.py`）
+
 {#observability}
 ## 可視化
 
 ### 12.1 記録するもの
 
-記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は [観測の設計](observability.md)。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は `src/application_creator/core/telemetry.py`（OpenTelemetry に依存しない）、設定のバージョンに入れるものは `roles.config_snapshot()`。OpenTelemetry の SDK と送り先は `src/application_creator/adapters/telemetry.py` だけが使い、ランナーは送る口（`TelemetrySink`）を入口で受け取る。SLO の計算は `src/application_creator/core/slo.py`、Collector のファイルを DuckDB で読むのは `src/application_creator/adapters/analysis.py`（[監視の目標](slo.md)）。Collector のコンテナの起こし方は `src/application_creator/adapters/collector.py`、設定は同じ場所の `collector.yaml`。役のコンテナに渡す OTel の環境変数は `core/telemetry.py` の `agent_env`。
+記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は [観測の設計](observability.md)。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は `src/application_creator/core/telemetry.py`（OpenTelemetry に依存しない）、設定のバージョンに入れるものは `roles.config_snapshot()`。OpenTelemetry の SDK と送り先は `src/application_creator/adapters/telemetry.py` だけが使い、ランナーは送る口（`TelemetrySink`）を入口で受け取る。SLO の計算は `src/application_creator/core/slo.py`、Collector のファイルを DuckDB で読むのは `src/application_creator/adapters/analysis.py`（[監視の目標](slo.md)）。Collector のコンテナの起こし方は `src/application_creator/adapters/collector.py`、設定は `src/application_creator/core/collector.yaml`（プロダクトの土台と同じもの、11.6）。役のコンテナに渡す OTel の環境変数は `core/telemetry.py` の `agent_env`。
 
 {.label-first}
 | もの | 取り方 |
@@ -403,7 +421,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | 対象 | 中身 |
 |---|---|
 | Application Creator 自身 | pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査、文書の鮮度の検査（PR だけ。コードを変えたら文書も直す。`tools/check_docs_freshness.py`）。セキュリティの検査（オープンソースの道具。版を固定する）：ruff の S 規則（bandit の規則）、zizmor（ワークフロー）、pip-audit と npm audit（依存の脆弱性）、gitleaks（履歴のすべての秘密）。セキュリティの検査は週に 1 回も動かす |
-| プロダクト | 土台役が基本設計に合わせて書く。単体テスト、lint、型、E2E（AWS Emulator）、依存の脆弱性検査、定期の E2E とベンチマーク（Issue を立てる） |
+| プロダクト | 土台役が基本設計に合わせて書く。単体テスト、lint、型、E2E（AWS Emulator）、依存の脆弱性検査、定期の E2E とベンチマーク（Issue を立てる）。観測と API の約束のテストと、文書の鮮度の検査（`baton-contracts`、11.6） |
 
 {#risks}
 ## リスクと先に確かめること

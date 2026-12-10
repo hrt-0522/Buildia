@@ -32,7 +32,8 @@ USER agent
   "test_command": "リポジトリの根で、すべてのテストを動かすコマンド",
   "format_command": "書式と lint を自動で直すコマンド（例：ruff format . && ruff check --fix .）",
   "e2e_command": "E2E だけを動かすコマンド（例：pytest -q tests/e2e）",
-  "bench_command": "ベンチマークを動かし、基準より悪くなったら 0 以外で終わるコマンド"
+  "bench_command": "ベンチマークを動かし、基準より悪くなったら 0 以外で終わるコマンド",
+  "contract_command": "観測と API の約束のテストだけを動かすコマンド（例：pytest -q tests/contract）"
 }
 ```
 
@@ -51,10 +52,24 @@ $signals_workflow```
 
 7. $dependabot_step
 
-8. そのコマンドで、テストが通ることを確かめる。テストのコマンドは、`.baton/Dockerfile` で入れた道具だけで動くようにする（CI とコンテナで同じコマンドを使う）
+8. $contracts_step
+   - 観測の初期化と、約束のテストを置く。決まりは下の「観測と API の約束」のとおり
+   - 約束の検査のワークフローを `.github/workflows/baton-contracts.yml` に置く。下のひな形をそのまま写し、`BATON_FILL` の 1 か所（contracts の job）だけを、CI と同じ手順で埋める。`BATON_FILL` の行は消す。`freshness` の job は 1 文字も変えない（コードを変えた PR は、docs/ の文書も直す決まり。プログラムが検査する）
+   - Collector の設定を `.baton/collector.yaml` に、下のものをそのまま置く
 
+```yaml
+$contracts_workflow```
+
+```yaml
+$collector_config```
+
+9. `test_command` と `contract_command` で、テストが通ることを確かめる。テストのコマンドは、`.baton/Dockerfile` で入れた道具だけで動くようにする（CI とコンテナで同じコマンドを使う）
+
+## 観測と API の約束
+
+$product_baseline
 ## 守ること
-- 機能のコードは書かない（タスクごとに別の役が書く）
+- 機能のコードは書かない（タスクごとに別の役が書く）。観測の初期化と約束のテストは土台なので、この役が書く
 - `docs/baton/$feature_id/` の設計書は変えない
 - 秘密（トークン、パスワード）をファイルに書かない
 - git の操作（commit・push）はしない。ランナーが行う

@@ -107,6 +107,11 @@ class ProjectInfo(Model):
         default="",
         description="ベンチマークを動かし、基準より悪くなったら 0 以外で終わるコマンド（土台役の検査で必須。M7）",
     )
+    contract_command: str = Field(
+        default="",
+        description="観測（OpenTelemetry）と API の約束のテストだけを動かすコマンド。約束の検査のワークフロー"
+        "（baton-contracts）が PR と main で動かす（新しいプロダクトの土台役の検査で必須。M14）",
+    )
     format_command: str | None = Field(
         default=None,
         description="書式と lint の自動の直しをかけるコマンド（CI の書式の検査が通るように直す）。"
@@ -178,6 +183,8 @@ def _check_exclusive(known: dict[str, Any], groups: list[list[str]]) -> list[str
 # 土台役のひな形（M7、基本設計書 11.1 節）
 
 SIGNALS_WORKFLOW = ".github/workflows/baton-signals.yml"
+CONTRACTS_WORKFLOW = ".github/workflows/baton-contracts.yml"
+COLLECTOR_FILE = ".baton/collector.yaml"
 DEPENDABOT_FILE = ".github/dependabot.yml"
 FILL_MARK = "BATON_FILL"
 
@@ -191,3 +198,22 @@ def report_job() -> str:
     """ひな形の、Issue を立てる job。土台役は変えない（ランナーがこの Issue を読む）。"""
     template = signals_template()
     return template[template.index("  report:") :]
+
+
+# 観測と API の約束の土台（M14、基本設計書 11.6 節）
+
+
+def contracts_template() -> str:
+    """約束のテストと文書の鮮度の検査のワークフローのひな形。土台役は BATON_FILL の場所だけを埋める。"""
+    return (files("application_creator.core") / "baton-contracts.yml").read_text(encoding="utf-8")
+
+
+def freshness_job() -> str:
+    """ひな形の、文書の鮮度を確かめる job。土台役は変えない（どのプロダクトでも同じ決まりにする）。"""
+    template = contracts_template()
+    return template[template.index("  freshness:") :]
+
+
+def collector_template() -> str:
+    """OpenTelemetry Collector の設定。Application Creator 自身とプロダクトの土台（.baton/collector.yaml）で同じ。"""
+    return (files("application_creator.core") / "collector.yaml").read_text(encoding="utf-8")

@@ -1,0 +1,59 @@
+# baton の約束の検査（基本設計書 11.6 節）。PR と main への push で動く。
+# contracts：観測（OpenTelemetry）と API の約束のテスト（project.json の contract_command）を動かす。
+# freshness：コードを変えた PR は、docs/ の文書も同じ PR で直す。直さなくてよいときは、PR の本文に
+# 「文書の変更なし：<理由>」を 1 行書く。freshness の job は変えない（Application Creator が検査する）。
+name: baton-contracts
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baton-contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # BATON_FILL：ここに、CI と同じ手順で、このプロダクトの言語と道具を入れる step を書く
+      - name: 観測と API の約束のテスト
+        run: bash -c "$(jq -r .contract_command docs/baton/project.json)"
+
+  freshness:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: 文書の鮮度（コードを変えたら docs/ も直す）
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          case "$HEAD_REF" in
+            dependabot/*) echo "Dependabot の依存の更新なので見ない"; exit 0 ;;
+          esac
+          changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
+          code="$(printf '%s\n' "$changed" | grep -Ev '^(docs/|tests?/|\.github/|\.baton/)|\.md$|^$' || true)"
+          if [ -z "$code" ]; then echo "コードの変更なし"; exit 0; fi
+          if printf '%s\n' "$changed" | grep -q '^docs/'; then echo "文書も直している"; exit 0; fi
+          if printf '%s\n' "$PR_BODY" | grep -Eq '^文書の変更なし：[[:space:]]*[^[:space:]]'; then
+            echo "PR の本文に、文書を直さない理由がある"; exit 0
+          fi
+          echo "::error::コードを変えたのに、docs/ の文書を直していない。直す必要がないときは、PR の本文に「文書の変更なし：<理由>」を 1 行書く"
+          printf '%s\n' "$code"
+          exit 1

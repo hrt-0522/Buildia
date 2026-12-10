@@ -3,16 +3,30 @@
 /** 受け付けた（ランナーが後で拾う）。 */
 export type Accepted = { name: string; };
 
+export type AdoptProposal = { note?: string | null; accept_fake_evidence?: boolean; };
+
 export type Adoption = { repo: string; title?: string; };
 
 export type Attempts = { merged: number; mean: number | null; };
 
 export type CiTotal = { result: string; count: number; seconds: number; };
 
+/** コードの設定からの差分。 */
+export type ConfigChange = { models: Record<string, string>; limits: ConfigLimits; prompt_additions: Record<string, string>; };
+
+export type ConfigLimits = { max_attempts: number | null; max_rounds: number | null; };
+
+/** 設定の直しの案。評価の実験の結果から、プログラムが機械の採点だけで出す。採用するのは人。 */
+export type ConfigProposal = { id: string; experiment_id: string; suite: string; fake: boolean; created_at: number; policy_version: string; baseline: string; baseline_version: string; candidate: string; candidate_description: string; diff: ConfigChange; candidate_version: string; evidence: ProposalEvidence; status: "proposed" | "adopted" | "rejected" | "superseded" | "rolled_back"; stale: boolean; decided_at: number | null; decided_by: string | null; note: string | null; };
+
+export type ConfigProposalPage = { items: ConfigProposal[]; next_cursor: string | null; };
+
 export type ConfigScore = { config_version: string; gates: GateLabels; pass_rate: number | null; merged: number; attempts_mean: number | null; external: number | null; experiment: ExternalScores | null; };
 
 /** 作っている途中のアプリ（ランナーがまだ受け取っていない依頼）。 */
 export type Creating = { name: string; title: string; adopt: string | null; };
+
+export type DecisionNote = { note?: string | null; };
 
 export type DiskFree = { location: string; free_mb: number; at: number; };
 
@@ -104,6 +118,8 @@ export type Phase = { name: string; kind: string; state: "done" | "current" | "t
 /** 失敗の形（RFC 9457 の Problem Details に code を足したもの）。入口は code で分け、detail を人に見せる。 */
 export type Problem = { type?: string; title: string; status: number; detail: string; instance?: string | null; code: "validation_failed" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "internal"; };
 
+export type ProblemEvidence = { problem: string; runs: number; baseline: ScoreSet; candidate: ScoreSet; delta: ScoreSet; };
+
 /** 登録したアプリ 1 つと、そのタスクの数。 */
 export type Product = { name: string; title: string; repo_url: string | null; created_at: number; adopted: boolean; tasks: number; done: number; running: number; waiting: number; paused: Paused | null; };
 
@@ -111,6 +127,11 @@ export type Product = { name: string; title: string; repo_url: string | null; cr
 export type ProductDetail = { name: string; title: string; repo_url: string | null; created_at: number; adopted: boolean; tasks: number; done: number; running: number; waiting: number; paused: Paused | null; };
 
 export type ProductPage = { items: Product[]; next_cursor: string | null; };
+
+/** 今の本番の設定。ランナー（fleet）は起きるときにこれを読む。 */
+export type ProductionConfig = { version: string; name: string | null; proposal_id: string | null; adopted_at: number | null; decided_by: string | null; diff: ConfigChange; can_roll_back: boolean; };
+
+export type ProposalEvidence = { problems: ProblemEvidence[]; baseline: ScoreSet; candidate: ScoreSet; delta: ScoreSet; improved: string[]; };
 
 export type Quality = { slo: SloReport | null; gates: GateCount[]; attempts: Attempts; waits: WaitTotal[]; tokens: TokenTotal[]; cost_usd: number; ci: CiTotal[]; human_stops: HumanStop[]; lead_times: LeadTime[]; memory: MemoryPeak[]; disk: DiskFree[]; };
 
@@ -131,6 +152,9 @@ export type RunPage = { items: Run[]; next_cursor: string | null; };
 export type RunnerState = { alive: boolean; heartbeat: number | null; pid: number | null; };
 
 export type Said = { text: string; };
+
+/** 機械の採点の平均（差のときは、案 − 基準）。 */
+export type ScoreSet = { hidden_tests: number; merged: number; attempts: number; stopped_for_human: number; gate_leak: number; cost_usd: number; duration_s: number; };
 
 export type SloAlert = { key: string; window_s: number; consumed: number | null; threshold: number; };
 

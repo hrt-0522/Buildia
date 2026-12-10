@@ -5,20 +5,18 @@ from fractions import Fraction
 import pytest
 from pydantic import ValidationError
 
+from application_creator.core.config_diff import ConfigDiff, Limits, apply_diff
 from application_creator.core.evaluation import (
     JUDGE_CRITERIA,
     JUDGE_SCHEMA,
     MIN_KAPPA,
-    ConfigDiff,
     EvalConfig,
     HumanScores,
     JudgeReport,
     JudgeScore,
-    Limits,
     Problem,
     TestCounts,
     agreement,
-    apply_diff,
     count_tests,
     hidden_counts,
     junit_counts,

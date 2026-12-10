@@ -10,6 +10,7 @@ from importlib.resources import files
 from string import Template
 from typing import Any
 
+from application_creator.core.config_diff import ConfigDiff
 from application_creator.core.design_docs import DESIGN_DOCS
 from application_creator.core.evaluation import JUDGE_SCHEMA
 from application_creator.core.feature import (
@@ -556,3 +557,24 @@ def config_snapshot() -> dict[str, Any]:
             "max_research_per_message": MAX_RESEARCH_PER_MESSAGE,
         },
     }
+
+
+def apply_config(task: TaskSpec, diff: ConfigDiff) -> TaskSpec:
+    """設定の差分をタスクに当てる：役のモデル・指示の足し書き・試行と周の上限。
+
+    評価の実験（設定を比べる）と、本番のランナー（人が採用した差分。docs/evaluation.md）の両方が使う。
+    """
+    models = {MODEL: diff.models.get("default"), RESEARCH_MODEL: diff.models.get("research")}
+    nodes = []
+    for node in task.nodes:
+        if node.role is None:
+            nodes.append(node)
+            continue
+        role = node.role
+        if (model := models.get(role.model or "")) is not None:
+            role = role.model_copy(update={"model": model})
+        prompt = node.prompt
+        if extra := diff.prompt_additions.get(role.name):
+            prompt = f"{prompt}\n\n## この設定で足す指示\n\n{extra}"
+        nodes.append(node.model_copy(update={"role": role, "prompt": prompt}))
+    return task.model_copy(update={"nodes": nodes, **diff.limits.model_dump(exclude_none=True)})

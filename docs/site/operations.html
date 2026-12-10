@@ -268,6 +268,18 @@
 <li>画面に出す：<code>--telemetry</code> を付けると Collector に送る。常駐と同じ root（<code>baton-home</code>）を使えば、評価の画面に設定のバージョンごとの外からの採点が並ぶ</li>
 <li>問題を直したいとき：版のフォルダは書き換えない。<code>v&lt;N+1&gt;</code> を作り、<code>uv run python tools/lock_suite.py &lt;名前&gt;@v&lt;N+1&gt;</code> で台帳に足す</li>
 </ul>
+<h3>設定の直しの案を決める</h3>
+<p>評価の結果から出た案を、人が読んで決める（<a href="evaluation.html#proposals">評価の設計</a>）。本番の設定が変わるのは、ここで採用したときだけ。</p>
+<ul>
+<li>案が出るところ：評価の実験の終わり（<code>run</code>）。基準は <code>--baseline</code>（今の本番と同じ差分の設定。本番がコードのままなら <code>baseline</code>）。出し直すのは <code>python -m application_creator.evaluation propose --experiment &lt;ID&gt; --root &lt;root&gt;</code>。実験の root は、常駐と同じ root（<code>baton-home</code>）にする（案を画面に出すため）</li>
+<li>読む：画面の「評価」の「設定の直しの案」。問題ごとの点の差（緑は良くなった、赤は悪くなった）と、差分の中身を見る。作り物の役の実験の案には印が付く</li>
+<li>採用する：「採用する」→ 確かめ → 「採用を決める」。<code>&lt;root&gt;/config/active.json</code> が変わる。<strong>効くのは fleet が次に起きたとき</strong>なので、受け口で <code>try_service.py</code> を頼んで起こし直す。fleet のログ（<code>&lt;root&gt;/fleet.log</code>）に「本番の設定：差分 …」と、新しい設定のバージョンが出る</li>
+<li>見送る：「見送る」→ 確かめ。本番は変わらない</li>
+<li>戻す：「今の本番の設定」の「1 つ前に戻す」→ 確かめ。戻すのは 1 段だけ。そのあと fleet を起こし直す。さらに前の設定に戻すときは、その設定を基準と比べた実験からやり直す</li>
+<li>採用できないと言われたら：案の基準が今の本番と違う（ほかの案を採用した、コードが変わった）。今の本番を基準にして実験をやり直す</li>
+<li>記録：<code>&lt;root&gt;/config/audit.jsonl</code>（いつ・どの案・前と後の設定のバージョン）。消さない</li>
+<li>active.json を手で書き換えない。直すときも画面か API で決める</li>
+</ul>
 <h3>取り込んだリポジトリの文書の表</h3>
 <p>手持ちのリポジトリが、32 本の文書の表の検査を読むだけで通るかを確かめる（<a href="basic-design.html#improvement">基本設計書 11.8</a>）。</p>
 <ul>

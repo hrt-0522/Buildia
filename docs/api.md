@@ -59,7 +59,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | `forbidden` | 403 | 鍵の範囲が足りない。書き込みで Origin が合わない |
 | `not_found` | 404 | プロダクトや対話などが無い |
 | `method_not_allowed` | 405 | その道に、そのメソッドは無い（`Allow` に使えるメソッドを書く） |
-| `conflict` | 409 | 同じ名前のプロダクトがもうある、など |
+| `conflict` | 409 | 同じ名前のプロダクトがもうある。もう決まった案を決めようとした。案の基準が今の本番の設定と違う。作り物の実験の案を確かめずに採用しようとした。戻すものが無い |
 | `internal` | 500 | サーバーの失敗。中身（例外の文）は返さず、記録に残す |
 
 {#paths}
@@ -74,6 +74,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | work | `…/tasks`・`waiting`・`failures`・`features`・`improvements` | タスク・確認待ち・失敗・機能・改善項目 |
 | interviews | `…/interviews` | 要求定義の対話 |
 | observe | `…/traces`・`metrics/roles`・`metrics/tasks`・`quality`・`evaluation`、`/api/v1/experiments`・`/api/v1/experiments/{experiment_id}/ratings` | トレース・メトリクス・品質と費用・評価。評価の実験の一覧と、人の採点（下の表） |
+| config | `GET /api/v1/proposals`・`GET /api/v1/proposals/{id}`・`POST …/{id}/adopt`・`POST …/{id}/reject`・`GET /api/v1/config`・`POST /api/v1/config/rollback` | 設定の直しの案を読む・採用する・見送る、今の本番の設定を読む・1 つ前に戻す（[評価の設計](evaluation.md#proposals)）。プロダクトを問わない |
 
 評価の実験はプロダクトを問わないので、プロダクトの下に置かない（[評価の設計](evaluation.md#judge)）。
 
@@ -99,13 +100,14 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 |---|---|
 | `read` | 読むだけ（一覧・状態・トレース・メトリクス・失敗・確認待ち） |
 | `operate` | 仕事を動かす操作。プロダクトを作る・取り込む、要求定義の対話に発言する・始める、止めるスイッチ |
-| `admin` | 鍵を作る・取り消す |
+| `admin` | 鍵を作る・取り消す。本番の設定を変える（案の採用・見送り・巻き戻し） |
 
 - **置き場**：サーバーは鍵の SHA-256 のハッシュだけを `<root>/keys.json` に持つ。1 つの鍵ごとに、名前・入口（`screen`・`cli`・`mcp`）・範囲・作った時刻（`created_at`）・最後に使った時刻（`last_used_at`）
 - **作り方**：`python -m application_creator.server keys create --entry screen --scope read --scope operate`。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（`runs/jobs/`）に頼む。人にコマンドを打ってもらわない（[運用の手順](operations.md#rules)）
 - **CLI と道具**：`Authorization: Bearer <鍵>` を付けて送る
 - **画面**：ログインの URL（`/login#<鍵>`）を一度だけ開く。`#` の後ろ（フラグメント）はブラウザからサーバーへ送られない。ページがそれを読んで `POST /api/v1/session` に送り、サーバーは HttpOnly・SameSite=Strict のクッキーを返す。以後はクッキーで呼ぶ
 - **送り元の確認**：クッキーで来た書き込みは、Origin が自分の画面と同じかを確かめる（合わなければ 403 `forbidden`）
+- **本番の設定を変える操作**：案の採用・見送りと巻き戻しは `admin` の範囲を求める。鍵が入るまでは、書き込みの送り元の確認（Origin）だけ。足す場所は `server/config_api.py` の `ADMIN_ONLY` の 1 つ
 - **鍵が要らない操作**：`GET /api/v1/health`（生きているか）と `POST /api/v1/session`（鍵をクッキーに替える）だけ
 
 {#audit}

@@ -559,6 +559,99 @@ class Rating(Out):
     rated_at: float
 
 
+# 設定の直しの案と本番の設定（docs/evaluation.md の「設定の直しの案と採用」、M17）
+
+
+class ScoreSet(Out):
+    """機械の採点の平均（差のときは、案 − 基準）。"""
+
+    hidden_tests: float = Field(description="受け入れテストの合格の割合")
+    merged: float = Field(description="マージまで行った割合")
+    attempts: float = Field(description="試行の数")
+    stopped_for_human: float = Field(description="人の確認待ちで止まった割合")
+    gate_leak: float = Field(description="関門の甘さ")
+    cost_usd: float = Field(description="額（ドル）")
+    duration_s: float = Field(description="時間（秒）")
+
+
+class ProblemEvidence(Out):
+    problem: str
+    runs: int = Field(description="設定ごとに解いた回の数")
+    baseline: ScoreSet
+    candidate: ScoreSet
+    delta: ScoreSet
+
+
+class ProposalEvidence(Out):
+    problems: list[ProblemEvidence]
+    baseline: ScoreSet
+    candidate: ScoreSet
+    delta: ScoreSet
+    improved: list[str] = Field(description="決まった差を超えて良くなった主な点の名前")
+
+
+class ConfigLimits(Out):
+    max_attempts: int | None
+    max_rounds: int | None
+
+
+class ConfigChange(Out):
+    """コードの設定からの差分。"""
+
+    models: dict[str, str] = Field(description="モデルの差し替え（default・research）")
+    limits: ConfigLimits
+    prompt_additions: dict[str, str] = Field(description="役の名前ごとに、指示の最後に足す文")
+
+
+ProposalStatus = Literal["proposed", "adopted", "rejected", "superseded", "rolled_back"]
+
+
+class ConfigProposal(Out):
+    """設定の直しの案。評価の実験の結果から、プログラムが機械の採点だけで出す。採用するのは人。"""
+
+    id: str
+    experiment_id: str
+    suite: str = Field(description="問題のセットと版（<名前>@v<版>）")
+    fake: bool = Field(description="作り物の役の実験から出た案か")
+    created_at: float
+    policy_version: str = Field(description="案にする決まりの版")
+    baseline: str = Field(description="基準にした設定の名前")
+    baseline_version: str = Field(description="基準を本番に当てたときの設定のバージョン")
+    candidate: str
+    candidate_description: str
+    diff: ConfigChange
+    candidate_version: str = Field(description="採用したあとの本番の設定のバージョン")
+    evidence: ProposalEvidence
+    status: ProposalStatus
+    stale: bool = Field(description="基準が今の本番の設定と違う（採用できない。実験をやり直す）")
+    decided_at: float | None
+    decided_by: str | None = Field(description="決めた入口（今は api。鍵が入ったら鍵の名前）")
+    note: str | None
+
+
+class AdoptProposal(Body):
+    note: str | None = Field(default=None, max_length=500, description="決めた理由の短いメモ")
+    accept_fake_evidence: bool = Field(
+        default=False, description="作り物の役の実験から出た案だと分かったうえで採用する（作り物の案では必須）"
+    )
+
+
+class DecisionNote(Body):
+    note: str | None = Field(default=None, max_length=500, description="決めた理由の短いメモ")
+
+
+class ProductionConfig(Out):
+    """今の本番の設定。ランナー（fleet）は起きるときにこれを読む。"""
+
+    version: str = Field(description="コードの設定に差分を当てた、今の本番の設定のバージョン")
+    name: str | None = Field(description="当てている設定の名前。差分が無ければ null")
+    proposal_id: str | None
+    adopted_at: float | None
+    decided_by: str | None
+    diff: ConfigChange
+    can_roll_back: bool = Field(description="1 つ前に戻せるか")
+
+
 # 一覧の型（名前を付けて、OpenAPI と画面の型で読みやすくする）
 
 
@@ -607,6 +700,10 @@ class TaskMetricsPage(Page[TaskMetrics]):
 
 
 class TracePage(Page[Trace]):
+    pass
+
+
+class ConfigProposalPage(Page[ConfigProposal]):
     pass
 
 

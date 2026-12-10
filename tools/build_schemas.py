@@ -14,6 +14,7 @@ from application_creator.core.evaluation import EvalConfig, ExperimentResults, P
 from application_creator.core.feature import ExecPlan, Findings, ImplementationReport, ProjectInfo, TaskList
 from application_creator.core.interview import ListenerTurn, ResearchNotes
 from application_creator.core.plan import Plan
+from application_creator.core.proposals import ActiveConfig, Proposal
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS: dict[str, type[BaseModel]] = {
@@ -28,6 +29,8 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "eval-problem.schema.json": Problem,
     "eval-config.schema.json": EvalConfig,
     "eval-results.schema.json": ExperimentResults,
+    "config-proposal.schema.json": Proposal,
+    "config-active.schema.json": ActiveConfig,
     "eval-ratings.schema.json": Ratings,
 }
 

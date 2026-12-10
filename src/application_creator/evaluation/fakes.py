@@ -8,7 +8,7 @@
 import json
 from pathlib import Path
 
-from application_creator.core.evaluation import FakeVariant
+from application_creator.core.config_diff import FakeVariant
 from application_creator.core.feature import (
     COLLECTOR_FILE,
     CONTRACTS_WORKFLOW,

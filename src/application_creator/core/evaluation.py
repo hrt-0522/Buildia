@@ -5,13 +5,13 @@
 application_creator.evaluation。
 """
 
-import copy
 import re
 from collections.abc import Sequence
 from typing import Any, Literal
 
 from pydantic import Field
 
+from application_creator.core.config_diff import ConfigDiff, FakeVariant
 from application_creator.core.models import Model
 
 NAME_PATTERN = r"^[a-z0-9][a-z0-9-]*$"
@@ -20,7 +20,6 @@ EVALUATOR_VERSION = "harness-1"  # 外からの採点のしかたの版（約束
 JUDGE_PREFIX = "judge."  # LLM の採点役の点（参考）。名前は judge.<観点>
 
 ProblemKind = Literal["request", "issue"]
-FakeVariant = Literal["correct", "sloppy"]
 Outcome = Literal["merged", "waiting_human", "timeout", "stuck"]
 
 
@@ -44,23 +43,6 @@ class Problem(Model):
     timeout_s: float = Field(default=3600, gt=0, description="役が解く時間の上限（秒）")
 
 
-class Limits(Model):
-    max_attempts: int | None = Field(default=None, ge=1)
-    max_rounds: int | None = Field(default=None, ge=1)
-
-
-class ConfigDiff(Model):
-    """本番の設定からの差分。空なら本番と同じ（baseline）。"""
-
-    models: dict[Literal["default", "research"], str] = Field(
-        default_factory=dict, description="モデルの差し替え（default：ふつうの役、research：調査役と起票役）"
-    )
-    limits: Limits = Field(default_factory=Limits, description="試行と周の上限")
-    prompt_additions: dict[str, str] = Field(
-        default_factory=dict, description="役の名前（実装役など）ごとに、指示の最後に足す文"
-    )
-
-
 class EvalConfig(Model):
     """比べる設定 1 つ（evals/configs/<名前>.json）。"""
 
@@ -70,24 +52,6 @@ class EvalConfig(Model):
     fake: FakeVariant = Field(
         default="correct", description="作り物の役で回すときの台本（correct：正しく解く／sloppy：見えるテストだけ通す）"
     )
-
-
-def apply_diff(snapshot: dict[str, Any], diff: ConfigDiff, fake: FakeVariant | None = None) -> dict[str, Any]:
-    """本番の設定（roles.config_snapshot()）に差分を当てたもの。設定のバージョンはこれから計算する。
-
-    差分が空で fake も無ければ、本番と同じもの（同じバージョン）を返す。作り物の役で回すときは、台本も
-    結果を左右するので入れる（同じ差分で台本が違う設定を、同じものとして数えないように）。
-    """
-    out = copy.deepcopy(snapshot)
-    for key, model in diff.models.items():
-        out["models"][key] = model
-    for limit, value in diff.limits.model_dump(exclude_none=True).items():
-        out["limits"][limit] = value
-    if diff.prompt_additions:
-        out["prompt_additions"] = dict(sorted(diff.prompt_additions.items()))
-    if fake is not None:
-        out["fake"] = fake
-    return out
 
 
 # 採点（docs/evaluation.md の「採点」）

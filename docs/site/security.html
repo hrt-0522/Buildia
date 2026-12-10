@@ -112,6 +112,11 @@
 <td>回り続けて使い切る（2026-11-26 に起きた。<a href="postmortems.html">障害の振り返り</a>）</td>
 </tr>
 <tr>
+<td>本番の設定の差分（M17）</td>
+<td><code>&lt;root&gt;/config/active.json</code>。書くのは人の採用と巻き戻しだけ（<a href="evaluation.html#proposals">評価の設計</a>）</td>
+<td>役の指示・モデル・上限が、人の知らないうちに変わる</td>
+</tr>
+<tr>
 <td>API の鍵（M13 で作っている）</td>
 <td>鍵そのものは入口の側。サーバーは SHA-256 のハッシュだけを <code>&lt;root&gt;/keys.json</code> に持つ</td>
 <td>鍵の範囲の操作を他人にされる</td>
@@ -287,6 +292,13 @@
 <td>秘密がリポジトリに入る</td>
 <td>秘密はキーチェーンだけ。gitleaks が CI で履歴のすべてを調べる。PAT はチャットや設定ファイルに書かない</td>
 <td>ある</td>
+</tr>
+<tr>
+<td>T16</td>
+<td>T・E</td>
+<td>本番の設定（役の指示・モデル・上限）が、人の決めないうちに変わる。評価の結果を偽って、悪い設定を入れる</td>
+<td>案はプログラムが機械の採点だけで出す（LLM の点を使わない）。本番を変えるのは、人が API か画面で採用したときだけ。ランナーと評価は書かない（テストが書く場所と呼ぶ場所を確かめる）。案の基準が今の本番と違えば断る。決めたことは <code>&lt;root&gt;/config/audit.jsonl</code> に残す。採用・見送り・巻き戻しは、鍵が入ったら <code>admin</code> の範囲を求める（<code>server/config_api.py</code> の <code>ADMIN_ONLY</code>）</td>
+<td>一部（鍵はまだ無い。#149）</td>
 </tr>
 </tbody>
 </table>

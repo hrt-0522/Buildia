@@ -34,7 +34,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | ランナー | 登録したプロダクトごとに、フェーズのグラフを動かす（1 つのプロセスでまとめて動かす。8.3）。同時に動かすエージェントを全体で 2 つまでに保つ。新しいプロダクトの依頼を受けて、リポジトリを作る。コンテナの起動と破棄、チェックポイント、利用枠の待ち、push・PR・CI の結果の取得・マージ | 推論しない。判断が要るところは、その役のエージェントを起こす |
 | エージェントのコンテナ | 1 つの役の 1 つのタスクだけをする。終わったら結果のファイルを残して破棄される | GitHub に書き込まない。ほかのコンテナの作業を見ない |
 | 状態と記録 | 今の状態（SQLite）と、設計物・ログ・トレース（ファイル） | ― |
-| 評価の実験 | 問題のセットを、比べる設定ごとにランナーで解かせ、役から隠した受け入れテストで採点する（`python -m application_creator.evaluation`。12.3 と [評価の設計](evaluation.md)） | 本番の状態・記録・GitHub に触れない。手元の git と別の置き場（`<root>/experiments/<ID>/`）だけを使う |
+| 評価の実験 | 問題のセットを、比べる設定ごとにランナーで解かせ、役から隠した受け入れテストで採点する（`python -m application_creator.evaluation`。12.3 と [評価の設計](evaluation.md)）。基準より良い設定を、設定の直しの案として置く（12.4） | 本番の状態・記録・GitHub に触れない。手元の git と別の置き場（`<root>/experiments/<ID>/`）だけを使う。本番の設定を変えない |
 
 {#stack}
 ## 技術の選定
@@ -78,6 +78,8 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 記録 | `<root>/products/<名前>/home/runs/` | エージェントのメッセージ（JSONL）、トレース、コンテナのログ、CI のログの写し |
 | 作業ツリー | `<root>/products/<名前>/repo/` と `home/work/` | プロダクトのリポジトリの clone と、タスクごとの git worktree |
 | 秘密 | Mac のキーチェーン | GitHub の PAT と Claude のトークン。ファイルにも画面にも出さない |
+| 設定の直しの案 | `<root>/proposals/<ID>.json` | 評価が出した案と、人が決めたこと（12.4） |
+| 本番の設定の差分 | `<root>/config/active.json`・`<root>/config/audit.jsonl` | 人が採用した差分と、変えた記録。無ければコードの設定のまま。書くのは人の採用と巻き戻しだけ（12.4） |
 
 `<root>` は Application Creator の置き場所（既定は `~/Library/Application Support/baton`。変えられる）。Colima がマウントできるよう、ホームの下に置く。
 
@@ -456,6 +458,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | タスクの図 | 依存関係の図。タスクごとの状態、ブランチ、PR、CI |
 | トレース | 仕事の単位（タスクの 1 試行・仕分け 1 回）ごとの時間軸。機能のトレースとリンクで行き来できる |
 | 品質と費用 | SLO の今の値と残りの予算・知らせ、関門の判定の数、マージまでの試行の数、待ち、役のコンテナの Claude Code のトークンと額 |
+| 設定の直しの案 | 評価が出した案の一覧と根拠（問題ごとの点の差）、今の本番の設定。人が確かめてから採用・見送り・1 つ前に戻す（12.4） |
 | 評価 | 設定のバージョンごとの関門の合格率とマージまでの試行の数（このプロダクト）に、評価の実験の外からの採点（受け入れテストの合格の割合・マージまで行った割合・試行・人の確認待ち・関門の甘さ・額・時間・LLM の点）を並べる。外からの採点はプロダクトを問わず、設定のバージョンで合わせる（12.3）。LLM の点と人の点の合い方と、実験の問題の一覧と人の採点の場所も出す |
 | 役ごとの数 | 12.1 の数字（SQLite の実行の記録から） |
 | 失敗 | フィンガープリントごとの一覧。何が起きて、どう直したか |
@@ -473,17 +476,36 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 |---|---|---|
 | 問題のセットと設定 | `evals/suites/<名前>/v<版>/`・`evals/configs/<名前>.json`・台帳 `evals/suites.lock.json` | 問題と、本番からの設定の差分。台帳にない版と、中身が台帳と違う版は使わない（`tools/lock_suite.py` で足す） |
 | 形と決まった手順 | `core/evaluation.py` | problem.json と設定と results.json と ratings.json の型（JSON Schema は `schemas/eval-*.schema.json`）。差分を当てた設定のバージョン、テストの数の読み方、点の付け方。LLM の採点役の答えの形と、人の点との合い方（±1 の割合・2 次の重み付きのカッパ） |
+| 設定の差分 | `core/config_diff.py` | 本番の設定からの差分（モデル・上限・指示の足し書き）と、それを当てる手順。評価の実験と、人が採用した本番の差分の両方が使う。採点の点とは分けて置き、ランナーはこちらだけを使う |
 | 採点役 | `roles/judge.md`・`roles.judge()` | 読むだけの役。マージした main を読み、観点ごとに 1〜5 の点と理由を返す。点は参考 |
 | 実験の記録と人の採点 | `adapters/experiments.py` | results.json を読み、人の点を ratings.json に書く。サーバーが API（`/api/v1/experiments`）で使う |
 | 手元の Forge | `adapters/local_forge.py` | GitHub の代わり。origin は手元の裸のリポジトリ、PR はブランチ、CI は渡されたもので動かし、マージは squash して push |
 | 実験 | `evaluation/`（`harness.py`・`suites.py`・`fakes.py`・`inline.py`） | 問題 × 設定 × くり返しごとに、手元の origin とランナーを作って解かせ、main に受け入れテストを写して採点する |
 
-- 層：`evaluation` はランナーの上に乗る（runner・adapters・core・roles を使う）。runner と server は `evaluation` を import しない。画面は観測の記録（`gen_ai.evaluation.result`、`app_creator.evaluator.kind=external`）と、実験の置き場の記録（`adapters/experiments.py`）だけを読む。LLM の点と人の点は参考なので、ランナーは `core/evaluation.py` を直に import しない（import-linter とテストで確かめる）。作り物の回で役をこのプロセスで動かすため、`evaluation` だけは agent（作り物の役の動かし方）も使う。向きは import-linter で検査する
+- 層：`evaluation` はランナーの上に乗る（runner・adapters・core・roles を使う）。runner と server は `evaluation` を import しない。画面は観測の記録（`gen_ai.evaluation.result`、`app_creator.evaluator.kind=external`）と、実験の置き場の記録（`adapters/experiments.py`）だけを読む。LLM の点と人の点は参考なので、ランナーは `core/evaluation.py` を直に import しない（import-linter とテストで確かめる）。本番の差分を当てるのに要る型と手順は `core/config_diff.py` に分けてある。作り物の回で役をこのプロセスで動かすため、`evaluation` だけは agent（作り物の役の動かし方）も使う。向きは import-linter で検査する
 - 流れ：ランナーはふだんどおり動く。違うのは Forge（手元の git）と、設定の差分を当てたタスク（役のモデル・指示の足し書き・試行と周の上限）と、設定のバージョンだけ
 - 作り物の回（`--fake`）：役・CI・受け入れテストを、このプロセスの中で動かす（`evaluation/inline.py`）。台本は問題のフォルダの `fake/<correct か sloppy>/`
 - 本物の回：常駐と同じ DockerExecutor を使う。役は通信を絞るネットワーク（9 節）、CI と受け入れテストはネットワークを切ったコンテナ（`run_check`）で動かす。受け入れテストは役のコンテナに入らない
 - 採点役：マージまで行った回だけ、受け入れテストのあとで、hidden/ を入れない main の clone を読ませる。本物の回は役と同じ backend（DockerExecutor）、作り物の回は作り物の答え
 - 結果：`<root>/experiments/<ID>/results.json` と、問題 1 つの根のスパンの中の評価の記録。画面は、設定のバージョンごとに平均して並べる（`adapters/analysis.py` の `evaluation`）。人の点は `<root>/experiments/<ID>/ratings.json`
+
+{#proposals}
+### 12.4 設定の直しの案と採用（M17）
+
+評価の結果から、本番の設定の直しを案として出す。本番の設定が変わるのは、人が案を採用したときだけ（[評価の設計](evaluation.md#proposals)）。
+
+{.label-first}
+| 部品 | 場所 | すること |
+|---|---|---|
+| 決まり | `core/proposals.py` | 案にするかを、機械の採点だけで決める（`judge`。しきい値は `ProposalPolicy`）。案・本番の設定・記録の型（JSON Schema は `schemas/config-*.schema.json`） |
+| 案を出す | `evaluation/proposals.py` | 実験の結果を、基準の設定と比べる。決まりを満たす設定を案として置く。本番の設定には触れない |
+| 置き場 | `adapters/proposals.py` | 案と本番の設定のファイル。一時ファイルに書いてから置き換え、ロックで 1 つずつ書く。`active.json` を書くのは `adopt` と `rollback` だけ |
+| 人が決める | `server/config_api.py`・画面「設定の直しの案」 | 案を読む・採用する・見送る、本番の設定を 1 つ前に戻す（`/api/v1/proposals`・`/api/v1/config`） |
+| 当てる | `runner/__main__.py`・`roles.apply_config` | ランナー（fleet）が起きるときに `active.json` を読み、差分を当てた設定からバージョンを計算する。どのタスクも、読み出すときに差分を当てる（`StateStore.spec_transform`）。どの差分を当てたかを記録に書く |
+
+- 自動で採用する道は無い。ランナーと評価は `active.json` を読むか、案を置くだけ。テスト（`tests/test_no_automatic_adoption.py`）が、書く場所と呼ぶ場所を確かめる
+- 採用は、ランナー（fleet）が次に起きたときに効く。動いている間は前の設定のまま
+- 根拠が古い案は採用できない：案の基準のバージョンが今の本番と違えば断る（409）。コードが変わったときも同じ
 
 {#ci}
 ## CI
@@ -525,3 +547,4 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | D8 | 設計書の種類をそろえるか（2026-12-08） | そろえる。全プロダクトで同じ 12 種類、1 種類に 1 スキル（5.3 節）。中身の深さはそろえない |
 | D9 | 手持ちのリポジトリの、どの Issue を実装するか（2026-12-08） | あなたがラベル `application-creator` を付けたものだけ。手持ちのリポジトリには、メモや相談など、実装してほしくない Issue も混ざるため |
 | D10 | 観測の記録をどう出すか（2026-12-10） | 約束（バージョンの印・記録の形・評価の記録）を先に型で固め、契約テストで守る。送り方は OpenTelemetry の OTLP にし、Collector でファイルに集める。ランナーとサーバーは OTel の API だけを使い、SDK はプロセスの入口で組み立てる。移るあいだは SQLite のスパンと両方書く（[観測の設計](observability.md)）。Textbook Creator と同じ形にし、置き場や見る道具を替えても送る側を変えずに済ませるため |
+| D11 | 評価の結果で本番の設定をどう変えるか（2026-12-10） | 案はプログラムが機械の採点だけで出す。本番を変えるのは人の採用だけで、1 つ前に戻せる。案の基準が今の本番と違えば採用できない（12.4）。合否をエージェントに判断させないため。採用は、ランナーが次に起きたときに効く |

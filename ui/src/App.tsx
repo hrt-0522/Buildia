@@ -11,6 +11,7 @@ import { LogPage } from "./pages/LogPage";
 import { MetricsPage } from "./pages/MetricsPage";
 import { NowPage } from "./pages/NowPage";
 import { ProductsPage, useProducts } from "./pages/ProductsPage";
+import { ProposalsPage } from "./pages/ProposalsPage";
 import { QualityPage } from "./pages/QualityPage";
 import { RunPage } from "./pages/RunPage";
 import { RunsPage } from "./pages/RunsPage";
@@ -54,7 +55,10 @@ const NAV = [
   {
     title: "評価",
     question: "どの設定が良いか",
-    items: [{ href: "/evaluation", label: "評価" }],
+    items: [
+      { href: "/evaluation", label: "評価" },
+      { href: "/proposals", label: "設定の直しの案" },
+    ],
   },
 ];
 
@@ -71,6 +75,7 @@ function page(path: string) {
   if (path === "/metrics") return <MetricsPage />;
   if (path === "/quality") return <QualityPage />;
   if (path === "/evaluation") return <EvaluationPage />;
+  if (path === "/proposals") return <ProposalsPage />;
   if (path === "/tasks") return <TasksPage />;
   if (path === "/waiting") return <WaitingPage />;
   if (path === "/failures") return <FailuresPage />;

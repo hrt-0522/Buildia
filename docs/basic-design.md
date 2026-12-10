@@ -424,7 +424,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | タスクの図 | 依存関係の図。タスクごとの状態、ブランチ、PR、CI |
 | トレース | 仕事の単位（タスクの 1 試行・仕分け 1 回）ごとの時間軸。機能のトレースとリンクで行き来できる |
 | 品質と費用 | SLO の今の値と残りの予算・知らせ、関門の判定の数、マージまでの試行の数、待ち、役のコンテナの Claude Code のトークンと額 |
-| 評価 | 設定のバージョンごとの関門の合格率とマージまでの試行の数（このプロダクト）に、評価の実験の外からの採点（受け入れテストの合格の割合・マージまで行った割合・試行・人の確認待ち・関門の甘さ・額・時間）を並べる。外からの採点はプロダクトを問わず、設定のバージョンで合わせる（12.3） |
+| 評価 | 設定のバージョンごとの関門の合格率とマージまでの試行の数（このプロダクト）に、評価の実験の外からの採点（受け入れテストの合格の割合・マージまで行った割合・試行・人の確認待ち・関門の甘さ・額・時間・LLM の点）を並べる。外からの採点はプロダクトを問わず、設定のバージョンで合わせる（12.3）。LLM の点と人の点の合い方と、実験の問題の一覧と人の採点の場所も出す |
 | 役ごとの数 | 12.1 の数字（SQLite の実行の記録から） |
 | 失敗 | フィンガープリントごとの一覧。何が起きて、どう直したか |
 | 確認待ち | 上限に達したタスク、同じ失敗で止まった項目、戻り道 |
@@ -440,15 +440,18 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | 部品 | 場所 | すること |
 |---|---|---|
 | 問題のセットと設定 | `evals/suites/<名前>/v<版>/`・`evals/configs/<名前>.json`・台帳 `evals/suites.lock.json` | 問題と、本番からの設定の差分。台帳にない版と、中身が台帳と違う版は使わない（`tools/lock_suite.py` で足す） |
-| 形と決まった手順 | `core/evaluation.py` | problem.json と設定と results.json の型（JSON Schema は `schemas/eval-*.schema.json`）。差分を当てた設定のバージョン、テストの数の読み方、点の付け方 |
+| 形と決まった手順 | `core/evaluation.py` | problem.json と設定と results.json と ratings.json の型（JSON Schema は `schemas/eval-*.schema.json`）。差分を当てた設定のバージョン、テストの数の読み方、点の付け方。LLM の採点役の答えの形と、人の点との合い方（±1 の割合・2 次の重み付きのカッパ） |
+| 採点役 | `roles/judge.md`・`roles.judge()` | 読むだけの役。マージした main を読み、観点ごとに 1〜5 の点と理由を返す。点は参考 |
+| 実験の記録と人の採点 | `adapters/experiments.py` | results.json を読み、人の点を ratings.json に書く。サーバーが API（`/api/v1/experiments`）で使う |
 | 手元の Forge | `adapters/local_forge.py` | GitHub の代わり。origin は手元の裸のリポジトリ、PR はブランチ、CI は渡されたもので動かし、マージは squash して push |
 | 実験 | `evaluation/`（`harness.py`・`suites.py`・`fakes.py`・`inline.py`） | 問題 × 設定 × くり返しごとに、手元の origin とランナーを作って解かせ、main に受け入れテストを写して採点する |
 
-- 層：`evaluation` はランナーの上に乗る（runner・adapters・core・roles を使う）。runner と server は `evaluation` を import しない。画面は観測の記録（`gen_ai.evaluation.result`、`app_creator.evaluator.kind=external`）だけを読む。作り物の回で役をこのプロセスで動かすため、`evaluation` だけは agent（作り物の役の動かし方）も使う。向きは import-linter で検査する
+- 層：`evaluation` はランナーの上に乗る（runner・adapters・core・roles を使う）。runner と server は `evaluation` を import しない。画面は観測の記録（`gen_ai.evaluation.result`、`app_creator.evaluator.kind=external`）と、実験の置き場の記録（`adapters/experiments.py`）だけを読む。LLM の点と人の点は参考なので、ランナーは `core/evaluation.py` を直に import しない（import-linter とテストで確かめる）。作り物の回で役をこのプロセスで動かすため、`evaluation` だけは agent（作り物の役の動かし方）も使う。向きは import-linter で検査する
 - 流れ：ランナーはふだんどおり動く。違うのは Forge（手元の git）と、設定の差分を当てたタスク（役のモデル・指示の足し書き・試行と周の上限）と、設定のバージョンだけ
 - 作り物の回（`--fake`）：役・CI・受け入れテストを、このプロセスの中で動かす（`evaluation/inline.py`）。台本は問題のフォルダの `fake/<correct か sloppy>/`
 - 本物の回：常駐と同じ DockerExecutor を使う。役は通信を絞るネットワーク（9 節）、CI と受け入れテストはネットワークを切ったコンテナ（`run_check`）で動かす。受け入れテストは役のコンテナに入らない
-- 結果：`<root>/experiments/<ID>/results.json` と、問題 1 つの根のスパンの中の評価の記録。画面は、設定のバージョンごとに平均して並べる（`adapters/analysis.py` の `evaluation`）
+- 採点役：マージまで行った回だけ、受け入れテストのあとで、hidden/ を入れない main の clone を読ませる。本物の回は役と同じ backend（DockerExecutor）、作り物の回は作り物の答え
+- 結果：`<root>/experiments/<ID>/results.json` と、問題 1 つの根のスパンの中の評価の記録。画面は、設定のバージョンごとに平均して並べる（`adapters/analysis.py` の `evaluation`）。人の点は `<root>/experiments/<ID>/ratings.json`
 
 {#ci}
 ## CI

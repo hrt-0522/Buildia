@@ -81,7 +81,9 @@ meta:
 関門の判定も外からの採点も、同じ形で出す。OpenTelemetry の出来事 `gen_ai.evaluation.result`（`gen_ai.evaluation.name`・`gen_ai.evaluation.score.value`・`gen_ai.evaluation.score.label`・`gen_ai.evaluation.explanation`）に、バージョンの印（約束 1）と次の 2 つを足す。採点したスパンの中で出す。
 
 - `app_creator.evaluator.kind`：`gate`（ループの中の関門）か `external`（外からの採点。M15）
-- `app_creator.evaluator.version`：採点のしかたのバージョン
+- `app_creator.evaluator.version`：採点のしかたのバージョン。機械の採点は `harness-1`、LLM の採点役は `judge-<指紋>`（モデル・指示・答えの形から作る。[評価の設計](evaluation.md#judge)）
+
+LLM の採点役の点は、名前 `judge.<観点>`・点 1〜5・理由（`gen_ai.evaluation.explanation`）で、`external` として出す。参考なので、関門にも自動の判断にも使わない。
 
 関門は [品質ゲート](basic-design.md#gates) のもの（設計物の形・レビュー・テストが先に落ちる・差分の範囲・CI）。ラベルは `pass`・`fail`・`human`（人の確認待ち）。
 

@@ -1,5 +1,55 @@
 {
   "$defs": {
+    "JudgeReport": {
+      "additionalProperties": false,
+      "description": "LLM の採点役の答え（構造化した出力）。観点ごとに 1〜5 の点と理由。",
+      "properties": {
+        "requirements_fit": {
+          "$ref": "#/$defs/JudgeScore",
+          "description": "要求（要求書か Issue）を満たしているか"
+        },
+        "readability": {
+          "$ref": "#/$defs/JudgeScore",
+          "description": "コードと文書が読みやすいか"
+        },
+        "design_consistency": {
+          "$ref": "#/$defs/JudgeScore",
+          "description": "設計書とコードが食い違っていないか。5 は食い違いが無い"
+        }
+      },
+      "required": [
+        "requirements_fit",
+        "readability",
+        "design_consistency"
+      ],
+      "title": "JudgeReport",
+      "type": "object"
+    },
+    "JudgeScore": {
+      "additionalProperties": false,
+      "properties": {
+        "score": {
+          "description": "1（悪い）〜 5（良い）",
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Score",
+          "type": "integer"
+        },
+        "reason": {
+          "description": "点の理由。短く、どのファイルのどこかを添える",
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "score",
+        "reason"
+      ],
+      "title": "JudgeScore",
+      "type": "object"
+    },
     "ProblemResult": {
       "additionalProperties": false,
       "properties": {
@@ -52,6 +102,18 @@
           "description": "この回の置き場（実験の置き場からの相対パス）",
           "title": "Folder",
           "type": "string"
+        },
+        "judge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JudgeReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "LLM の採点役の点（参考）。マージまで行かなかったか、答えが形に合わなければ null"
         }
       },
       "required": [

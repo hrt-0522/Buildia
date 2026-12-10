@@ -219,8 +219,9 @@
 <p>関門の判定も外からの採点も、同じ形で出す。OpenTelemetry の出来事 <code>gen_ai.evaluation.result</code>（<code>gen_ai.evaluation.name</code>・<code>gen_ai.evaluation.score.value</code>・<code>gen_ai.evaluation.score.label</code>・<code>gen_ai.evaluation.explanation</code>）に、バージョンの印（約束 1）と次の 2 つを足す。採点したスパンの中で出す。</p>
 <ul>
 <li><code>app_creator.evaluator.kind</code>：<code>gate</code>（ループの中の関門）か <code>external</code>（外からの採点。M15）</li>
-<li><code>app_creator.evaluator.version</code>：採点のしかたのバージョン</li>
+<li><code>app_creator.evaluator.version</code>：採点のしかたのバージョン。機械の採点は <code>harness-1</code>、LLM の採点役は <code>judge-&lt;指紋&gt;</code>（モデル・指示・答えの形から作る。<a href="evaluation.html#judge">評価の設計</a>）</li>
 </ul>
+<p>LLM の採点役の点は、名前 <code>judge.&lt;観点&gt;</code>・点 1〜5・理由（<code>gen_ai.evaluation.explanation</code>）で、<code>external</code> として出す。参考なので、関門にも自動の判断にも使わない。</p>
 <p>関門は <a href="basic-design.html#gates">品質ゲート</a> のもの（設計物の形・レビュー・テストが先に落ちる・差分の範囲・CI）。ラベルは <code>pass</code>・<code>fail</code>・<code>human</code>（人の確認待ち）。</p>
 </section>
 

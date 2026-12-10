@@ -7,6 +7,7 @@ application_creator.evaluation。
 
 import copy
 import re
+from collections.abc import Sequence
 from typing import Any, Literal
 
 from pydantic import Field
@@ -16,7 +17,7 @@ from application_creator.core.models import Model
 NAME_PATTERN = r"^[a-z0-9][a-z0-9-]*$"
 SUITE_REF = re.compile(r"^(?P<name>[a-z0-9][a-z0-9-]*)@v(?P<version>[1-9][0-9]*)$")
 EVALUATOR_VERSION = "harness-1"  # 外からの採点のしかたの版（約束 3 の app_creator.evaluator.version）。変えたら上げる
-JUDGE_PREFIX = "judge."  # LLM の採点役の点（参考）。後の PR で入る。名前は judge.<観点>
+JUDGE_PREFIX = "judge."  # LLM の採点役の点（参考）。名前は judge.<観点>
 
 ProblemKind = Literal["request", "issue"]
 FakeVariant = Literal["correct", "sloppy"]
@@ -174,6 +175,125 @@ def hidden_counts(exit_code: int, output: str, junit: str | None) -> TestCounts:
     return TestCounts(passed=int(exit_code == 0), total=1)
 
 
+# LLM の採点役と人の採点（docs/evaluation.md の「LLM の採点と人の採点」）。どちらも参考で、関門にも、
+# ランナーが自動で決めることにも使わない（ランナーはこのモジュールを import しない。pyproject.toml の約束）
+
+JUDGE_CRITERIA = ("requirements_fit", "readability", "design_consistency")
+JUDGE_LABELS = {
+    "requirements_fit": "要求との合い方",
+    "readability": "読みやすさ",
+    "design_consistency": "設計書との食い違い（5 は食い違いが無い）",
+}
+MIN_RATED = 5  # 合い方を出すのに要る、LLM と人の両方の点がある回の数
+MIN_KAPPA = 0.6  # これを下回れば、LLM の点は「確かめていない」
+CATEGORIES = 5  # 点は 1〜5
+
+
+class JudgeScore(Model):
+    score: int = Field(ge=1, le=CATEGORIES, description="1（悪い）〜 5（良い）")
+    reason: str = Field(min_length=1, max_length=600, description="点の理由。短く、どのファイルのどこかを添える")
+
+
+class JudgeReport(Model):
+    """LLM の採点役の答え（構造化した出力）。観点ごとに 1〜5 の点と理由。"""
+
+    requirements_fit: JudgeScore = Field(description="要求（要求書か Issue）を満たしているか")
+    readability: JudgeScore = Field(description="コードと文書が読みやすいか")
+    design_consistency: JudgeScore = Field(description="設計書とコードが食い違っていないか。5 は食い違いが無い")
+
+    def scores(self) -> dict[str, int]:
+        return {c: getattr(self, c).score for c in JUDGE_CRITERIA}
+
+
+JUDGE_SCHEMA: dict[str, Any] = JudgeReport.model_json_schema()
+
+
+class HumanScores(Model):
+    """人が付けた点。観点は LLM の採点役と同じ。"""
+
+    requirements_fit: int = Field(ge=1, le=CATEGORIES)
+    readability: int = Field(ge=1, le=CATEGORIES)
+    design_consistency: int = Field(ge=1, le=CATEGORIES)
+
+    def scores(self) -> dict[str, int]:
+        return {c: getattr(self, c) for c in JUDGE_CRITERIA}
+
+
+class HumanRating(Model):
+    """実験の回 1 つ（問題 × 設定 × くり返し）に、人が付けた点。"""
+
+    problem: str
+    config: str
+    repeat: int = Field(ge=1)
+    scores: HumanScores
+    rated_at: float
+
+
+class Ratings(Model):
+    """人の採点（<root>/experiments/<ID>/ratings.json）。同じ回は、あとから付けた点で置き換える。"""
+
+    ratings: list[HumanRating] = Field(default_factory=list)
+
+
+def within_one(pairs: Sequence[tuple[int, int]]) -> float | None:
+    """2 つの点の差が 1 以内の割合。組が無ければ None。"""
+    if not pairs:
+        return None
+    return sum(abs(a - b) <= 1 for a, b in pairs) / len(pairs)
+
+
+def quadratic_kappa(pairs: Sequence[tuple[int, int]], categories: int = CATEGORIES) -> float | None:
+    """2 次の重み付きのコーエンのカッパ（点は 1〜categories）。
+
+    1 - Σ w·O / Σ w·E。O は組の数の表、E は 2 人の点の分かれ方から期待する表、w = (i - j)² / (k - 1)²。
+    期待のずれが 0（2 人とも 1 つの点だけを付けた）なら決められないので None。
+    """
+    n = len(pairs)
+    if n == 0:
+        return None
+    k = categories
+    observed = [[0.0] * k for _ in range(k)]
+    for a, b in pairs:
+        observed[a - 1][b - 1] += 1
+    rows = [sum(observed[i]) for i in range(k)]
+    cols = [sum(observed[i][j] for i in range(k)) for j in range(k)]
+    weight = [[(i - j) ** 2 / (k - 1) ** 2 for j in range(k)] for i in range(k)]
+    seen = sum(weight[i][j] * observed[i][j] for i in range(k) for j in range(k))
+    expected = sum(weight[i][j] * rows[i] * cols[j] / n for i in range(k) for j in range(k))
+    if expected == 0:
+        return None
+    return 1 - seen / expected
+
+
+AgreementStatus = Literal["verified", "unverified"]
+
+
+class Agreement(Model):
+    """LLM の採点役と人の点の合い方。"""
+
+    rated: int = Field(ge=0, description="LLM と人の両方の点がある回の数")
+    pairs: int = Field(ge=0, description="比べた点の組の数（回 × 観点）")
+    within_one: float | None = Field(description="差が 1 以内の割合")
+    kappa: float | None = Field(description="2 次の重み付きのカッパ（観点をまとめて）")
+    status: AgreementStatus = Field(
+        description=f"verified：回が {MIN_RATED} 以上で、カッパが {MIN_KAPPA} 以上。それ以外は unverified"
+    )
+
+
+def agreement(rated: Sequence[tuple[JudgeReport, HumanScores]]) -> Agreement:
+    """回ごとの（LLM の点、人の点）から合い方を出す。観点ごとの点を 1 つの組として、まとめて数える。"""
+    pairs = [(judge.scores()[c], human.scores()[c]) for judge, human in rated for c in JUDGE_CRITERIA]
+    kappa = quadratic_kappa(pairs)
+    verified = len(rated) >= MIN_RATED and kappa is not None and kappa >= MIN_KAPPA
+    return Agreement(
+        rated=len(rated),
+        pairs=len(pairs),
+        within_one=within_one(pairs),
+        kappa=kappa,
+        status="verified" if verified else "unverified",
+    )
+
+
 # 結果（<root>/experiments/<ID>/results.json）
 
 
@@ -188,6 +308,9 @@ class ProblemResult(Model):
     scores: Scores
     trace_id: str
     folder: str = Field(description="この回の置き場（実験の置き場からの相対パス）")
+    judge: JudgeReport | None = Field(
+        default=None, description="LLM の採点役の点（参考）。マージまで行かなかったか、答えが形に合わなければ null"
+    )
 
 
 class ExperimentResults(Model):

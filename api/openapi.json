@@ -1956,6 +1956,286 @@
         ]
       }
     },
+    "/api/v1/experiments": {
+      "get": {
+        "tags": [
+          "observe"
+        ],
+        "summary": "List Experiments",
+        "description": "終わった評価の実験（新しい順）と、その回ごとの機械の点・LLM の点・人の点。",
+        "operationId": "list_experiments",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,9}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "前の答えの next_cursor。最初のページでは付けない",
+              "title": "Cursor"
+            },
+            "description": "前の答えの next_cursor。最初のページでは付けない"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "1 ページの数（1〜200）",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "1 ページの数（1〜200）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-28",
+          "FR-31"
+        ]
+      }
+    },
+    "/api/v1/experiments/{experiment_id}/ratings": {
+      "get": {
+        "tags": [
+          "observe"
+        ],
+        "summary": "List Experiment Ratings",
+        "description": "人が付けた点（付けた順）。",
+        "operationId": "list_experiment_ratings",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "実験の ID",
+              "title": "Experiment Id"
+            },
+            "description": "実験の ID"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,9}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "前の答えの next_cursor。最初のページでは付けない",
+              "title": "Cursor"
+            },
+            "description": "前の答えの next_cursor。最初のページでは付けない"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "1 ページの数（1〜200）",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "1 ページの数（1〜200）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatingPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "その実験は無い",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-31"
+        ]
+      },
+      "post": {
+        "tags": [
+          "observe"
+        ],
+        "summary": "Rate Experiment Run",
+        "description": "実験の回 1 つに、人が点を付ける（LLM の採点役と同じ観点、1〜5）。同じ回の点は置き換える。",
+        "operationId": "rate_experiment_run",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "実験の ID",
+              "title": "Experiment Id"
+            },
+            "description": "実験の ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRating"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rating"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "その実験か、その回（問題・設定・くり返し）が無い",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "送った中身が JSON として読めない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-31"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "tags": [
@@ -2647,13 +2927,176 @@
             },
             "type": "array",
             "title": "Configs"
+          },
+          "judge_agreement": {
+            "$ref": "#/components/schemas/JudgeAgreement"
           }
         },
         "type": "object",
         "required": [
-          "configs"
+          "configs",
+          "judge_agreement"
         ],
         "title": "Evaluation"
+      },
+      "Experiment": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "title": "Experiment Id"
+          },
+          "suite": {
+            "type": "string",
+            "title": "Suite"
+          },
+          "fake": {
+            "type": "boolean",
+            "title": "Fake",
+            "description": "作り物の役で回した"
+          },
+          "started_at": {
+            "type": "number",
+            "title": "Started At"
+          },
+          "ended_at": {
+            "type": "number",
+            "title": "Ended At"
+          },
+          "configs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Configs",
+            "description": "設定の名前 → 設定のバージョン"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentRun"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "suite",
+          "fake",
+          "started_at",
+          "ended_at",
+          "configs",
+          "runs"
+        ],
+        "title": "Experiment"
+      },
+      "ExperimentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Experiment"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "次のページを読むときに cursor に渡す。無ければ null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ExperimentPage"
+      },
+      "ExperimentRun": {
+        "properties": {
+          "problem": {
+            "type": "string",
+            "title": "Problem"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "request",
+              "issue"
+            ],
+            "title": "Kind"
+          },
+          "config": {
+            "type": "string",
+            "title": "Config"
+          },
+          "config_version": {
+            "type": "string",
+            "title": "Config Version"
+          },
+          "repeat": {
+            "type": "integer",
+            "title": "Repeat"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "merged",
+              "waiting_human",
+              "timeout",
+              "stuck"
+            ],
+            "title": "Outcome"
+          },
+          "hidden_tests": {
+            "type": "number",
+            "title": "Hidden Tests",
+            "description": "受け入れテストの合格の割合"
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JudgeScores"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LLM の採点役の点。マージまで行かなかった回などは null"
+          },
+          "human": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HumanScores"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "人が付けた点。まだなら null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "problem",
+          "kind",
+          "config",
+          "config_version",
+          "repeat",
+          "outcome",
+          "hidden_tests",
+          "judge",
+          "human"
+        ],
+        "title": "ExperimentRun",
+        "description": "実験の回 1 つ（問題 × 設定 × くり返し）。"
       },
       "ExternalScores": {
         "properties": {
@@ -3078,6 +3521,29 @@
         ],
         "title": "Health"
       },
+      "HumanScores": {
+        "properties": {
+          "requirements_fit": {
+            "type": "integer",
+            "title": "Requirements Fit"
+          },
+          "readability": {
+            "type": "integer",
+            "title": "Readability"
+          },
+          "design_consistency": {
+            "type": "integer",
+            "title": "Design Consistency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requirements_fit",
+          "readability",
+          "design_consistency"
+        ],
+        "title": "HumanScores"
+      },
       "HumanStop": {
         "properties": {
           "kind": {
@@ -3356,6 +3822,113 @@
         ],
         "title": "InterviewSummaryPage"
       },
+      "JudgeAgreement": {
+        "properties": {
+          "rated": {
+            "type": "integer",
+            "title": "Rated",
+            "description": "LLM と人の両方の点がある回の数"
+          },
+          "pairs": {
+            "type": "integer",
+            "title": "Pairs",
+            "description": "比べた点の組の数（回 × 観点）"
+          },
+          "within_one": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within One",
+            "description": "差が 1 以内の割合"
+          },
+          "kappa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kappa",
+            "description": "2 次の重み付きのカッパ"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Status",
+            "description": "verified：回が min_rated 以上で、カッパが min_kappa 以上。unverified なら LLM の点は「確かめていない」"
+          },
+          "min_rated": {
+            "type": "integer",
+            "title": "Min Rated"
+          },
+          "min_kappa": {
+            "type": "number",
+            "title": "Min Kappa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rated",
+          "pairs",
+          "within_one",
+          "kappa",
+          "status",
+          "min_rated",
+          "min_kappa"
+        ],
+        "title": "JudgeAgreement",
+        "description": "LLM の採点役と人の点の合い方（docs/evaluation.md の「LLM の採点と人の採点」）。"
+      },
+      "JudgeItem": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score",
+            "description": "1〜5"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "reason"
+        ],
+        "title": "JudgeItem"
+      },
+      "JudgeScores": {
+        "properties": {
+          "requirements_fit": {
+            "$ref": "#/components/schemas/JudgeItem"
+          },
+          "readability": {
+            "$ref": "#/components/schemas/JudgeItem"
+          },
+          "design_consistency": {
+            "$ref": "#/components/schemas/JudgeItem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requirements_fit",
+          "readability",
+          "design_consistency"
+        ],
+        "title": "JudgeScores",
+        "description": "LLM の採点役の点（参考）。"
+      },
       "LeadTime": {
         "properties": {
           "kind": {
@@ -3508,6 +4081,61 @@
           "title"
         ],
         "title": "NewProduct"
+      },
+      "NewRating": {
+        "properties": {
+          "problem": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Problem"
+          },
+          "config": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Config"
+          },
+          "repeat": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Repeat"
+          },
+          "requirements_fit": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Requirements Fit",
+            "description": "要求との合い方（1〜5）"
+          },
+          "readability": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Readability",
+            "description": "読みやすさ（1〜5）"
+          },
+          "design_consistency": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Design Consistency",
+            "description": "設計書との食い違い（1〜5。5 は食い違いが無い）"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problem",
+          "config",
+          "repeat",
+          "requirements_fit",
+          "readability",
+          "design_consistency"
+        ],
+        "title": "NewRating",
+        "description": "人の点。同じ回にもう点があれば置き換える。"
       },
       "Ok": {
         "properties": {
@@ -3949,6 +4577,67 @@
           "disk"
         ],
         "title": "Quality"
+      },
+      "Rating": {
+        "properties": {
+          "problem": {
+            "type": "string",
+            "title": "Problem"
+          },
+          "config": {
+            "type": "string",
+            "title": "Config"
+          },
+          "repeat": {
+            "type": "integer",
+            "title": "Repeat"
+          },
+          "scores": {
+            "$ref": "#/components/schemas/HumanScores"
+          },
+          "rated_at": {
+            "type": "number",
+            "title": "Rated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "problem",
+          "config",
+          "repeat",
+          "scores",
+          "rated_at"
+        ],
+        "title": "Rating"
+      },
+      "RatingPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Rating"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "次のページを読むときに cursor に渡す。無ければ null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "RatingPage"
       },
       "RoleMetrics": {
         "properties": {

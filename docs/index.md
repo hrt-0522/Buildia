@@ -22,6 +22,7 @@ numbered: false
 |---|---|---|
 | [要件定義書](requirements.md) | <span class="badge ok">確定 v1.9</span> | 何をするか。範囲、フェーズ、人の関わり方、オーケストレーション、Git、継続的改善、実行環境、サンドボックス、CI、可視化 |
 | [基本設計書](basic-design.md) | <span class="badge ok">確定 v1.9</span> | どう作るか。全体の構成、技術、データ、フェーズのグラフ、役、品質ゲート、サンドボックス、GitHub、可視化 |
+| [文書の一覧](documents.md) | <span class="badge draft">そろえている途中</span> | 32 本の標準の文書の表。どの文書が「ある・まだ・要らない」か |
 
 {#flow}
 ## 流れ

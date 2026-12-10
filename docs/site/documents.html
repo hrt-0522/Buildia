@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文書の一覧</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/documents.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li class="current"><a href="documents.html" aria-current="page">文書の一覧</a>
+        <ol class="page-toc">
+          <li><a href="#rules">決まり</a></li>
+          <li><a href="#table">表</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">DOCUMENTS</div>
+  <h1>文書の一覧</h1>
+  <p class="lead">Application Creator の文書を、32 本の標準の型でそろえる。どの文書も「ある」「まだ」「要らない」のどれかを書き、テストが確かめる。</p>
+</header>
+
+<section id="rules">
+<h2>決まり</h2>
+<p>型は Textbook Creator と同じ。arc42 の 12 節に、品質（ISO/IEC 25010）・要件（ISO/IEC/IEEE 29148）・運用と守りの文書・観測と評価とデータの設計を足したもの。Application Creator が作るプロダクトにも、同じ表を持ち込む（M10、#112）。</p>
+<p>「場所」の列には、次のどれかを必ず書く。書き忘れと「要らないと決めたもの」を区別するため。</p>
+<ul>
+<li>ある：文書へのリンク</li>
+<li>まだ：<code>まだ：#Issue の番号</code>。足りない部分がある文書は、リンクと「まだ」を両方書く</li>
+<li>要らない：<code>要らない：理由</code></li>
+</ul>
+<p>表の形と抜けは <code>tests/test_documents.py</code> が確かめる（一覧と検査は <code>src/application_creator/core/doc_catalog.py</code>）。</p>
+<p>文書は「いつ古くなるか」で分けて置く。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>種類</th>
+<th>置き場所</th>
+<th>いつ直すか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>今を表す</td>
+<td><code>docs/*.md</code></td>
+<td>コードを変えた PR で一緒に直し、いつも最新にする</td>
+</tr>
+<tr>
+<td>記録</td>
+<td>基本設計書の「決めたこと」、障害の振り返り</td>
+<td>書き足すだけ。決めたことが変わったら新しい行を足し、前の行は残す</td>
+</tr>
+<tr>
+<td>時点の見通し</td>
+<td>ロードマップ（日付の付いたもの）</td>
+<td>あとから書き換えない。新しい見通しは新しく書く</td>
+</tr>
+<tr>
+<td>進み具合</td>
+<td>GitHub の Issue（ラベル <code>段</code>・<code>後回し</code>）</td>
+<td>残っていることは Issue だけで持つ</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="table">
+<h2>表</h2>
+<table>
+<thead>
+<tr>
+<th>区分</th>
+<th>文書</th>
+<th>書くこと</th>
+<th>型</th>
+<th>場所</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>製品と要件</td>
+<td>製品の目的</td>
+<td>何を作り、何をやらないか</td>
+<td>arc42 1 節</td>
+<td><a href="requirements.html#purpose">要件定義書：目的・範囲</a></td>
+</tr>
+<tr>
+<td>製品と要件</td>
+<td>利用者と関係者</td>
+<td>誰が、どんな場面で使い、何を期待するか</td>
+<td>arc42 1 節・29148</td>
+<td><a href="requirements.html#human">要件定義書：人の関わり方</a>・まだ：#121</td>
+</tr>
+<tr>
+<td>製品と要件</td>
+<td>機能の要件</td>
+<td>できることの全部。番号を付け、API の操作と対応させる</td>
+<td>29148</td>
+<td><a href="requirements.html">要件定義書</a>・まだ：#121（番号）</td>
+</tr>
+<tr>
+<td>製品と要件</td>
+<td>品質の要件</td>
+<td>品質特性ごとの目標と、確かめ方の場面</td>
+<td>arc42 10 節・ISO/IEC 25010</td>
+<td>まだ：#120</td>
+</tr>
+<tr>
+<td>製品と要件</td>
+<td>制約</td>
+<td>規約・お金・動く環境・外のサービスなど、選べないこと</td>
+<td>arc42 2 節</td>
+<td><a href="requirements.html#runtime">要件定義書：実行環境</a>・まだ：#121</td>
+</tr>
+<tr>
+<td>製品と要件</td>
+<td>ロードマップ</td>
+<td>時点の見通し</td>
+<td>―</td>
+<td><a href="https://claude.ai/artifact/9UdDiRjV4jyDzGTxotTCNi">観測と評価の基盤 設計とロードマップ（2026-12-10）</a>・<a href="https://github.com/hrt-0522/application-creator/blob/main/notes/plan.md">実装計画</a></td>
+</tr>
+<tr>
+<td>アーキテクチャ</td>
+<td>文脈と範囲</td>
+<td>外とのつながり</td>
+<td>arc42 3 節</td>
+<td><a href="basic-design.html#overview">基本設計書：全体の構成</a></td>
+</tr>
+<tr>
+<td>アーキテクチャ</td>
+<td>解決の方針</td>
+<td>全体の考え方を 1 枚で</td>
+<td>arc42 4 節</td>
+<td><a href="basic-design.html#about">基本設計書：この文書について</a>・<a href="basic-design.html#overview">全体の構成</a></td>
+</tr>
+<tr>
+<td>アーキテクチャ</td>
+<td>構成要素</td>
+<td>層・モジュールと、層をまたぐ約束</td>
+<td>arc42 5 節</td>
+<td><a href="basic-design.html#overview">基本設計書：全体の構成</a>・<a href="https://github.com/hrt-0522/application-creator/blob/main/pyproject.toml">層の約束（import-linter）</a></td>
+</tr>
+<tr>
+<td>アーキテクチャ</td>
+<td>実行時の振る舞い</td>
+<td>主な場面での動き</td>
+<td>arc42 6 節</td>
+<td><a href="basic-design.html#graph">基本設計書：フェーズのグラフ</a>・<a href="basic-design.html#orchestration">オーケストレーション</a></td>
+</tr>
+<tr>
+<td>アーキテクチャ</td>
+<td>配置</td>
+<td>どこで何が動くか</td>
+<td>arc42 7 節</td>
+<td><a href="basic-design.html#data">基本設計書：データの置き場所</a>・<a href="basic-design.html#sandbox">サンドボックス</a>・まだ：#124</td>
+</tr>
+<tr>
+<td>アーキテクチャ</td>
+<td>横断の考え方</td>
+<td>秘密・閉じ込め・誤りの扱い・止めない・記録など</td>
+<td>arc42 8 節</td>
+<td>まだ：#122</td>
+</tr>
+<tr>
+<td>アーキテクチャ</td>
+<td>決定の記録</td>
+<td>なぜそう決めたかと、どう変わってきたか</td>
+<td>arc42 9 節</td>
+<td><a href="basic-design.html#decisions">基本設計書：決めたこと</a></td>
+</tr>
+<tr>
+<td>アーキテクチャ</td>
+<td>リスクと技術的負債</td>
+<td>分かっている問題と借り。行ごとに Issue か受け入れる理由</td>
+<td>arc42 11 節</td>
+<td><a href="basic-design.html#risks">基本設計書：リスクと先に確かめること</a>・<a href="https://github.com/hrt-0522/application-creator/issues?q=label%3A%E5%BE%8C%E5%9B%9E%E3%81%97">後回しの Issue</a></td>
+</tr>
+<tr>
+<td>アーキテクチャ</td>
+<td>用語集</td>
+<td>そのアプリの言葉</td>
+<td>arc42 12 節</td>
+<td>まだ：#122</td>
+</tr>
+<tr>
+<td>詳細設計</td>
+<td>データの形</td>
+<td>保存するものの形・バージョン・残す期間</td>
+<td>―</td>
+<td><a href="basic-design.html#data">基本設計書：扱う単位とデータの置き場所</a>・<a href="https://github.com/hrt-0522/application-creator/tree/main/schemas">JSON Schema</a></td>
+</tr>
+<tr>
+<td>詳細設計</td>
+<td>API</td>
+<td>資源と操作、誤りの形</td>
+<td>OpenAPI</td>
+<td>まだ：#115</td>
+</tr>
+<tr>
+<td>詳細設計</td>
+<td>入口ごと</td>
+<td>画面・CLI・MCP など入口ごとの設計</td>
+<td>―</td>
+<td>まだ：#115</td>
+</tr>
+<tr>
+<td>詳細設計</td>
+<td>画面</td>
+<td>画面と操作</td>
+<td>―</td>
+<td><a href="basic-design.html#observability">基本設計書：可視化の画面</a></td>
+</tr>
+<tr>
+<td>詳細設計</td>
+<td>観測の設計</td>
+<td>トレース・メトリクス・ログの出し方と置き場</td>
+<td>OpenTelemetry</td>
+<td><a href="basic-design.html#observability">基本設計書：可視化の記録するもの</a>・まだ：#113</td>
+</tr>
+<tr>
+<td>詳細設計</td>
+<td>評価の設計</td>
+<td>ループの中の関門と、外からの採点</td>
+<td>―</td>
+<td><a href="basic-design.html#gates">基本設計書：品質ゲート</a>・まだ：#117</td>
+</tr>
+<tr>
+<td>詳細設計</td>
+<td>セキュリティ</td>
+<td>守るもの・入口・脅威・手当て・残るリスク</td>
+<td>脅威モデル</td>
+<td><a href="basic-design.html#sandbox">基本設計書：サンドボックス</a>・<a href="basic-design.html#github">GitHub の権限</a>・まだ：#123</td>
+</tr>
+<tr>
+<td>品質の確かめ</td>
+<td>テストの方針</td>
+<td>テストの種類の使い分けと、CI で回すもの</td>
+<td>―</td>
+<td><a href="basic-design.html#ci">基本設計書：CI</a>・まだ：#125</td>
+</tr>
+<tr>
+<td>運用</td>
+<td>運用の手順</td>
+<td>起動・更新・止まったときの対応</td>
+<td>手順書</td>
+<td>まだ：#124</td>
+</tr>
+<tr>
+<td>運用</td>
+<td>監視の目標</td>
+<td>何を見て、どうなったら知らせるか</td>
+<td>SLO</td>
+<td>まだ：#114</td>
+</tr>
+<tr>
+<td>運用</td>
+<td>障害の振り返り</td>
+<td>起きたこと・原因・直したこと</td>
+<td>ポストモーテム</td>
+<td>まだ：#124</td>
+</tr>
+<tr>
+<td>運用</td>
+<td>リリースとバージョン</td>
+<td>バージョンの付け方と変更の記録</td>
+<td>―</td>
+<td>まだ：#124</td>
+</tr>
+<tr>
+<td>利用者向け</td>
+<td>使い方</td>
+<td>利用者向けの手引き</td>
+<td>―</td>
+<td>まだ：#125</td>
+</tr>
+<tr>
+<td>利用者向け</td>
+<td>README</td>
+<td>入れ方・動かし方</td>
+<td>―</td>
+<td><a href="https://github.com/hrt-0522/application-creator/blob/main/README.md">README</a></td>
+</tr>
+<tr>
+<td>開発</td>
+<td>開発の決まり</td>
+<td>Issue・ブランチ・コミット・PR</td>
+<td>―</td>
+<td><a href="https://github.com/hrt-0522/application-creator/blob/main/CLAUDE.md">CLAUDE.md</a></td>
+</tr>
+<tr>
+<td>開発</td>
+<td>文書の決まり</td>
+<td>鮮度の分け方と、この表</td>
+<td>―</td>
+<td><a href="documents.html">この文書</a>・<a href="https://github.com/hrt-0522/application-creator/blob/main/tools/build_docs.py">md の書き方（tools/build_docs.py）</a></td>
+</tr>
+<tr>
+<td>開発</td>
+<td>依存とライセンス</td>
+<td>使っている部品とライセンス</td>
+<td>―</td>
+<td>まだ：#125</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/documents.md</footer>
+
+</main>
+</div>
+</body>
+</html>

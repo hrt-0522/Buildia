@@ -191,6 +191,7 @@ Application Creator が作る新しいプロダクトも、同じ形で記録を
 | 評価 | 約束 3 と同じ出来事 `gen_ai.evaluation.result` |
 | 入れないもの | プロンプトと AI の出力の本文、秘密、個人の情報 |
 | Collector | `.baton/collector.yaml`。Application Creator 自身と同じ設定（`core/collector.yaml`）を、そのまま写す |
+| SLO の予算の知らせ | プロダクトの見張りが `repository_dispatch`（`slo-burn`）を送ると、`.github/workflows/baton-slo.yml`（ひな形のまま）が印つきの Issue を立てる。Application Creator が SLO の名前でまとめて改善項目にする（[基本設計書 11 節](basic-design.md#improvement)） |
 
 約束のテスト（`project.json` の `contract_command`）が、メモリへの書き出しで、リソース・スパン・出来事の形を確かめる。PR と main で、ワークフロー `baton-contracts` が動かす。
 

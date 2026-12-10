@@ -47,6 +47,11 @@ def _make(kind: str, signature: list[str]) -> Fingerprint:
     return Fingerprint(kind=kind, signature=signature, id=digest)
 
 
+def slo_fingerprint(slo: str) -> Fingerprint:
+    """SLO の予算の知らせは、SLO の名前だけで決める。数値（減る速さ・残り）が違っても同じ失敗として 1 つにまとめる。"""
+    return _make("slo", [slo])
+
+
 def strip_line_stamps(log: str) -> str:
     """行の頭の時刻を消す（GitHub Actions のログ）。"""
     return LINE_STAMP.sub("", log)

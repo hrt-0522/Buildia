@@ -442,6 +442,10 @@
 <td>Collector</td>
 <td><code>.baton/collector.yaml</code>。Application Creator 自身と同じ設定（<code>core/collector.yaml</code>）を、そのまま写す</td>
 </tr>
+<tr>
+<td>SLO の予算の知らせ</td>
+<td>プロダクトの見張りが <code>repository_dispatch</code>（<code>slo-burn</code>）を送ると、<code>.github/workflows/baton-slo.yml</code>（ひな形のまま）が印つきの Issue を立てる。Application Creator が SLO の名前でまとめて改善項目にする（<a href="basic-design.html#improvement">基本設計書 11 節</a>）</td>
+</tr>
 </tbody>
 </table>
 <p>約束のテスト（<code>project.json</code> の <code>contract_command</code>）が、メモリへの書き出しで、リソース・スパン・出来事の形を確かめる。PR と main で、ワークフロー <code>baton-contracts</code> が動かす。</p>

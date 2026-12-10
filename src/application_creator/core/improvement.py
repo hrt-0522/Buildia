@@ -32,6 +32,18 @@ def run_id_of(body: str) -> int | None:
     return int(found.group(1)) if found else None
 
 
+SLO_MARKER = re.compile(r"<!--\s*application-creator-slo:\s*(\S+?)\s*-->")
+SLO_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+
+
+def slo_of(body: str) -> str | None:
+    """SLO の予算の知らせ（ひな形の baton-slo.yml が立てる Issue）の、SLO の名前。読めない名前は None。"""
+    found = SLO_MARKER.search(body or "")
+    if not found or not SLO_NAME.fullmatch(found.group(1)) or ".." in found.group(1):
+        return None
+    return found.group(1)
+
+
 @dataclass(frozen=True)
 class KnownItem:
     issue: int

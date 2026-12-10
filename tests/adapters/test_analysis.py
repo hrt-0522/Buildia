@@ -148,6 +148,8 @@ def metric_line(
         }
         if kind == "histogram":
             out |= {"count": str(p["count"]), "sum": p["sum"]}
+            if "max" in p:
+                out["max"] = p["max"]
         else:
             out |= {"asInt": str(p["value"])} if isinstance(p["value"], int) else {"asDouble": p["value"]}
         return out
@@ -225,6 +227,78 @@ def test_quality_has_attempts_waits_tokens_and_cost(tmp_path: Path) -> None:
     assert q["waits"] == [{"kind": "rate_limit", "count": 1, "seconds": 60.0}]
     assert q["tokens"] == [{"type": "input", "model": "m", "count": 1000}]
     assert q["cost_usd"] == 0.25
+
+
+MB = 1024 * 1024
+
+
+def test_quality_has_ci_human_stops_lead_times_memory_and_disk(tmp_path: Path) -> None:
+    """#143 の残りのメトリクス。ほかのプロダクトのものは数えない。ディスクは場所ごとに一番新しい値。"""
+    stamp = {t.PRODUCT: "todo", t.CONFIG_VERSION: "c1"}
+    other = {t.PRODUCT: "other", t.CONFIG_VERSION: "c1"}
+    write(
+        tmp_path,
+        "metrics.jsonl",
+        [
+            metric_line(
+                t.CI_DURATION,
+                [
+                    {"at": 5, "count": 3, "sum": 300.0, "attrs": stamp | {t.CI_RESULT: "success"}},
+                    {"at": 5, "count": 1, "sum": 60.0, "attrs": stamp | {t.CI_RESULT: "failure"}},
+                    {"at": 5, "count": 9, "sum": 900.0, "attrs": other | {t.CI_RESULT: "success"}},
+                ],
+                kind="histogram",
+            ),
+            metric_line(t.STOPPED_FOR_HUMAN, [{"at": 5, "value": 2, "attrs": stamp | {t.FINGERPRINT_KIND: "test"}}]),
+            metric_line(
+                t.ISSUE_LEAD_TIME,
+                [{"at": 5, "count": 2, "sum": 7200.0, "attrs": stamp | {t.ISSUE_KIND: "fix"}}],
+                kind="histogram",
+            ),
+            metric_line(
+                t.CONTAINER_MEMORY_MAX,
+                [
+                    {
+                        "at": 5,
+                        "count": 2,
+                        "sum": 600.0 * MB,
+                        "max": 400.0 * MB,
+                        "attrs": stamp | {t.AGENT_NAME: "実装役"},
+                    },
+                    {
+                        "at": 9,
+                        "start": 8,
+                        "count": 1,
+                        "sum": 512.0 * MB,
+                        "max": 512.0 * MB,
+                        "attrs": stamp | {t.AGENT_NAME: "実装役"},
+                    },
+                ],
+                kind="histogram",
+            ),
+            metric_line(
+                t.DISK_FREE,
+                [
+                    {"at": 5, "value": 9000.0 * MB, "attrs": stamp | {t.DISK_LOCATION: "host"}},
+                    {"at": 7, "value": 8000.0 * MB, "attrs": stamp | {t.DISK_LOCATION: "host"}},
+                    {"at": 6, "value": 5000.0 * MB, "attrs": stamp | {t.DISK_LOCATION: "vm"}},
+                ],
+                kind="gauge",
+            ),
+        ],
+    )
+    q = analysis.quality(tmp_path, product="todo", task_ids=set())
+    assert q["ci"] == [
+        {"result": "failure", "count": 1, "seconds": 60.0},
+        {"result": "success", "count": 3, "seconds": 300.0},
+    ]
+    assert q["human_stops"] == [{"kind": "test", "count": 2}]
+    assert q["lead_times"] == [{"kind": "fix", "count": 2, "mean_s": 3600.0}]
+    assert q["memory"] == [{"role": "実装役", "count": 3, "max_mb": 512.0}]
+    assert q["disk"] == [
+        {"location": "host", "free_mb": 8000.0, "at": 7.0},
+        {"location": "vm", "free_mb": 5000.0, "at": 6.0},
+    ]
 
 
 def test_evaluation_compares_config_versions(tmp_path: Path) -> None:
@@ -358,5 +432,16 @@ def test_evaluation_adds_external_scores_per_config(tmp_path: Path) -> None:
 
 def test_no_metrics_files(tmp_path: Path) -> None:
     q = analysis.quality(tmp_path / "missing", product="todo", task_ids=set())
-    assert q == {"gates": [], "attempts": {"merged": 0, "mean": None}, "waits": [], "tokens": [], "cost_usd": 0.0}
+    assert q == {
+        "gates": [],
+        "attempts": {"merged": 0, "mean": None},
+        "waits": [],
+        "tokens": [],
+        "cost_usd": 0.0,
+        "ci": [],
+        "human_stops": [],
+        "lead_times": [],
+        "memory": [],
+        "disk": [],
+    }
     assert analysis.evaluation(tmp_path / "missing", product="todo") == []

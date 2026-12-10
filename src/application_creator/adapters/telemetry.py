@@ -36,6 +36,7 @@ from application_creator.core import telemetry as t
 from application_creator.core.trace import Span
 
 SCOPE = "application_creator"
+MB = 1024 * 1024  # メモリとディスクは OpenTelemetry の決まりどおりバイト（By）で送る
 _FORCED: contextvars.ContextVar[tuple[int, int] | None] = contextvars.ContextVar("forced_ids", default=None)
 
 
@@ -120,6 +121,17 @@ class OtelTelemetry:
         self._attempts = meter.create_histogram(
             t.ATTEMPTS_TO_MERGE, unit="{attempt}", description="マージまでに使った試行の数"
         )
+        self._ci = meter.create_histogram(t.CI_DURATION, unit="s", description="CI を待った時間")
+        self._human = meter.create_counter(
+            t.STOPPED_FOR_HUMAN, unit="{task}", description="人の確認待ちで止まったタスクの数"
+        )
+        self._lead = meter.create_histogram(
+            t.ISSUE_LEAD_TIME, unit="s", description="入口の Issue からマージまでの時間"
+        )
+        self._memory = meter.create_histogram(
+            t.CONTAINER_MEMORY_MAX, unit="By", description="役のコンテナ 1 回のメモリの最大"
+        )
+        self._disk = meter.create_gauge(t.DISK_FREE, unit="By", description="ディスクの空き")
 
     @classmethod
     def build(
@@ -178,6 +190,21 @@ class OtelTelemetry:
 
     def merged_after(self, attempts: int, stamp: t.VersionStamp) -> None:
         self._attempts.record(attempts, _metric_attributes(stamp))
+
+    def ci_waited(self, seconds: float, result: str, stamp: t.VersionStamp) -> None:
+        self._ci.record(seconds, {t.CI_RESULT: result, **_metric_attributes(stamp)})
+
+    def stopped_for_human(self, kind: str, stamp: t.VersionStamp) -> None:
+        self._human.add(1, {t.FINGERPRINT_KIND: kind, **_metric_attributes(stamp)})
+
+    def issue_lead_time(self, seconds: float, kind: str, stamp: t.VersionStamp) -> None:
+        self._lead.record(seconds, {t.ISSUE_KIND: kind, **_metric_attributes(stamp)})
+
+    def container_memory(self, peak_mb: float, role: str, stamp: t.VersionStamp) -> None:
+        self._memory.record(peak_mb * MB, {t.AGENT_NAME: role, **_metric_attributes(stamp)})
+
+    def disk_free(self, location: str, free_mb: float, stamp: t.VersionStamp) -> None:
+        self._disk.set(free_mb * MB, {t.DISK_LOCATION: location, **_metric_attributes(stamp)})
 
     def event(self, name: str, attributes: t.Attributes, stamp: t.VersionStamp | None = None) -> None:
         self._events.emit(

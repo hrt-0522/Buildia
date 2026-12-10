@@ -31,7 +31,7 @@ from functools import partial
 from pathlib import Path
 
 from application_creator.adapters import analysis, collector, egress, git, products
-from application_creator.adapters.containers import disk_problem, vm_available_mb, vm_free_disk_mb
+from application_creator.adapters.containers import DiskReading, disk_problem, vm_available_mb, vm_free_disk_mb
 from application_creator.adapters.github import GitHub
 from application_creator.adapters.images import (
     build_product_image,
@@ -251,7 +251,7 @@ def build_fleet(
             on_repo_gone=lambda reason: products.pause(
                 root, info.name, f"GitHub のリポジトリが見つからない：{reason}", time.time()
             ),
-            disk_probe=lambda: disk_problem(_host_free_mb(), vm_free_disk_mb(image) if image else None),
+            disk_probe=lambda: DiskReading(_host_free_mb(), vm_free_disk_mb(image) if image else None),
             telemetry=telemetry,
             config_version=config,
             product=info.name,

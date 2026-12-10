@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from application_creator.adapters.containers import DiskReading
 from application_creator.adapters.state import StateStore
 from application_creator.core.models import FakeAction, RoleSpec
 from application_creator.core.plan import NodeSpec, Plan, TaskSpec
@@ -235,12 +236,13 @@ def test_low_memory_holds_new_containers_back(tmp_path: Path, home: Path) -> Non
 def test_low_disk_holds_new_containers_back(tmp_path: Path, home: Path) -> None:
     """ディスクの空きが足りないうちは、次のコンテナを起こさずに待つ（基本設計書 11.5 節）。"""
     repo = make_repo(tmp_path / "repo")
-    readings = iter(["Mac のディスクの空きが 900 MB しかない", "Mac のディスクの空きが 900 MB しかない", None])
+    low, ok = DiskReading(host_free_mb=900.0, vm_free_mb=None), DiskReading(host_free_mb=9000.0, vm_free_mb=None)
+    readings = iter([low, low, ok])
     probes: list[str | None] = []
 
-    def probe() -> str | None:
-        value = next(readings, None)
-        probes.append(value)
+    def probe() -> DiskReading:
+        value = next(readings, ok)
+        probes.append(value.problem())
         return value
 
     r = runner(home, repo, disk_probe=probe, disk_check_s=0.0, disk_wait_s=0.05)
@@ -255,9 +257,9 @@ def test_the_disk_is_measured_at_most_once_per_interval(tmp_path: Path, home: Pa
     repo = make_repo(tmp_path / "repo")
     calls: list[int] = []
 
-    def probe() -> str | None:
+    def probe() -> DiskReading:
         calls.append(1)
-        return None
+        return DiskReading(host_free_mb=9000.0, vm_free_mb=None)
 
     r = runner(home, repo, disk_probe=probe, disk_check_s=3600.0)
     tasks = [TaskSpec(task_id=f"T{i}", nodes=[node("a", write(f"src/{i}.py"))]) for i in range(3)]

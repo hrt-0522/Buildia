@@ -14,8 +14,19 @@ from tests.adapters.test_analysis import gate, metric_line, run_scores, trace_li
 
 def test_quality_and_evaluation(tmp_path: Path) -> None:
     observe = tmp_path / "telemetry"
+    stamp = {t.PRODUCT: "todo", t.CONFIG_VERSION: "c1"}
     write(
-        observe, "metrics.jsonl", [metric_line(t.GATE_VERDICTS, [gate("ci", "pass", 2, 10), gate("ci", "fail", 1, 10)])]
+        observe,
+        "metrics.jsonl",
+        [
+            metric_line(t.GATE_VERDICTS, [gate("ci", "pass", 2, 10), gate("ci", "fail", 1, 10)]),
+            metric_line(t.STOPPED_FOR_HUMAN, [{"at": 5, "value": 1, "attrs": stamp | {t.FINGERPRINT_KIND: "ci"}}]),
+            metric_line(
+                t.DISK_FREE,
+                [{"at": 5, "value": 2048.0 * 1024 * 1024, "attrs": stamp | {t.DISK_LOCATION: "vm"}}],
+                kind="gauge",
+            ),
+        ],
     )
     write(observe, "traces.jsonl", [trace_line([run_scores("c1", 0.5, leak=1)])])
     (tmp_path / "runs").mkdir()
@@ -25,6 +36,9 @@ def test_quality_and_evaluation(tmp_path: Path) -> None:
     q = client.get("/api/v1/products/todo/quality").json()
     assert q["slo"] == {"at": 1, "objectives": []}
     assert {"gate": "ci", "label": "pass", "count": 2} in q["gates"]
+    assert q["human_stops"] == [{"kind": "ci", "count": 1}]
+    assert q["disk"] == [{"location": "vm", "free_mb": 2048.0, "at": 5.0}]
+    assert q["ci"] == q["lead_times"] == q["memory"] == []
     configs = client.get("/api/v1/products/todo/evaluation").json()["configs"]
     assert configs[0]["config_version"] == "c1"
     assert configs[0]["pass_rate"] == 2 / 3

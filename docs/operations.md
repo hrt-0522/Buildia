@@ -155,7 +155,7 @@ Application Creator は 1 人・1 台の Mac で使う道具なので、版番�
 | 変更の記録 | squash マージのコミット（Conventional Commits の題と PR の番号）が、そのまま変更の記録。別の CHANGELOG は持たない |
 | Application Creator の版 | `service.version` はコミットの頭 12 桁（`git rev-parse --short=12 HEAD`）。git でなければ配布の版。環境変数 `APPLICATION_CREATOR_VERSION` で上書きできる（`adapters/telemetry.py`）。すべての記録に付く |
 | 設定のバージョン | 結果を左右する設定（役の指示・モデル・道具・書いてよい場所・上限・スキル・設計書の種類）を並べた JSON の SHA-256 の頭 12 桁（`app_creator.config.version`）。元の JSON は `<root>/telemetry/configs/` に残す（[約束 1](observability.md#contracts)） |
-| 名前の一覧のバージョン | 観測の名前の一覧の版（`core/telemetry.py` の `SCHEMA_VERSION`。今は 1.1.0）。名前を変えたら上げる。契約テストが指紋とバージョンの組を確かめる（[約束 2](observability.md#contracts)） |
+| 名前の一覧のバージョン | 観測の名前の一覧の版（`core/telemetry.py` の `SCHEMA_VERSION`。今は 1.2.0）。名前を変えたら上げる。契約テストが指紋とバージョンの組を確かめる（[約束 2](observability.md#contracts)） |
 | 役のイメージ | Dockerfile とコードから作った指紋のタグ。中身が同じなら作り直さない |
 | 届け方 | マージしたら、受け口の `update` → `try_service.py`（[main にマージしたあと](#service)） |
 

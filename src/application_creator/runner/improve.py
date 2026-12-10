@@ -6,6 +6,7 @@
 import logging
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,17 @@ def signal_markdown(signal: dict[str, Any], ci_log: str) -> str:
     if ci_log:
         parts += ["", "## CI の落ちたジョブのログ（末尾）", "", "```", ci_log[-SIGNAL_LOG_LIMIT:], "```"]
     return "\n".join(parts) + "\n"
+
+
+def opened_at(signal: dict[str, Any]) -> float | None:
+    """入口の Issue を作った時刻（GitHub の created_at）。無ければ None。"""
+    created = signal.get("created_at")
+    if not created:
+        return None
+    try:
+        return datetime.fromisoformat(str(created)).timestamp()
+    except ValueError:
+        return None
 
 
 def intake(
@@ -145,7 +157,9 @@ def _file(
     item_id = next(improvement_ids({t.task_id for t in store.tasks()}))
     spec = make_improvement(item_id, title, signal_markdown(signal, ci_log), test_command)
     store.load_plan(Plan(plan_id=item_id, tasks=[spec]))
-    store.set_progress(item_id, replace(store.progress(item_id), issue_number=number))
+    store.set_progress(
+        item_id, replace(store.progress(item_id), issue_number=number, issue_opened_at=opened_at(signal))
+    )
     store.add_improvement(number, title, "new", fp.kind, fp.id, task_id=item_id)
     forge.comment(
         number,

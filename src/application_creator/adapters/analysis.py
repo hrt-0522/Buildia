@@ -229,14 +229,15 @@ SELECT
     CAST(coalesce(p ->> 'timeUnixNano', '0') AS UBIGINT),
     coalesce(TRY_CAST(p ->> 'asInt' AS DOUBLE), TRY_CAST(p ->> 'asDouble' AS DOUBLE)),
     TRY_CAST(p ->> 'count' AS BIGINT),
-    TRY_CAST(p ->> 'sum' AS DOUBLE)
+    TRY_CAST(p ->> 'sum' AS DOUBLE),
+    TRY_CAST(p ->> 'max' AS DOUBLE)
 FROM points
 """
 
 
 @dataclass(frozen=True)
 class Point:
-    """メトリクスの点 1 つ。sum と gauge は value、histogram は count と total。"""
+    """メトリクスの点 1 つ。sum と gauge は value、histogram は count と total と peak（その系列の最大）。"""
 
     name: str
     attributes: dict[str, Value]
@@ -246,6 +247,7 @@ class Point:
     value: float | None = None
     count: int | None = None
     total: float | None = None
+    peak: float | None = None
 
 
 def points(folder: Path) -> list[Point]:
@@ -255,8 +257,8 @@ def points(folder: Path) -> list[Point]:
     with duckdb.connect() as db:
         rows = db.execute(_POINTS_SQL, {"files": paths}).fetchall()
     return [
-        Point(name, _attributes(attrs), _attributes(res), start / 1e9, at / 1e9, value, count, total)
-        for name, attrs, res, start, at, value, count, total in rows
+        Point(name, _attributes(attrs), _attributes(res), start / 1e9, at / 1e9, value, count, total, peak)
+        for name, attrs, res, start, at, value, count, total, peak in rows
     ]
 
 
@@ -311,6 +313,56 @@ def quality(folder: Path, *, product: str | None, task_ids: set[str]) -> dict[st
         "waits": [{"kind": k, "count": c, "seconds": s} for k, (c, s) in sorted(waits.items())],
         "tokens": [{"type": ty, "model": m, "count": int(n)} for (ty, m), n in sorted(tokens.items())],
         "cost_usd": sum(p.value or 0.0 for p in agent if p.name == "claude_code.cost.usage"),
+        **_quality_more(mine),
+    }
+
+
+MB = 1024 * 1024  # メモリとディスクはバイト（By）で送られる
+
+
+def _histograms(found: Sequence[Point], name: str, key: str) -> dict[str, tuple[int, float, float | None]]:
+    """histogram の系列を属性 key の値ごとに足す：(数, 合計, 最大)。"""
+    out: dict[str, tuple[int, float, float | None]] = {}
+    for p in found:
+        if p.name != name:
+            continue
+        k = str(p.attributes.get(key, ""))
+        count, total, peak = out.get(k, (0, 0.0, None))
+        if p.peak is not None:
+            peak = p.peak if peak is None else max(peak, p.peak)
+        out[k] = (count + (p.count or 0), total + (p.total or 0.0), peak)
+    return out
+
+
+def _quality_more(mine: Sequence[Point]) -> dict[str, Any]:
+    """#143：CI を待った時間・人の確認待ち・入口の Issue からマージまで・コンテナのメモリ・ディスクの空き。"""
+    ci = _histograms(mine, t.CI_DURATION, t.CI_RESULT)
+    lead = _histograms(mine, t.ISSUE_LEAD_TIME, t.ISSUE_KIND)
+    memory = _histograms(mine, t.CONTAINER_MEMORY_MAX, t.AGENT_NAME)
+    stops: dict[str, int] = {}
+    for p in mine:
+        if p.name == t.STOPPED_FOR_HUMAN:
+            kind = str(p.attributes.get(t.FINGERPRINT_KIND, ""))
+            stops[kind] = stops.get(kind, 0) + int(p.value or 0)
+    disk: dict[str, Point] = {}  # gauge は、場所ごとに一番新しい値だけ
+    for p in mine:
+        if p.name == t.DISK_FREE and p.value is not None:
+            where = str(p.attributes.get(t.DISK_LOCATION, ""))
+            if where not in disk or p.at >= disk[where].at:
+                disk[where] = p
+    return {
+        "ci": [{"result": r, "count": c, "seconds": s} for r, (c, s, _) in sorted(ci.items())],
+        "human_stops": [{"kind": k, "count": n} for k, n in sorted(stops.items())],
+        "lead_times": [
+            {"kind": k, "count": c, "mean_s": s / c if c else None} for k, (c, s, _) in sorted(lead.items())
+        ],
+        "memory": [
+            {"role": r, "count": c, "max_mb": peak / MB if peak is not None else None}
+            for r, (c, _, peak) in sorted(memory.items())
+        ],
+        "disk": [
+            {"location": where, "free_mb": (p.value or 0.0) / MB, "at": p.at} for where, p in sorted(disk.items())
+        ],
     }
 
 

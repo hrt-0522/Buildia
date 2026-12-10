@@ -113,6 +113,30 @@ def test_waits_and_attempts_become_metrics() -> None:
     assert attempts.attributes["app_creator.product"] == "todo"
 
 
+def test_the_metrics_of_m15_carry_only_low_cardinality_attributes() -> None:
+    """#143：CI を待った時間・人の確認待ち・リードタイム・コンテナのメモリ・ディスクの空き。"""
+    sink, _, metrics, _ = make()
+    sink.ci_waited(90.0, "success", STAMP)
+    sink.stopped_for_human("test", STAMP)
+    sink.issue_lead_time(3600.0, "fix", STAMP)
+    sink.container_memory(300.0, "実装役", STAMP)
+    sink.disk_free("host", 9000.0, STAMP)
+    (ci,) = _points(metrics, t.CI_DURATION)
+    assert (ci.sum, ci.attributes[t.CI_RESULT]) == (90.0, "success")
+    (human,) = _points(metrics, t.STOPPED_FOR_HUMAN)
+    assert (human.value, human.attributes[t.FINGERPRINT_KIND]) == (1, "test")
+    (lead,) = _points(metrics, t.ISSUE_LEAD_TIME)
+    assert (lead.sum, lead.attributes[t.ISSUE_KIND]) == (3600.0, "fix")
+    (memory,) = _points(metrics, t.CONTAINER_MEMORY_MAX)
+    assert (memory.max, memory.attributes[t.AGENT_NAME]) == (300.0 * 1024 * 1024, "実装役")
+    (disk,) = _points(metrics, t.DISK_FREE)
+    assert (disk.value, disk.attributes[t.DISK_LOCATION]) == (9000.0 * 1024 * 1024, "host")
+    for p in (ci, human, lead, memory, disk):
+        assert p.attributes[t.PRODUCT] == "todo"
+        assert t.TASK_ID not in p.attributes  # 値の種類が多いものはメトリクスに付けない
+        assert t.FEATURE_ID not in p.attributes
+
+
 def test_logs_carry_the_current_trace() -> None:
     sink, _, _, logs = make()
     span = a_span()

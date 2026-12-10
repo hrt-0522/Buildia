@@ -90,6 +90,24 @@ def disk_problem(host_free_mb: float, vm_free_mb: float | None, need_mb: float =
     return None
 
 
+@dataclass(frozen=True)
+class DiskReading:
+    """ディスクの空きを 1 回測ったもの。待つかどうか（problem）と、観測に送る値（free_mb）の両方に使う。"""
+
+    host_free_mb: float  # Mac（ホーム）
+    vm_free_mb: float | None  # Docker の VM（Colima）。測れなければ None
+
+    def problem(self, need_mb: float = MIN_FREE_DISK_MB) -> str | None:
+        return disk_problem(self.host_free_mb, self.vm_free_mb, need_mb)
+
+    def free_mb(self) -> dict[str, float]:
+        """場所（host・vm）ごとの空き。測れなかった場所は入れない。"""
+        out = {"host": self.host_free_mb}
+        if self.vm_free_mb is not None:
+            out["vm"] = self.vm_free_mb
+        return out
+
+
 def docker_host() -> str | None:
     """Docker の接続先。DOCKER_HOST があればそれ、なければ docker の今の context（Colima はここに持つ）。
 

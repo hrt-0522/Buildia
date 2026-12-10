@@ -30,19 +30,46 @@ export const FAILURE_KIND: Record<string, string> = {
   plan: "計画",
   plan_output: "計画の出力の形",
   emulator_unsupported: "エミュレーターが未対応",
+  tests_wrong: "テストが誤り（言い合いの上限）",
+  not_actionable: "コードを直しても解決しない",
+  plan_unreadable: "タスク一覧が読めない",
+  validate: "設計物の形",
+  merge: "マージ",
+  github: "GitHub との通信",
 };
 
-export const RUN_STATUS: Record<string, string> = { running: "実行中", finished: "終了", interrupted: "中断" };
+export const RUN_STATUS: Record<string, string> = {
+  running: "実行中",
+  finished: "終了",
+  interrupted: "中断",
+};
 
 export function clock(epochSeconds: number | null | undefined): string {
   if (epochSeconds == null) return "—";
-  return new Date(epochSeconds * 1000).toLocaleTimeString("ja-JP", { hour12: false });
+  return new Date(epochSeconds * 1000).toLocaleTimeString("ja-JP", {
+    hour12: false,
+  });
 }
 
 export function seconds(value: number | null | undefined): string {
   if (value == null) return "—";
   if (value < 60) return `${value.toFixed(1)} 秒`;
   return `${Math.floor(value / 60)} 分 ${Math.round(value % 60)} 秒`;
+}
+
+export function duration(value: number | null | undefined): string {
+  if (value == null) return "—";
+  if (value < 3600) return seconds(value);
+  const days = Math.floor(value / 86400);
+  const hours = Math.floor((value % 86400) / 3600);
+  if (days > 0) return `${days} 日 ${hours} 時間`;
+  return `${hours} 時間 ${Math.round((value % 3600) / 60)} 分`;
+}
+
+export function megabytes(value: number | null | undefined): string {
+  return value == null
+    ? "—"
+    : `${Math.round(value).toLocaleString("ja-JP")} MB`;
 }
 
 export function tokens(value: number | null | undefined): string {

@@ -29,7 +29,7 @@
           <li><a href="#shape">3. 全体の形（これから）</a></li>
           <li><a href="#contracts">4. 約束</a></li>
           <li><a href="#traces">5. トレース</a></li>
-          <li><a href="#metrics">6. メトリクス（これから）</a></li>
+          <li><a href="#metrics">6. メトリクス</a></li>
           <li><a href="#logs">7. ログ</a></li>
           <li><a href="#store">8. 集め方と置き場</a></li>
           <li><a href="#migration">9. 移り方</a></li>
@@ -276,62 +276,83 @@
 </section>
 
 <section id="metrics">
-<h2><span class="num">6</span>メトリクス（これから）</h2>
-<p>記録して読む形にする。すべてにバージョンの印のうち <code>app_creator.product</code>・<code>app_creator.config.version</code>・<code>service.version</code> を付ける。タスクの ID のように値の種類が多いものはメトリクスに付けず、トレースで見る。</p>
+<h2><span class="num">6</span>メトリクス</h2>
+<p>すべてにバージョンの印のうち <code>app_creator.product</code>・<code>app_creator.config.version</code>・<code>service.version</code> を付ける。タスクの ID・機能の ID・Issue の番号のように値の種類が多いものはメトリクスに付けず、トレースで見る。名前と属性は名前の一覧（<code>core/telemetry.py</code>、版 1.2.0）にある。送る口は <code>TelemetrySink</code>（OpenTelemetry で送るのは <code>adapters/telemetry.py</code>）。</p>
 <table class="label-first">
 <thead>
 <tr>
 <th>名前</th>
+<th>種類・単位</th>
 <th>中身</th>
+<th>どこで測るか</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>gen_ai.client.token.usage</code>・<code>gen_ai.client.operation.duration</code></td>
-<td>役・モデルごとのトークンと時間（規約。Claude Code が出すものも使う）</td>
-</tr>
-<tr>
-<td><code>app_creator.cost</code></td>
-<td>API の定価に直した額</td>
-</tr>
-<tr>
-<td><code>app_creator.wait.duration</code></td>
-<td>利用枠・メモリ・ディスクで待った時間（待ちの種類つき）</td>
-</tr>
-<tr>
 <td><code>app_creator.gate.verdicts</code></td>
+<td>counter</td>
 <td>関門の判定の数（関門・ラベルつき）</td>
+<td>関門のスパンを閉じるとき</td>
 </tr>
 <tr>
 <td><code>app_creator.task.attempts_to_merge</code></td>
+<td>histogram</td>
 <td>タスクがマージまでに使った試行の数。1 なら 1 周目で合格</td>
+<td>マージしたとき</td>
 </tr>
 <tr>
-<td><code>app_creator.task.stopped_for_human</code></td>
-<td>人の確認待ちで止まった数（フィンガープリントの種類つき）</td>
-</tr>
-<tr>
-<td><code>app_creator.issue.lead_time</code></td>
-<td>入口の Issue からマージまでの時間</td>
+<td><code>app_creator.wait.duration</code></td>
+<td>histogram・秒</td>
+<td>利用枠で待った時間（待ちの種類 <code>app_creator.wait.kind</code> つき）</td>
+<td>利用枠の上限の返事が来たとき</td>
 </tr>
 <tr>
 <td><code>app_creator.ci.duration</code></td>
-<td>CI を待った時間</td>
+<td>histogram・秒</td>
+<td>CI を待った時間。そのコミットで最初に CI の状態を見てから、結果が出るまで（結果 <code>app_creator.ci.result</code>：success・failure・missing）</td>
+<td>CI のノードで結果が出たとき</td>
 </tr>
 <tr>
-<td><code>app_creator.container.memory.max</code>・<code>app_creator.disk.free</code></td>
-<td>コンテナの最大メモリとディスクの空き</td>
+<td><code>app_creator.task.stopped_for_human</code></td>
+<td>counter</td>
+<td>人の確認待ちで止まったタスクの数（フィンガープリントの種類 <code>app_creator.fingerprint.kind</code> つき。言い合いの上限は <code>tests_wrong</code>、起票役が「直せない」と答えたら <code>not_actionable</code>、タスク一覧が読めなければ <code>plan_unreadable</code>）</td>
+<td>人の確認待ちにしたとき</td>
+</tr>
+<tr>
+<td><code>app_creator.issue.lead_time</code></td>
+<td>histogram・秒</td>
+<td>入口の Issue を作ってから（GitHub の <code>created_at</code>）、直しがマージされるまで（<code>fix</code>）か、機能のタスクがすべて終わるまで（<code>feature</code>）。種類は <code>app_creator.issue.kind</code></td>
+<td>直しをマージしたとき・機能の Issue を閉じたとき</td>
+</tr>
+<tr>
+<td><code>app_creator.container.memory.max</code></td>
+<td>histogram・バイト</td>
+<td>役のコンテナ 1 回のメモリの最大（役 <code>gen_ai.agent.name</code> つき）</td>
+<td>役の実行が終わったとき</td>
+</tr>
+<tr>
+<td><code>app_creator.disk.free</code></td>
+<td>gauge・バイト</td>
+<td>ディスクの空き（場所 <code>app_creator.disk.location</code>：host は Mac のホーム、vm は Colima）</td>
+<td>ディスクを測るとき（1 分に 1 回まで）</td>
 </tr>
 </tbody>
 </table>
-<p>M11 で入れたのは、関門の判定・試行の数・待ち時間（利用枠）。トークンと額は、役のコンテナの Claude Code のメトリクス（<code>claude_code.token.usage</code>・<code>claude_code.cost.usage</code>）を読む。残り（CI の時間・人の確認待ち・リードタイム・メモリとディスク）は、評価の基盤の機械の採点と一緒に入れる（M15、#143）。止まっていた時間は、メトリクスではなく下の SLO の出来事から数える。</p>
+<ul>
+<li><strong>コンテナのメモリ</strong>：コンテナの中の起動プログラムが、終わるときに cgroup の <code>memory.peak</code>（v1 は <code>memory.max_usage_in_bytes</code>）を読み、実行の結果（<code>RunRecord.memory_peak_mb</code>）に書く。Docker の統計はコンテナが終わると読めないので、使わない。読めなかった実行は送らない</li>
+<li><strong>ディスク</strong>：コンテナを起こす前に空きを確かめるのと同じ 1 回の測りで送る（<code>DiskReading</code>）。Colima の空きは、小さなコンテナで <code>df</code> を動かして測る。測れなければ vm は送らない</li>
+<li><strong>リードタイム</strong>：Dependabot の PR と、ランナーが自分で立てた Issue は入口の Issue ではないので数えない</li>
+<li>トークンと額は、役のコンテナの Claude Code のメトリクス（<code>claude_code.token.usage</code>・<code>claude_code.cost.usage</code>）を読む</li>
+<li>止まっていた時間は、メトリクスではなく下の SLO の出来事から数える</li>
+<li>画面の「品質と費用」で、すべて見られる（<code>/api/v1/products/&lt;名前&gt;/quality</code>）。メモリは役ごとのいちばん大きい値、ディスクは場所ごとに最後に測った値を出す</li>
+</ul>
 </section>
 
 <section id="logs">
 <h2><span class="num">7</span>ログ</h2>
 <p>Python のログにトレースの ID とスパンの ID を入れ、OTLP でも送る（<code>adapters/telemetry.py</code> のログの口）。ランナーは、タスクのノードを扱う間、そのタスクのスパンの中にいることにする。ログからトレースへ、トレースからログへ飛べる。サーバーのログは、サーバーの操作のスパンと一緒に入れる（これから）。</p>
 <h3 id="slo-events">SLO の出来事</h3>
-<p><a href="slo.html">監視の目標（SLO）</a> を数えるための出来事は、名前（<code>event_name</code>）の付いた OTLP のログで送る（<code>TelemetrySink.event</code>）。名前と属性は名前の一覧（<code>core/telemetry.py</code>、版 1.1.0）にある。</p>
+<p><a href="slo.html">監視の目標（SLO）</a> を数えるための出来事は、名前（<code>event_name</code>）の付いた OTLP のログで送る（<code>TelemetrySink.event</code>）。名前と属性は名前の一覧（<code>core/telemetry.py</code>、版 1.2.0）にある。</p>
 <table class="label-first">
 <thead>
 <tr>

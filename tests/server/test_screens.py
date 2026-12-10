@@ -43,7 +43,42 @@ def observe(home: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
         gate("ci", "fail", 1, 10, product="demo"),
         gate("merge", "pass", 2, 10, product="demo", config="c2"),
     ]
-    write(folder, "metrics.jsonl", [metric_line(t.GATE_VERDICTS, verdicts)])
+    stamp = {t.PRODUCT: "demo", t.CONFIG_VERSION: "c1"}
+    mb = 1024 * 1024
+    write(
+        folder,
+        "metrics.jsonl",
+        [
+            metric_line(t.GATE_VERDICTS, verdicts),
+            metric_line(
+                t.CI_DURATION,
+                [{"at": 5, "count": 2, "sum": 240.0, "attrs": stamp | {t.CI_RESULT: "success"}}],
+                kind="histogram",
+            ),
+            metric_line(t.STOPPED_FOR_HUMAN, [{"at": 5, "value": 1, "attrs": stamp | {t.FINGERPRINT_KIND: "test"}}]),
+            metric_line(
+                t.ISSUE_LEAD_TIME,
+                [{"at": 5, "count": 1, "sum": 5400.0, "attrs": stamp | {t.ISSUE_KIND: "fix"}}],
+                kind="histogram",
+            ),
+            metric_line(
+                t.CONTAINER_MEMORY_MAX,
+                [
+                    {
+                        "at": 5,
+                        "count": 2,
+                        "sum": 700.0 * mb,
+                        "max": 512.0 * mb,
+                        "attrs": stamp | {t.AGENT_NAME: "実装役"},
+                    }
+                ],
+                kind="histogram",
+            ),
+            metric_line(
+                t.DISK_FREE, [{"at": 5, "value": 6144.0 * mb, "attrs": stamp | {t.DISK_LOCATION: "vm"}}], kind="gauge"
+            ),
+        ],
+    )
     slo_rows = [
         {
             "key": "fleet_up",
@@ -233,6 +268,18 @@ def test_quality_page_shows_slo_gates_and_cost(page: Page, base_url: str) -> Non
     ci = page.get_by_test_id("gate-ci").inner_text()
     assert "3" in ci
     assert "1" in ci
+    assert no_horizontal_scroll(page)
+
+
+def test_quality_page_shows_ci_human_stops_lead_times_memory_and_disk(page: Page, base_url: str) -> None:
+    """#143 の残りのメトリクス。"""
+    page.goto(base_url + "/quality")
+    page.get_by_role("heading", name="品質と費用").wait_for()
+    assert "2 回・平均 2 分 0 秒" in page.get_by_test_id("ci-success").inner_text()
+    assert "テスト：1 回" in page.get_by_test_id("human-test").inner_text()
+    assert "1 件・平均 1 時間 30 分" in page.get_by_test_id("lead-fix").inner_text()
+    assert "512 MB" in page.get_by_test_id("memory-実装役").inner_text()
+    assert "6,144 MB" in page.get_by_test_id("disk-vm").inner_text()
     assert no_horizontal_scroll(page)
 
 

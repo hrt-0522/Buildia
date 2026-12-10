@@ -1,5 +1,13 @@
 import { type Quality, type SloObjective, useApi } from "../lib/api";
-import { seconds, tokens, usd } from "../lib/format";
+import {
+  clock,
+  duration,
+  FAILURE_KIND,
+  megabytes,
+  seconds,
+  tokens,
+  usd,
+} from "../lib/format";
 import { Badge, Loading, Section, Title } from "./ui";
 
 // 品質と費用（良くなっているか）：Collector のファイルを DuckDB で読んだもの（#114）
@@ -22,6 +30,26 @@ const WAIT: Record<string, string> = {
   memory: "メモリ",
   disk: "ディスク",
 };
+
+const CI_RESULT: Record<string, string> = {
+  success: "合格",
+  failure: "不合格",
+  missing: "始まらなかった",
+};
+
+const ISSUE_KIND: Record<string, string> = {
+  fix: "直し",
+  feature: "機能の追加",
+};
+
+const DISK: Record<string, string> = {
+  host: "Mac",
+  vm: "Docker の VM（Colima）",
+};
+
+function Empty() {
+  return <p className="text-sm text-slate-500">まだ記録がありません。</p>;
+}
 
 function pct(x: number | null): string {
   return x === null ? "—" : `${(x * 100).toFixed(1)}%`;
@@ -135,6 +163,80 @@ export function QualityPage() {
           {data.attempts.mean === null ? "—" : data.attempts.mean.toFixed(2)}（1
           なら 1 周目で合格）
         </p>
+      </Section>
+      <Section title="CI と人の確認待ち">
+        <h3 className="text-sm font-medium">CI を待った時間</h3>
+        {data.ci.length === 0 ? (
+          <Empty />
+        ) : (
+          <ul className="text-sm">
+            {data.ci.map((c) => (
+              <li key={c.result} data-testid={`ci-${c.result}`}>
+                {CI_RESULT[c.result] ?? c.result}：{c.count} 回・平均{" "}
+                {seconds(c.count ? c.seconds / c.count : null)}（合計{" "}
+                {duration(c.seconds)}）
+              </li>
+            ))}
+          </ul>
+        )}
+        <h3 className="mt-3 text-sm font-medium">人の確認待ちで止まった数</h3>
+        {data.human_stops.length === 0 ? (
+          <p className="text-sm text-slate-500">止まったタスクはありません。</p>
+        ) : (
+          <ul className="text-sm">
+            {data.human_stops.map((h) => (
+              <li key={h.kind} data-testid={`human-${h.kind}`}>
+                {FAILURE_KIND[h.kind] ?? h.kind}：{h.count} 回
+              </li>
+            ))}
+          </ul>
+        )}
+        <h3 className="mt-3 text-sm font-medium">
+          入口の Issue からマージまでの時間
+        </h3>
+        {data.lead_times.length === 0 ? (
+          <Empty />
+        ) : (
+          <ul className="text-sm">
+            {data.lead_times.map((l) => (
+              <li key={l.kind} data-testid={`lead-${l.kind}`}>
+                {ISSUE_KIND[l.kind] ?? l.kind}：{l.count} 件・平均{" "}
+                {duration(l.mean_s)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+      <Section title="メモリとディスク">
+        <h3 className="text-sm font-medium">
+          役のコンテナのメモリの最大（1 回の実行の中で）
+        </h3>
+        {data.memory.length === 0 ? (
+          <Empty />
+        ) : (
+          <ul className="text-sm">
+            {data.memory.map((m) => (
+              <li key={m.role} data-testid={`memory-${m.role}`}>
+                {m.role}：{megabytes(m.max_mb)}（{m.count} 回の実行で）
+              </li>
+            ))}
+          </ul>
+        )}
+        <h3 className="mt-3 text-sm font-medium">
+          ディスクの空き（最後に測ったもの）
+        </h3>
+        {data.disk.length === 0 ? (
+          <Empty />
+        ) : (
+          <ul className="text-sm">
+            {data.disk.map((d) => (
+              <li key={d.location} data-testid={`disk-${d.location}`}>
+                {DISK[d.location] ?? d.location}：{megabytes(d.free_mb)}（
+                {clock(d.at)}）
+              </li>
+            ))}
+          </ul>
+        )}
       </Section>
       <Section title="待ち">
         {data.waits.length === 0 ? (

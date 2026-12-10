@@ -12,8 +12,8 @@ from typing import Any
 from application_creator.adapters import git
 from application_creator.adapters.state import StateStore
 from application_creator.core.feature import PROJECT_FILE, ProjectInfo
-from application_creator.core.fingerprint import Fingerprint, fingerprint
-from application_creator.core.improvement import EMULATOR_LABEL, improvement_ids, run_id_of, triage
+from application_creator.core.fingerprint import Fingerprint, fingerprint, slo_fingerprint
+from application_creator.core.improvement import EMULATOR_LABEL, improvement_ids, run_id_of, slo_of, triage
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.runner.forge import Forge
 
@@ -48,7 +48,11 @@ def intake(
     title = str(signal["title"])
     run_id = run_id_of(str(signal.get("body") or ""))
     ci_log = forge.run_log(run_id) if run_id is not None else ""
-    fp = fingerprint("e2e" if run_id is not None else "issue", ci_log or f"{title}\n{signal.get('body') or ''}")
+    slo = slo_of(str(signal.get("body") or ""))
+    if slo is not None:
+        fp = slo_fingerprint(slo)
+    else:
+        fp = fingerprint("e2e" if run_id is not None else "issue", ci_log or f"{title}\n{signal.get('body') or ''}")
     verdict, related = triage(fp, store.known_items())
     if verdict == "emulator_unsupported":
         forge.add_label(number, EMULATOR_LABEL)

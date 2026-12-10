@@ -12,11 +12,13 @@ from application_creator.core.feature import (
     DEPENDABOT_FILE,
     FILL_MARK,
     SIGNALS_WORKFLOW,
+    SLO_WORKFLOW,
     ProjectInfo,
     TaskList,
     collector_template,
     freshness_job,
     report_job,
+    slo_workflow,
 )
 from application_creator.core.models import Model
 
@@ -72,7 +74,20 @@ def _contracts(worktree: Path, data: object, adopted: bool) -> list[str]:
         problems.append(f"{COLLECTOR_FILE} が無い。Collector の設定をひな形のまま置く")
     elif collector.read_text(encoding="utf-8").strip() != collector_template().strip():
         problems.append(f"{COLLECTOR_FILE} が、ひな形と違う。ひな形のまま置く")
-    return problems
+    return problems + _slo(worktree, adopted)
+
+
+def _slo(worktree: Path, adopted: bool) -> list[str]:
+    """SLO の予算の知らせから Issue を立てるワークフロー（M14）。ランナーが読むので、ひな形のまま置く。
+
+    取り込んだリポジトリでは求めない（置いたら同じように検査する）。
+    """
+    workflow = worktree / SLO_WORKFLOW
+    if not workflow.exists():
+        return [] if adopted else [f"{SLO_WORKFLOW} が無い。ひな形のまま置く"]
+    if workflow.read_text(encoding="utf-8").strip() != slo_workflow().strip():
+        return [f"{SLO_WORKFLOW} が、ひな形と違う。ひな形のまま置く"]
+    return []
 
 
 def _foundation(worktree: Path, data: object, adopted: bool = False) -> list[str]:

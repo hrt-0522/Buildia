@@ -194,6 +194,14 @@ def signals_template() -> str:
     return (files("application_creator.core") / "baton-signals.yml").read_text(encoding="utf-8")
 
 
+SLO_WORKFLOW = ".github/workflows/baton-slo.yml"
+
+
+def slo_workflow() -> str:
+    """SLO の予算の知らせ（repository_dispatch の slo-burn）から Issue を立てるワークフロー（M14）。そのまま写す。"""
+    return (files("application_creator.core") / "baton-slo.yml").read_text(encoding="utf-8")
+
+
 def report_job() -> str:
     """ひな形の、Issue を立てる job。土台役は変えない（ランナーがこの Issue を読む）。"""
     template = signals_template()

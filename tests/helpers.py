@@ -17,9 +17,11 @@ from application_creator.core.feature import (
     DEPENDABOT_FILE,
     PROJECT_FILE,
     SIGNALS_WORKFLOW,
+    SLO_WORKFLOW,
     collector_template,
     contracts_template,
     signals_template,
+    slo_workflow,
 )
 from application_creator.core.models import RunRecord, RunSpec
 from application_creator.core.telemetry import EvaluationResult, VersionStamp
@@ -215,6 +217,7 @@ def foundation_files(test_command: str = "true", contract_command: str = "true")
         SIGNALS_WORKFLOW: signals_template().replace("# BATON_FILL", "# 道具を入れた"),
         CONTRACTS_WORKFLOW: contracts_template().replace("# BATON_FILL", "# 道具を入れた"),
         COLLECTOR_FILE: collector_template(),
+        SLO_WORKFLOW: slo_workflow(),
         DEPENDABOT_FILE: "version: 2\nupdates:\n  - package-ecosystem: pip\n    directory: /\n"
         "    schedule:\n      interval: weekly\n",
     }

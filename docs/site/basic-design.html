@@ -934,6 +934,7 @@
 </table>
 <p>E2E とベンチマークの Issue を立てるワークフロー（<code>.github/workflows/baton-signals.yml</code>）は、Application Creator がひな形を持ち、土台役に渡す。土台役は、プロダクトの道具を入れる手順（<code>BATON_FILL</code>）だけを埋める。main への push と毎日動き、<code>project.json</code> の <code>e2e_command</code> と <code>bench_command</code> を動かす。落ちたら、別の job（<code>report</code>）が Issue を立てる（同じ題の Issue が開いていればコメントを足す）。<code>report</code> は、落ちた job のログが出そろってから動く。土台役は <code>.github/dependabot.yml</code> も書く。形の検査（project-check）が、2 つのコマンド、ひな形の埋め残しと <code>report</code> がひな形のままであること、Dependabot の設定をプログラムで確かめる。</p>
 <p>入口での仕分けは、プログラムが決める。ランナーは 5 分ごとに Issue を見る。CI が立てた Issue には、落ちたワークフローの実行の印（<code>&lt;!-- baton-run: ID --&gt;</code>）があるので、そのログを取ってフィンガープリント（11.2）を作る。人が立てた Issue は、題と本文から作る。</p>
+<p><strong>SLO の予算の知らせ</strong>（M14）：プロダクトの見張り（アラート）は、予算を使い切りそうになると、プロダクトのリポジトリに <code>repository_dispatch</code>（<code>slo-burn</code>、<code>client_payload</code> に SLO の名前・減る速さ・見た期間・残りの予算）を送る。ひな形のワークフロー（<code>.github/workflows/baton-slo.yml</code>、土台役がそのまま写す）が、ラベル <code>application-creator</code> と印 <code>&lt;!-- application-creator-slo: &lt;名前&gt; --&gt;</code> の付いた Issue を立てる（同じ題が開いていればコメントを足す）。外から来た値は env で渡し、名前は形を確かめ、数値でないものは書かない。ランナーは印があれば、SLO の名前だけでフィンガープリントを作る。数値が違っても同じ SLO の知らせは 1 つの改善項目にまとめ、直したあとにまた来れば人の確認待ちにする。</p>
 <table class="label-first">
 <thead>
 <tr>

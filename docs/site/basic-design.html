@@ -594,7 +594,7 @@
 <tr>
 <td>土台役</td>
 <td>基本設計</td>
-<td>基本設計書 → リポジトリの土台、devcontainer、<code>.github/</code> の CI</td>
+<td>基本設計書 → リポジトリの土台、devcontainer、<code>.github/</code> の CI、観測と API の約束の土台（11.6）</td>
 <td>リポジトリ全体（<code>.github/</code> を書けるのはこの役だけ）</td>
 <td>Opus</td>
 </tr>
@@ -1020,12 +1020,52 @@
 </tr>
 </tbody>
 </table>
+<h3>11.6 プロダクトの観測と API の約束（M14）</h3>
+<p>新しいプロダクトは、どれも同じ観測と API の約束の土台を持つ。Application Creator 自身と同じ決まり（<a href="observability.html#products">観測の設計</a>・<a href="api.html#products">API の設計</a>）を、言語を問わない形で渡す。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>もの</th>
+<th>中身</th>
+<th>誰が書くか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>観測の初期化</td>
+<td>言語の公式の OpenTelemetry の SDK。設定は標準の <code>OTEL_*</code>。リソースは <code>service.name</code>・<code>service.version</code>・<code>deployment.environment.name</code>。<code>OTEL_EXPORTER_OTLP_ENDPOINT</code> があるときだけ OTLP/HTTP で送る。仕事 1 つに根のスパン 1 つ。評価は <code>gen_ai.evaluation.result</code></td>
+<td>土台役</td>
+</tr>
+<tr>
+<td>約束のテスト</td>
+<td><code>project.json</code> の <code>contract_command</code>。メモリへの書き出しで、リソース・スパン・出来事の形を確かめる。HTTP の API があれば、<code>api/openapi.json</code> と Problem Details に答えが合うかも確かめる</td>
+<td>土台役</td>
+</tr>
+<tr>
+<td>約束の検査のワークフロー</td>
+<td><code>.github/workflows/baton-contracts.yml</code>。ひな形は <code>core/baton-contracts.yml</code>。<code>contracts</code> の job が <code>contract_command</code> を動かす（PR と main）。<code>freshness</code> の job が、コードを変えた PR に docs/ の変更か「文書の変更なし：&lt;理由&gt;」を求める（Dependabot の PR は見ない）</td>
+<td>ひな形を写し、<code>BATON_FILL</code> だけ埋める</td>
+</tr>
+<tr>
+<td>Collector の設定</td>
+<td><code>.baton/collector.yaml</code>。Application Creator 自身と同じもの（<code>core/collector.yaml</code>）</td>
+<td>ひな形のまま写す</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>土台役に渡す決まりは、1 つの文書（<code>roles/_product_baseline.md</code>）にまとめ、指示に差し込む。言語ごとの書き方は役に任せる</li>
+<li>形の検査（project-check）が、<code>contract_command</code> が空でないこと、ワークフローに <code>BATON_FILL</code> が残っていないこと、<code>freshness</code> の job と Collector の設定がひな形のままであることを確かめる</li>
+<li>取り込んだリポジトリ（<code>project_adopted</code>）では求めない。アプリのコードに観測を足すかは、持ち主が決める（Dependabot と同じ、11.3）。足したときは、同じ形で確かめる</li>
+<li>鮮度の検査では、<code>docs/</code> の下のどれかが変わっていれば「文書も直した」とみなす。Application Creator の PR は設計物（<code>docs/baton/</code>）を含むので通る。人の PR を止めるのが主な目的</li>
+<li>作り物の役で確かめる：作り物の土台役が小さな Python のひな形（<code>tests/fixtures/product_sample</code>）を置くと、約束のテストと鮮度の検査が作り物の CI で通り、OTLP で記録が届く（<code>tests/runner/test_product_baseline.py</code>。本物の Collector は <code>tests/integration/test_collector.py</code>）</li>
+</ul>
 </section>
 
 <section id="observability">
 <h2><span class="num">12</span>可視化</h2>
 <h3>12.1 記録するもの</h3>
-<p>記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は <a href="observability.html">観測の設計</a>。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は <code>src/application_creator/core/telemetry.py</code>（OpenTelemetry に依存しない）、設定のバージョンに入れるものは <code>roles.config_snapshot()</code>。OpenTelemetry の SDK と送り先は <code>src/application_creator/adapters/telemetry.py</code> だけが使い、ランナーは送る口（<code>TelemetrySink</code>）を入口で受け取る。SLO の計算は <code>src/application_creator/core/slo.py</code>、Collector のファイルを DuckDB で読むのは <code>src/application_creator/adapters/analysis.py</code>（<a href="slo.html">監視の目標</a>）。Collector のコンテナの起こし方は <code>src/application_creator/adapters/collector.py</code>、設定は同じ場所の <code>collector.yaml</code>。役のコンテナに渡す OTel の環境変数は <code>core/telemetry.py</code> の <code>agent_env</code>。</p>
+<p>記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は <a href="observability.html">観測の設計</a>。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は <code>src/application_creator/core/telemetry.py</code>（OpenTelemetry に依存しない）、設定のバージョンに入れるものは <code>roles.config_snapshot()</code>。OpenTelemetry の SDK と送り先は <code>src/application_creator/adapters/telemetry.py</code> だけが使い、ランナーは送る口（<code>TelemetrySink</code>）を入口で受け取る。SLO の計算は <code>src/application_creator/core/slo.py</code>、Collector のファイルを DuckDB で読むのは <code>src/application_creator/adapters/analysis.py</code>（<a href="slo.html">監視の目標</a>）。Collector のコンテナの起こし方は <code>src/application_creator/adapters/collector.py</code>、設定は <code>src/application_creator/core/collector.yaml</code>（プロダクトの土台と同じもの、11.6）。役のコンテナに渡す OTel の環境変数は <code>core/telemetry.py</code> の <code>agent_env</code>。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -1130,7 +1170,7 @@
 </tr>
 <tr>
 <td>プロダクト</td>
-<td>土台役が基本設計に合わせて書く。単体テスト、lint、型、E2E（AWS Emulator）、依存の脆弱性検査、定期の E2E とベンチマーク（Issue を立てる）</td>
+<td>土台役が基本設計に合わせて書く。単体テスト、lint、型、E2E（AWS Emulator）、依存の脆弱性検査、定期の E2E とベンチマーク（Issue を立てる）。観測と API の約束のテストと、文書の鮮度の検査（<code>baton-contracts</code>、11.6）</td>
 </tr>
 </tbody>
 </table>

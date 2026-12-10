@@ -25,6 +25,12 @@
       "title": "Bench Command",
       "type": "string"
     },
+    "contract_command": {
+      "default": "",
+      "description": "観測（OpenTelemetry）と API の約束のテストだけを動かすコマンド。約束の検査のワークフロー（baton-contracts）が PR と main で動かす（新しいプロダクトの土台役の検査で必須。M14）",
+      "title": "Contract Command",
+      "type": "string"
+    },
     "format_command": {
       "anyOf": [
         {

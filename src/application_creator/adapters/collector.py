@@ -8,7 +8,6 @@
 import time
 import urllib.error
 import urllib.request
-from importlib.resources import files
 from pathlib import Path
 
 import docker
@@ -16,6 +15,7 @@ import docker.errors
 from docker.models.containers import Container
 
 from application_creator.adapters.containers import DockerContainers
+from application_creator.core.feature import collector_template
 
 # 版をダイジェストで固定する（タグは書き換えられることがあるため）。上げるときは両方を変える
 IMAGE = (
@@ -35,7 +35,8 @@ AGENT_ENDPOINT = f"http://{ALIAS}:{PORT}"
 
 
 def config_text() -> str:
-    return (files("application_creator.adapters") / "collector.yaml").read_text(encoding="utf-8")
+    """設定はプロダクトの土台と同じもの（core/collector.yaml。土台役が .baton/collector.yaml に写す）。"""
+    return collector_template()
 
 
 def _client(client: docker.DockerClient | None) -> docker.DockerClient:

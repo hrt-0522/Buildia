@@ -158,7 +158,7 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 {#store}
 ## 集め方と置き場
 
-1. サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（`application-creator-collector`、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（`127.0.0.1:14318`）にだけ開く。OTLP の標準の 4318 は、ほかの道具の Collector が使っていることがあるので避ける（#139 で衝突した）。起きたかの確かめは 2xx だけを成功にし、ほかのものがポートにいれば止める。役のコンテナは、通信を絞る内側のネットワーク（`application-creator-agents`、[9.2](basic-design.md#sandbox)）の中で `http://collector:4318` に送る（プロキシを通さない）。設定は `adapters/collector.yaml`
+1. サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（`application-creator-collector`、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（`127.0.0.1:14318`）にだけ開く。OTLP の標準の 4318 は、ほかの道具の Collector が使っていることがあるので避ける（#139 で衝突した）。起きたかの確かめは 2xx だけを成功にし、ほかのものがポートにいれば止める。役のコンテナは、通信を絞る内側のネットワーク（`application-creator-agents`、[9.2](basic-design.md#sandbox)）の中で `http://collector:4318` に送る（プロキシを通さない）。設定は `core/collector.yaml`（プロダクトの土台と同じもの）
 2. Collector は、OTLP の JSON Lines でファイルに書く（`<root>/telemetry/{traces,metrics,logs}.jsonl`。100MB を超えたら時刻の付いた名前に回し、古いものも消さない）。Application Creator の git には入れない
 3. 分析と画面は、DuckDB でそのファイルを読む（`adapters/analysis.py`。回したファイルも読み、書きかけの最後の行は飛ばす）。SLO の計算は `core/slo.py`
 4. メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない
@@ -175,6 +175,28 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 3. Collector を常駐させ、ファイルに書く。依頼のファイルと役のコンテナに `traceparent` を渡す。作り物の役で 1 タスクを流して、ファイルにバージョンの印つきのトレース・メトリクス・ログが出ることを確かめる（`tests/integration/test_collector.py`。CI は本物の Collector で動かす）
 4. DuckDB で読む画面（品質と費用・評価。M12）
 5. 画面を移し終えたら、SQLite のスパンをやめる
+
+{#products}
+## プロダクトが持つもの
+
+Application Creator が作る新しいプロダクトも、同じ形で記録を出す（M14、[基本設計書 11.6](basic-design.md#improvement)）。土台役が、言語の公式の SDK で次のものを置く。決まりは `roles/_product_baseline.md` に 1 つにまとめ、土台役の指示に差し込む。
+
+{.label-first}
+| 決まり | 中身 |
+|---|---|
+| 設定 | 標準の環境変数（`OTEL_*`）だけで読む |
+| リソース | `service.name`（プロダクトの名前）・`service.version`（コミットか版）・`deployment.environment.name`（既定 `development`）。`OTEL_SERVICE_NAME` と `OTEL_RESOURCE_ATTRIBUTES` が勝つ |
+| 送り先 | `OTEL_EXPORTER_OTLP_ENDPOINT` があるときだけ OTLP/HTTP。無ければ送らない |
+| スパン | 依頼 1 つか仕事 1 つに、根のスパン 1 つ。名前に値を入れない。失敗は ERROR と `error.type` |
+| 評価 | 約束 3 と同じ出来事 `gen_ai.evaluation.result` |
+| 入れないもの | プロンプトと AI の出力の本文、秘密、個人の情報 |
+| Collector | `.baton/collector.yaml`。Application Creator 自身と同じ設定（`core/collector.yaml`）を、そのまま写す |
+
+約束のテスト（`project.json` の `contract_command`）が、メモリへの書き出しで、リソース・スパン・出来事の形を確かめる。PR と main で、ワークフロー `baton-contracts` が動かす。
+
+- `deployment.environment` ではなく `deployment.environment.name` にする。今の規約の名前で、前の名前は非推奨になったため
+- プロダクトの記録には、Application Creator のバージョンの印（約束 1 の `app_creator.*`）を付けない。プロダクトは Application Creator の外でも動くため。つなぐのは `service.version`（プロダクトのコミット）
+- 作り物の役で確かめる：`tests/runner/test_product_baseline.py`（OTLP が届く・約束のテストと鮮度の検査が作り物の CI で通る）。本物の Collector に届くことは `tests/integration/test_collector.py`
 
 {#open}
 ## 未決事項と推奨

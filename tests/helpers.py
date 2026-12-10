@@ -11,7 +11,16 @@ from application_creator.adapters.containers import ContainerOutcome
 from application_creator.agent.__main__ import run as agent_run
 from application_creator.core import layout
 from application_creator.core.errors import MergeRefusedError
-from application_creator.core.feature import DEPENDABOT_FILE, PROJECT_FILE, SIGNALS_WORKFLOW, signals_template
+from application_creator.core.feature import (
+    COLLECTOR_FILE,
+    CONTRACTS_WORKFLOW,
+    DEPENDABOT_FILE,
+    PROJECT_FILE,
+    SIGNALS_WORKFLOW,
+    collector_template,
+    contracts_template,
+    signals_template,
+)
 from application_creator.core.models import RunRecord, RunSpec
 from application_creator.core.telemetry import EvaluationResult, VersionStamp
 from application_creator.core.trace import Span
@@ -192,11 +201,20 @@ class FakeForge:
         pass
 
 
-def foundation_files(test_command: str = "true") -> dict[str, str]:
-    """土台役が作るもの（project.json、定期のシグナルのワークフロー、Dependabot の設定）の、検査に通る形。"""
+def foundation_files(test_command: str = "true", contract_command: str = "true") -> dict[str, str]:
+    """土台役が作るもの（project.json、定期のシグナルと約束の検査のワークフロー、Collector の設定、
+    Dependabot の設定）の、検査に通る形。"""
+    project = {
+        "test_command": test_command,
+        "e2e_command": test_command,
+        "bench_command": "true",
+        "contract_command": contract_command,
+    }
     return {
-        PROJECT_FILE: json.dumps({"test_command": test_command, "e2e_command": test_command, "bench_command": "true"}),
+        PROJECT_FILE: json.dumps(project),
         SIGNALS_WORKFLOW: signals_template().replace("# BATON_FILL", "# 道具を入れた"),
+        CONTRACTS_WORKFLOW: contracts_template().replace("# BATON_FILL", "# 道具を入れた"),
+        COLLECTOR_FILE: collector_template(),
         DEPENDABOT_FILE: "version: 2\nupdates:\n  - package-ecosystem: pip\n    directory: /\n"
         "    schedule:\n      interval: weekly\n",
     }

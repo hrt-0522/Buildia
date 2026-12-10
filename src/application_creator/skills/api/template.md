@@ -7,7 +7,7 @@ status: draft
 
 ## API の一覧
 
-<!-- メソッド・パス・何をするか（詳しくは openapi.yaml） -->
+<!-- メソッド・パス・何をするか（詳しくは api/openapi.json） -->
 
 未定
 

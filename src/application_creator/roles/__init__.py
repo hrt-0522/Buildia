@@ -18,6 +18,8 @@ from application_creator.core.feature import (
     ExecPlan,
     ProjectInfo,
     TaskList,
+    collector_template,
+    contracts_template,
     signals_template,
 )
 from application_creator.core.improvement import IMPROVEMENT_SCHEMA
@@ -164,10 +166,26 @@ DEPENDABOT_STEP_ADOPTED = (
 )
 
 
+# 観測と API の約束の土台（M14、#116）。プロダクトに向けた決まりは 1 つの文書（_product_baseline.md）にまとめる
+PRODUCT_BASELINE = _read("_product_baseline")
+CONTRACTS_STEP = (
+    f"観測と API の約束の土台を置く（下の 3 つ。プログラムが検査する）。`{PROJECT_FILE}` に `contract_command` も書く"
+)
+CONTRACTS_STEP_ADOPTED = (
+    "観測と API の約束の土台（下の 3 つ）は、取り込んだリポジトリなので求めない。アプリに観測を足すかは持ち主が決める。"
+    "基本設計書で足すと決めたときだけ、新しいプロダクトと同じ形で置く（置いたら同じように検査する）。"
+    f"`{PROJECT_FILE}` の `contract_command` は、足さないなら空にする"
+)
+
+
 def foundation_prompt_values(adopted: bool = False) -> dict[str, str]:
     return {
         "signals_workflow": signals_template(),
         "dependabot_step": DEPENDABOT_STEP_ADOPTED if adopted else DEPENDABOT_STEP,
+        "contracts_step": CONTRACTS_STEP_ADOPTED if adopted else CONTRACTS_STEP,
+        "contracts_workflow": contracts_template(),
+        "collector_config": collector_template(),
+        "product_baseline": PRODUCT_BASELINE,
     }
 
 

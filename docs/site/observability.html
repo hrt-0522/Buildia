@@ -33,8 +33,9 @@
           <li><a href="#logs">7. ログ</a></li>
           <li><a href="#store">8. 集め方と置き場</a></li>
           <li><a href="#migration">9. 移り方</a></li>
-          <li><a href="#open">10. 未決事項と推奨</a></li>
-          <li><a href="#sources">11. 出典</a></li>
+          <li><a href="#products">10. プロダクトが持つもの</a></li>
+          <li><a href="#open">11. 未決事項と推奨</a></li>
+          <li><a href="#sources">12. 出典</a></li>
         </ol>
       </li>
       <li><a href="quality.html">品質の要件</a></li>
@@ -382,7 +383,7 @@
 <section id="store">
 <h2><span class="num">8</span>集め方と置き場</h2>
 <ol>
-<li>サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（<code>application-creator-collector</code>、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（<code>127.0.0.1:14318</code>）にだけ開く。OTLP の標準の 4318 は、ほかの道具の Collector が使っていることがあるので避ける（#139 で衝突した）。起きたかの確かめは 2xx だけを成功にし、ほかのものがポートにいれば止める。役のコンテナは、通信を絞る内側のネットワーク（<code>application-creator-agents</code>、<a href="basic-design.html#sandbox">9.2</a>）の中で <code>http://collector:4318</code> に送る（プロキシを通さない）。設定は <code>adapters/collector.yaml</code></li>
+<li>サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（<code>application-creator-collector</code>、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（<code>127.0.0.1:14318</code>）にだけ開く。OTLP の標準の 4318 は、ほかの道具の Collector が使っていることがあるので避ける（#139 で衝突した）。起きたかの確かめは 2xx だけを成功にし、ほかのものがポートにいれば止める。役のコンテナは、通信を絞る内側のネットワーク（<code>application-creator-agents</code>、<a href="basic-design.html#sandbox">9.2</a>）の中で <code>http://collector:4318</code> に送る（プロキシを通さない）。設定は <code>core/collector.yaml</code>（プロダクトの土台と同じもの）</li>
 <li>Collector は、OTLP の JSON Lines でファイルに書く（<code>&lt;root&gt;/telemetry/{traces,metrics,logs}.jsonl</code>。100MB を超えたら時刻の付いた名前に回し、古いものも消さない）。Application Creator の git には入れない</li>
 <li>分析と画面は、DuckDB でそのファイルを読む（<code>adapters/analysis.py</code>。回したファイルも読み、書きかけの最後の行は飛ばす）。SLO の計算は <code>core/slo.py</code></li>
 <li>メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない</li>
@@ -402,8 +403,57 @@
 </ol>
 </section>
 
+<section id="products">
+<h2><span class="num">10</span>プロダクトが持つもの</h2>
+<p>Application Creator が作る新しいプロダクトも、同じ形で記録を出す（M14、<a href="basic-design.html#improvement">基本設計書 11.6</a>）。土台役が、言語の公式の SDK で次のものを置く。決まりは <code>roles/_product_baseline.md</code> に 1 つにまとめ、土台役の指示に差し込む。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>決まり</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>設定</td>
+<td>標準の環境変数（<code>OTEL_*</code>）だけで読む</td>
+</tr>
+<tr>
+<td>リソース</td>
+<td><code>service.name</code>（プロダクトの名前）・<code>service.version</code>（コミットか版）・<code>deployment.environment.name</code>（既定 <code>development</code>）。<code>OTEL_SERVICE_NAME</code> と <code>OTEL_RESOURCE_ATTRIBUTES</code> が勝つ</td>
+</tr>
+<tr>
+<td>送り先</td>
+<td><code>OTEL_EXPORTER_OTLP_ENDPOINT</code> があるときだけ OTLP/HTTP。無ければ送らない</td>
+</tr>
+<tr>
+<td>スパン</td>
+<td>依頼 1 つか仕事 1 つに、根のスパン 1 つ。名前に値を入れない。失敗は ERROR と <code>error.type</code></td>
+</tr>
+<tr>
+<td>評価</td>
+<td>約束 3 と同じ出来事 <code>gen_ai.evaluation.result</code></td>
+</tr>
+<tr>
+<td>入れないもの</td>
+<td>プロンプトと AI の出力の本文、秘密、個人の情報</td>
+</tr>
+<tr>
+<td>Collector</td>
+<td><code>.baton/collector.yaml</code>。Application Creator 自身と同じ設定（<code>core/collector.yaml</code>）を、そのまま写す</td>
+</tr>
+</tbody>
+</table>
+<p>約束のテスト（<code>project.json</code> の <code>contract_command</code>）が、メモリへの書き出しで、リソース・スパン・出来事の形を確かめる。PR と main で、ワークフロー <code>baton-contracts</code> が動かす。</p>
+<ul>
+<li><code>deployment.environment</code> ではなく <code>deployment.environment.name</code> にする。今の規約の名前で、前の名前は非推奨になったため</li>
+<li>プロダクトの記録には、Application Creator のバージョンの印（約束 1 の <code>app_creator.*</code>）を付けない。プロダクトは Application Creator の外でも動くため。つなぐのは <code>service.version</code>（プロダクトのコミット）</li>
+<li>作り物の役で確かめる：<code>tests/runner/test_product_baseline.py</code>（OTLP が届く・約束のテストと鮮度の検査が作り物の CI で通る）。本物の Collector に届くことは <code>tests/integration/test_collector.py</code></li>
+</ul>
+</section>
+
 <section id="open">
-<h2><span class="num">10</span>未決事項と推奨</h2>
+<h2><span class="num">11</span>未決事項と推奨</h2>
 <table class="label-first">
 <thead>
 <tr>
@@ -433,7 +483,7 @@
 </section>
 
 <section id="sources">
-<h2><span class="num">11</span>出典</h2>
+<h2><span class="num">12</span>出典</h2>
 <ul>
 <li><a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-events.md">OpenTelemetry の生成 AI の出来事（gen_ai.evaluation.result）</a>（状態は「開発中」）</li>
 <li><a href="https://opentelemetry.io/docs/specs/otel/protocol/file-exporter/">OTLP File Exporter</a></li>

@@ -138,9 +138,25 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | MCP | Claude などのエージェント | read・operate | つなぐ側の MCP の設定 | これから（Issue はまだない） |
 | クラウドで動かす入口 | クラウドで運用する人 | ― | ― | これから（決めていない） |
 
+{#products}
+## プロダクトが持つもの
+
+Application Creator が作る新しいプロダクトに HTTP の API があれば、同じ考え方の約束を持たせる（M14、[基本設計書 11.6](basic-design.md#improvement)）。言語を問わないので、道具は土台役が選ぶ。
+
+{.label-first}
+| 決まり | 中身 |
+|---|---|
+| 約束の正本 | OpenAPI 3.1 を `api/openapi.json` に置く。コードから書き出せる道具なら、コードから書き出して食い違いを落とす |
+| 失敗の形 | Problem Details（RFC 9457、`application/problem+json`）に `code` を足す |
+| テスト | 約束のテスト（`project.json` の `contract_command`）で、実装の答え（失敗も）が `api/openapi.json` に合うかを確かめる。PR と main で、ワークフロー `baton-contracts` が動かす |
+| API が無いとき | API の約束のテストは要らない。基本設計書にそう書く |
+
+設計書のスキル `api`（API 設計書）も、置き場所を `api/openapi.json` にそろえた。Spectral と oasdiff は、まだプロダクトに求めない（言語と道具に寄るため。#156 で決める）。
+
 {#future}
 ## これから
 
 - 鍵をたくさん出すようになったら、鍵を出す役を OpenID Connect に替える。範囲の名前（read・operate・admin）はそのまま使う
 - ネットワーク越しの MCP は OAuth 2.1 にする
+- プロダクトの API にも、書き方の検査（Spectral）と壊す変更の検出（oasdiff）を、ひな形のワークフローで渡すか決める（#156）
 - 人ごと・プロダクトごとの権限は、使う人が増えたときに決める（[利用者と関係者](stakeholders.md#scale)）

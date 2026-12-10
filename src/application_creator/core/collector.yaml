@@ -1,5 +1,6 @@
 # OpenTelemetry Collector の設定（docs/observability.md の「集め方と置き場」）。
 # OTLP/HTTP で受け、信号ごとに OTLP の JSON Lines でファイルに書く。古いファイルは消さない。
+# Application Creator 自身の Collector と、プロダクトの土台（.baton/collector.yaml。土台役がそのまま写す）で同じものを使う。
 receivers:
   otlp:
     protocols:

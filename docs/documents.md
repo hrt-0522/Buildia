@@ -34,10 +34,10 @@ numbered: false
 | 区分 | 文書 | 書くこと | 型 | 場所 |
 | --- | --- | --- | --- | --- |
 | 製品と要件 | 製品の目的 | 何を作り、何をやらないか | arc42 1 節 | [要件定義書：目的・範囲](requirements.md#purpose) |
-| 製品と要件 | 利用者と関係者 | 誰が、どんな場面で使い、何を期待するか | arc42 1 節・29148 | [要件定義書：人の関わり方](requirements.md#human)・まだ：#121 |
-| 製品と要件 | 機能の要件 | できることの全部。番号を付け、API の操作と対応させる | 29148 | [要件定義書](requirements.md)・まだ：#121（番号） |
+| 製品と要件 | 利用者と関係者 | 誰が、どんな場面で使い、何を期待するか | arc42 1 節・29148 | [利用者と関係者](stakeholders.md)・[要件定義書：人の関わり方](requirements.md#human) |
+| 製品と要件 | 機能の要件 | できることの全部。番号を付け、API の操作と対応させる | 29148 | [要件定義書](requirements.md)・[機能の要件の番号](requirements.md#fr) |
 | 製品と要件 | 品質の要件 | 品質特性ごとの目標と、確かめ方の場面 | arc42 10 節・ISO/IEC 25010 | [品質の要件](quality.md) |
-| 製品と要件 | 制約 | 規約・お金・動く環境・外のサービスなど、選べないこと | arc42 2 節 | [要件定義書：実行環境](requirements.md#runtime)・まだ：#121 |
+| 製品と要件 | 制約 | 規約・お金・動く環境・外のサービスなど、選べないこと | arc42 2 節 | [制約](constraints.md)・[要件定義書：実行環境](requirements.md#runtime) |
 | 製品と要件 | ロードマップ | 時点の見通し | ― | [観測と評価の基盤 設計とロードマップ（2026-12-10）](https://claude.ai/artifact/9UdDiRjV4jyDzGTxotTCNi)・[実装計画](https://github.com/hrt-0522/application-creator/blob/main/notes/plan.md) |
 | アーキテクチャ | 文脈と範囲 | 外とのつながり | arc42 3 節 | [基本設計書：全体の構成](basic-design.md#overview) |
 | アーキテクチャ | 解決の方針 | 全体の考え方を 1 枚で | arc42 4 節 | [基本設計書：この文書について](basic-design.md#about)・[全体の構成](basic-design.md#overview) |
@@ -49,12 +49,12 @@ numbered: false
 | アーキテクチャ | リスクと技術的負債 | 分かっている問題と借り。行ごとに Issue か受け入れる理由 | arc42 11 節 | [基本設計書：リスクと先に確かめること](basic-design.md#risks)・[後回しの Issue](https://github.com/hrt-0522/application-creator/issues?q=label%3A%E5%BE%8C%E5%9B%9E%E3%81%97) |
 | アーキテクチャ | 用語集 | そのアプリの言葉 | arc42 12 節 | [用語集](glossary.md) |
 | 詳細設計 | データの形 | 保存するものの形・バージョン・残す期間 | ― | [基本設計書：扱う単位とデータの置き場所](basic-design.md#data)・[JSON Schema](https://github.com/hrt-0522/application-creator/tree/main/schemas) |
-| 詳細設計 | API | 資源と操作、誤りの形 | OpenAPI | まだ：#115 |
-| 詳細設計 | 入口ごと | 画面・CLI・MCP など入口ごとの設計 | ― | まだ：#115 |
+| 詳細設計 | API | 資源と操作、誤りの形 | OpenAPI | [API の設計](api.md)・まだ：#115（実装） |
+| 詳細設計 | 入口ごと | 画面・CLI・MCP など入口ごとの設計 | ― | [API の設計：入口ごと](api.md#entries)・まだ：#115（実装） |
 | 詳細設計 | 画面 | 画面と操作 | ― | [基本設計書：可視化の画面](basic-design.md#observability) |
 | 詳細設計 | 観測の設計 | トレース・メトリクス・ログの出し方と置き場 | OpenTelemetry | [観測の設計](observability.md) |
 | 詳細設計 | 評価の設計 | ループの中の関門と、外からの採点 | ― | [基本設計書：品質ゲート](basic-design.md#gates)・まだ：#117 |
-| 詳細設計 | セキュリティ | 守るもの・入口・脅威・手当て・残るリスク | 脅威モデル | [基本設計書：サンドボックス](basic-design.md#sandbox)・[GitHub の権限](basic-design.md#github)・まだ：#123 |
+| 詳細設計 | セキュリティ | 守るもの・入口・脅威・手当て・残るリスク | 脅威モデル | [セキュリティ](security.md)・[基本設計書：サンドボックス](basic-design.md#sandbox)・[GitHub の権限](basic-design.md#github) |
 | 品質の確かめ | テストの方針 | テストの種類の使い分けと、CI で回すもの | ― | [基本設計書：CI](basic-design.md#ci)・まだ：#125 |
 | 運用 | 運用の手順 | 起動・更新・止まったときの対応 | 手順書 | [運用の手順](operations.md) |
 | 運用 | 監視の目標 | 何を見て、どうなったら知らせるか | SLO | [監視の目標（SLO）](slo.md) |

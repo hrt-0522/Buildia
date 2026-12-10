@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API の設計</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/api.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="documents.html">文書の一覧</a></li>
+      <li><a href="stakeholders.html">利用者と関係者</a></li>
+      <li><a href="constraints.html">制約</a></li>
+      <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li><a href="security.html">セキュリティ</a></li>
+      <li class="current"><a href="api.html" aria-current="page">API の設計</a>
+        <ol class="page-toc">
+          <li><a href="#about">1. この文書について</a></li>
+          <li><a href="#rules">2. 決まり</a></li>
+          <li><a href="#keys">3. 入口ごとの鍵</a></li>
+          <li><a href="#audit">4. 操作の記録</a></li>
+          <li><a href="#requirements">5. 要件との対応</a></li>
+          <li><a href="#tests">6. テストと見張り</a></li>
+          <li><a href="#entries">7. 入口ごと</a></li>
+          <li><a href="#future">8. これから</a></li>
+        </ol>
+      </li>
+      <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="quality.html">品質の要件</a></li>
+      <li><a href="slo.html">監視の目標</a></li>
+      <li><a href="operations.html">運用の手順</a></li>
+      <li><a href="postmortems.html">障害の振り返り</a></li>
+      <li><a href="glossary.html">用語集</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · API の設計</div>
+  <h1>API の設計</h1>
+  <p class="lead">画面・CLI・これからの MCP が通る、1 つの型付きの API（/api/v1）の決まり。バージョン・型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト。</p>
+  <dl class="meta">
+    <dt>状態</dt><dd><span class="badge draft">M13 で作っている</span> 決まりは決めた。コードは #115 で作っている</dd>
+    <dt>関係する文書</dt><dd><a href="security.html">セキュリティ</a>・<a href="requirements.html#fr">要件定義書：機能の要件の番号</a>・<a href="observability.html">観測の設計</a></dd>
+  </dl>
+</header>
+
+<section id="about">
+<h2><span class="num">1</span>この文書について</h2>
+<p>API の設計を表す。今は決まりを先に書いた段階で、コードは M13（#115）で作っている。コードを変えた PR で一緒に直す。お手本は Textbook Creator の API と入口（docs/design/api.md）。</p>
+<p>サーバーがすることは、すべて 1 つの型付きの API（<code>/api/v1</code>、OpenAPI）として約束する。入口（画面・CLI・これからの MCP）は、どれもこの API だけを使う。入口の中に判断を置かない。</p>
+<pre><code class="language-text">画面（ブラウザ）        CLI・道具          MCP（これから）
+  クッキー               Bearer の鍵        鍵
+     \                     |               /
+      └──── /api/v1 ── 鍵と範囲を確かめる ── 操作を記録する ─┘
+                     |
+       サーバー（受け付けて inbox に置く・記録を読む）
+                     |
+       fleet（ランナー。仕事を動かす。API からは触れない）
+</code></pre>
+<ul>
+<li>サーバーはグラフを動かさない。書き換える操作は、今までどおり依頼を <code>inbox/</code> に置き、ランナーが拾う（<a href="basic-design.html#overview">全体の構成</a>）</li>
+<li>API の操作のスパンと、ランナーの仕事は <code>traceparent</code> でつなぐ（<a href="observability.html#traces">観測の設計</a>）</li>
+</ul>
+</section>
+
+<section id="rules">
+<h2><span class="num">2</span>決まり</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>決まり</th>
+<th>中身</th>
+<th>見張り</th>
+<th>状態</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>置き場所</td>
+<td>画面と API の操作は、すべて <code>/api/v1</code> の下に移す</td>
+<td>テスト</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>バージョン</td>
+<td>v1 の中では足す変更だけ。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る</td>
+<td>oasdiff（CI で main の <code>api/openapi.json</code> と比べる）</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>約束の正本</td>
+<td>コード（FastAPI と Pydantic）が正本。<code>uv run python tools/build_openapi.py</code> で <code>api/openapi.json</code> に書き出してコミットする。CI は <code>--check</code> で食い違いを落とす</td>
+<td>CI</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>書き方の検査</td>
+<td>Spectral（<code>api/spectral.yaml</code>）：すべての操作に operationId、名前は snake_case、送る中身と答えに型、失敗は problem+json、<code>x-requirements</code> に FR の番号</td>
+<td>CI</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>operation_id</td>
+<td>Python の関数の名前（snake_case）。重ねない。CLI のコマンドとこれからの MCP の道具の名前の元</td>
+<td>Spectral・テスト</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>型</td>
+<td>送る中身と答えは、全部 Pydantic のモデル。送る中身は知らない項目を断る（<code>extra=&quot;forbid&quot;</code>）</td>
+<td>Spectral・テスト</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>失敗</td>
+<td>Problem Details（RFC 9457、<code>application/problem+json</code>）に <code>code</code> を足す（下の表）</td>
+<td>Spectral・テスト</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>一覧</td>
+<td><code>?cursor=&amp;limit=</code> で区切り、答えは <code>{items, next_cursor}</code>。limit は 1〜200、既定 50。次が無ければ <code>next_cursor</code> は null</td>
+<td>テスト・Schemathesis</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>鍵</td>
+<td><code>/api/v1/health</code> と <code>/api/v1/session</code> 以外は、すべて鍵が要る（<a href="#keys">鍵</a>）</td>
+<td>テスト</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>記録</td>
+<td>書き換える操作は、すべて記録する（<a href="#audit">操作の記録</a>）</td>
+<td>テスト</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>要件との対応</td>
+<td>どの操作も、満たす要件の番号を <code>x-requirements</code> に書く（<a href="#requirements">要件との対応</a>）</td>
+<td>Spectral・テスト</td>
+<td>M13 で作っている</td>
+</tr>
+</tbody>
+</table>
+<h3>失敗の形</h3>
+<p>答えの形は <code>{type, title, status, detail, instance, code}</code>。入口は <code>code</code> で分け、<code>detail</code> を人に見せる。知らない <code>code</code> は <code>internal</code> と同じに扱う。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>code</th>
+<th>HTTP</th>
+<th>いつ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>validation_failed</code></td>
+<td>422</td>
+<td>送る中身が型に合わない。知らない項目がある</td>
+</tr>
+<tr>
+<td><code>unauthorized</code></td>
+<td>401</td>
+<td>鍵が無い・違う・取り消された</td>
+</tr>
+<tr>
+<td><code>forbidden</code></td>
+<td>403</td>
+<td>鍵の範囲が足りない。書き込みで Origin が合わない</td>
+</tr>
+<tr>
+<td><code>not_found</code></td>
+<td>404</td>
+<td>プロダクトや対話などが無い</td>
+</tr>
+<tr>
+<td><code>conflict</code></td>
+<td>409</td>
+<td>同じ名前のプロダクトがもうある、など</td>
+</tr>
+<tr>
+<td><code>internal</code></td>
+<td>500</td>
+<td>サーバーの失敗。中身（例外の文）は返さず、記録に残す</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="keys">
+<h2><span class="num">3</span>入口ごとの鍵</h2>
+<p>鍵は入口ごとに出す。人ごとではない（使うのは本人 1 人。<a href="stakeholders.html#scale">利用者と関係者</a>）。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>範囲</th>
+<th>できること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>read</code></td>
+<td>読むだけ（一覧・状態・トレース・メトリクス・失敗・確認待ち）</td>
+</tr>
+<tr>
+<td><code>operate</code></td>
+<td>仕事を動かす操作。プロダクトを作る・取り込む、要求定義の対話に発言する・始める、止めるスイッチ</td>
+</tr>
+<tr>
+<td><code>admin</code></td>
+<td>鍵を作る・取り消す</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>置き場</strong>：サーバーは鍵の SHA-256 のハッシュだけを <code>&lt;root&gt;/keys.json</code> に持つ。1 つの鍵ごとに、名前・入口（<code>screen</code>・<code>cli</code>・<code>mcp</code>）・範囲・作った時刻（<code>created_at</code>）・最後に使った時刻（<code>last_used_at</code>）</li>
+<li><strong>作り方</strong>：<code>python -m application_creator.server keys create --entry screen --scope read --scope operate</code>。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（<code>runs/jobs/</code>）に頼む。人にコマンドを打ってもらわない（<a href="operations.html#rules">運用の手順</a>）</li>
+<li><strong>CLI と道具</strong>：<code>Authorization: Bearer &lt;鍵&gt;</code> を付けて送る</li>
+<li><strong>画面</strong>：ログインの URL（<code>/login#&lt;鍵&gt;</code>）を一度だけ開く。<code>#</code> の後ろ（フラグメント）はブラウザからサーバーへ送られない。ページがそれを読んで <code>POST /api/v1/session</code> に送り、サーバーは HttpOnly・SameSite=Strict のクッキーを返す。以後はクッキーで呼ぶ</li>
+<li><strong>送り元の確認</strong>：クッキーで来た書き込みは、Origin が自分の画面と同じかを確かめる（合わなければ 403 <code>forbidden</code>）</li>
+<li><strong>鍵が要らない操作</strong>：<code>GET /api/v1/health</code>（生きているか）と <code>POST /api/v1/session</code>（鍵をクッキーに替える）だけ</li>
+</ul>
+</section>
+
+<section id="audit">
+<h2><span class="num">4</span>操作の記録</h2>
+<p>書き換える操作は、すべて記録する。どの鍵が（鍵の名前と入口。鍵そのものは書かない）、いつ、どの操作を（operation_id）、どのプロダクトに、どうなったか（HTTP の状態と <code>code</code>）。</p>
+<ul>
+<li>置き場：<code>&lt;root&gt;/audit.jsonl</code>（1 行 1 操作。消さない）</li>
+<li>同じことを、その操作のスパンの属性にも書く（<a href="observability.html#contracts">観測の設計</a>）</li>
+</ul>
+</section>
+
+<section id="requirements">
+<h2><span class="num">5</span>要件との対応</h2>
+<ul>
+<li>要件の番号は <a href="requirements.html#fr">要件定義書の機能の要件の番号</a> の <code>FR-01</code> … にある</li>
+<li>各操作は、満たす要件の番号を OpenAPI の <code>x-requirements</code> に並べる（例：プロダクトを作る操作は <code>FR-01</code>）</li>
+<li>テストが 2 つの向きで確かめる：操作が書いた番号が要件定義書にあること。API で満たす要件が、どれかの操作に書かれていること</li>
+<li>ループの中の動き（要件定義・実装・CI・マージなど）は、API からは「始める・止める・読む」でしか触れない</li>
+</ul>
+</section>
+
+<section id="tests">
+<h2><span class="num">6</span>テストと見張り</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>防ぎたい抜け</th>
+<th>止める道具</th>
+<th>どこで</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>型・失敗の形・operation_id・<code>x-requirements</code> の書き漏れ</td>
+<td>Spectral（<code>api/spectral.yaml</code>）</td>
+<td>CI</td>
+</tr>
+<tr>
+<td><code>api/openapi.json</code> がコードとずれている</td>
+<td><code>tools/build_openapi.py --check</code></td>
+<td>CI</td>
+</tr>
+<tr>
+<td>前のバージョンの呼び出し側を壊す変更</td>
+<td>oasdiff で main の <code>api/openapi.json</code> と比べる</td>
+<td>CI</td>
+</tr>
+<tr>
+<td>実装が約束どおりの答えを返さない</td>
+<td>Schemathesis が OpenAPI から入力を作り、作り物の置き場所（fake home）に向けて動かす（<code>tests/server/test_contract.py</code>）</td>
+<td>CI</td>
+</tr>
+<tr>
+<td>鍵の無い操作が通る</td>
+<td>全部の操作を鍵なしで呼び、401 になることを確かめるテスト</td>
+<td>CI</td>
+</tr>
+<tr>
+<td>要件と操作の対応がずれる</td>
+<td><code>x-requirements</code> と要件定義書の番号を照らすテスト</td>
+<td>CI</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="entries">
+<h2><span class="num">7</span>入口ごと</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>入口</th>
+<th>使う人</th>
+<th>鍵の既定の範囲</th>
+<th>鍵の置き場</th>
+<th>状態</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>画面</td>
+<td>本人（ブラウザ）</td>
+<td>read・operate</td>
+<td>HttpOnly のクッキー</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>CLI と道具（<code>tools/try_*.py</code> など）</td>
+<td>本人・受け口の台本</td>
+<td>作るときに選ぶ（要るものだけ）</td>
+<td>環境変数か、0600 の設定ファイル</td>
+<td>M13 で作っている</td>
+</tr>
+<tr>
+<td>MCP</td>
+<td>Claude などのエージェント</td>
+<td>read・operate</td>
+<td>つなぐ側の MCP の設定</td>
+<td>これから（Issue はまだない）</td>
+</tr>
+<tr>
+<td>クラウドで動かす入口</td>
+<td>クラウドで運用する人</td>
+<td>―</td>
+<td>―</td>
+<td>これから（決めていない）</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="future">
+<h2><span class="num">8</span>これから</h2>
+<ul>
+<li>鍵をたくさん出すようになったら、鍵を出す役を OpenID Connect に替える。範囲の名前（read・operate・admin）はそのまま使う</li>
+<li>ネットワーク越しの MCP は OAuth 2.1 にする</li>
+<li>人ごと・プロダクトごとの権限は、使う人が増えたときに決める（<a href="stakeholders.html#scale">利用者と関係者</a>）</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/api.md</footer>
+
+</main>
+</div>
+</body>
+</html>

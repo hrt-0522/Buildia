@@ -20,10 +20,14 @@ numbered: false
 {.label-first}
 | 文書 | 状態 | 中身 |
 |---|---|---|
-| [要件定義書](requirements.md) | <span class="badge ok">確定 v1.9</span> | 何をするか。範囲、フェーズ、人の関わり方、オーケストレーション、Git、継続的改善、実行環境、サンドボックス、CI、可視化 |
+| [要件定義書](requirements.md) | <span class="badge ok">確定 v1.9</span> | 何をするか。範囲、フェーズ、人の関わり方、オーケストレーション、Git、継続的改善、実行環境、サンドボックス、CI、可視化、機能の要件の番号 |
 | [基本設計書](basic-design.md) | <span class="badge ok">確定 v1.9</span> | どう作るか。全体の構成、技術、データ、フェーズのグラフ、役、品質ゲート、サンドボックス、GitHub、可視化 |
 | [文書の一覧](documents.md) | <span class="badge draft">そろえている途中</span> | 32 本の標準の文書の表。どの文書が「ある・まだ・要らない」か |
+| [利用者と関係者](stakeholders.md) | <span class="badge ok">今</span> | 誰が、どんな場面で使い、何を期待するか。関係する外のサービス |
+| [制約](constraints.md) | <span class="badge ok">今</span> | 選べないこと。規約とお金・動く環境・外のサービス・人と決まり |
 | [横断の考え方](crosscutting.md) | <span class="badge ok">今</span> | 秘密・閉じ込め・合否の決め方・誤りの扱い・止めない・記録・設定のバージョン |
+| [セキュリティ](security.md) | <span class="badge ok">今</span> | 脅威モデル。守るもの・入口・脅威（STRIDE）・手当て・残るリスク |
+| [API の設計](api.md) | <span class="badge draft">M13 で作っている</span> | /api/v1 の決まり。型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト |
 | [観測の設計](observability.md) | <span class="badge draft">M12 で作っている</span> | 記録の出し方と置き場。OpenTelemetry・約束 1〜3・トレースの単位 |
 | [品質の要件](quality.md) | <span class="badge ok">今</span> | ISO/IEC 25010 の 9 つの品質特性ごとの目標と、品質シナリオ |
 | [監視の目標（SLO）](slo.md) | <span class="badge draft">M12 で作っている</span> | 5 つの SLO と、誤差の予算の減り方で知らせる決まり |

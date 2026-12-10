@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>利用者と関係者</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/stakeholders.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="documents.html">文書の一覧</a></li>
+      <li class="current"><a href="stakeholders.html" aria-current="page">利用者と関係者</a>
+        <ol class="page-toc">
+          <li><a href="#about">1. この文書について</a></li>
+          <li><a href="#list">2. 一覧</a></li>
+          <li><a href="#scenes">3. 場面</a></li>
+          <li><a href="#protect">4. 関係者ごとに守ること</a></li>
+          <li><a href="#scale">5. 大きな規模で届かない点</a></li>
+          <li><a href="#open">6. 決めていないこと</a></li>
+        </ol>
+      </li>
+      <li><a href="constraints.html">制約</a></li>
+      <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li><a href="security.html">セキュリティ</a></li>
+      <li><a href="api.html">API の設計</a></li>
+      <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="quality.html">品質の要件</a></li>
+      <li><a href="slo.html">監視の目標</a></li>
+      <li><a href="operations.html">運用の手順</a></li>
+      <li><a href="postmortems.html">障害の振り返り</a></li>
+      <li><a href="glossary.html">用語集</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 利用者と関係者</div>
+  <h1>利用者と関係者</h1>
+  <p class="lead">Application Creator を誰が、どんな場面で使い、何を期待するか。関係する外のサービスと、守ることも書く。</p>
+  <dl class="meta">
+    <dt>関係する文書</dt><dd><a href="requirements.html">要件定義書</a>・<a href="constraints.html">制約</a>・<a href="security.html">セキュリティ</a>・<a href="api.html">API の設計</a></dd>
+  </dl>
+</header>
+
+<section id="about">
+<h2><span class="num">1</span>この文書について</h2>
+<p>Application Creator を使う人と、関わる人・もの・サービスを表す。今を表す文書なので、利用者や関係者が変わったら一緒に直す。できることの全部は <a href="requirements.html#fr">要件定義書の機能の要件</a>、選べないことは <a href="constraints.html">制約</a> にある。お手本は Textbook Creator の利用者と関係者（docs/product/stakeholders.md）。</p>
+</section>
+
+<section id="list">
+<h2><span class="num">2</span>一覧</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>人・もの</th>
+<th>種類</th>
+<th>今いるか</th>
+<th>何をするか</th>
+<th>何を期待するか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本人（持ち主）</td>
+<td>利用者</td>
+<td>いる</td>
+<td>新しいプロダクトを作るか、手持ちのリポジトリを取り込む。新機能を決め、要求定義の対話で持ち込む。直してほしいことを Issue にしてラベルを付ける。止まったタスクを確かめる</td>
+<td>見ていないあいだも、機能が CI を通って main に入り続ける。人が判断するのは、決めた場面だけ（<a href="requirements.html#human">人の関わり方</a>）</td>
+</tr>
+<tr>
+<td>本人（運用する人）</td>
+<td>利用者</td>
+<td>いる</td>
+<td>常駐を置き直し、main の最新にする。Mac の受け口に依頼のファイルを置いて頼む</td>
+<td>ターミナルにコマンドを打たされない。止まったら知らせが来る（<a href="operations.html">運用の手順</a>）</td>
+</tr>
+<tr>
+<td>本人（開発する人）</td>
+<td>利用者</td>
+<td>いる</td>
+<td>Application Creator 自身の Issue を書き、コードと文書を直す（Claude Code と一緒に）</td>
+<td>文書が標準の型でそろい、抜けを CI が止める（<a href="documents.html">文書の一覧</a>）</td>
+</tr>
+<tr>
+<td>エージェント（役）</td>
+<td>関係するエージェント</td>
+<td>いる</td>
+<td>聞き手・要件定義役・基本設計役・テスト作成役・実装役・起票役など。1 つの役が 1 つのタスクだけを、1 つのコンテナでする（<a href="basic-design.html#roles">役</a>）</td>
+<td>渡された設計物だけで仕事ができる。書いてよい場所がはっきりしている</td>
+</tr>
+<tr>
+<td>オーケストレーター</td>
+<td>関係するエージェント</td>
+<td>いる</td>
+<td>実行の計画（順番・積み方・同時に動かす組）を構造化した出力で返す</td>
+<td>計画をランナーが検査してから使う。合否は決めない</td>
+</tr>
+<tr>
+<td>ランナーとサーバー（プログラム）</td>
+<td>中の部品</td>
+<td>いる</td>
+<td>決まった手順を全部する。コンテナの起動と破棄、push・PR・マージ、合否の判定</td>
+<td>―</td>
+</tr>
+<tr>
+<td>Textbook Creator</td>
+<td>関係するプロダクト</td>
+<td>まだ</td>
+<td>本人のもう 1 つの道具。Application Creator を「Issue から自分を直すエージェント」として関係者に挙げている</td>
+<td>取り込んだリポジトリとして、<code>application-creator</code> のラベルの Issue を直してもらう（<a href="basic-design.html#improvement">取り込み</a>）</td>
+</tr>
+<tr>
+<td>プロダクトの利用者</td>
+<td>間接の利用者</td>
+<td>プロダクトによる</td>
+<td>Application Creator が作ったソフトウェアを使う</td>
+<td>プロダクトが要求どおりに動く。デプロイは本人の側で、Application Creator の外</td>
+</tr>
+<tr>
+<td>GitHub</td>
+<td>外のサービス</td>
+<td>いる</td>
+<td>プロダクトのリポジトリ・Issue・PR・Actions（CI）・Dependabot。Application Creator 自身のリポジトリと CI</td>
+<td>―</td>
+</tr>
+<tr>
+<td>Anthropic</td>
+<td>外の提供元</td>
+<td>いる</td>
+<td>モデルと Claude Agent SDK・Claude Code、サブスクリプションの利用枠を出す。利用の規約を決める</td>
+<td>規約どおりに使う（<a href="constraints.html#rules-money">制約</a>）</td>
+</tr>
+<tr>
+<td>AWS Emulator</td>
+<td>外の道具</td>
+<td>いる</td>
+<td>コンテナの中で AWS の API の代わりをする</td>
+<td>本物の AWS を使わずに E2E が動く</td>
+</tr>
+<tr>
+<td>クラウドで運用する人</td>
+<td>利用者</td>
+<td>まだ</td>
+<td>Mac の外（クラウド）で Application Creator を動かす</td>
+<td>入口ごとの鍵と、人ごとの区別（<a href="api.html#future">API の設計</a>）</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="scenes">
+<h2><span class="num">3</span>場面</h2>
+<h3>本人が新機能を持ち込む（今の主な場面）</h3>
+<ul>
+<li><strong>どこで</strong>：Mac のブラウザで常駐の画面（ふつうは <code>http://127.0.0.1:8765</code>）を開く</li>
+<li><strong>何を</strong>：プロダクトを選び（無ければ作るか取り込む）、聞き手と要求定義の対話をして「この要求書で始める」を押す。あとは要件定義から main へのマージまで、エージェントとプログラムが進める</li>
+<li><strong>見るもの</strong>：いま動いているもの・タスクの図・トレース・メトリクス・失敗・確認待ち（<a href="basic-design.html#observability">画面</a>）</li>
+<li><strong>期待</strong>：利用枠が尽きても待って続きから動く。人の確認が要るのは、上限を超えたタスクと同じ失敗で止まった項目だけ</li>
+</ul>
+<h3>本人が Issue で直してほしいことを伝える</h3>
+<ul>
+<li><strong>どこで</strong>：プロダクトのリポジトリの GitHub の Issue</li>
+<li><strong>何を</strong>：Issue を立て、ラベル <code>application-creator</code> を付ける。ラベルの無い Issue は見ない（<a href="basic-design.html#decisions">D9</a>）</li>
+<li><strong>期待</strong>：15 分以内に仕分けられ（<a href="slo.html#slos">SLO <code>intake</code></a>）、直しなら改善項目に、機能の追加なら要件定義から流れる</li>
+</ul>
+<h3>本人が Application Creator を運用する</h3>
+<ul>
+<li><strong>どこで</strong>：接続済みのフォルダの <code>runs/jobs/</code>（Mac の受け口）</li>
+<li><strong>何を</strong>：<code>update</code> と <code>try_service.py</code> の依頼を置き、結果の <code>runs/&lt;ID&gt;.log</code> を読む</li>
+<li><strong>期待</strong>：人がコマンドを打つのは、受け口の見張りの最初の設置と、見張りが止まったときだけ</li>
+</ul>
+<h3>スクリプトやエージェントが操作する（M13 で作っている）</h3>
+<ul>
+<li><strong>どこで</strong>：CLI と、これからの MCP。どれも同じ <code>/api/v1</code> を通る（<a href="api.html">API の設計</a>）</li>
+<li><strong>何を</strong>：画面でできる操作を、鍵の範囲（read・operate・admin）の中で行う</li>
+<li><strong>期待</strong>：画面と同じ型と失敗の形。どの鍵が何をしたかが記録に残る</li>
+</ul>
+</section>
+
+<section id="protect">
+<h2><span class="num">4</span>関係者ごとに守ること</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>関係者</th>
+<th>守ること</th>
+<th>どこで守るか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本人</td>
+<td>作るものの品質を下げない（モデルを下げない・テストを先に書く・CI が合否を決める）</td>
+<td><a href="quality.html">品質の要件</a>・<a href="basic-design.html#gates">品質ゲート</a></td>
+</tr>
+<tr>
+<td>本人</td>
+<td>自動の仕事が回り続けて、利用枠・ディスク・CI を使い切らない</td>
+<td><a href="basic-design.html#improvement">回り続けない仕組み</a>（止めるスイッチ・1 日の上限・ディスクの待ち）</td>
+</tr>
+<tr>
+<td>本人</td>
+<td>手持ちのリポジトリで、頼んでいない Issue に手を付けない。依存の更新を勝手に扱わない</td>
+<td>ラベル <code>application-creator</code> だけを見る。取り込んだリポジトリでは Dependabot を既定で扱わない（<a href="basic-design.html#improvement">11.3</a>）</td>
+</tr>
+<tr>
+<td>GitHub</td>
+<td>main に CI を通っていないものを入れない。main に直接 push しない</td>
+<td>ランナーのマージの関門（<a href="basic-design.html#github">10.2</a>）・SLO <code>merge_on_green</code></td>
+</tr>
+<tr>
+<td>Anthropic</td>
+<td>本人のサブスクリプションのトークンだけを使う。他人のログインを預からない</td>
+<td><a href="constraints.html#rules-money">制約</a></td>
+</tr>
+<tr>
+<td>プロダクトの利用者</td>
+<td>本番のデプロイは本人の側で決める</td>
+<td><a href="requirements.html#scope">範囲</a>（デプロイは含まない）</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="scale">
+<h2><span class="num">5</span>大きな規模で届かない点</h2>
+<p>今は 1 人が 1 台の Mac で使う形。利用者が増えたときに足りない点を挙げる。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>点</th>
+<th>今</th>
+<th>大きな規模で要るもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>使う人の区別</td>
+<td>ない。鍵は入口ごとで、人ごとではない（<a href="api.html#keys">API の設計</a>）</td>
+<td>人ごとのアカウントと、プロダクトごとの権限。鍵を出す役を OpenID Connect に替える</td>
+</tr>
+<tr>
+<td>利用枠</td>
+<td>本人のサブスクリプションを、全部のプロダクトで共有する</td>
+<td>利用者ごとの API キーと上限（<a href="constraints.html#rules-money">制約</a>）</td>
+</tr>
+<tr>
+<td>動かす場所</td>
+<td>本人の Mac 1 台。同時に 2 つまで</td>
+<td>クラウドで動かす形。今は決めていない</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="open">
+<h2><span class="num">6</span>決めていないこと</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>こと</th>
+<th>推奨</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Textbook Creator を取り込んで直すのをいつ始めるか</td>
+<td>取り込み（M9）の確かめが済んでいるので、Textbook Creator の側で <code>application-creator</code> のラベルを付けた Issue から始める。始める時期は本人が決める</td>
+</tr>
+<tr>
+<td>道具を人に配るか</td>
+<td>配らない。配るなら、各自の API キーと人ごとのアカウントを先に作る</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/stakeholders.md</footer>
+
+</main>
+</div>
+</body>
+</html>

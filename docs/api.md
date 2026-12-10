@@ -1,0 +1,128 @@
+---
+title: API の設計
+kicker: APPLICATION CREATOR · API の設計
+lead: 画面・CLI・これからの MCP が通る、1 つの型付きの API（/api/v1）の決まり。バージョン・型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト。
+numbered: true
+meta:
+  - [状態, '<span class="badge draft">M13 で作っている</span> 決まりは決めた。コードは #115 で作っている']
+  - [関係する文書, '[セキュリティ](security.md)・[要件定義書：機能の要件の番号](requirements.md#fr)・[観測の設計](observability.md)']
+---
+
+{#about}
+## この文書について
+
+API の設計を表す。今は決まりを先に書いた段階で、コードは M13（#115）で作っている。コードを変えた PR で一緒に直す。お手本は Textbook Creator の API と入口（docs/design/api.md）。
+
+サーバーがすることは、すべて 1 つの型付きの API（`/api/v1`、OpenAPI）として約束する。入口（画面・CLI・これからの MCP）は、どれもこの API だけを使う。入口の中に判断を置かない。
+
+```text
+画面（ブラウザ）        CLI・道具          MCP（これから）
+  クッキー               Bearer の鍵        鍵
+     \                     |               /
+      └──── /api/v1 ── 鍵と範囲を確かめる ── 操作を記録する ─┘
+                     |
+       サーバー（受け付けて inbox に置く・記録を読む）
+                     |
+       fleet（ランナー。仕事を動かす。API からは触れない）
+```
+
+- サーバーはグラフを動かさない。書き換える操作は、今までどおり依頼を `inbox/` に置き、ランナーが拾う（[全体の構成](basic-design.md#overview)）
+- API の操作のスパンと、ランナーの仕事は `traceparent` でつなぐ（[観測の設計](observability.md#traces)）
+
+{#rules}
+## 決まり
+
+{.label-first}
+| 決まり | 中身 | 見張り | 状態 |
+|---|---|---|---|
+| 置き場所 | 画面と API の操作は、すべて `/api/v1` の下に移す | テスト | M13 で作っている |
+| バージョン | v1 の中では足す変更だけ。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る | oasdiff（CI で main の `api/openapi.json` と比べる） | M13 で作っている |
+| 約束の正本 | コード（FastAPI と Pydantic）が正本。`uv run python tools/build_openapi.py` で `api/openapi.json` に書き出してコミットする。CI は `--check` で食い違いを落とす | CI | M13 で作っている |
+| 書き方の検査 | Spectral（`api/spectral.yaml`）：すべての操作に operationId、名前は snake_case、送る中身と答えに型、失敗は problem+json、`x-requirements` に FR の番号 | CI | M13 で作っている |
+| operation_id | Python の関数の名前（snake_case）。重ねない。CLI のコマンドとこれからの MCP の道具の名前の元 | Spectral・テスト | M13 で作っている |
+| 型 | 送る中身と答えは、全部 Pydantic のモデル。送る中身は知らない項目を断る（`extra="forbid"`） | Spectral・テスト | M13 で作っている |
+| 失敗 | Problem Details（RFC 9457、`application/problem+json`）に `code` を足す（下の表） | Spectral・テスト | M13 で作っている |
+| 一覧 | `?cursor=&limit=` で区切り、答えは `{items, next_cursor}`。limit は 1〜200、既定 50。次が無ければ `next_cursor` は null | テスト・Schemathesis | M13 で作っている |
+| 鍵 | `/api/v1/health` と `/api/v1/session` 以外は、すべて鍵が要る（[鍵](#keys)） | テスト | M13 で作っている |
+| 記録 | 書き換える操作は、すべて記録する（[操作の記録](#audit)） | テスト | M13 で作っている |
+| 要件との対応 | どの操作も、満たす要件の番号を `x-requirements` に書く（[要件との対応](#requirements)） | Spectral・テスト | M13 で作っている |
+
+### 失敗の形
+
+答えの形は `{type, title, status, detail, instance, code}`。入口は `code` で分け、`detail` を人に見せる。知らない `code` は `internal` と同じに扱う。
+
+{.label-first}
+| code | HTTP | いつ |
+|---|---|---|
+| `validation_failed` | 422 | 送る中身が型に合わない。知らない項目がある |
+| `unauthorized` | 401 | 鍵が無い・違う・取り消された |
+| `forbidden` | 403 | 鍵の範囲が足りない。書き込みで Origin が合わない |
+| `not_found` | 404 | プロダクトや対話などが無い |
+| `conflict` | 409 | 同じ名前のプロダクトがもうある、など |
+| `internal` | 500 | サーバーの失敗。中身（例外の文）は返さず、記録に残す |
+
+{#keys}
+## 入口ごとの鍵
+
+鍵は入口ごとに出す。人ごとではない（使うのは本人 1 人。[利用者と関係者](stakeholders.md#scale)）。
+
+{.label-first}
+| 範囲 | できること |
+|---|---|
+| `read` | 読むだけ（一覧・状態・トレース・メトリクス・失敗・確認待ち） |
+| `operate` | 仕事を動かす操作。プロダクトを作る・取り込む、要求定義の対話に発言する・始める、止めるスイッチ |
+| `admin` | 鍵を作る・取り消す |
+
+- **置き場**：サーバーは鍵の SHA-256 のハッシュだけを `<root>/keys.json` に持つ。1 つの鍵ごとに、名前・入口（`screen`・`cli`・`mcp`）・範囲・作った時刻（`created_at`）・最後に使った時刻（`last_used_at`）
+- **作り方**：`python -m application_creator.server keys create --entry screen --scope read --scope operate`。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（`runs/jobs/`）に頼む。人にコマンドを打ってもらわない（[運用の手順](operations.md#rules)）
+- **CLI と道具**：`Authorization: Bearer <鍵>` を付けて送る
+- **画面**：ログインの URL（`/login#<鍵>`）を一度だけ開く。`#` の後ろ（フラグメント）はブラウザからサーバーへ送られない。ページがそれを読んで `POST /api/v1/session` に送り、サーバーは HttpOnly・SameSite=Strict のクッキーを返す。以後はクッキーで呼ぶ
+- **送り元の確認**：クッキーで来た書き込みは、Origin が自分の画面と同じかを確かめる（合わなければ 403 `forbidden`）
+- **鍵が要らない操作**：`GET /api/v1/health`（生きているか）と `POST /api/v1/session`（鍵をクッキーに替える）だけ
+
+{#audit}
+## 操作の記録
+
+書き換える操作は、すべて記録する。どの鍵が（鍵の名前と入口。鍵そのものは書かない）、いつ、どの操作を（operation_id）、どのプロダクトに、どうなったか（HTTP の状態と `code`）。
+
+- 置き場：`<root>/audit.jsonl`（1 行 1 操作。消さない）
+- 同じことを、その操作のスパンの属性にも書く（[観測の設計](observability.md#contracts)）
+
+{#requirements}
+## 要件との対応
+
+- 要件の番号は [要件定義書の機能の要件の番号](requirements.md#fr) の `FR-01` … にある
+- 各操作は、満たす要件の番号を OpenAPI の `x-requirements` に並べる（例：プロダクトを作る操作は `FR-01`）
+- テストが 2 つの向きで確かめる：操作が書いた番号が要件定義書にあること。API で満たす要件が、どれかの操作に書かれていること
+- ループの中の動き（要件定義・実装・CI・マージなど）は、API からは「始める・止める・読む」でしか触れない
+
+{#tests}
+## テストと見張り
+
+{.label-first}
+| 防ぎたい抜け | 止める道具 | どこで |
+|---|---|---|
+| 型・失敗の形・operation_id・`x-requirements` の書き漏れ | Spectral（`api/spectral.yaml`） | CI |
+| `api/openapi.json` がコードとずれている | `tools/build_openapi.py --check` | CI |
+| 前のバージョンの呼び出し側を壊す変更 | oasdiff で main の `api/openapi.json` と比べる | CI |
+| 実装が約束どおりの答えを返さない | Schemathesis が OpenAPI から入力を作り、作り物の置き場所（fake home）に向けて動かす（`tests/server/test_contract.py`） | CI |
+| 鍵の無い操作が通る | 全部の操作を鍵なしで呼び、401 になることを確かめるテスト | CI |
+| 要件と操作の対応がずれる | `x-requirements` と要件定義書の番号を照らすテスト | CI |
+
+{#entries}
+## 入口ごと
+
+{.label-first}
+| 入口 | 使う人 | 鍵の既定の範囲 | 鍵の置き場 | 状態 |
+|---|---|---|---|---|
+| 画面 | 本人（ブラウザ） | read・operate | HttpOnly のクッキー | M13 で作っている |
+| CLI と道具（`tools/try_*.py` など） | 本人・受け口の台本 | 作るときに選ぶ（要るものだけ） | 環境変数か、0600 の設定ファイル | M13 で作っている |
+| MCP | Claude などのエージェント | read・operate | つなぐ側の MCP の設定 | これから（Issue はまだない） |
+| クラウドで動かす入口 | クラウドで運用する人 | ― | ― | これから（決めていない） |
+
+{#future}
+## これから
+
+- 鍵をたくさん出すようになったら、鍵を出す役を OpenID Connect に替える。範囲の名前（read・operate・admin）はそのまま使う
+- ネットワーク越しの MCP は OAuth 2.1 にする
+- 人ごと・プロダクトごとの権限は、使う人が増えたときに決める（[利用者と関係者](stakeholders.md#scale)）

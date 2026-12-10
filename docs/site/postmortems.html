@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>障害の振り返り</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/postmortems.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="documents.html">文書の一覧</a></li>
+      <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="quality.html">品質の要件</a></li>
+      <li><a href="slo.html">監視の目標</a></li>
+      <li><a href="operations.html">運用の手順</a></li>
+      <li class="current"><a href="postmortems.html" aria-current="page">障害の振り返り</a>
+        <ol class="page-toc">
+          <li><a href="#rules">書き方</a></li>
+          <li><a href="#2026-11-26-watcher-down">2026-11-26 Mac の受け口の見張りが、ディスクが満杯で止まった</a></li>
+        </ol>
+      </li>
+      <li><a href="glossary.html">用語集</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 障害の振り返り</div>
+  <h1>障害の振り返り</h1>
+  <p class="lead">起きたこと・原因・直したことの記録。人を責めず、仕組みを直すために書く。書き足すだけで、前の振り返りは書き換えない。</p>
+  <dl class="meta">
+    <dt>関係する文書</dt><dd><a href="operations.html">運用の手順</a>・<a href="slo.html">監視の目標（SLO）</a></dd>
+  </dl>
+</header>
+
+<section id="rules">
+<h2>書き方</h2>
+<ul>
+<li>人を責めない（blameless）。「誰が間違えたか」ではなく「仕組みのどこが、それを許したか」を書く</li>
+<li>1 件ごとに、概要・影響・時系列・原因・うまくいったこと・手当て・残すことを書く。残すことは必ず Issue にする</li>
+<li>書くとき：SLO の予算の半分以上を 1 つの出来事で使った、<code>merge_on_green</code> を破った、1 日より長く止まった、のどれか（<a href="slo.html">監視の目標</a>）</li>
+<li>新しいものを上に足す。前の振り返りは書き換えない（記録の文書。<a href="documents.html#rules">文書の一覧</a>）</li>
+</ul>
+<table class="label-first">
+<thead>
+<tr>
+<th>日付</th>
+<th>題</th>
+<th>止まっていた長さ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-11-26</td>
+<td><a href="#2026-11-26-watcher-down">Mac の受け口の見張りが、ディスクが満杯で止まった</a></td>
+<td>約 12 日（11-26 〜 12-08）</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="2026-11-26-watcher-down">
+<h2>2026-11-26 Mac の受け口の見張りが、ディスクが満杯で止まった</h2>
+<h3>概要</h3>
+<p>2026-11-26 に、Mac のディスクが満杯になり（<code>OSError: [Errno 28] No space left on device</code>）、Mac の受け口の見張りが止まった。見張りは 12 日のあいだ止まったままで、誰も気づかなかった。2026-12-08 に、Remote Control で Mac に入り、置き直して戻した。</p>
+<h3>影響</h3>
+<ul>
+<li>受け口への依頼（<code>update</code> と <code>try</code>）が 12 日のあいだ動かなかった。Mac での確かめ（Colima・本物の役）と、main の最新を Mac に入れることができなかった</li>
+<li>同じ日に、Dependabot の PR とその直しのマージで CI が回り続け、ディスクが満杯になったため、常駐の Application Creator も止めた（<a href="basic-design.html#improvement">11.5</a>）</li>
+<li>プロダクトの記録とコードは失われていない</li>
+</ul>
+<h3>時系列（日本時間）</h3>
+<table class="label-first">
+<thead>
+<tr>
+<th>日付</th>
+<th>起きたこと</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-11-26</td>
+<td>Dependabot の PR と、その直しのマージで、CI が回り続けた。Docker のイメージなどで Mac のディスクが満杯になった</td>
+</tr>
+<tr>
+<td>2026-11-26</td>
+<td>見張りが、ディスクに書けず（Errno 28）止まった。常駐も止めた</td>
+</tr>
+<tr>
+<td>11-26 〜 12-08</td>
+<td>見張りは止まったまま。<code>runs/jobs/status.json</code> の <code>at</code> は古いままだったが、見る仕組みが無かった</td>
+</tr>
+<tr>
+<td>2026-12-08</td>
+<td>見張りが止まっていると分かった。Remote Control で Mac に入り、Application Creator の写しで <code>git pull</code>・<code>uv sync</code>・<code>python -m application_creator.jobs install</code> をして置き直した。名前を Baton から変えた（#95）ので、launchd のラベルは <code>dev.application-creator.jobs</code> になった</td>
+</tr>
+<tr>
+<td>2026-12-08</td>
+<td>回り続けない仕組み（止めるスイッチ・1 日の上限・ディスクの待ち・リポジトリが消えたら止める）を入れた（#103、#104）</td>
+</tr>
+</tbody>
+</table>
+<h3>原因</h3>
+<ul>
+<li><strong>直接の原因</strong>：Mac のディスクが満杯になり、見張りが書き込みに失敗して終わった</li>
+<li><strong>ディスクが満杯になった理由</strong>：自動の仕事（Dependabot の PR とその直し）に上限が無く、回り続けた。新しいコンテナを起こす前にディスクの空きを測っていなかった（動き出すときだけ測っていた）</li>
+<li><strong>戻らなかった理由</strong>：launchd の <code>KeepAlive</code> で起こし直されても、ディスクが満杯のままでは動けない。見張りの止まりを知らせる仕組みが無く、見張りの印（<code>status.json</code>）を誰も見ていなかった。12 日のあいだ気づかなかったのは、この検出の抜けによる</li>
+</ul>
+<h3>うまくいったこと</h3>
+<ul>
+<li>見張りの生きている印（<code>runs/jobs/status.json</code> の <code>at</code>）があったので、止まっていたことと、いつ止まったかがすぐ分かった</li>
+<li>状態をノードの切れ目ごとに SQLite に書いているので、プロダクトの記録とコードは失われなかった</li>
+<li>受け口の置き直し（<code>install</code>）は、前の見張りを外してから置く作りだったので、1 回で戻った</li>
+</ul>
+<h3>手当て</h3>
+<table class="label-first">
+<thead>
+<tr>
+<th>手当て</th>
+<th>状態</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>自動の仕事が回り続けない仕組み：止めるスイッチ・1 日の上限（既定 5）・ディスクの空きが 4GB を切ったら待つ・リポジトリが消えたら止める</td>
+<td>済み（#103、#104。<a href="basic-design.html#improvement">11.5</a>）</td>
+</tr>
+<tr>
+<td>ディスクを空ける道具（<code>try_cleanup.py</code>）と、Colima を起こし直す道具（<code>try_colima_restart.py</code>）</td>
+<td>済み</td>
+</tr>
+<tr>
+<td>見張りが止まったときの手順</td>
+<td>済み（<a href="operations.html#watcher-down">運用の手順</a>）</td>
+</tr>
+<tr>
+<td>fleet が止まったことを SLO で数え、予算の減り方で知らせる（<code>fleet_up</code>）</td>
+<td>M12（#114）</td>
+</tr>
+<tr>
+<td>知らせを Issue にして、改善項目に仕分ける</td>
+<td>M14（#116）</td>
+</tr>
+</tbody>
+</table>
+<h3>残すこと</h3>
+<ul>
+<li><strong>見張り自身の止まりは、まだ知らせない。</strong> <code>fleet_up</code> が数えるのは fleet で、受け口の見張りではない。見張りの印を SLO で数えるかは、M12 の結果を見て決める（<a href="slo.html#open">監視の目標</a>）</li>
+<li><strong>見張る側と見張られる側が同じ Mac にいる。</strong> Mac ごと止まると知らせも止まる（<a href="slo.html#gaps">届かないところ</a>）</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/postmortems.md</footer>
+
+</main>
+</div>
+</body>
+</html>

@@ -16,9 +16,11 @@
 """
 
 import argparse
+import atexit
 import importlib
 import json
 import logging
+import os
 import shutil
 import sys
 import threading
@@ -37,10 +39,12 @@ from application_creator.adapters.images import (
 )
 from application_creator.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from application_creator.adapters.state import StateStore
+from application_creator.adapters.telemetry import OtelTelemetry, from_env, save_config
 from application_creator.core.liveness import HEARTBEAT_S
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.core.products import ProductInfo, ProductRequest
-from application_creator.roles import feature_flow
+from application_creator.core.telemetry import TelemetrySink, config_version
+from application_creator.roles import config_snapshot, feature_flow
 from application_creator.runner.daemon import Heartbeat, acquire_lock
 from application_creator.runner.executors import DockerExecutor, Executor
 from application_creator.runner.fleet import Fleet
@@ -58,6 +62,21 @@ def feature_plan(request: Path, feature_id: str, title: str) -> Plan:
 def feature_starter(info: ProductInfo) -> Callable[[str, str, str], TaskSpec]:
     """そのプロダクトの機能のグラフ。取り込んだものは、土台役に Dependabot の設定を足させない（11.3 節）。"""
     return partial(feature_flow, adopted=info.adopted)
+
+
+def start_telemetry(root: Path) -> tuple[TelemetrySink, str]:
+    """観測の口と設定のバージョン（docs/observability.md）。送り先は OTEL_EXPORTER_OTLP_ENDPOINT。
+
+    設定のバージョンの元の JSON は root/telemetry/configs/ に版ごとに一度だけ残す。送り先があれば、
+    ログも OTLP で送り、終わるときに残りを送ってから閉じる。
+    """
+    version, text = config_version(config_snapshot())
+    save_config(root, version, text)
+    sink = from_env(os.environ, service_name="application-creator-runner")
+    if isinstance(sink, OtelTelemetry):
+        logging.getLogger("application_creator").addHandler(sink.log_handler())
+        atexit.register(sink.shutdown)
+    return sink, version
 
 
 class DiskSpaceError(RuntimeError):
@@ -141,6 +160,7 @@ def build_fleet(
     run_executor, image = make_executor(executor, None, root, feature=True)
     pat = read_secret(GITHUB_PAT_SERVICE) if github else None
     handlers: dict[str, logging.Handler] = {}
+    telemetry, config = start_telemetry(root)
 
     def make_runner(info: ProductInfo, slots: threading.BoundedSemaphore) -> _ProductRunner:
         home = products.home_of(root, info.name).resolve()  # 取り込んだプロダクトは、元の場所へのリンク
@@ -181,6 +201,9 @@ def build_fleet(
                 root, info.name, f"GitHub のリポジトリが見つからない：{reason}", time.time()
             ),
             disk_probe=lambda: disk_problem(_host_free_mb(), vm_free_disk_mb(image) if image else None),
+            telemetry=telemetry,
+            config_version=config,
+            product=info.name,
         )
         return _ProductRunner(runner, heartbeat_s)
 
@@ -309,6 +332,7 @@ def main(argv: list[str]) -> int:
     store = StateStore(args.home / "state.db")
     if plan is not None:
         store.load_plan(plan)
+    telemetry, config = start_telemetry(args.home)
     executor, image = make_executor(args.executor, plan, args.repo.resolve(), feature=feature)
     forge = None
     if args.github:
@@ -323,6 +347,9 @@ def main(argv: list[str]) -> int:
         max_parallel=args.max_parallel,
         memory_probe=(lambda: vm_available_mb(image)) if image else None,
         signal_poll_s=getattr(args, "signal_poll_s", 300.0),
+        telemetry=telemetry,
+        config_version=config,
+        product=args.repo.resolve().name,
     )
     if args.command == "daemon":
         with Heartbeat(store, args.heartbeat_s):

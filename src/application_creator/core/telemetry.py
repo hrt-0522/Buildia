@@ -8,11 +8,13 @@ NAME_DIGESTS にその版の指紋を足す（古い版の行は消さない）�
 import hashlib
 import json
 import re
-from typing import Any, Literal
+from collections.abc import Sequence
+from typing import Any, Literal, Protocol
 
 from pydantic import Field, model_validator
 
 from application_creator.core.models import Model
+from application_creator.core.trace import Span
 
 SCHEMA_VERSION = "1.0.0"
 SCHEMA_URL = f"https://github.com/hrt-0522/Application-Creator/blob/main/docs/observability.md/{SCHEMA_VERSION}"
@@ -169,3 +171,32 @@ def parse_traceparent(header: str) -> tuple[str, str] | None:
     if not match or set(match.group(1)) == {"0"} or set(match.group(2)) == {"0"}:
         return None
     return match.group(1), match.group(2)
+
+
+class TelemetrySink(Protocol):
+    """観測に送る口（約束 2）。ランナーはこれだけを知る。OpenTelemetry で送るのは adapters/telemetry.py。"""
+
+    def span(self, span: Span, stamp: VersionStamp, evaluations: Sequence[EvaluationResult] = ()) -> None:
+        """終わったスパン 1 つ（SQLite と同じ ID）。evaluations は、そのスパンの中で出す評価の記録（約束 3）。"""
+
+    def wait(self, kind: str, seconds: float, stamp: VersionStamp) -> None:
+        """利用枠・メモリ・ディスクで待った時間。"""
+
+    def merged_after(self, attempts: int, stamp: VersionStamp) -> None:
+        """タスクがマージまでに使った試行の数。"""
+
+
+class _NullTelemetry:
+    """送り先が無いときの口。何もしない。"""
+
+    def span(self, span: Span, stamp: VersionStamp, evaluations: Sequence[EvaluationResult] = ()) -> None:
+        return None
+
+    def wait(self, kind: str, seconds: float, stamp: VersionStamp) -> None:
+        return None
+
+    def merged_after(self, attempts: int, stamp: VersionStamp) -> None:
+        return None
+
+
+NULL_TELEMETRY: TelemetrySink = _NullTelemetry()

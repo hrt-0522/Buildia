@@ -24,11 +24,13 @@ meta:
 ## 今あるもの
 
 - ランナーが、OpenTelemetry と同じ形のスパン（`core/trace.py` の `Span`）を、プロダクトごとの状態の SQLite（`spans` の表）に書く。計画 → タスク → ノードの実行（`validate`・`pr`・`ci`・`merge` など）が親子になる。1 つの計画が 1 つのトレース
-- 画面の「トレース」は、その表を `/api/traces` で読む
-- メトリクスは記録していない。ログは各プロセスのファイル（`runs/` など）で、トレースと突き合わせられない
+- 終わったスパンは、同じ ID・同じ親・同じ時刻で OTLP にも送る（`Runner._put_span`）。バージョンの印（約束 1）を付け、関門の判定（ノードの実行・設計物の形・CI・マージ）を評価の記録（約束 3）として、そのスパンの出来事にする。送り先（`OTEL_EXPORTER_OTLP_ENDPOINT`）が無ければ送らない
+- メトリクスは、関門の判定の数・利用枠の待ち時間・マージまでの試行の数を送る
+- ランナーのログは、タスクを扱っている間はそのタスクのスパンの ID 付きで OTLP にも送る
+- 画面の「トレース」は、SQLite の表を `/api/traces` で読む
 - コンテナの中のエージェントのメッセージは、実行ごとの JSONL に残す（[基本設計書 12.1](basic-design.md#observability)）
 
-足りないところは 4 つ。標準の部品と送り方（OTLP）を使っていない。メトリクスを持たない。ログとトレースを突き合わせにくい。サーバーの操作と、それで動いたランナーの仕事がつながらない。
+足りないところ：Collector がまだ無い（送り先が無い）。トレースの単位が計画のまま。サーバーの操作と、それで動いたランナーの仕事がつながらない。役のコンテナの中の記録（Claude Code の OTel）をまだ受けていない。
 
 {#shape}
 ## 全体の形（これから）
@@ -36,7 +38,8 @@ meta:
 <!-- figure: diagrams/observability.svg | 観測の全体の形。どれも OTLP で Collector に送るだけ。点線は文脈（traceparent）の引き継ぎ -->
 
 - サーバー・ランナー・役のコンテナは、どれも OTLP で Collector に送るだけ。置き場や見る道具を替えても、送る側は変わらない
-- `core` と `runner` が import してよいのは OpenTelemetry の **API** だけ。SDK と送り先は、プロセスの入口（`runner/__main__.py`・`server/__main__.py`）で組み立てる（`adapters/telemetry.py`）。送り先が無ければ何も送らない（API は何もしない実装になる）
+- `adapters` 以外が import してよいのは OpenTelemetry の **API** だけ（`tests/test_otel_layers.py` が確かめる）。ランナーが知るのは送る口（`core.telemetry.TelemetrySink`）だけで、SDK と送り先はプロセスの入口（`runner/__main__.py` の `start_telemetry`）が `adapters/telemetry.py` で組み立てて渡す。送り先が無ければ何も送らない口（`NULL_TELEMETRY`）を渡す
+- SQLite に書くスパンと同じ ID で送るため、SDK の ID の振り方（IdGenerator）を差し替える。開き直した計画のスパンは、閉じるたびに送るので、同じ ID が何度か届くことがある。読む側（DuckDB）は、スパンの ID ごとに最後のものを使う
 - コンテナの中のエージェントは、Agent SDK（Claude Code）が出す OpenTelemetry をそのまま使う。コンテナに渡すのは送り先と `TRACEPARENT` だけで、認証情報は渡さない（[エージェントの原則](requirements.md#principles)のまま）。プロンプトやツールの中身を記録に入れる設定（`OTEL_LOG_USER_PROMPTS` など）は付けない
 - エージェントのメッセージの全文（JSONL）は送らない。大きく、プロダクトの中身そのものだから。置き場所をスパンの属性に書く
 
@@ -60,7 +63,7 @@ meta:
 | `app_creator.config.version` | 設定のバージョン（下） |
 | `service.version` | Application Creator 自身のコミット（リソースの属性） |
 
-**設定のバージョン**：結果を左右する設定を決まった順に並べた JSON の SHA-256 の頭 12 桁。含めるのは、役ごとの指示の文面・モデル・使える道具・書いてよい場所、上限（試行の数・周の数）、スキルの中身、設計書の種類の一覧。何を入れるかは `roles.config_snapshot()` が決める。元の JSON は、バージョンごとに一度だけ `<root>/telemetry/configs/<バージョン>.json` に残す（これから）。理由：評価で「どの設定が良いか」を比べるとき、結果を左右するものが 1 つでも抜けると、違う設定を同じバージョンとして比べてしまう。コードの直しは指示の文面と別に効くので、`service.version` は別に持つ。
+**設定のバージョン**：結果を左右する設定を決まった順に並べた JSON の SHA-256 の頭 12 桁。含めるのは、役ごとの指示の文面・モデル・使える道具・書いてよい場所、上限（試行の数・周の数）、スキルの中身、設計書の種類の一覧。何を入れるかは `roles.config_snapshot()` が決める。元の JSON は、ランナーが起きるたびに、バージョンごとに一度だけ `<root>/telemetry/configs/<バージョン>.json` に残す。理由：評価で「どの設定が良いか」を比べるとき、結果を左右するものが 1 つでも抜けると、違う設定を同じバージョンとして比べてしまう。コードの直しは指示の文面と別に効くので、`service.version` は別に持つ。
 
 ### 約束 2：記録の形
 
@@ -111,12 +114,12 @@ meta:
 | `app_creator.container.memory.max`・`app_creator.disk.free` | コンテナの最大メモリとディスクの空き |
 | `app_creator.fleet.unplanned_down.duration` | 動かしたいのに、設計どおりの待ちでもなく止まっていた時間（SLO。M12） |
 
-M11 で入れるのは、関門の判定・試行の数・待ち時間・CI の時間まで。残りは M12 で SLO と一緒に入れる。
+M11 で入れたのは、関門の判定・試行の数・待ち時間（利用枠）。残り（CI の時間を含む）は M12 で SLO と一緒に入れる。
 
 {#logs}
-## ログ（これから）
+## ログ
 
-Python のログにトレースの ID とスパンの ID を入れ、OTLP でも送る。ログからトレースへ、トレースからログへ飛べるようにする。
+Python のログにトレースの ID とスパンの ID を入れ、OTLP でも送る（`adapters/telemetry.py` のログの口）。ランナーは、タスクのノードを扱う間、そのタスクのスパンの中にいることにする。ログからトレースへ、トレースからログへ飛べる。サーバーのログは、サーバーの操作のスパンと一緒に入れる（これから）。
 
 {#store}
 ## 集め方と置き場（これから）

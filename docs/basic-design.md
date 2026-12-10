@@ -49,7 +49,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 設計物の HTML | markdown-it-py で md から、JSON は決まった表の形で作る（Jinja2 は使わない。表が小さく、テンプレートの道具を足すほどではないため） | 要件どおり、人と AI が読む設計書は md、プログラムが検査するものは JSON を正本にし、HTML は決まった手順で作る。Application Creator 自身の文書と同じ道具を使う |
 | コンテナ | Colima と Docker の API（Python の docker ライブラリ） | 要件で決めた Colima。ランナーから起動・破棄・ログの取得をする |
 | GitHub | REST API（httpx）と git | リポジトリの作成、PR、CI の結果、マージ、Issues |
-| トレース | OpenTelemetry の形で記録する（ファイルと SQLite） | 外のサービスなしで画面に出せて、あとで外の道具にも流せる |
+| トレース | OpenTelemetry（SDK、OTLP で Collector に送る）。移るあいだは SQLite にも書く | 標準の送り方にそろえ、置き場や見る道具を替えても送る側を変えずに済む（D10） |
 
 {#data}
 ## 扱う単位とデータの置き場所
@@ -366,7 +366,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 
 ### 12.1 記録するもの
 
-記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は [観測の設計](observability.md)。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は `src/application_creator/core/telemetry.py`（OpenTelemetry に依存しない）、設定のバージョンに入れるものは `roles.config_snapshot()`。
+記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は [観測の設計](observability.md)。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は `src/application_creator/core/telemetry.py`（OpenTelemetry に依存しない）、設定のバージョンに入れるものは `roles.config_snapshot()`。OpenTelemetry の SDK と送り先は `src/application_creator/adapters/telemetry.py` だけが使い、ランナーは送る口（`TelemetrySink`）を入口で受け取る。
 
 {.label-first}
 | もの | 取り方 |

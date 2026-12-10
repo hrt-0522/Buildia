@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import time
+from collections.abc import Sequence
 from pathlib import Path
 
 from application_creator.adapters.containers import ContainerOutcome
@@ -12,6 +13,8 @@ from application_creator.core import layout
 from application_creator.core.errors import MergeRefusedError
 from application_creator.core.feature import DEPENDABOT_FILE, PROJECT_FILE, SIGNALS_WORKFLOW, signals_template
 from application_creator.core.models import RunRecord, RunSpec
+from application_creator.core.telemetry import EvaluationResult, VersionStamp
+from application_creator.core.trace import Span
 from application_creator.runner.forge import CiState
 from application_creator.runner.single_run import finalize
 
@@ -203,3 +206,21 @@ def write_foundation(root: Path, test_command: str = "true") -> None:
     for rel, text in foundation_files(test_command).items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text, encoding="utf-8")
+
+
+class RecordingTelemetry:
+    """観測に送るはずのものを覚えておく（core.telemetry.TelemetrySink の作り物）。"""
+
+    def __init__(self) -> None:
+        self.spans: list[tuple[Span, VersionStamp, list[EvaluationResult]]] = []
+        self.waits: list[tuple[str, float, VersionStamp]] = []
+        self.merged: list[tuple[int, VersionStamp]] = []
+
+    def span(self, span: Span, stamp: VersionStamp, evaluations: Sequence[EvaluationResult] = ()) -> None:
+        self.spans.append((span, stamp, list(evaluations)))
+
+    def wait(self, kind: str, seconds: float, stamp: VersionStamp) -> None:
+        self.waits.append((kind, seconds, stamp))
+
+    def merged_after(self, attempts: int, stamp: VersionStamp) -> None:
+        self.merged.append((attempts, stamp))

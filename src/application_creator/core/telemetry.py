@@ -1,0 +1,171 @@
+"""観測の約束 1〜3（docs/observability.md の「約束」、#113）。
+
+OpenTelemetry に依存しない型と名前だけを置く（core はほかに依存しない）。送るのは adapters/telemetry.py。
+約束を変えたら tests/contracts/test_telemetry.py が落ちる。名前の一覧を変えたら SCHEMA_VERSION を上げ、
+NAME_DIGESTS にその版の指紋を足す（古い版の行は消さない）。
+"""
+
+import hashlib
+import json
+import re
+from typing import Any, Literal
+
+from pydantic import Field, model_validator
+
+from application_creator.core.models import Model
+
+SCHEMA_VERSION = "1.0.0"
+SCHEMA_URL = f"https://github.com/hrt-0522/Application-Creator/blob/main/docs/observability.md/{SCHEMA_VERSION}"
+
+# 約束 1：バージョンの印
+PRODUCT = "app_creator.product"
+FEATURE_ID = "app_creator.feature.id"
+TASK_ID = "app_creator.task.id"
+ATTEMPT = "app_creator.attempt"
+PRODUCT_GIT_SHA = "app_creator.product.git_sha"
+CONFIG_VERSION = "app_creator.config.version"
+SERVICE_VERSION = "service.version"
+SERVICE_NAME = "service.name"
+
+# 約束 2：記録の形（規約にあるものはそのまま）
+AGENT_NAME = "gen_ai.agent.name"
+REQUEST_MODEL = "gen_ai.request.model"
+ERROR_TYPE = "error.type"
+NODE = "app_creator.node"
+PLAN_ID = "app_creator.plan.id"
+WAIT_KIND = "app_creator.wait.kind"
+
+# 約束 3：評価の記録（gen_ai.evaluation.result）
+EVALUATION_EVENT = "gen_ai.evaluation.result"
+EVALUATION_NAME = "gen_ai.evaluation.name"
+EVALUATION_SCORE = "gen_ai.evaluation.score.value"
+EVALUATION_LABEL = "gen_ai.evaluation.score.label"
+EVALUATION_EXPLANATION = "gen_ai.evaluation.explanation"
+EVALUATOR_KIND = "app_creator.evaluator.kind"
+EVALUATOR_VERSION = "app_creator.evaluator.version"
+
+# メトリクス（M11 で入れるもの。残りは M12）
+GATE_VERDICTS = "app_creator.gate.verdicts"
+ATTEMPTS_TO_MERGE = "app_creator.task.attempts_to_merge"
+WAIT_DURATION = "app_creator.wait.duration"
+CI_DURATION = "app_creator.ci.duration"
+
+NAMES: tuple[str, ...] = (
+    PRODUCT,
+    FEATURE_ID,
+    TASK_ID,
+    ATTEMPT,
+    PRODUCT_GIT_SHA,
+    CONFIG_VERSION,
+    SERVICE_VERSION,
+    SERVICE_NAME,
+    AGENT_NAME,
+    REQUEST_MODEL,
+    ERROR_TYPE,
+    NODE,
+    PLAN_ID,
+    WAIT_KIND,
+    EVALUATION_EVENT,
+    EVALUATION_NAME,
+    EVALUATION_SCORE,
+    EVALUATION_LABEL,
+    EVALUATION_EXPLANATION,
+    EVALUATOR_KIND,
+    EVALUATOR_VERSION,
+    GATE_VERDICTS,
+    ATTEMPTS_TO_MERGE,
+    WAIT_DURATION,
+    CI_DURATION,
+)
+
+# 版ごとの、名前の一覧の指紋（並べた名前を改行でつないだものの SHA-256 の頭 12 桁）
+NAME_DIGESTS: dict[str, str] = {
+    "1.0.0": "001030b583ed",
+}
+
+Attributes = dict[str, str | int | float | bool]
+
+
+def _without_none(pairs: dict[str, Any]) -> Attributes:
+    return {k: v for k, v in pairs.items() if v is not None}
+
+
+class VersionStamp(Model):
+    """約束 1：記録が「何の、どのバージョンについてか」。service.version はリソースの属性で付ける。"""
+
+    product: str = Field(min_length=1)
+    feature_id: str | None = None
+    task_id: str | None = None
+    attempt: int | None = Field(default=None, ge=1)
+    product_git_sha: str | None = None
+    config_version: str | None = None
+
+    def attributes(self) -> Attributes:
+        return _without_none(
+            {
+                PRODUCT: self.product,
+                FEATURE_ID: self.feature_id,
+                TASK_ID: self.task_id,
+                ATTEMPT: self.attempt,
+                PRODUCT_GIT_SHA: self.product_git_sha,
+                CONFIG_VERSION: self.config_version,
+            }
+        )
+
+
+def config_version(config: dict[str, Any]) -> tuple[str, str]:
+    """設定のバージョン：決まった順に並べた JSON の SHA-256 の頭 12 桁と、その JSON（版ごとに一度だけ残す）。"""
+    text = json.dumps(config, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(text.encode()).hexdigest()[:12], text
+
+
+GATE_LABELS = ("pass", "fail", "human")
+
+
+class EvaluationResult(Model):
+    """約束 3：関門の判定と外からの採点を同じ形で。採点したスパンの中で出来事として出す。"""
+
+    name: str = Field(min_length=1, description="関門か採点の名前（ci・diff_scope・tests_fail_first など）")
+    label: str | None = None
+    score: float | None = None
+    explanation: str | None = None
+    evaluator_kind: Literal["gate", "external"]
+    evaluator_version: str = Field(min_length=1)
+    stamp: VersionStamp
+
+    @model_validator(mode="after")
+    def _gate_labels(self) -> "EvaluationResult":
+        if self.evaluator_kind == "gate" and self.label not in GATE_LABELS:
+            raise ValueError(f"関門のラベルは {' / '.join(GATE_LABELS)} のどれか")
+        return self
+
+    def attributes(self) -> Attributes:
+        return (
+            _without_none(
+                {
+                    EVALUATION_NAME: self.name,
+                    EVALUATION_SCORE: self.score,
+                    EVALUATION_LABEL: self.label,
+                    EVALUATION_EXPLANATION: self.explanation,
+                    EVALUATOR_KIND: self.evaluator_kind,
+                    EVALUATOR_VERSION: self.evaluator_version,
+                }
+            )
+            | self.stamp.attributes()
+        )
+
+
+# 文脈の引き継ぎ（W3C Trace Context）。依頼のファイルに書くため、OpenTelemetry なしで扱う
+_TRACEPARENT = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
+
+
+def format_traceparent(trace_id: str, span_id: str) -> str:
+    return f"00-{trace_id}-{span_id}-01"
+
+
+def parse_traceparent(header: str) -> tuple[str, str] | None:
+    """(trace_id, span_id)。形が違うか、ID がすべて 0 なら None（引き継がない）。"""
+    match = _TRACEPARENT.match(header.strip())
+    if not match or set(match.group(1)) == {"0"} or set(match.group(2)) == {"0"}:
+        return None
+    return match.group(1), match.group(2)

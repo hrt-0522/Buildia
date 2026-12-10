@@ -55,13 +55,13 @@ numbered: false
 | 詳細設計 | 観測の設計 | トレース・メトリクス・ログの出し方と置き場 | OpenTelemetry | [観測の設計](observability.md) |
 | 詳細設計 | 評価の設計 | ループの中の関門と、外からの採点 | ― | [基本設計書：品質ゲート](basic-design.md#gates)・まだ：#117 |
 | 詳細設計 | セキュリティ | 守るもの・入口・脅威・手当て・残るリスク | 脅威モデル | [セキュリティ](security.md)・[基本設計書：サンドボックス](basic-design.md#sandbox)・[GitHub の権限](basic-design.md#github) |
-| 品質の確かめ | テストの方針 | テストの種類の使い分けと、CI で回すもの | ― | [基本設計書：CI](basic-design.md#ci)・まだ：#125 |
+| 品質の確かめ | テストの方針 | テストの種類の使い分けと、CI で回すもの | ― | [テストの方針](testing.md)・[基本設計書：CI](basic-design.md#ci) |
 | 運用 | 運用の手順 | 起動・更新・止まったときの対応 | 手順書 | [運用の手順](operations.md) |
 | 運用 | 監視の目標 | 何を見て、どうなったら知らせるか | SLO | [監視の目標（SLO）](slo.md) |
 | 運用 | 障害の振り返り | 起きたこと・原因・直したこと | ポストモーテム | [障害の振り返り](postmortems.md) |
 | 運用 | リリースとバージョン | バージョンの付け方と変更の記録 | ― | [運用の手順：リリースとバージョン](operations.md#release) |
-| 利用者向け | 使い方 | 利用者向けの手引き | ― | まだ：#125 |
+| 利用者向け | 使い方 | 利用者向けの手引き | ― | [使い方](manual.md) |
 | 利用者向け | README | 入れ方・動かし方 | ― | [README](https://github.com/hrt-0522/application-creator/blob/main/README.md) |
 | 開発 | 開発の決まり | Issue・ブランチ・コミット・PR | ― | [CLAUDE.md](https://github.com/hrt-0522/application-creator/blob/main/CLAUDE.md) |
 | 開発 | 文書の決まり | 鮮度の分け方と、この表 | ― | [この文書](documents.md)・[md の書き方（tools/build_docs.py）](https://github.com/hrt-0522/application-creator/blob/main/tools/build_docs.py) |
-| 開発 | 依存とライセンス | 使っている部品とライセンス | ― | まだ：#125 |
+| 開発 | 依存とライセンス | 使っている部品とライセンス | ― | [依存とライセンス](dependencies.md) |

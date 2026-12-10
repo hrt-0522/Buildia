@@ -1,0 +1,11 @@
+{
+  "name": "sentiment",
+  "version": 1,
+  "description": "文の気持ちを分ける。答えは expected と同じなら 1 点",
+  "cases": [
+    {"id": "c1", "input": "この本は最高だった", "expected": "positive"},
+    {"id": "c2", "input": "店員の態度がひどい", "expected": "negative"},
+    {"id": "c3", "input": "明日は火曜日です", "expected": "neutral"},
+    {"id": "c4", "input": "この町が好きだ", "expected": "positive", "criteria": ["好みを表す文は positive"]}
+  ]
+}

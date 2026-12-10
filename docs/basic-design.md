@@ -132,7 +132,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 - 1 種類に 1 つのスキル（`src/application_creator/skills/<種類>/` の `SKILL.md` とひな形 `template.md`）がある。1 回の実行で書く設計書は 1 つだけにする
 - 種類・見出し・検査は `src/application_creator/core/design_docs.py`。役の流れへの組み込みは #97
 - 設計書は、もっと大きな「32 本の標準の文書の表」（Textbook Creator と同じ型。arc42・ISO/IEC 25010・ISO/IEC/IEEE 29148・運用の文書）の一部にあたる。表と検査は `src/application_creator/core/doc_catalog.py`。Application Creator 自身の表は [文書の一覧](documents.md)
-- プロダクトも `docs/documents.md` に同じ 32 本の表を持つ（スキル `documents` にひな形）。設計書が受け持つ行（構成要素 → 基本設計書とクラス図、実行時の振る舞い → シーケンス図、観測・SLO・運用の手順 → 運用・監視設計書 など）には設計書へのリンクを書く。対応は `core/design_docs.py` の `COVERED_BY`、検査は `validate_documents`（設計書の 1 組の検査に含む）
+- プロダクトも `docs/documents.md` に同じ 32 本の表を持つ（スキル `documents` にひな形）。設計書が受け持つ行（構成要素 → 基本設計書とクラス図、実行時の振る舞い → シーケンス図、観測・SLO・運用の手順 → 運用・監視設計書 など）には設計書へのリンクを書く。対応は `core/design_docs.py` の `COVERED_BY`。表の検査は `validate_documents`（どのプロダクトにも同じ。取り込んだリポジトリの `docs/README.md` の表も読む。11.8）、設計書へのリンクの検査は設計書の 1 組の検査（`validate_design_set`）
 
 {#roles}
 ## 役（エージェント）
@@ -315,6 +315,7 @@ fine-grained PAT にする。Application Creator が新しいリポジトリを�
 | E2E の失敗 | main で定期的に動く CI（土台役が書く） |
 | 依存の更新 | Dependabot が PR を作る。CI が通ればランナーがマージし、落ちたら改善項目にする |
 | 性能・品質の劣化 | CI のベンチマークが基準より悪くなったら、CI が立てる |
+| AI の出来の劣化 | AI を使うプロダクトの評価の CI が、基準より悪くなったら立てる（11.7） |
 | 本番のエラー | あなたの側の監視（デプロイは Application Creator の外なので）。Issue を立てる口だけ用意する |
 | 直してほしいこと、足してほしい機能 | あなた。Issue を立てて、ラベル `application-creator` を付ける（v1.9）。ラベルの無い Issue は見ない |
 
@@ -387,14 +388,45 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 |---|---|---|
 | 観測の初期化 | 言語の公式の OpenTelemetry の SDK。設定は標準の `OTEL_*`。リソースは `service.name`・`service.version`・`deployment.environment.name`。`OTEL_EXPORTER_OTLP_ENDPOINT` があるときだけ OTLP/HTTP で送る。仕事 1 つに根のスパン 1 つ。評価は `gen_ai.evaluation.result` | 土台役 |
 | 約束のテスト | `project.json` の `contract_command`。メモリへの書き出しで、リソース・スパン・出来事の形を確かめる。HTTP の API があれば、`api/openapi.json` と Problem Details に答えが合うかも確かめる | 土台役 |
-| 約束の検査のワークフロー | `.github/workflows/baton-contracts.yml`。ひな形は `core/baton-contracts.yml`。`contracts` の job が `contract_command` を動かす（PR と main）。`freshness` の job が、コードを変えた PR に docs/ の変更か「文書の変更なし：<理由>」を求める（Dependabot の PR は見ない） | ひな形を写し、`BATON_FILL` だけ埋める |
+| 約束の検査のワークフロー | `.github/workflows/baton-contracts.yml`。ひな形は `core/baton-contracts.yml`。`contracts` の job が `contract_command` を動かす（PR と main）。`api` の job が、HTTP の API（`api/openapi.json`）があるときだけ、書き方を Spectral で、壊す変更を oasdiff で確かめる（#156）。`freshness` の job が、コードを変えた PR に docs/ の変更か「文書の変更なし：<理由>」を求める（Dependabot の PR は見ない） | ひな形を写し、`BATON_FILL` だけ埋める |
 | Collector の設定 | `.baton/collector.yaml`。Application Creator 自身と同じもの（`core/collector.yaml`） | ひな形のまま写す |
 
 - 土台役に渡す決まりは、1 つの文書（`roles/_product_baseline.md`）にまとめ、指示に差し込む。言語ごとの書き方は役に任せる
-- 形の検査（project-check）が、`contract_command` が空でないこと、ワークフローに `BATON_FILL` が残っていないこと、`freshness` の job と Collector の設定がひな形のままであることを確かめる
+- 形の検査（project-check）が、`contract_command` が空でないこと、ワークフローに `BATON_FILL` が残っていないこと、`api` と `freshness` の job と Collector の設定がひな形のままであることを確かめる
+- `api` の job（#156）：道具は Docker のイメージ（`stoplight/spectral`・`tufin/oasdiff`）をダイジェストで固定し、ネットワークを切って動かす。言語を問わない。ルールは `api/spectral.yaml` があればそれ、無ければ Spectral の標準（`spectral:oas` の recommended）で、error だけで落とす。oasdiff は PR の向け先の `api/openapi.json` と比べる（向け先に無ければ比べない）。API が無いプロダクトでは何もしない
 - 取り込んだリポジトリ（`project_adopted`）では求めない。アプリのコードに観測を足すかは、持ち主が決める（Dependabot と同じ、11.3）。足したときは、同じ形で確かめる
-- 鮮度の検査では、`docs/` の下のどれかが変わっていれば「文書も直した」とみなす。Application Creator の PR は設計物（`docs/baton/`）を含むので通る。人の PR を止めるのが主な目的
+- 鮮度の検査では、`docs/` の下（`docs/baton/` を除く）のどれかが変わっていれば「文書も直した」とみなす。`docs/baton/` はタスクごとの設計物なので数えない（#158）。役の PR も、コードだけを変えれば止まる
+- 役の PR で文書を直さなくてよいとき：実装役が、構造化した出力の `docs_unchanged` に理由を 1 行で返す。ランナーは、PR の差分にコードがあり、プロダクトの文書が無いときだけ（freshness の job と同じ決まり。`core/feature.py` の `needs_docs_note`）、PR の本文に「文書の変更なし：<理由>」を入れる。理由が無ければ入れず、CI が落ちて実装役に戻る。前の試行の PR があれば、push の前に本文を直す（CI が新しい本文を読むように）。機能の PR（要件・基本設計と土台）は、決まった理由（設計は `docs/baton/<機能>/` にある）を持つ
 - 作り物の役で確かめる：作り物の土台役が小さな Python のひな形（`tests/fixtures/product_sample`）を置くと、約束のテストと鮮度の検査が作り物の CI で通り、OTLP で記録が届く（`tests/runner/test_product_baseline.py`。本物の Collector は `tests/integration/test_collector.py`）
+
+### 11.7 AI を使うプロダクトの評価（M16）
+
+プロダクトが AI のモデル（LLM など）を使うなら、評価の問題のセットと回帰の CI を、土台役が最初から作る。Application Creator 自身の評価（[評価の設計](evaluation.md)）と同じ考え方を、言語を問わない形で渡す。
+
+- **決め方**：基本設計役が、基本設計書の「言語・フレームワーク・道具」に「AI のモデル：使う／使わない」を書く。土台役は、使うなら `project.json` に `uses_ai: true` と `eval_command` を書く。プログラムは `uses_ai` だけを見る。AI を使わないプロダクトは何も変わらない
+
+{.label-first}
+| もの | 中身 | 誰が書くか |
+|---|---|---|
+| 問題のセット | `evals/suite.json`。名前・版・問題（`input` と、`expected` か `criteria`）。一度使った版は書き換えない | 土台役（プロダクトのもの） |
+| 採点 | `eval_command`。問題を解かせて採点し、`evals/results.jsonl` に 1 行 1 つ、`gen_ai.evaluation.result` の形で書く。モデルは `gen_ai.request.model`、採点役の種類は `app_creator.evaluator.kind`（`machine`・`llm_judge`・`human`） | 土台役 |
+| 基準 | `evals/baseline.json`。問題のセットの版と SHA-256、ゆとり、モデルごとの項目の平均 | 比べる台本の `baseline` で作る |
+| 比べる台本 | `.baton/evals_compare.py`（ひな形は `core/evals_compare.py`。標準ライブラリだけ） | そのまま写す |
+| 回帰のワークフロー | `.github/workflows/baton-evals.yml`（ひな形は `core/baton-evals.yml`）。PR・main・毎日、評価 → 比べる。main と毎日の回で落ちたら、`report` の job がラベル `application-creator` の Issue を立てる | ひな形を写し、`BATON_FILL` だけ埋める |
+
+- **合否はプログラム**：比べる台本が、機械の採点（`machine`）の項目の平均を、そのモデルの基準と比べる。「基準 − ゆとり」を下回れば悪くなった（終わり方 1）。採点が足りない・問題のセットが基準と違う・形が違うときは比べられない（終わり方 2）。LLM の採点役と人の点は「参考」として出すだけで、基準にも合否にも使わない
+- **モデルと鍵**：役のコンテナには鍵もネットワークも無い。だから `eval_command` は、鍵が無いと作り物のモデル（決まった答え）で動くように作り、土台役は作り物のモデルの基準を作る。本物のモデルの基準が無い回は比べない（警告だけ）。人が確かめて `baseline` で足すと、そこから比べる。鍵は人がリポジトリの secrets に入れ、`evals` の job の env で渡す
+- **入口**：Issue の本文に、実行の印（`<!-- baton-run: ID -->`）と、悪くなった項目の印（`<!-- application-creator-eval: 名前,名前 -->`）を付ける。名前は英小文字・数字・`_` だけ（ワークフローでも確かめる）。ランナーは、項目の名前だけでフィンガープリントを作る（`core/fingerprint.py` の `eval_fingerprint`）。点が違っても同じ項目なら 1 つの改善項目にまとめ、直したあとにまた来れば人の確認待ち（11.1 の SLO と同じ）。起票役は、実行の印から取った CI のログ（どの問題で何点か）を読む。評価が動かなかったとき（終わり方 2・`eval_command` の失敗）は「評価が動かなかった」の Issue で、ふつうの CI の失敗と同じに仕分ける
+- **形の検査**（project-check）：`uses_ai` が true なら、`eval_command`、問題のセットと基準の形、基準が問題のセットの版と SHA-256 に合うこと、比べる台本がひな形のままであること、ワークフローに `BATON_FILL` が無く「評価」の step から下がひな形のままであることを確かめる（`core/validators.py` の `_evals`。形は `core/product_evals.py`）。取り込んだリポジトリでは求めない（置いたら同じように検査する）
+- **作り物の役で確かめる**：作り物の土台役が、作り物のモデルを使う小さなアプリ（`tests/fixtures/ai_product_sample`）と評価の土台を置くと、作り物の CI で評価と比べる step が通って main に入る。モデルを変えて悪くすると、比べる step が落ち、`report` の job の run（作り物の gh）が印の付いた Issue を立て、ランナーが改善項目にする。2 回目は同じ改善項目にまとめる（`tests/runner/test_product_evals.py`）
+
+### 11.8 取り込んだリポジトリの文書の表（M16）
+
+32 本の文書の表は、新しいプロダクトは `docs/documents.md` に置く。取り込んだリポジトリには、Textbook Creator（型の元）のように `docs/README.md` に同じ表を持つものもある。表の見出しの行（`| 区分 | 文書 | 書くこと | 型 | 場所 |`）がある方を読む（`core/design_docs.py` の `documents_table`）。
+
+- 取り込みの形の検査（`adopted_project`）は、表があれば新しいプロダクトと同じ検査（32 行・リンク先がある・「まだ：#番号」・「要らない：理由」）をかける。表が無いリポジトリには求めない
+- 設計書の組（11 種類）へのリンクを求めるのは、Application Creator の設計書の組を持つプロダクト（`validate_design_set`）だけ
+- 本物の Textbook Creator で確かめる：受け口で `try_documents.py <clone の場所>`（`runs/M16-documents/checks.json`）。テストは表の写し（`tests/fixtures/textbook_creator_docs/README.md`）で確かめる
 
 {#observability}
 ## 可視化

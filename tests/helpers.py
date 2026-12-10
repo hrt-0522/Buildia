@@ -1,13 +1,24 @@
 """テストだけで使う道具。"""
 
+import hashlib
+import json
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
 from application_creator.adapters.local_forge import LocalForge
+from application_creator.core.feature import PROJECT_FILE
+from application_creator.core.product_evals import (
+    EVAL_BASELINE,
+    EVAL_SUITE,
+    EVALS_COMPARE,
+    EVALS_WORKFLOW,
+    evals_compare_script,
+    evals_template,
+)
 from application_creator.core.telemetry import EvaluationResult, VersionStamp
 from application_creator.core.trace import Span
-from application_creator.evaluation.fakes import foundation_files
+from application_creator.evaluation.fakes import FILL, foundation_files
 from application_creator.evaluation.inline import InlineChecker, InlineExecutor, run_inline
 from application_creator.runner.forge import CiState
 
@@ -16,10 +27,12 @@ __all__ = [
     "InlineChecker",
     "InlineExecutor",
     "RecordingTelemetry",
+    "evals_files",
     "foundation_files",
     "make_origin",
     "make_repo",
     "run_command",
+    "write_ai_foundation",
     "write_foundation",
 ]
 
@@ -33,8 +46,8 @@ def make_repo(path: Path) -> Path:
     return path
 
 
-def run_command(command: str, cwd: Path) -> tuple[int, str]:
-    return run_inline(command, cwd)
+def run_command(command: str, cwd: Path, env: dict[str, str] | None = None) -> tuple[int, str]:
+    return run_inline(command, cwd, env=env)
 
 
 def make_origin(path: Path, files: dict[str, str]) -> tuple[Path, Path]:
@@ -61,11 +74,29 @@ class FakeForge(LocalForge):
     """
 
     def __init__(self, origin: Path, ci_command: str) -> None:
-        super().__init__(origin, lambda _sha, checkout: run_command(ci_command, checkout))
+        super().__init__(
+            origin, lambda sha, checkout: run_command(ci_command, checkout, {"PR_BODY": self.body_of(sha)})
+        )
         self.ci_command = ci_command
         self.pending_polls = 1  # CI は最初の 1 回は「動いている途中」と答える
         self.missing_polls = 0  # push のあと、この回数だけ「ワークフローがまだ無い」と答える
         self.missing_seen = 0
+
+    def body_of(self, sha: str) -> str:
+        """そのコミットを先端に持つ、開いている PR の本文（CI の PR_BODY。GitHub の pull_request の出来事と同じ）。"""
+        for pr in self.prs.values():
+            if pr["merged"] or pr.get("closed"):
+                continue
+            head = subprocess.run(
+                ["git", "rev-parse", f"refs/heads/{pr['branch']}"],
+                cwd=self.origin,
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout.strip()
+            if head == sha:
+                return str(pr["body"])
+        return ""
 
     def ci_status(self, sha: str) -> tuple[CiState, str]:
         if self.missing_polls > 0:
@@ -83,6 +114,40 @@ class FakeForge(LocalForge):
 
 def write_foundation(root: Path, test_command: str = "true") -> None:
     for rel, text in foundation_files(test_command).items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+
+
+EVAL_SUITE_SAMPLE = {
+    "name": "sample",
+    "version": 1,
+    "cases": [{"id": "c1", "input": "こんにちは", "expected": "挨拶"}],
+}
+
+
+def evals_files() -> dict[str, str]:
+    """AI を使うプロダクトの評価の土台（M16）の、検査に通る形。問題のセットと基準は小さな作り物。"""
+    suite = json.dumps(EVAL_SUITE_SAMPLE, ensure_ascii=False)
+    baseline = {
+        "suite_version": 1,
+        "suite_sha256": hashlib.sha256(suite.encode("utf-8")).hexdigest(),
+        "tolerance": 0.05,
+        "models": {"stub": {"exact_match": 1.0}},
+    }
+    return {
+        EVAL_SUITE: suite,
+        EVAL_BASELINE: json.dumps(baseline),
+        EVALS_COMPARE: evals_compare_script(),
+        EVALS_WORKFLOW: evals_template().replace(FILL, "# 道具を入れた"),
+    }
+
+
+def write_ai_foundation(root: Path, test_command: str = "true", eval_command: str = "true") -> None:
+    write_foundation(root, test_command)
+    project = json.loads((root / PROJECT_FILE).read_text(encoding="utf-8"))
+    project |= {"uses_ai": True, "eval_command": eval_command}
+    files = {**evals_files(), PROJECT_FILE: json.dumps(project)}
+    for rel, text in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text, encoding="utf-8")
 

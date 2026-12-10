@@ -24,6 +24,12 @@ TASKS = {
         {"id": "T9", "title": "通し", "acceptance": ["全部ある"], "deps": ["T1", "T2"], "kind": "integration"},
     ],
 }
+# 実装役の答え。作り物のタスクは文書に書いた振る舞いを変えないので、直さない理由を書く（#158。PR の本文に入る）
+IMPLEMENTED = {
+    "status": "implemented",
+    "explanation": "作った",
+    "docs_unchanged": "作り物のタスク。文書に書いた振る舞いは変えない",
+}
 PLAN = {"order": ["T1", "T2", "T9"], "stacks": [{"task": "T2", "on": "T1"}], "reason": "T2 は T1 の上に積む"}
 
 
@@ -72,7 +78,7 @@ def build(feature_id: str, task_list: TaskList, plan: ExecPlan, project: Project
         scripts = {
             "design": [w(f"docs/baton/tasks/{spec.task_id}/design.md", f"# 詳細設計書\n\n{short} を作る。\n")],
             "tests": [w(f"tests/t_{short}.sh", check + "\n")],
-            "implement": [w(f"src/{short}.txt", short)],
+            "implement": [w(f"src/{short}.txt", short), out(IMPLEMENTED)],
             "sync": [],
         }
         out_specs.append(with_fakes(spec, scripts))

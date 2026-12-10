@@ -6,6 +6,7 @@
 - 実行の計画（オーケストレーターが構造化した出力で返す）。ランナーが依存関係と照らして検査する
 """
 
+import re
 from importlib.resources import files
 from typing import Any, Literal
 
@@ -85,6 +86,12 @@ class ImplementationReport(Model):
         min_length=1, description="したこと。tests_wrong なら、どのテストがなぜ誤りかと、直し方の案"
     )
     wrong_tests: list[str] = Field(default_factory=list, description="誤っているテスト（ファイルとテストの名前）")
+    docs_unchanged: str = Field(
+        default="",
+        description="プロダクトの文書（docs/ の下。docs/baton/ を除く）を直さなかったときの理由（1 行）。"
+        "ランナーが PR の本文に「文書の変更なし：<理由>」として入れる（コードを変えて文書を直していないときだけ）。"
+        "文書を直したら空",
+    )
 
 
 IMPLEMENTATION_SCHEMA: dict[str, Any] = ImplementationReport.model_json_schema()
@@ -111,6 +118,16 @@ class ProjectInfo(Model):
         default="",
         description="観測（OpenTelemetry）と API の約束のテストだけを動かすコマンド。約束の検査のワークフロー"
         "（baton-contracts）が PR と main で動かす（新しいプロダクトの土台役の検査で必須。M14）",
+    )
+    uses_ai: bool = Field(
+        default=False,
+        description="プロダクトが AI のモデル（LLM など）を使うか。基本設計書で決める。true なら評価の土台"
+        "（evals/ と回帰のワークフロー baton-evals）が要る（新しいプロダクトの土台役の検査で必須。M16）",
+    )
+    eval_command: str = Field(
+        default="",
+        description="評価の問題のセット（evals/suite.json）を解かせて採点し、evals/results.jsonl に "
+        "gen_ai.evaluation.result の形で書くコマンド。uses_ai が true なら必須（M16）",
     )
     format_command: str | None = Field(
         default=None,
@@ -220,6 +237,24 @@ def freshness_job() -> str:
     """ひな形の、文書の鮮度を確かめる job。土台役は変えない（どのプロダクトでも同じ決まりにする）。"""
     template = contracts_template()
     return template[template.index("  freshness:") :]
+
+
+def contracts_fixed_part() -> str:
+    """ひな形の、API の書き方と壊す変更を確かめる job（#156）と、文書の鮮度の job。土台役は変えない。"""
+    template = contracts_template()
+    return template[template.index("  api:") :]
+
+
+CODE_EXEMPT = re.compile(r"^(docs/|tests?/|\.github/|\.baton/)|\.md$")
+
+
+def needs_docs_note(changed: list[str]) -> bool:
+    """PR の差分（ファイルの一覧）に、コードの変更があり、プロダクトの文書（docs/ の下。docs/baton/ を除く）の
+    変更が無いか。freshness の job と同じ決まり（#158）。ランナーは、このときだけ PR の本文に理由を入れる。
+    """
+    code = [p for p in changed if p and not CODE_EXEMPT.search(p)]
+    docs = [p for p in changed if p.startswith("docs/") and not p.startswith("docs/baton/")]
+    return bool(code) and not docs
 
 
 def collector_template() -> str:

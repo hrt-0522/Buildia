@@ -41,6 +41,7 @@ class Progress:
     trace_id: str | None = None  # 今の試行のトレース（仕事の単位。#136）。試行が変わるか人の確認待ちで区切る
     trace_span: str | None = None  # そのトレースの根のスパン
     notes: list[str] = field(default_factory=list)
+    docs_note: str = ""  # 実装役が返した、プロダクトの文書を直さなかった理由（PR の本文に入れる。#158）
     node_failures: dict[str, int] = field(default_factory=dict)  # ノードごとの落ちた回数（合格したら消す）
 
 

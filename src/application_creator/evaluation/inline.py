@@ -17,15 +17,18 @@ from application_creator.runner.single_run import finalize
 INLINE_TIMEOUT_S = 600.0
 
 
-def run_inline(command: str, cwd: Path, timeout_s: float = INLINE_TIMEOUT_S) -> tuple[int, str]:
+def run_inline(
+    command: str, cwd: Path, timeout_s: float = INLINE_TIMEOUT_S, env: dict[str, str] | None = None
+) -> tuple[int, str]:
     """コマンドを bash で動かし、終了コードと出力を返す。時間切れは -1。
 
     本物のゲートは作業ツリーを読み取り専用で動かすので、ここでも何も書き残さない（__pycache__ など）。
+    env は足す環境変数（作り物の CI に PR の本文を渡すなど）。
     """
-    env = os.environ | {"PYTHONDONTWRITEBYTECODE": "1"}
+    full = os.environ | {"PYTHONDONTWRITEBYTECODE": "1"} | (env or {})
     try:
         done = subprocess.run(
-            ["bash", "-c", command], cwd=cwd, capture_output=True, text=True, check=False, env=env, timeout=timeout_s
+            ["bash", "-c", command], cwd=cwd, capture_output=True, text=True, check=False, env=full, timeout=timeout_s
         )
     except subprocess.TimeoutExpired as exc:
         out = exc.stdout.decode() if isinstance(exc.stdout, bytes) else (exc.stdout or "")

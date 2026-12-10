@@ -68,6 +68,12 @@ class NodeSpec(Model):
     )
     check: str | None = None
     path: str | None = None
+    docs_note: str = Field(
+        default="",
+        description="pull_request のノード：PR の本文に足す「文書の変更なし：<理由>」の決まった理由。"
+        "差分にコードがあり、プロダクトの文書（docs/baton/ を除く docs/）が無いときだけ入れる。"
+        "実装役が理由を返したら、そちらを使う（#158）",
+    )
 
     @model_validator(mode="after")
     def _check_kind(self) -> "NodeSpec":

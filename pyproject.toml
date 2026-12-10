@@ -81,7 +81,7 @@ python_version = "3.12"
 files = ["src", "tools", "tests"]
 mypy_path = "src"
 # 作り物のプロダクトのひな形は、別のプロダクトとして tests/runner/test_product_baseline.py が型を検査する
-exclude = ["^tests/fixtures/product_sample/"]
+exclude = ["^tests/fixtures/(product_sample|ai_product_sample)/"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -24,6 +24,12 @@
       },
       "title": "Wrong Tests",
       "type": "array"
+    },
+    "docs_unchanged": {
+      "default": "",
+      "description": "プロダクトの文書（docs/ の下。docs/baton/ を除く）を直さなかったときの理由（1 行）。ランナーが PR の本文に「文書の変更なし：<理由>」として入れる（コードを変えて文書を直していないときだけ）。文書を直したら空",
+      "title": "Docs Unchanged",
+      "type": "string"
     }
   },
   "required": [

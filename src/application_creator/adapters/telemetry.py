@@ -54,11 +54,12 @@ class _ForcedIds(IdGenerator):
         return forced[0] if forced else self._random.generate_trace_id()
 
 
+def _context_of(trace_id: str, span_id: str) -> SpanContext:
+    return SpanContext(int(trace_id, 16), int(span_id, 16), is_remote=False, trace_flags=TraceFlags(TraceFlags.SAMPLED))
+
+
 def _context(trace_id: str, span_id: str) -> otel_context.Context:
-    parent = SpanContext(
-        int(trace_id, 16), int(span_id, 16), is_remote=False, trace_flags=TraceFlags(TraceFlags.SAMPLED)
-    )
-    return trace.set_span_in_context(NonRecordingSpan(parent))
+    return trace.set_span_in_context(NonRecordingSpan(_context_of(trace_id, span_id)))
 
 
 @contextlib.contextmanager
@@ -152,6 +153,7 @@ class OtelTelemetry:
                 context=parent,
                 start_time=span.start_ns,
                 attributes={**span.attributes, **stamp.attributes()},
+                links=[trace.Link(_context_of(link.trace_id, link.span_id)) for link in span.links],
             )
         finally:
             _FORCED.reset(token)

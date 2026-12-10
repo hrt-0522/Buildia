@@ -28,7 +28,7 @@ numbered: false
 | [横断の考え方](crosscutting.md) | <span class="badge ok">今</span> | 秘密・閉じ込め・合否の決め方・誤りの扱い・止めない・記録・設定のバージョン |
 | [セキュリティ](security.md) | <span class="badge ok">今</span> | 脅威モデル。守るもの・入口・脅威（STRIDE）・手当て・残るリスク |
 | [API の設計](api.md) | <span class="badge draft">M13 で作っている</span> | /api/v1 の決まり。型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト |
-| [観測の設計](observability.md) | <span class="badge draft">M11 で作っている</span> | 記録の出し方と置き場。OpenTelemetry・約束 1〜3・トレースの単位 |
+| [観測の設計](observability.md) | <span class="badge draft">M12 で作っている</span> | 記録の出し方と置き場。OpenTelemetry・約束 1〜3・トレースの単位 |
 | [品質の要件](quality.md) | <span class="badge ok">今</span> | ISO/IEC 25010 の 9 つの品質特性ごとの目標と、品質シナリオ |
 | [監視の目標（SLO）](slo.md) | <span class="badge draft">M12 で作っている</span> | 5 つの SLO と、誤差の予算の減り方で知らせる決まり |
 | [運用の手順](operations.md) | <span class="badge ok">今</span> | 配置、常駐の設置・更新・止め方、止まったときにすること、リリースとバージョン |

@@ -36,6 +36,8 @@ class Progress:
     pr_base: str | None = None
     ci_missing_since: float | None = None
     ci_green_sha: str | None = None  # CI が通ったコミット（マージの SLO で、マージしたものと比べる）
+    trace_id: str | None = None  # 今の試行のトレース（仕事の単位。#136）。試行が変わるか人の確認待ちで区切る
+    trace_span: str | None = None  # そのトレースの根のスパン
     notes: list[str] = field(default_factory=list)
     node_failures: dict[str, int] = field(default_factory=dict)  # ノードごとの落ちた回数（合格したら消す）
 

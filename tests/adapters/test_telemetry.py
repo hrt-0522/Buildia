@@ -8,7 +8,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from application_creator.adapters import telemetry as adapter
 from application_creator.core import telemetry as t
-from application_creator.core.trace import Span, new_span_id, new_trace_id
+from application_creator.core.trace import Span, SpanLink, new_span_id, new_trace_id
 
 STAMP = t.VersionStamp(product="todo", feature_id="F001", task_id="F001-T001", attempt=1, config_version="abc")
 
@@ -51,6 +51,16 @@ def test_a_span_keeps_its_ids_times_and_parent() -> None:
     assert format(out.parent.span_id, "016x") == parent
     assert (out.start_time, out.end_time) == (1_000, 2_000)
     assert out.status.status_code.name == "ERROR"
+
+
+def test_links_go_out_with_the_span() -> None:
+    """仕事の単位のトレースと機能のトレースを、リンクで両方向につなぐ（#136）。"""
+    sink, spans, _, _ = make()
+    target = (new_trace_id(), new_span_id())
+    span = a_span().model_copy(update={"links": [SpanLink(trace_id=target[0], span_id=target[1])]})
+    sink.span(span, STAMP)
+    (out,) = spans.get_finished_spans()
+    assert [(format(x.context.trace_id, "032x"), format(x.context.span_id, "016x")) for x in out.links] == [target]
 
 
 def test_a_span_carries_the_stamp_and_its_own_attributes() -> None:

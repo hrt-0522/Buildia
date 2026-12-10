@@ -53,7 +53,7 @@ numbered: false
 | 詳細設計 | 入口ごと | 画面・CLI・MCP など入口ごとの設計 | ― | [API の設計：入口ごと](api.md#entries)・まだ：#115（実装） |
 | 詳細設計 | 画面 | 画面と操作 | ― | [基本設計書：可視化の画面](basic-design.md#observability) |
 | 詳細設計 | 観測の設計 | トレース・メトリクス・ログの出し方と置き場 | OpenTelemetry | [観測の設計](observability.md) |
-| 詳細設計 | 評価の設計 | ループの中の関門と、外からの採点 | ― | [基本設計書：品質ゲート](basic-design.md#gates)・まだ：#117 |
+| 詳細設計 | 評価の設計 | ループの中の関門と、外からの採点 | ― | [基本設計書：品質ゲート](basic-design.md#gates)・[評価の設計](evaluation.md) |
 | 詳細設計 | セキュリティ | 守るもの・入口・脅威・手当て・残るリスク | 脅威モデル | [セキュリティ](security.md)・[基本設計書：サンドボックス](basic-design.md#sandbox)・[GitHub の権限](basic-design.md#github) |
 | 品質の確かめ | テストの方針 | テストの種類の使い分けと、CI で回すもの | ― | [テストの方針](testing.md)・[基本設計書：CI](basic-design.md#ci) |
 | 運用 | 運用の手順 | 起動・更新・止まったときの対応 | 手順書 | [運用の手順](operations.md) |

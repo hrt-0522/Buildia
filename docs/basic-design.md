@@ -378,7 +378,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 
 ### 12.2 画面
 
-画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（`/api/v1/products/<名前>/quality`・`…/evaluation`、`adapters/analysis.py`）。画面は API（[API の設計](api.md)）だけを読む。答えの型は OpenAPI（`api/openapi.json`）から作った `ui/src/lib/schema.ts` を使う。
+画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（`/api/v1/products/<名前>/quality`・`…/evaluation`、`adapters/analysis.py`）。画面は API（[API の設計](api.md)）だけを読む。API は入口ごとの鍵で守る（`server/keys.py`・`server/auth.py`。画面はログインでクッキーに替える）。書き換える操作は `<root>/audit.jsonl` に残す。答えの型は OpenAPI（`api/openapi.json`）から作った `ui/src/lib/schema.ts` を使う。
 
 {.label-first}
 | 画面 | 中身 |

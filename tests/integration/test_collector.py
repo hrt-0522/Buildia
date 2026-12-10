@@ -68,12 +68,15 @@ def test_a_fake_task_reaches_the_collector_files(tmp_path: Path, running: str) -
     assert isinstance(sink, OtelTelemetry)
     handler = sink.log_handler()
     logger = logging.getLogger("application_creator")
+    level = logger.level
+    logger.setLevel(logging.INFO)  # 入口の basicConfig と同じ。タスクの中のログは INFO で出る
     logger.addHandler(handler)
     try:
         runner.store.load_plan(plan)
         runner.run()
     finally:
         logger.removeHandler(handler)
+        logger.setLevel(level)
     sink.shutdown()
 
     folder = tmp_path / "telemetry"

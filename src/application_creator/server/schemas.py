@@ -462,7 +462,14 @@ class ConfigScore(Out):
     pass_rate: float | None
     merged: int
     attempts_mean: float | None
-    external: ExternalScores | None = Field(description="外からの採点。この設定で評価の実験を回していなければ null")
+    external: float | None = Field(
+        default=None,
+        deprecated=True,
+        description="使わない（いつも null）。外からの採点は experiment にある。v1 の中で型を変えないために残す",
+    )
+    experiment: ExternalScores | None = Field(
+        description="外からの採点（評価の実験）。この設定で実験を回していなければ null"
+    )
 
 
 class Evaluation(Out):

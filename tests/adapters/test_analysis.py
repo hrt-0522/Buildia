@@ -326,7 +326,7 @@ def test_evaluation_compares_config_versions(tmp_path: Path) -> None:
     assert configs[0]["gates"] == {"pass": 3, "fail": 1, "human": 0}
     assert configs[0]["pass_rate"] == 0.75
     assert configs[1]["attempts_mean"] == 1.0
-    assert configs[0]["external"] is None  # 評価の実験の記録（トレース）が無ければ、外からの採点は無い
+    assert configs[0]["experiment"] is None  # 評価の実験の記録（トレース）が無ければ、外からの採点は無い
 
 
 def external(name: str, score: float, config: str, product: str = "eval:starter@v1/p1") -> dict[str, object]:
@@ -413,7 +413,8 @@ def test_evaluation_adds_external_scores_per_config(tmp_path: Path) -> None:
     configs = {c["config_version"]: c for c in analysis.evaluation(tmp_path, product="todo")}
     assert sorted(configs) == ["c1", "c3"]
     assert configs["c1"]["gates"] == {"pass": 3, "fail": 0, "human": 0}
-    assert configs["c1"]["external"] == {
+    assert configs["c1"]["external"] is None
+    assert configs["c1"]["experiment"] == {
         "runs": 2,
         "hidden_tests": 0.8,
         "merged_rate": 1.0,
@@ -426,8 +427,8 @@ def test_evaluation_adds_external_scores_per_config(tmp_path: Path) -> None:
     }
     c3 = configs["c3"]
     assert (c3["pass_rate"], c3["merged"], c3["attempts_mean"]) == (None, 0, None)
-    assert c3["external"]["stopped_for_human_rate"] == 1.0
-    assert c3["external"]["judge"] == {}
+    assert c3["experiment"]["stopped_for_human_rate"] == 1.0
+    assert c3["experiment"]["judge"] == {}
 
 
 def test_no_metrics_files(tmp_path: Path) -> None:

@@ -78,7 +78,7 @@ export function EvaluationPage() {
               </thead>
               <tbody>
                 {data.configs.map((c) => {
-                  const e = c.external;
+                  const e = c.experiment;
                   return (
                     <tr
                       key={c.config_version}

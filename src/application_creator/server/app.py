@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from application_creator.adapters import git, interviews, products
+from application_creator.adapters import analysis, git, interviews, products
 from application_creator.adapters.state import StateStore
 from application_creator.core.interview import INTERVIEW_ID, InboxItem
 from application_creator.core.liveness import alive
@@ -532,9 +532,36 @@ def stream_api(home: Path) -> APIRouter:
     return api
 
 
-def create_app(home: Path, telemetry: TelemetrySink = NULL_TELEMETRY, product: str = "") -> FastAPI:
+def observe_api(store: StateStore, observe: Path, product: str | None) -> APIRouter:
+    """品質と費用・評価の画面のための API（#114）。Collector のファイル（observe）を DuckDB で読む。
+
+    SLO は、fleet が 5 分ごとに書く <observe の親>/runs/slo.json を読む（Application Creator 全体の値）。
+    """
+    api = APIRouter(prefix="/api")
+
+    @api.get("/quality")
+    def quality() -> dict[str, Any]:
+        slo_file = observe.parent / "runs" / "slo.json"
+        tasks = {t.task_id for t in store.tasks()}
+        return {
+            "slo": json.loads(slo_file.read_text(encoding="utf-8")) if slo_file.exists() else None,
+            **analysis.quality(observe, product=product, task_ids=tasks),
+        }
+
+    @api.get("/evaluation")
+    def evaluation() -> dict[str, Any]:
+        return {"configs": analysis.evaluation(observe, product=product)}
+
+    return api
+
+
+def create_app(
+    home: Path, telemetry: TelemetrySink = NULL_TELEMETRY, product: str = "", observe: Path | None = None
+) -> FastAPI:
+    """1 つのプロダクトの画面と API。observe は観測のファイルの置き場所（無ければ home/telemetry）。"""
     app = FastAPI(title="Application Creator")
     store = StateStore(home / "state.db")
+    app.include_router(observe_api(store, observe or home / "telemetry", product or None))
     app.include_router(state_api(home, store))
     app.include_router(work_api(home, store))
     app.include_router(feature_api(home, store))
@@ -659,7 +686,7 @@ class _ProductDispatch:
             if name not in self.apps:
                 home = products.home_of(self.root, name)
                 home.mkdir(parents=True, exist_ok=True)
-                self.apps[name] = create_app(home, self.telemetry, name)
+                self.apps[name] = create_app(home, self.telemetry, name, observe=self.root / "telemetry")
             await self.apps[name](dict(scope, path=rest, raw_path=rest.encode()), receive, send)
             return
         await self.outer(scope, receive, send)

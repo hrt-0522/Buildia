@@ -24,7 +24,7 @@ export function MetricsPage() {
   const maxTaskCost = Math.max(0, ...tasks.data.map((t) => t.cost_usd));
   return (
     <>
-      <Title note="終わった実行だけを数える。額は API の定価に直したもの（プランの利用枠の目安）。">メトリクス</Title>
+      <Title note="終わった実行だけを数える。額は API の定価に直したもの（プランの利用枠の目安）。">役ごとの数</Title>
       <Section title="役ごと">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

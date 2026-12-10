@@ -130,6 +130,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 - 置き場所は、プロダクトのリポジトリの `docs/design/` に 1 組。機能ごとに書き足し、各設計書の「変更の記録」に 1 行残す
 - 1 種類に 1 つのスキル（`src/application_creator/skills/<種類>/` の `SKILL.md` とひな形 `template.md`）がある。1 回の実行で書く設計書は 1 つだけにする
 - 種類・見出し・検査は `src/application_creator/core/design_docs.py`。役の流れへの組み込みは #97
+- 設計書は、もっと大きな「32 本の標準の文書の表」（Textbook Creator と同じ型。arc42・ISO/IEC 25010・ISO/IEC/IEEE 29148・運用の文書）の一部にあたる。表と検査は `src/application_creator/core/doc_catalog.py`。Application Creator 自身の表は [文書の一覧](documents.md)。プロダクトへの持ち込みは M10（#112）
 
 {#roles}
 ## 役（エージェント）
@@ -393,7 +394,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 {.label-first}
 | 対象 | 中身 |
 |---|---|
-| Application Creator 自身 | pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査。セキュリティの検査（オープンソースの道具。版を固定する）：ruff の S 規則（bandit の規則）、zizmor（ワークフロー）、pip-audit と npm audit（依存の脆弱性）、gitleaks（履歴のすべての秘密）。セキュリティの検査は週に 1 回も動かす |
+| Application Creator 自身 | pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査、文書の鮮度の検査（PR だけ。コードを変えたら文書も直す。`tools/check_docs_freshness.py`）。セキュリティの検査（オープンソースの道具。版を固定する）：ruff の S 規則（bandit の規則）、zizmor（ワークフロー）、pip-audit と npm audit（依存の脆弱性）、gitleaks（履歴のすべての秘密）。セキュリティの検査は週に 1 回も動かす |
 | プロダクト | 土台役が基本設計に合わせて書く。単体テスト、lint、型、E2E（AWS Emulator）、依存の脆弱性検査、定期の E2E とベンチマーク（Issue を立てる） |
 
 {#risks}

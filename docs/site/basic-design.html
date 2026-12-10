@@ -516,6 +516,7 @@
 <li>置き場所は、プロダクトのリポジトリの <code>docs/design/</code> に 1 組。機能ごとに書き足し、各設計書の「変更の記録」に 1 行残す</li>
 <li>1 種類に 1 つのスキル（<code>src/application_creator/skills/&lt;種類&gt;/</code> の <code>SKILL.md</code> とひな形 <code>template.md</code>）がある。1 回の実行で書く設計書は 1 つだけにする</li>
 <li>種類・見出し・検査は <code>src/application_creator/core/design_docs.py</code>。役の流れへの組み込みは #97</li>
+<li>設計書は、もっと大きな「32 本の標準の文書の表」（Textbook Creator と同じ型。arc42・ISO/IEC 25010・ISO/IEC/IEEE 29148・運用の文書）の一部にあたる。表と検査は <code>src/application_creator/core/doc_catalog.py</code>。Application Creator 自身の表は <a href="documents.html">文書の一覧</a>。プロダクトへの持ち込みは M10（#112）</li>
 </ul>
 </section>
 
@@ -1068,7 +1069,7 @@
 <tbody>
 <tr>
 <td>Application Creator 自身</td>
-<td>pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査。セキュリティの検査（オープンソースの道具。版を固定する）：ruff の S 規則（bandit の規則）、zizmor（ワークフロー）、pip-audit と npm audit（依存の脆弱性）、gitleaks（履歴のすべての秘密）。セキュリティの検査は週に 1 回も動かす</td>
+<td>pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査、文書の鮮度の検査（PR だけ。コードを変えたら文書も直す。<code>tools/check_docs_freshness.py</code>）。セキュリティの検査（オープンソースの道具。版を固定する）：ruff の S 規則（bandit の規則）、zizmor（ワークフロー）、pip-audit と npm audit（依存の脆弱性）、gitleaks（履歴のすべての秘密）。セキュリティの検査は週に 1 回も動かす</td>
 </tr>
 <tr>
 <td>プロダクト</td>

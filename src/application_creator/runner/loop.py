@@ -8,17 +8,21 @@
 - 失敗したら、決まった規則（core.flow）で、やり直す・戻る・新しい試行・人の確認待ちを決める
 """
 
+import contextlib
 import functools
 import logging
 import shutil
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
 from pathlib import Path
 from string import Template
 
+from opentelemetry import context as otel_context
+from opentelemetry import trace as otel_trace
+from opentelemetry.trace import NonRecordingSpan, SpanContext, TraceFlags
 from pydantic import ValidationError
 
 from application_creator.adapters import docsite, git, interviews
@@ -42,6 +46,7 @@ from application_creator.core.models import RoleSpec, RunRecord, RunSpec
 from application_creator.core.plan import NodeSpec, Plan, TaskSpec
 from application_creator.core.schedule import backoff_s, ready
 from application_creator.core.scope import out_of_scope
+from application_creator.core.telemetry import NULL_TELEMETRY, EvaluationResult, TelemetrySink, VersionStamp
 from application_creator.core.trace import Span, new_span_id
 from application_creator.core.validators import validate
 from application_creator.roles import (
@@ -58,6 +63,20 @@ from application_creator.runner.forge import Forge
 from application_creator.runner.improve import DependencyBuilder, ImprovementBuilder, dependabot, intake
 
 log = logging.getLogger("application_creator.runner")
+GATE_VERSION = "1"  # 関門の判定のしかたの版（約束 3 の app_creator.evaluator.version）。判定を変えたら上げる
+Verdict3 = tuple[str, str, str | None]  # 評価の記録：(関門の名前, pass / fail / human, 説明)
+
+
+@contextlib.contextmanager
+def _inside(trace_id: str, span_id: str) -> Iterator[None]:
+    """そのスパンの中にいることにする。ログにトレースの ID が付く（OpenTelemetry の API だけを使う）。"""
+    parent = SpanContext(int(trace_id, 16), int(span_id, 16), is_remote=False, trace_flags=TraceFlags(1))
+    token = otel_context.attach(otel_trace.set_span_in_context(NonRecordingSpan(parent)))
+    try:
+        yield
+    finally:
+        otel_context.detach(token)
+
 
 SLOT_WAIT_S = 1.0
 DAY_S = 24 * 60 * 60
@@ -144,6 +163,9 @@ class Runner:
         disk_probe: Callable[[], str | None] | None = None,
         disk_check_s: float = 60.0,
         disk_wait_s: float = 60.0,
+        telemetry: TelemetrySink = NULL_TELEMETRY,
+        config_version: str | None = None,
+        product: str | None = None,
     ) -> None:
         self.store = store
         self.repo = repo
@@ -176,6 +198,9 @@ class Runner:
         self.disk_probe = disk_probe
         self.disk_check_s = disk_check_s
         self.disk_wait_s = disk_wait_s
+        self.telemetry = telemetry  # 観測（SQLite のスパンと同じものを送る。docs/observability.md）
+        self.config_version = config_version
+        self.product = product or name  # 観測のバージョンの印に入れるプロダクトの名前
         self._disk: tuple[float, str | None] | None = None  # 測った時刻と、そのときの知らせ
         self._signals_at = 0.0
         self.stop = threading.Event()
@@ -261,10 +286,10 @@ class Runner:
         """動かせるものが無くなったら、計画のスパンを閉じる。すべて終わっていれば ok、残りがあれば error。"""
         statuses = {t.status for t in self.store.tasks()}
         status = "ok" if statuses <= {"done"} else "error"
-        for _, _, span_id in self.store.plans():
+        for plan_id, _, span_id in self.store.plans():
             span = self.store.span(span_id)
             if span is not None and span.end_ns is None:
-                self.store.put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}))
+                self._put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}), plan_id)
 
     def _task_span(self, task_id: str) -> None:
         trace_id, plan_span, task_span = self.store.plan_trace(task_id)
@@ -283,13 +308,61 @@ class Runner:
         _, _, task_span = self.store.plan_trace(task_id)
         span = self.store.span(task_span)
         if span is not None:
-            self.store.put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}))
+            self._put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}), task_id=task_id)
+
+    def _stamp(self, plan_id: str | None = None, task_id: str | None = None) -> VersionStamp:
+        """観測の約束 1：バージョンの印。"""
+        attempt = self.store.progress(task_id).attempt if task_id else None
+        if task_id and plan_id is None:
+            plan_id = self.store.plan_of(task_id)
+        return VersionStamp(
+            product=self.product,
+            feature_id=plan_id,
+            task_id=task_id,
+            attempt=attempt,
+            config_version=self.config_version,
+        )
+
+    def _put_span(
+        self, span: Span, plan_id: str | None = None, task_id: str | None = None, verdicts: Sequence[Verdict3] = ()
+    ) -> None:
+        """終わったスパンを SQLite に書き、同じものを観測にも送る（移るあいだは両方。観測の設計の移り方 2）。"""
+        self.store.put_span(span)
+        stamp = self._stamp(plan_id, task_id)
+        evaluations = [
+            EvaluationResult(
+                name=name,
+                label=label,
+                explanation=explanation,
+                evaluator_kind="gate",
+                evaluator_version=GATE_VERSION,
+                stamp=stamp,
+            )
+            for name, label, explanation in verdicts
+        ]
+        try:
+            self.telemetry.span(span, stamp, evaluations)
+        except Exception:  # 観測が落ちても、仕事は止めない
+            log.exception("観測にスパンを送れなかった（%s）", span.name)
+
+    @contextlib.contextmanager
+    def _in_task(self, task_id: str) -> Iterator[None]:
+        """タスクのスパンの中にいることにする（ログとトレースを突き合わせるため）。"""
+        trace_id, _, task_span = self.store.plan_trace(task_id)
+        with _inside(trace_id, task_span):
+            yield
 
     def _run_span(
-        self, task_id: str, name: str, start_ns: int, ok: bool, attrs: dict[str, str | int | float | bool]
+        self,
+        task_id: str,
+        name: str,
+        start_ns: int,
+        ok: bool,
+        attrs: dict[str, str | int | float | bool],
+        verdicts: Sequence[Verdict3] = (),
     ) -> None:
         trace_id, _, task_span = self.store.plan_trace(task_id)
-        self.store.put_span(
+        self._put_span(
             Span(
                 trace_id=trace_id,
                 span_id=new_span_id(),
@@ -299,7 +372,9 @@ class Runner:
                 end_ns=time.time_ns(),
                 status="ok" if ok else "error",
                 attributes=attrs,
-            )
+            ),
+            task_id=task_id,
+            verdicts=verdicts,
         )
 
     # 進み方
@@ -463,6 +538,10 @@ class Runner:
         )
 
     def _settle(self, launched: Launched, future: Future[RunRecord]) -> None:
+        with self._in_task(launched.task_id):
+            self._settle_in_task(launched, future)
+
+    def _settle_in_task(self, launched: Launched, future: Future[RunRecord]) -> None:
         try:
             record = future.result()
         except Exception as exc:
@@ -480,8 +559,16 @@ class Runner:
         }
         if record.usage:
             attrs |= {f"tokens.{k}": v for k, v in record.usage.model_dump().items()}
+        verdicts: list[Verdict3] = []
+        if record.verdict != "rate_limited":  # 利用枠の待ちは関門の判定ではない
+            verdicts.append(("run", "pass" if record.verdict == "passed" else "fail", record.verdict))
         self._run_span(
-            launched.task_id, f"run {launched.run_id}", launched.started_ns, record.verdict == "passed", attrs
+            launched.task_id,
+            f"run {launched.run_id}",
+            launched.started_ns,
+            record.verdict == "passed",
+            attrs,
+            verdicts,
         )
         log.info("%s：%s", launched.run_id, record.verdict)
 
@@ -869,10 +956,15 @@ class Runner:
         current = self.store.blocked_until() or 0
         self.store.set_blocked_until(max(until, current), reason)
         log.info("利用枠の上限。%.1f 秒待つ", max(until, current) - time.time())
+        self.telemetry.wait("rate_limit", max(0.0, max(until, current) - time.time()), self._stamp())
 
     # コンテナを使わないノード（GitHub）
 
     def _program(self, task: TaskSpec, node_index: int) -> None:
+        with self._in_task(task.task_id):
+            self._program_in_task(task, node_index)
+
+    def _program_in_task(self, task: TaskSpec, node_index: int) -> None:
         """コンテナを使わないノード。GitHub との通信の失敗は、CI の失敗として数えず、少し待ってやり直す。"""
         node = task.nodes[node_index]
         started = time.time_ns()
@@ -890,7 +982,14 @@ class Runner:
             steps[node.kind](task, node_index, started)
         except MergeRefusedError as exc:
             log.info("%s：マージの関門が断った（%s）", task.task_id, exc)
-            self._run_span(task.task_id, f"merge {task.task_id}", started, False, {"error": str(exc)})
+            self._run_span(
+                task.task_id,
+                f"merge {task.task_id}",
+                started,
+                False,
+                {"error": str(exc)},
+                [("merge", "fail", str(exc))],
+            )
             self._failed(task, node_index, "merge", str(exc))
         except Exception as exc:
             log.exception("%s の %s で失敗した", task.task_id, node.kind)
@@ -904,7 +1003,14 @@ class Runner:
         assert node.check is not None
         assert node.path is not None
         problems = validate(node.check, self._worktree(task), node.path)
-        self._run_span(task.task_id, f"validate {task.task_id}", started, not problems, {"check": node.check})
+        self._run_span(
+            task.task_id,
+            f"validate {task.task_id}",
+            started,
+            not problems,
+            {"check": node.check},
+            [(node.check, "fail" if problems else "pass", "\n".join(problems)[:2000] or None)],
+        )
         if problems:
             self._failed(task, node_index, "validate", "設計物の形の検査で落ちた。\n" + "\n".join(problems))
         else:
@@ -942,14 +1048,28 @@ class Runner:
                 return
             # 待ち続けない。中身は変えない（フィンガープリントを同じにして、2 回続けば人の確認待ちにする）
             self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=None))
-            self._run_span(task.task_id, f"ci {task.task_id}", started, False, {"sha": progress.head_sha})
+            self._run_span(
+                task.task_id,
+                f"ci {task.task_id}",
+                started,
+                False,
+                {"sha": progress.head_sha},
+                [("ci", "fail", "missing")],
+            )
             self._failed(task, node_index, "ci_missing", CI_MISSING)
             return
         if state == "pending":
             self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=now + self.poll_s))
             return
         self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=None))
-        self._run_span(task.task_id, f"ci {task.task_id}", started, state == "success", {"sha": progress.head_sha})
+        self._run_span(
+            task.task_id,
+            f"ci {task.task_id}",
+            started,
+            state == "success",
+            {"sha": progress.head_sha},
+            [("ci", "pass" if state == "success" else "fail", state)],
+        )
         if state == "success":
             self._passed(task.task_id, self.store.progress(task.task_id))
         else:
@@ -991,7 +1111,10 @@ class Runner:
                 task.supersedes,
                 f"Application Creator：{task.task_id}（PR #{progress.pr_number}）で、この更新を取り込んだ。",
             )
-        self._run_span(task.task_id, f"merge {task.task_id}", started, True, {"pr": progress.pr_number})
+        self._run_span(
+            task.task_id, f"merge {task.task_id}", started, True, {"pr": progress.pr_number}, [("merge", "pass", None)]
+        )
+        self.telemetry.merged_after(progress.attempt, self._stamp(task_id=task.task_id))
         self._passed(task.task_id, self.store.progress(task.task_id))
 
     def _memory_ok(self) -> bool:

@@ -59,7 +59,7 @@ meta:
 | T6 | E・D | コンテナの中のコード（エージェントが書いたもの・入れた依存）が、Mac や ほかのコンテナに害を出す | ふつうのユーザー（`agent`）で動かす。`cap_drop=ALL`・`no-new-privileges`。メモリの上限 1.5GB。マウントするのは、その実行の作業ツリー・読み取り専用の入力・書くだけの出力だけ（`adapters/containers.py`） | ある |
 | T7 | D | 自動の仕事が回り続け、利用枠・ディスク・CI を使い切る | 止めるスイッチ・1 日の上限・ディスクの待ち・同じ失敗で止める・リポジトリが消えたら止める（[11.5](basic-design.md#improvement)） | ある |
 | T8 | S・T | 同じ Mac のほかのプロセスやほかのサイトが、画面の API で操作する（プロダクトを作る・取り込む・止める・対話に発言する） | 127.0.0.1 だけで待ち受ける。Origin があれば自分の画面かを確かめる。Origin の無い要求（同じ Mac の curl など）は今は通る。入口ごとの鍵と範囲、クッキー、書き込みの記録で守るのは M13 | 一部（M13 で作っている、#115） |
-| T9 | T | 悪い依存やイメージが入る（供給網） | GitHub Actions はコミットの SHA で固定。Collector のイメージはダイジェストで固定。Python の依存は uv.lock で固定し、pip-audit で調べる。画面の依存は npm audit。ワークフローは zizmor、秘密の混入は gitleaks（履歴のすべて）、コードは ruff の S 規則。Dependabot は 7 日おいてから更新の PR を出す。エージェントの土台のイメージ（`python:3.12-slim`）と AWS Emulator（`latest`）の版の固定は、これから | 一部（これから：M14、#146） |
+| T9 | T | 悪い依存やイメージが入る（供給網） | GitHub Actions はコミットの SHA で固定。Collector のイメージはダイジェストで固定。Python の依存は uv.lock で固定し、pip-audit で調べる。画面の依存は npm audit。ワークフローは zizmor、秘密の混入は gitleaks（履歴のすべて）、コードは ruff の S 規則。Dependabot は 7 日おいてから更新の PR を出す。エージェントの土台のイメージ（`python:3.12-slim`）はダイジェストで固定し、Dependabot（docker）が更新の PR を出す。AWS Emulator は版を固定し、取ってきた .deb を SHA-256 で確かめる | ある |
 | T10 | T・R | 受け口に悪い依頼が置かれ、Mac で好きなコマンドが動く | 動かせるのは `update`（main の最新にする）と、リポジトリにある `tools/try_*.py` だけ。main には PR と CI を通ったものしか入らない。シェルを通さない | ある |
 | T11 | T・R | 観測の記録を偽る・消す（SLO や評価の数字をごまかす） | Collector は Mac の中と Docker のネットワークの中だけ。記録は消さない（回したファイルも残す） | 一部（Collector に認証は無い。下の「残るリスク」） |
 | T12 | I | 観測の記録やログに秘密や中身が入る | 中身を記録する設定（`OTEL_LOG_USER_PROMPTS` など）を付けない。コンテナに渡す観測の設定は送り先と `TRACEPARENT` だけ。エージェントのメッセージの全文は送らず、置き場をスパンの属性に書く（[観測の設計](observability.md#shape)） | ある |

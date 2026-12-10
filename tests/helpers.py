@@ -237,6 +237,11 @@ class RecordingTelemetry:
         self.waits: list[tuple[str, float, VersionStamp]] = []
         self.merged: list[tuple[int, VersionStamp]] = []
         self.events: list[tuple[str, dict[str, str | int | float | bool]]] = []
+        self.ci: list[tuple[float, str, VersionStamp]] = []
+        self.human: list[tuple[str, VersionStamp]] = []
+        self.lead_times: list[tuple[float, str]] = []
+        self.memory: list[tuple[str, float]] = []
+        self.disk: list[tuple[str, float]] = []
 
     def span(self, span: Span, stamp: VersionStamp, evaluations: Sequence[EvaluationResult] = ()) -> None:
         self.spans.append((span, stamp, list(evaluations)))
@@ -251,3 +256,18 @@ class RecordingTelemetry:
         self, name: str, attributes: dict[str, str | int | float | bool], stamp: VersionStamp | None = None
     ) -> None:
         self.events.append((name, dict(attributes)))
+
+    def ci_waited(self, seconds: float, result: str, stamp: VersionStamp) -> None:
+        self.ci.append((seconds, result, stamp))
+
+    def stopped_for_human(self, kind: str, stamp: VersionStamp) -> None:
+        self.human.append((kind, stamp))
+
+    def issue_lead_time(self, seconds: float, kind: str, stamp: VersionStamp) -> None:
+        self.lead_times.append((seconds, kind))
+
+    def container_memory(self, peak_mb: float, role: str, stamp: VersionStamp) -> None:
+        self.memory.append((role, peak_mb))
+
+    def disk_free(self, location: str, free_mb: float, stamp: VersionStamp) -> None:
+        self.disk.append((location, free_mb))

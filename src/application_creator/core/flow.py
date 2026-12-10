@@ -35,6 +35,8 @@ class Progress:
     conflicts: list[str] = field(default_factory=list)
     pr_base: str | None = None
     ci_missing_since: float | None = None
+    ci_since: float | None = None  # このコミットで最初に CI を見た時刻（CI を待った時間。結果が出たら消す）
+    issue_opened_at: float | None = None  # 入口の Issue を作った時刻（入口の Issue からマージまでの時間）
     ci_green_sha: str | None = None  # CI が通ったコミット（マージの SLO で、マージしたものと比べる）
     trace_id: str | None = None  # 今の試行のトレース（仕事の単位。#136）。試行が変わるか人の確認待ちで区切る
     trace_span: str | None = None  # そのトレースの根のスパン

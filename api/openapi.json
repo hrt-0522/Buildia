@@ -2500,6 +2500,31 @@
         ],
         "title": "Attempts"
       },
+      "CiTotal": {
+        "properties": {
+          "result": {
+            "type": "string",
+            "title": "Result",
+            "description": "CI の結果（success・failure・missing）"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds",
+            "description": "CI を待った時間の合計（最初に CI を見てから結果が出るまで）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "count",
+          "seconds"
+        ],
+        "title": "CiTotal"
+      },
       "ConfigScore": {
         "properties": {
           "config_version": {
@@ -2589,6 +2614,31 @@
         ],
         "title": "Creating",
         "description": "作っている途中のアプリ（ランナーがまだ受け取っていない依頼）。"
+      },
+      "DiskFree": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "title": "Location",
+            "description": "host（Mac）か vm（Colima）"
+          },
+          "free_mb": {
+            "type": "number",
+            "title": "Free Mb"
+          },
+          "at": {
+            "type": "number",
+            "title": "At",
+            "description": "測った時刻"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "free_mb",
+          "at"
+        ],
+        "title": "DiskFree"
       },
       "Evaluation": {
         "properties": {
@@ -2907,6 +2957,25 @@
         ],
         "title": "Health"
       },
+      "HumanStop": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "フィンガープリントの種類（止めた理由の種類）"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "count"
+        ],
+        "title": "HumanStop"
+      },
       "Improvement": {
         "properties": {
           "issue": {
@@ -3166,6 +3235,38 @@
         ],
         "title": "InterviewSummaryPage"
       },
+      "LeadTime": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "fix（直し）か feature（機能の追加）"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "mean_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean S",
+            "description": "入口の Issue を作ってからマージまでの平均の秒"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "count",
+          "mean_s"
+        ],
+        "title": "LeadTime"
+      },
       "LogChunk": {
         "properties": {
           "text": {
@@ -3183,6 +3284,38 @@
           "offset"
         ],
         "title": "LogChunk"
+      },
+      "MemoryPeak": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "測ったコンテナの実行の数"
+          },
+          "max_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Mb",
+            "description": "コンテナ 1 回のメモリの最大の、いちばん大きいもの"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "count",
+          "max_mb"
+        ],
+        "title": "MemoryPeak"
       },
       "Message": {
         "properties": {
@@ -3643,6 +3776,41 @@
           "cost_usd": {
             "type": "number",
             "title": "Cost Usd"
+          },
+          "ci": {
+            "items": {
+              "$ref": "#/components/schemas/CiTotal"
+            },
+            "type": "array",
+            "title": "Ci"
+          },
+          "human_stops": {
+            "items": {
+              "$ref": "#/components/schemas/HumanStop"
+            },
+            "type": "array",
+            "title": "Human Stops"
+          },
+          "lead_times": {
+            "items": {
+              "$ref": "#/components/schemas/LeadTime"
+            },
+            "type": "array",
+            "title": "Lead Times"
+          },
+          "memory": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryPeak"
+            },
+            "type": "array",
+            "title": "Memory"
+          },
+          "disk": {
+            "items": {
+              "$ref": "#/components/schemas/DiskFree"
+            },
+            "type": "array",
+            "title": "Disk"
           }
         },
         "type": "object",
@@ -3652,7 +3820,12 @@
           "attempts",
           "waits",
           "tokens",
-          "cost_usd"
+          "cost_usd",
+          "ci",
+          "human_stops",
+          "lead_times",
+          "memory",
+          "disk"
         ],
         "title": "Quality"
       },

@@ -23,6 +23,24 @@ def test_the_name_list_matches_its_version() -> None:
     assert t.NAME_DIGESTS[t.SCHEMA_VERSION] == digest
 
 
+def test_the_metrics_of_m15_are_in_the_name_list() -> None:
+    """#143：CI を待った時間・人の確認待ち・リードタイム・コンテナのメモリ・ディスクの空き（版 1.2.0）。"""
+    assert t.SCHEMA_VERSION == "1.2.0"
+    for name in (
+        "app_creator.ci.duration",
+        "app_creator.task.stopped_for_human",
+        "app_creator.issue.lead_time",
+        "app_creator.container.memory.max",
+        "app_creator.disk.free",
+        "app_creator.ci.result",
+        "app_creator.fingerprint.kind",
+        "app_creator.issue.kind",
+        "app_creator.disk.location",
+    ):
+        assert name in t.NAMES, name
+    assert "1.1.0" in t.NAME_DIGESTS  # 古い版の行は消さない
+
+
 def test_names_are_unique_and_namespaced() -> None:
     assert len(t.NAMES) == len(set(t.NAMES))
     for name in t.NAMES:

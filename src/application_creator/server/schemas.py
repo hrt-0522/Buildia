@@ -391,6 +391,35 @@ class TokenTotal(Out):
     count: int
 
 
+class CiTotal(Out):
+    result: str = Field(description="CI の結果（success・failure・missing）")
+    count: int
+    seconds: float = Field(description="CI を待った時間の合計（最初に CI を見てから結果が出るまで）")
+
+
+class HumanStop(Out):
+    kind: str = Field(description="フィンガープリントの種類（止めた理由の種類）")
+    count: int
+
+
+class LeadTime(Out):
+    kind: str = Field(description="fix（直し）か feature（機能の追加）")
+    count: int
+    mean_s: float | None = Field(description="入口の Issue を作ってからマージまでの平均の秒")
+
+
+class MemoryPeak(Out):
+    role: str
+    count: int = Field(description="測ったコンテナの実行の数")
+    max_mb: float | None = Field(description="コンテナ 1 回のメモリの最大の、いちばん大きいもの")
+
+
+class DiskFree(Out):
+    location: str = Field(description="host（Mac）か vm（Colima）")
+    free_mb: float
+    at: float = Field(description="測った時刻")
+
+
 class Quality(Out):
     slo: SloReport | None = Field(description="Application Creator 全体の SLO（fleet が 5 分ごとに計算する）")
     gates: list[GateCount]
@@ -398,6 +427,11 @@ class Quality(Out):
     waits: list[WaitTotal]
     tokens: list[TokenTotal]
     cost_usd: float
+    ci: list[CiTotal]
+    human_stops: list[HumanStop]
+    lead_times: list[LeadTime]
+    memory: list[MemoryPeak]
+    disk: list[DiskFree]
 
 
 class GateLabels(Out):

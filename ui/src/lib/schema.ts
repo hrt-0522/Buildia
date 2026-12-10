@@ -7,10 +7,14 @@ export type Adoption = { repo: string; title?: string; };
 
 export type Attempts = { merged: number; mean: number | null; };
 
+export type CiTotal = { result: string; count: number; seconds: number; };
+
 export type ConfigScore = { config_version: string; gates: GateLabels; pass_rate: number | null; merged: number; attempts_mean: number | null; external: number | null; };
 
 /** 作っている途中のアプリ（ランナーがまだ受け取っていない依頼）。 */
 export type Creating = { name: string; title: string; adopt: string | null; };
+
+export type DiskFree = { location: string; free_mb: number; at: number; };
 
 export type Evaluation = { configs: ConfigScore[]; };
 
@@ -36,6 +40,8 @@ export type GateLabels = { pass: number; fail: number; human: number; };
 
 export type Health = { ok: boolean; instance: string; };
 
+export type HumanStop = { kind: string; count: number; };
+
 export type Improvement = { issue: number; title: string; verdict: string; kind: string; fingerprint: string; task_id: string | null; related: number | null; at: number; task_status: string | null; };
 
 export type ImprovementPage = { items: Improvement[]; next_cursor: string | null; };
@@ -48,7 +54,11 @@ export type InterviewSummary = { interview_id: string; title: string; status: st
 
 export type InterviewSummaryPage = { items: InterviewSummary[]; next_cursor: string | null; };
 
+export type LeadTime = { kind: string; count: number; mean_s: number | null; };
+
 export type LogChunk = { text: string; offset: number; };
+
+export type MemoryPeak = { role: string; count: number; max_mb: number | null; };
 
 export type Message = { speaker: string; text: string; at: number; };
 
@@ -79,7 +89,7 @@ export type ProductDetail = { name: string; title: string; repo_url: string | nu
 
 export type ProductPage = { items: Product[]; next_cursor: string | null; };
 
-export type Quality = { slo: SloReport | null; gates: GateCount[]; attempts: Attempts; waits: WaitTotal[]; tokens: TokenTotal[]; cost_usd: number; };
+export type Quality = { slo: SloReport | null; gates: GateCount[]; attempts: Attempts; waits: WaitTotal[]; tokens: TokenTotal[]; cost_usd: number; ci: CiTotal[]; human_stops: HumanStop[]; lead_times: LeadTime[]; memory: MemoryPeak[]; disk: DiskFree[]; };
 
 export type RoleMetrics = { role: string; runs: number; passed: number; first_runs: number; first_passed: number; duration_s: number; input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number; cost_usd: number; max_memory_peak_mb: number | null; };
 

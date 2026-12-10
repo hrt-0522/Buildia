@@ -364,15 +364,15 @@
 </tr>
 <tr>
 <td><code>python:3.12-slim</code></td>
-<td>タグだけ（<code>images/agent/Dockerfile</code>）</td>
+<td>ダイジェストで固定（<code>images/agent/Dockerfile</code>）</td>
 <td>役のコンテナの土台。中の Python の部品は <code>uv.lock</code> から書き出した版を入れる</td>
 <td>Python（PSF）と Debian の各部品のライセンス</td>
 </tr>
 <tr>
 <td>AWS Emulator</td>
-<td>配布の最新の LTS（<code>images/agent/Dockerfile</code> で <code>.deb</code> を入れる）</td>
+<td>LTS の <code>1.0.1172-1</code> に固定し、<code>.deb</code> を SHA-256 で確かめる（<code>images/agent/Dockerfile</code>）</td>
 <td>E2E で AWS の代わり</td>
-<td>AWS の配布の条件（まだ確かめていない）</td>
+<td>ソースは CC0-1.0、同梱の <code>vendor/</code> は Apache-2.0（公式の文書。<code>.deb</code> の中は <code>THIRD_PARTY_LICENSES</code> だけ）</td>
 </tr>
 </tbody>
 </table>
@@ -419,7 +419,8 @@
 <li><strong>Python</strong>：<code>uv.lock</code> が、依存の依存まで版を決める。CI は <code>uv sync --locked</code> で、ロックどおりに入れる（ロックが古ければ落ちる）</li>
 <li><strong>画面</strong>：<code>ui/package-lock.json</code> が版を決める。CI は <code>npm ci</code> で、ロックどおりに入れる</li>
 <li><strong>イメージと Actions</strong>：ダイジェストか SHA で固定する。上げるときは版とダイジェストの両方を変える</li>
-<li><strong>更新</strong>：Dependabot（<code>.github/dependabot.yml</code>）が PR を出す。uv と npm は毎週、GitHub Actions は毎月。出てから 7 日待つ（<code>cooldown</code>）。種類ごとに 1 つの PR にまとめる</li>
+<li><strong>更新</strong>：Dependabot（<code>.github/dependabot.yml</code>）が PR を出す。uv と npm と役の土台のイメージ（docker）は毎週、GitHub Actions は毎月。出てから 7 日待つ（<code>cooldown</code>）。種類ごとに 1 つの PR にまとめる</li>
+<li><strong>AWS Emulator</strong>：Dependabot は追えない。セキュリティの直しは最新版にしか出ないので、版の一覧（<code>LTS/versions.json</code>）を見て、<code>images/agent/Dockerfile</code> の版と 2 つの SHA-256 を一緒に上げる</li>
 <li>画面の依存を上げる PR は、書き出した画面（<code>src/application_creator/server/static</code>）の作り直しが要る。CI が食い違いで落とすので、作り直してから入れる</li>
 </ul>
 </section>

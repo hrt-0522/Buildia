@@ -38,7 +38,7 @@ meta:
 | 入口 | 誰が使う・何が来る | 今の手当て |
 |---|---|---|
 | 画面と API（`127.0.0.1:8765`、ふさがっていれば 8775 までの次の空き） | 本人のブラウザ。これから CLI と MCP（[API の設計](api.md)） | 127.0.0.1 だけで待ち受ける。書き換える操作は、Origin があれば自分の画面と同じ送り元かを確かめる（`server/app.py` の `_same_site`）。鍵はまだ無い（M13 で作っている、#115） |
-| Collector（`127.0.0.1:4318`、役のコンテナからは `http://collector:4318`） | サーバー・ランナー・役のコンテナの OTLP | Mac の中と、Docker のネットワーク `application-creator` と `application-creator-agents` の中だけに開く。中身（プロンプト・ツールの入出力）を送る設定を付けない。認証情報を渡さない（[観測の設計](observability.md#store)） |
+| Collector（`127.0.0.1:14318`、役のコンテナからは `http://collector:4318`） | サーバー・ランナー・役のコンテナの OTLP | Mac の中と、Docker のネットワーク `application-creator` と `application-creator-agents` の中だけに開く。中身（プロンプト・ツールの入出力）を送る設定を付けない。認証情報を渡さない（[観測の設計](observability.md#store)） |
 | Mac の受け口（接続済みのフォルダの `runs/jobs/`） | 依頼のファイルを置けるもの（本人と、本人がフォルダをつないだ Claude のセッション） | 決まった種類だけを動かす（`update` と `tools/try_*.py`）。依頼の ID と台本の名前を正規表現で確かめ、知らない項目は断る。引数はシェルを通さない（`jobs/watcher.py`） |
 | プロダクトの Issue（ラベル `application-creator`） | 本人。CI が立てる Issue | ラベルの無い Issue は見ない。仕分けはプログラム（[11.1](basic-design.md#improvement)） |
 | PR・CI のログ・Dependabot の PR | GitHub | CI の結果は API で読み、合否はプログラムが決める |

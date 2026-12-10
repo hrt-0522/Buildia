@@ -32,7 +32,7 @@ Application Creator を動かし続けるための今の手順を表す。コー
 | サーバー | Mac（launchd） | 画面と API を出す。fleet の生きている印を見張り、30 秒より古ければ起こし直す。Mac の中（127.0.0.1）にだけ開く | launchd のラベル `dev.application-creator.server`。ふつうは `http://127.0.0.1:8765`（ふさがっていれば 8775 までの次の空き） |
 | fleet（ランナー） | Mac（サーバーが別のセッションで起こす） | 登録したプロダクトのグラフをまとめて動かす。push・PR・マージ・リポジトリの作成をする。サーバーを止めても止まらない。置き場所ごとに 1 つだけ（ロック） | `python -m application_creator.runner fleet --root <root> --github`。生きている印は `<root>/fleet.json` |
 | 役のコンテナ | Colima の Docker | 1 つの役の 1 つのタスクだけをして捨てられる。同時に全体で 2 つまで。メモリの上限 1.5GB。GitHub の書き込み権限は無い | イメージ `application-creator-agent:<指紋>`。本物の役は、外へ直接出られないネットワーク `application-creator-agents` にだけ入る。作り物の役はネットワークを使わない |
-| Collector | Colima の Docker | OTLP を受け、ファイルに書く。受け口は Mac の中（`127.0.0.1:4318`）だけ。役のコンテナからは `http://collector:4318` | コンテナ `application-creator-collector`、ネットワーク `application-creator`（本物の役を動かすときは `application-creator-agents` にもつなぐ）、メモリの上限 256MB、落ちたら Docker が起こし直す |
+| Collector | Colima の Docker | OTLP を受け、ファイルに書く。受け口は Mac の中（`127.0.0.1:14318`）だけ。役のコンテナからは `http://collector:4318` | コンテナ `application-creator-collector`、ネットワーク `application-creator`（本物の役を動かすときは `application-creator-agents` にもつなぐ）、メモリの上限 256MB、落ちたら Docker が起こし直す |
 | 通信を絞るプロキシ | Colima の Docker | 本物の役のコンテナから外へ出る、ただ 1 つの道。Anthropic の API とパッケージの置き場だけを通す（調査役の口は、公開の名前の 443 番ならどこでも）。Mac の側にはポートを開かない | コンテナ `application-creator-egress`（エージェントのイメージ）、ネットワーク `application-creator` と `application-creator-agents`、メモリの上限 64MB、落ちたら Docker が起こし直す |
 | 秘密 | Mac のキーチェーン | GitHub の PAT と Claude のトークン。fleet が取り出す | ファイルにも画面にも出さない |
 
@@ -108,6 +108,7 @@ main に入った変更で壊れたときは、その PR を戻す PR（`git rev
 | 受け口の見張りが止まっている | `runs/jobs/status.json` の `at` が古い（数分より前）。置いた依頼が `done/` に移らない | 下の「見張りが止まったとき」 |
 | 画面が開かない | `http://127.0.0.1:<ポート>/api/v1/health` が返らない | `<root>/server.log` の最後を見る。受け口で `try_service.py` を頼んで置き直す |
 | fleet が動いていない | 画面の一覧で fleet が動いていない。`<root>/fleet.json` の時刻が古い | サーバーが 30 秒で起こし直す。戻らなければ `<root>/fleet.log`・`runner-stdout.log` の最後を見る |
+| 記録が `<root>/telemetry/` に増えない | fleet のログに「Application Creator の Collector ではない」、または `Failed to export` | `lsof -iTCP:14318 -sTCP:LISTEN` で、そのポートにいるものを確かめる。ほかの道具なら、そちらを止めるか別のポートにする |
 | 利用枠の上限で待っている | ログに戻る時刻 | 何もしない。戻る時刻に続きから動く |
 | メモリかディスクの待ち | ログに待ちの理由 | 待ちが長いなら、下の「ディスクが足りない」 |
 | ディスクが足りない | Mac か Colima の VM の空きが 4GB を切り、新しいコンテナを起こさずに待っている。書き込みで `No space left on device`（Errno 28） | 受け口で `try_cleanup.py` を頼む（Application Creator のイメージとビルドのキャッシュを消し、VM の空きを Mac に返す。結果は `runs/cleanup.json`）。観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる |

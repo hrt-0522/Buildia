@@ -136,7 +136,7 @@
 <td>127.0.0.1 だけで待ち受ける。書き換える操作は、Origin があれば自分の画面と同じ送り元かを確かめる（<code>server/app.py</code> の <code>_same_site</code>）。鍵はまだ無い（M13 で作っている、#115）</td>
 </tr>
 <tr>
-<td>Collector（<code>127.0.0.1:4318</code>、役のコンテナからは <code>http://collector:4318</code>）</td>
+<td>Collector（<code>127.0.0.1:14318</code>、役のコンテナからは <code>http://collector:4318</code>）</td>
 <td>サーバー・ランナー・役のコンテナの OTLP</td>
 <td>Mac の中と、Docker のネットワーク <code>application-creator</code> と <code>application-creator-agents</code> の中だけに開く。中身（プロンプト・ツールの入出力）を送る設定を付けない。認証情報を渡さない（<a href="observability.html#store">観測の設計</a>）</td>
 </tr>

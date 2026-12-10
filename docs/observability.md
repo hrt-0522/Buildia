@@ -158,7 +158,7 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 {#store}
 ## 集め方と置き場
 
-1. サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（`application-creator-collector`、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（`127.0.0.1:4318`）にだけ開く。役のコンテナは、通信を絞る内側のネットワーク（`application-creator-agents`、[9.2](basic-design.md#sandbox)）の中で `http://collector:4318` に送る（プロキシを通さない）。設定は `adapters/collector.yaml`
+1. サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（`application-creator-collector`、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（`127.0.0.1:14318`）にだけ開く。OTLP の標準の 4318 は、ほかの道具の Collector が使っていることがあるので避ける（#139 で衝突した）。起きたかの確かめは 2xx だけを成功にし、ほかのものがポートにいれば止める。役のコンテナは、通信を絞る内側のネットワーク（`application-creator-agents`、[9.2](basic-design.md#sandbox)）の中で `http://collector:4318` に送る（プロキシを通さない）。設定は `adapters/collector.yaml`
 2. Collector は、OTLP の JSON Lines でファイルに書く（`<root>/telemetry/{traces,metrics,logs}.jsonl`。100MB を超えたら時刻の付いた名前に回し、古いものも消さない）。Application Creator の git には入れない
 3. 分析と画面は、DuckDB でそのファイルを読む（`adapters/analysis.py`。回したファイルも読み、書きかけの最後の行は飛ばす）。SLO の計算は `core/slo.py`
 4. メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない
@@ -182,7 +182,7 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 {.label-first}
 | 未決 | 推奨 | 決める時期 |
 |---|---|---|
-| Collector を 8GB の Mac で常駐させるか | 常駐させ、メモリを測る。合わなければ SDK からファイルに直接書く | M11 の確かめ |
+| Collector を 8GB の Mac で常駐させるか | **決めた：常駐させる**（2026-12-10、Mac で測った。#139）。作り物の役で 1 タスク流したときは約 40MiB。トレースとログを 60 秒で 550MB 送る負荷でも最大 115MiB（上限 256MiB の 45%）で、落ちも詰まりもなかった。本物の役ではまだ測っていない。そのときに上限に近づけば、SDK からファイルに直接書く形を考える | 決めた（M12） |
 | トレースを探る道具 | まず Phoenix を手元で。Elastic License 2.0 なので、人にサービスとして出すときは Langfuse か Jaeger に替える | M12 |
 | Claude Code のトレース（beta）を使うか | 使う（`CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1`）。名前が変わりうるので、画面は `claude_code.*` の名前に頼りすぎない | M11 |
 

@@ -16,7 +16,7 @@ from application_creator.core.models import RunRecord
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.core.schedule import TaskState
 from application_creator.core.telemetry import parse_traceparent
-from application_creator.core.trace import Span, new_span_id, new_trace_id
+from application_creator.core.trace import Span, SpanLink, new_span_id, new_trace_id
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS plans (
@@ -141,6 +141,9 @@ class StateStore:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA busy_timeout=5000")
         self._db.executescript(SCHEMA)
+        columns = {r[1] for r in self._db.execute("PRAGMA table_info(spans)")}
+        if "links" not in columns:  # リンク（#136）より前に作った状態
+            self._db.execute("ALTER TABLE spans ADD COLUMN links TEXT NOT NULL DEFAULT '[]'")
 
     # 計画とタスク
 
@@ -466,7 +469,9 @@ class StateStore:
 
     def put_span(self, span: Span) -> None:
         self._db.execute(
-            "INSERT OR REPLACE INTO spans VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO spans "
+            "(span_id, trace_id, parent_span_id, name, start_ns, end_ns, status, attributes, links) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 span.span_id,
                 span.trace_id,
@@ -476,15 +481,20 @@ class StateStore:
                 span.end_ns,
                 span.status,
                 json.dumps(span.attributes, ensure_ascii=False),
+                json.dumps([link.model_dump() for link in span.links]),
             ),
         )
+
+    def linked_to(self, span_id: str) -> list[Span]:
+        """このスパンへのリンクを持つスパン（機能のスパンから、仕事の単位のトレースをたどる）。"""
+        return [s for s in self.spans() if any(link.span_id == span_id for link in s.links)]
 
     def span(self, span_id: str) -> Span | None:
         return next((s for s in self.spans() if s.span_id == span_id), None)
 
     def spans(self) -> list[Span]:
         rows = self._db.execute(
-            "SELECT trace_id, span_id, parent_span_id, name, start_ns, end_ns, status, attributes FROM spans "
+            "SELECT trace_id, span_id, parent_span_id, name, start_ns, end_ns, status, attributes, links FROM spans "
             "ORDER BY start_ns"
         )
         return [
@@ -497,6 +507,7 @@ class StateStore:
                 end_ns=r[5],
                 status=r[6],
                 attributes=json.loads(r[7]),
+                links=[SpanLink(**link) for link in json.loads(r[8])],
             )
             for r in rows
         ]

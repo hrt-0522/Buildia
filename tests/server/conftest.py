@@ -83,7 +83,8 @@ def root(home: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
 def page(base_url: str) -> Iterator[Page]:
     with sync_playwright() as p:
         try:
-            browser = p.chromium.launch()
+            # 手元に別の版の Chromium しか無いときは、その場所を渡せる
+            browser = p.chromium.launch(executable_path=os.environ.get("APPLICATION_CREATOR_CHROMIUM") or None)
         except Exception as exc:
             if os.environ.get("APPLICATION_CREATOR_REQUIRE_BROWSER") == "1":
                 raise

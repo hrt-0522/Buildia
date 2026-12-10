@@ -173,9 +173,14 @@ def test_traces_and_metrics_are_recorded(tmp_path: Path, home: Path) -> None:
     spans = r.store.spans()
     by_name = {s.name: s for s in spans}
     assert set(by_name) == {"plan F001", "task T1", "run T1-a", "run T1-b"}
-    assert len({s.trace_id for s in spans}) == 1
-    assert by_name["task T1"].parent_span_id == by_name["plan F001"].span_id
-    assert by_name["run T1-a"].parent_span_id == by_name["task T1"].span_id
+    # トレースは仕事の単位（タスクの 1 試行）で切り、機能のトレースとはリンクで両方向につなぐ（#136）
+    plan_span, task_span = by_name["plan F001"], by_name["task T1"]
+    assert task_span.trace_id != plan_span.trace_id
+    assert task_span.parent_span_id is None
+    assert [(link.trace_id, link.span_id) for link in task_span.links] == [(plan_span.trace_id, plan_span.span_id)]
+    assert [(link.trace_id, link.span_id) for link in plan_span.links] == [(task_span.trace_id, task_span.span_id)]
+    assert by_name["run T1-a"].trace_id == task_span.trace_id
+    assert by_name["run T1-a"].parent_span_id == task_span.span_id
     assert by_name["run T1-a"].attributes["verdict"] == "passed"
     assert all(s.end_ns is not None and s.end_ns >= s.start_ns for s in spans)
     assert r.store.metrics_by_role()["実装役"]["runs"] == 2

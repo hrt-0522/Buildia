@@ -76,6 +76,10 @@ def test_trace_is_a_timeline(page: Page, base_url: str) -> None:
     # 利用枠の上限は失敗ではない。待ちの色で描く
     limited = page.locator('[data-testid="span-bar"][data-name="run T2-impl"]')
     assert limited.get_attribute("data-tone") == "wait"
+    # タスクの試行のトレースから、機能のトレースへ飛べる（#136）
+    task_trace = page.locator('[data-testid="trace"][data-name="task T1"]').first
+    task_trace.get_by_role("link").first.click()
+    assert page.evaluate("location.hash").startswith("#trace-")
     assert no_horizontal_scroll(page)
 
 

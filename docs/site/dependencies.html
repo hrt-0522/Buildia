@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>依存とライセンス</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/dependencies.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="documents.html">文書の一覧</a></li>
+      <li><a href="stakeholders.html">利用者と関係者</a></li>
+      <li><a href="constraints.html">制約</a></li>
+      <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li><a href="security.html">セキュリティ</a></li>
+      <li><a href="api.html">API の設計</a></li>
+      <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="quality.html">品質の要件</a></li>
+      <li><a href="testing.html">テストの方針</a></li>
+      <li><a href="slo.html">監視の目標</a></li>
+      <li><a href="operations.html">運用の手順</a></li>
+      <li><a href="postmortems.html">障害の振り返り</a></li>
+      <li><a href="manual.html">使い方</a></li>
+      <li class="current"><a href="dependencies.html" aria-current="page">依存とライセンス</a>
+        <ol class="page-toc">
+          <li><a href="#about">1. この文書について</a></li>
+          <li><a href="#python-runtime">2. Python：動かすのに要るもの</a></li>
+          <li><a href="#python-dev">3. Python：開発と検査に使うもの</a></li>
+          <li><a href="#ui">4. 画面（npm）</a></li>
+          <li><a href="#images">5. コンテナのイメージ</a></li>
+          <li><a href="#actions">6. GitHub Actions</a></li>
+          <li><a href="#updates">7. 版の固定と更新</a></li>
+          <li><a href="#audit">8. 脆弱性の検査</a></li>
+        </ol>
+      </li>
+      <li><a href="glossary.html">用語集</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 依存とライセンス</div>
+  <h1>依存とライセンス</h1>
+  <p class="lead">Application Creator が直接使っている部品と、その版の書き方・使い道・ライセンス。版の固定と更新のしかた、脆弱性の検査。</p>
+  <dl class="meta">
+    <dt>関係する文書</dt><dd><a href="testing.html">テストの方針</a>・<a href="basic-design.html#stack">基本設計書：技術の選定</a>・<a href="security.html">セキュリティ</a>・<a href="constraints.html">制約</a></dd>
+  </dl>
+</header>
+
+<section id="about">
+<h2><span class="num">1</span>この文書について</h2>
+<p>直接の依存だけを並べる（依存の依存は並べない）。版の列は、設定のファイルに書いたとおり。実際に入る版は、ロックのファイル（<code>uv.lock</code>・<code>ui/package-lock.json</code>）が決める。依存を足す・外す PR で一緒に直す。</p>
+<p>ライセンスは、入れた部品の情報（Python はパッケージの情報、画面は <code>ui/node_modules/&lt;名前&gt;/package.json</code> の <code>license</code>）から写した。どれもオープンソースのライセンスで、Application Creator を 1 人で使うのに妨げはない。</p>
+</section>
+
+<section id="python-runtime">
+<h2><span class="num">2</span>Python：動かすのに要るもの</h2>
+<p><code>pyproject.toml</code> の <code>dependencies</code>。Python は 3.12 以上（<code>requires-python = &quot;&gt;=3.12&quot;</code>）。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>部品</th>
+<th>版の書き方</th>
+<th>使い道</th>
+<th>ライセンス</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pydantic</td>
+<td><code>&gt;=2.14</code></td>
+<td>設計物・状態・API の型と検査。JSON Schema の元</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>docker</td>
+<td><code>&gt;=7.2</code></td>
+<td>役のコンテナと Collector を起こす・捨てる</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>fastapi</td>
+<td><code>&gt;=0.163</code></td>
+<td>サーバー（画面と API）。OpenAPI を作る</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>uvicorn</td>
+<td><code>&gt;=0.54</code></td>
+<td>サーバーを動かす</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>markdown-it-py</td>
+<td><code>&gt;=4.0</code></td>
+<td>md を HTML にする（文書のサイト・画面に出す設計書）</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>opentelemetry-api</td>
+<td><code>&gt;=1.46</code></td>
+<td>トレース・メトリクス・ログを出す</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>opentelemetry-sdk</td>
+<td><code>&gt;=1.46</code></td>
+<td>同上の実装</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>opentelemetry-exporter-otlp-proto-http</td>
+<td><code>&gt;=1.46</code></td>
+<td>記録を Collector へ送る（OTLP）</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>duckdb</td>
+<td><code>&gt;=2.0.1</code></td>
+<td>観測の記録（JSON Lines）を集計する</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>claude-agent-sdk</td>
+<td><code>==0.2.182</code>（<code>agent</code> の追加。コンテナの中だけ）</td>
+<td>本物の役が Claude を呼ぶ。Claude Code の CLI を同梱する</td>
+<td>MIT（Claude を使うことは Anthropic の規約に従う。<a href="constraints.html">制約 C-20</a>）</td>
+</tr>
+</tbody>
+</table>
+<p>作るときだけ使うもの：hatchling（<code>&gt;=1.33.0</code>、パッケージを作る。MIT）。</p>
+</section>
+
+<section id="python-dev">
+<h2><span class="num">3</span>Python：開発と検査に使うもの</h2>
+<p><code>pyproject.toml</code> の <code>[dependency-groups]</code>（<code>dev</code> と <code>docs</code>）。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>部品</th>
+<th>版の書き方</th>
+<th>使い道</th>
+<th>ライセンス</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ruff</td>
+<td><code>&gt;=0.17</code></td>
+<td>書き方と整形の検査（S 規則はセキュリティ）</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>mypy</td>
+<td><code>&gt;=2.4</code></td>
+<td>型の検査（strict）</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>pytest</td>
+<td><code>&gt;=9.2</code></td>
+<td>テスト</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>import-linter</td>
+<td><code>&gt;=2.16</code></td>
+<td>層の import の向きの検査</td>
+<td>BSD-2-Clause</td>
+</tr>
+<tr>
+<td>actionlint-py</td>
+<td><code>&gt;=1.7.12</code></td>
+<td>ワークフローの検査（actionlint）</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>types-pyyaml</td>
+<td><code>&gt;=6.0</code></td>
+<td>PyYAML の型</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>types-docker</td>
+<td><code>&gt;=7.2</code></td>
+<td>docker の型</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>claude-agent-sdk</td>
+<td><code>==0.2.182</code></td>
+<td>型の検査とテストのため（動かすのはコンテナの中）</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>httpx</td>
+<td><code>&gt;=0.28</code></td>
+<td>API のテストのクライアント</td>
+<td>BSD-3-Clause</td>
+</tr>
+<tr>
+<td>playwright</td>
+<td><code>&gt;=1.65</code></td>
+<td>画面のテスト（Chromium）</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>zizmor</td>
+<td><code>&gt;=1.32</code></td>
+<td>ワークフローの穴の検査</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>pip-audit</td>
+<td><code>&gt;=2.10</code></td>
+<td>Python の依存の脆弱性の検査</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>schemathesis</td>
+<td><code>&gt;=4</code></td>
+<td>API の約束のテスト（OpenAPI から入力を作る）</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>mdit-py-plugins</td>
+<td><code>&gt;=0.5</code>（<code>docs</code>）</td>
+<td>文書のサイトの md の書き方（front matter と、見出しや表に付ける印）</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>pyyaml</td>
+<td><code>&gt;=6.0</code>（<code>docs</code>）</td>
+<td>front matter を読む</td>
+<td>MIT</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="ui">
+<h2><span class="num">4</span>画面（npm）</h2>
+<p><code>ui/package.json</code>。版は 1 つに固定して書く。Node の版は <code>ui/.nvmrc</code>（22）。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>部品</th>
+<th>版の書き方</th>
+<th>使い道</th>
+<th>ライセンス</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>react</td>
+<td><code>19.3.1</code></td>
+<td>画面</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>react-dom</td>
+<td><code>19.3.1</code></td>
+<td>画面をブラウザに出す</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>@stoplight/spectral-cli</td>
+<td><code>6.17.1</code>（開発）</td>
+<td>API の約束の書き方の検査</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>@tailwindcss/vite</td>
+<td><code>4.3.5</code>（開発）</td>
+<td>Tailwind を Vite で使う</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>tailwindcss</td>
+<td><code>4.3.5</code>（開発）</td>
+<td>画面の見た目</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>@types/react</td>
+<td><code>19.3.0</code>（開発）</td>
+<td>React の型</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>@types/react-dom</td>
+<td><code>19.3.0</code>（開発）</td>
+<td>React DOM の型</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>@vitejs/plugin-react</td>
+<td><code>6.3.0</code>（開発）</td>
+<td>React を Vite で使う</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>typescript</td>
+<td><code>7.0.2</code>（開発）</td>
+<td>型の検査</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td>vite</td>
+<td><code>8.3.8</code>（開発）</td>
+<td>画面を作る（<code>src/application_creator/server/static/</code> に書き出す）</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>vitest</td>
+<td><code>5.1.0</code>（開発）</td>
+<td>画面の部品のテスト</td>
+<td>MIT</td>
+</tr>
+</tbody>
+</table>
+<p>画面に入るのは react と react-dom だけ。ほかは作るときと検査のときだけ使う。</p>
+</section>
+
+<section id="images">
+<h2><span class="num">5</span>コンテナのイメージ</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>イメージ</th>
+<th>固定のしかた</th>
+<th>使い道</th>
+<th>ライセンス</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>otel/opentelemetry-collector-contrib</code></td>
+<td><code>0.166.0</code> とダイジェスト（<code>src/application_creator/adapters/collector.py</code> の <code>IMAGE</code>）</td>
+<td>観測の記録を受けてファイルに書く</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td><code>tufin/oasdiff</code></td>
+<td>ダイジェスト（<code>.github/workflows/ci.yml</code>）</td>
+<td>CI で API の壊す変更を見つける</td>
+<td>Apache-2.0</td>
+</tr>
+<tr>
+<td><code>ghcr.io/gitleaks/gitleaks</code></td>
+<td>ダイジェスト（<code>.github/workflows/ci.yml</code>）</td>
+<td>CI で秘密が入っていないかを見る</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td><code>python:3.12-slim</code></td>
+<td>タグだけ（<code>images/agent/Dockerfile</code>）</td>
+<td>役のコンテナの土台。中の Python の部品は <code>uv.lock</code> から書き出した版を入れる</td>
+<td>Python（PSF）と Debian の各部品のライセンス</td>
+</tr>
+<tr>
+<td>AWS Emulator</td>
+<td>配布の最新の LTS（<code>images/agent/Dockerfile</code> で <code>.deb</code> を入れる）</td>
+<td>E2E で AWS の代わり</td>
+<td>AWS の配布の条件（まだ確かめていない）</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="actions">
+<h2><span class="num">6</span>GitHub Actions</h2>
+<p><code>.github/workflows/ci.yml</code> で、コミットの SHA で固定する（タグは書き換えられることがあるため）。横に版をコメントで書く。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>アクション</th>
+<th>版</th>
+<th>使い道</th>
+<th>ライセンス</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>actions/checkout</td>
+<td>v7.0.1</td>
+<td>リポジトリを取り出す</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>astral-sh/setup-uv</td>
+<td>v10.3.3</td>
+<td>uv と Python 3.12 を入れる</td>
+<td>MIT</td>
+</tr>
+<tr>
+<td>actions/setup-node</td>
+<td>v7.1.0</td>
+<td>Node を入れる（<code>ui/.nvmrc</code>）</td>
+<td>MIT</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="updates">
+<h2><span class="num">7</span>版の固定と更新</h2>
+<ul>
+<li><strong>Python</strong>：<code>uv.lock</code> が、依存の依存まで版を決める。CI は <code>uv sync --locked</code> で、ロックどおりに入れる（ロックが古ければ落ちる）</li>
+<li><strong>画面</strong>：<code>ui/package-lock.json</code> が版を決める。CI は <code>npm ci</code> で、ロックどおりに入れる</li>
+<li><strong>イメージと Actions</strong>：ダイジェストか SHA で固定する。上げるときは版とダイジェストの両方を変える</li>
+<li><strong>更新</strong>：Dependabot（<code>.github/dependabot.yml</code>）が PR を出す。uv と npm は毎週、GitHub Actions は毎月。出てから 7 日待つ（<code>cooldown</code>）。種類ごとに 1 つの PR にまとめる</li>
+<li>画面の依存を上げる PR は、書き出した画面（<code>src/application_creator/server/static</code>）の作り直しが要る。CI が食い違いで落とすので、作り直してから入れる</li>
+</ul>
+</section>
+
+<section id="audit">
+<h2><span class="num">8</span>脆弱性の検査</h2>
+<p>CI の <code>security</code> のジョブで、PR と main への push のたびに動かす。週に 1 回（月曜）も動かす。どれもオープンソースの道具。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>道具</th>
+<th>見るもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pip-audit</td>
+<td><code>uv.lock</code> のすべての Python の依存（<code>uv export</code> で書き出して調べる。<code>--strict</code>）</td>
+</tr>
+<tr>
+<td>npm audit</td>
+<td>画面に入る依存（<code>--omit=dev</code>）。重さが high 以上で落とす</td>
+</tr>
+<tr>
+<td>zizmor</td>
+<td>ワークフローの穴（テンプレートの注入・広すぎる権限・版を固定しない参照など）</td>
+</tr>
+<tr>
+<td>gitleaks</td>
+<td>履歴のすべてのコミットに秘密が入っていないか</td>
+</tr>
+<tr>
+<td>ruff の S 規則</td>
+<td>コードの危ない書き方（bandit の規則）。これだけは <code>check</code> のジョブで動かす</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/dependencies.md</footer>
+
+</main>
+</div>
+</body>
+</html>

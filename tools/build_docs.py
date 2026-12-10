@@ -40,9 +40,12 @@ PAGES: list[tuple[str, str]] = [
     ("api", "API の設計"),
     ("observability", "観測の設計"),
     ("quality", "品質の要件"),
+    ("testing", "テストの方針"),
     ("slo", "監視の目標"),
     ("operations", "運用の手順"),
     ("postmortems", "障害の振り返り"),
+    ("manual", "使い方"),
+    ("dependencies", "依存とライセンス"),
     ("glossary", "用語集"),
 ]
 

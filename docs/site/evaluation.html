@@ -35,7 +35,8 @@
           <li><a href="#judge">8. LLM の採点と人の採点</a></li>
           <li><a href="#screen">9. 画面</a></li>
           <li><a href="#money">10. 実験の利用枠</a></li>
-          <li><a href="#later">11. これから</a></li>
+          <li><a href="#products">11. プロダクトの評価（M16）</a></li>
+          <li><a href="#later">12. これから</a></li>
         </ol>
       </li>
       <li><a href="quality.html">品質の要件</a></li>
@@ -57,7 +58,7 @@
   <h1>評価の設計</h1>
   <p class="lead">Application Creator が前より上手にアプリを作れるようになったか、設定 A と B のどちらが良いかを、外から確かめる仕組み。ループの中の関門とは別に、隠した受け入れテストで採点する。</p>
   <dl class="meta">
-    <dt>状態</dt><dd><span class="badge draft">M15 で作っている</span> 問題のセット・設定・実験・機械の採点・画面ができた（作り物の役で確かめた）。LLM の採点と人の採点、本物の役での実験はこれから</dd>
+    <dt>状態</dt><dd><span class="badge draft">M15 で作っている</span> 問題のセット・設定・実験・機械の採点・画面ができた（作り物の役で確かめた）。LLM の採点と人の採点、本物の役での実験はこれから。プロダクトの評価（M16）は作り物の役で確かめた</dd>
     <dt>関係する文書</dt><dd><a href="observability.html">観測の設計</a>・<a href="quality.html">品質の要件</a>・<a href="basic-design.html#gates">基本設計書：品質ゲート</a>・<a href="testing.html">テストの方針</a></dd>
   </dl>
 </header>
@@ -258,13 +259,50 @@
 <p>本物の役で実験を回すと、Claude の利用枠を使う。どの枠で回すか（本番と同じプランの枠か、実験だけ別の鍵か）は、始める前に人が決める（M15 の Issue #117）。決まるまでは作り物の役だけで回す。</p>
 </section>
 
+<section id="products">
+<h2><span class="num">11</span>プロダクトの評価（M16）</h2>
+<p>Application Creator が作るプロダクトが AI のモデルを使うなら、同じ考え方の評価を、土台役が最初から作る（<a href="basic-design.html#improvement">基本設計書 11.7</a>）。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>考え方</th>
+<th>プロダクトでは</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>合否はプログラム</td>
+<td>比べる台本（<code>.baton/evals_compare.py</code>。ひな形のまま写す）が、機械の採点の項目の平均を基準と比べる。下がったら CI が落ちる</td>
+</tr>
+<tr>
+<td>LLM の採点は参考</td>
+<td><code>app_creator.evaluator.kind</code> が <code>llm_judge</code>（と <code>human</code>）の点は「参考」として出すだけ。基準にも合否にも使わない</td>
+</tr>
+<tr>
+<td>問題は書き換えない</td>
+<td><code>evals/suite.json</code> に版を持つ。基準は版と SHA-256 を覚えていて、書き換えたら比べない。直すなら版を上げ、基準を作り直す</td>
+</tr>
+<tr>
+<td>記録の形</td>
+<td><code>evals/results.jsonl</code> の 1 行が <code>gen_ai.evaluation.result</code>（<code>gen_ai.evaluation.name</code>・<code>score.value</code>・<code>score.label</code>・<code>explanation</code>・<code>gen_ai.request.model</code>）。形は <code>core/product_evals.py</code> の <code>EvalResult</code></td>
+</tr>
+<tr>
+<td>回帰で直す</td>
+<td>main と毎日の回で基準より下がったら、回帰のワークフロー（<code>baton-evals</code>）が印の付いた Issue を立てる。ランナーが改善項目にして直す。同じ項目は 1 つにまとめる</td>
+</tr>
+</tbody>
+</table>
+<p>基準はモデルごとに持つ。役のコンテナには鍵が無いので、土台役は作り物のモデル（決まった答え）の基準を作る。本物のモデルの点は、人が確かめて基準に足すまで比べない（CI には警告だけ出る）。</p>
+<p>お手本の Textbook Creator は、外からの採点の仕組みを設計している途中で、回帰の CI はまだ持たない。ここで作った形（結果の 1 行・比べる台本・回帰のワークフロー）は、Textbook Creator に持ち込むときの案にもなる。</p>
+</section>
+
 <section id="later">
-<h2><span class="num">11</span>これから</h2>
+<h2><span class="num">12</span>これから</h2>
 <ul>
 <li>LLM の採点役と人の採点、合い方（カッパ）の計算と、実験ごとの問題の一覧の画面（次の PR）</li>
 <li>本物の役で設定 2 つを比べる最初の実験（利用枠が決まってから）</li>
 <li>結果から設定の直しの案を出し、人が採用したときだけ本番を変える（M17、#119）</li>
-<li>プロダクトにも同じ形の評価を渡す（M16、#118）</li>
+<li>本物の AI のプロダクトで、本物のモデルの基準を足して回帰を回す（作り物の役でしか確かめていない）</li>
 </ul>
 </section>
 

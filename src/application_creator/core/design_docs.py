@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from application_creator.core.doc_catalog import CATALOG, catalog_cells, validate_catalog
+from application_creator.core.doc_catalog import CATALOG, HEADER, catalog_cells, validate_catalog
 
 DESIGN_DIR = "docs/design"
 ADR_DIR = f"{DESIGN_DIR}/adr"
@@ -96,6 +96,9 @@ DESIGN_DOCS: tuple[DesignDoc, ...] = (
 
 
 PRODUCT_DOCUMENTS = "docs/documents.md"
+# 表を探す場所。新しいプロダクトは docs/documents.md。取り込んだリポジトリには、Textbook Creator（型の元）の
+# ように docs/README.md に表を持つものもある。どちらも同じ表（doc_catalog.HEADER）として読む（M16）
+DOCUMENT_TABLES = (PRODUCT_DOCUMENTS, "docs/README.md")
 
 # 32 本の表の行（doc_catalog の key）→ その行を受け持つ設計書（DESIGN_DOCS の key）。
 # 詳細設計書はタスクごとなので、表には載せない（設計書の一覧の中で扱う）。
@@ -193,13 +196,35 @@ def _link_target(doc: DesignDoc) -> str:
     return rel.removeprefix("docs/")
 
 
+def documents_table(root: Path) -> Path | None:
+    """文書の表のファイル（DOCUMENT_TABLES の順に、表の見出しの行があるもの）。無ければ None。"""
+    for rel in DOCUMENT_TABLES:
+        path = root / rel
+        if path.is_file() and HEADER in path.read_text(encoding="utf-8").splitlines():
+            return path
+    return None
+
+
 def validate_documents(root: Path) -> list[str]:
-    """プロダクトの文書の表：32 行がそろい、設計書が受け持つ行には、その設計書へのリンクがあるか。"""
-    path = root / PRODUCT_DOCUMENTS
-    problems = [f"{PRODUCT_DOCUMENTS}：{p}" for p in validate_catalog(path)]
-    if not path.exists():
+    """プロダクトの文書の表（32 本の標準の型）：32 行がそろい、どの行の場所も「リンク・まだ・要らない」のどれかか。
+
+    どのプロダクトにも同じ検査。取り込んだリポジトリの表（docs/README.md）も、読むだけで確かめる。
+    """
+    path = documents_table(root)
+    if path is None:
         return [f"{PRODUCT_DOCUMENTS} が無い。スキル documents のひな形から書く"]
+    rel = path.relative_to(root).as_posix()
+    return [f"{rel}：{p}" for p in validate_catalog(path)]
+
+
+def _coverage(root: Path) -> list[str]:
+    """Application Creator の設計書の組を持つプロダクト：設計書が受け持つ行に、その設計書へのリンクがあるか。"""
+    path = root / PRODUCT_DOCUMENTS
+    if not path.exists():
+        found = documents_table(root)
+        return [] if found is None else [f"{PRODUCT_DOCUMENTS} が無い。設計書の組は、表を {PRODUCT_DOCUMENTS} に置く"]
     cells = catalog_cells(path)
+    problems = []
     for row in CATALOG:
         for key in COVERED_BY.get(row.key, ()):
             target = _link_target(by_key(key))
@@ -210,7 +235,7 @@ def validate_documents(root: Path) -> list[str]:
 
 def validate_design_set(root: Path) -> list[str]:
     """プロダクトに 1 組の設計書（詳細設計書を除く 11 種類）と文書の表がそろい、形が合っているか。"""
-    problems: list[str] = validate_documents(root)
+    problems: list[str] = validate_documents(root) + _coverage(root)
     for doc in DESIGN_DOCS:
         if doc.per == "product":
             problems += _check(doc, root, doc.path)

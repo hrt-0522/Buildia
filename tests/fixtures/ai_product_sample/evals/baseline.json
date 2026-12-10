@@ -1,0 +1,10 @@
+{
+  "suite_version": 1,
+  "suite_sha256": "cd71c3d3d5285b59f0e6648184ac2195d1b6df8fa7082865620c1d953689640d",
+  "tolerance": 0.05,
+  "models": {
+    "stub": {
+      "exact_match": 1.0
+    }
+  }
+}

@@ -69,9 +69,39 @@ $slo_workflow```
 
 9. `test_command` と `contract_command` で、テストが通ることを確かめる。テストのコマンドは、`.baton/Dockerfile` で入れた道具だけで動くようにする（CI とコンテナで同じコマンドを使う）
 
+10. $evals_step
+
 ## 観測と API の約束
 
 $product_baseline
+## AI を使うプロダクトの評価
+
+基本設計書の「言語・フレームワーク・道具」に、AI のモデル（LLM など）を使うと書いてあるときだけ置く。
+
+- `docs/baton/project.json` に `"uses_ai": true` と `"eval_command"` を書く
+- 評価の問題のセットを `evals/suite.json` に置く。形は `{"name": "<英小文字>", "version": 1, "description": "…", "cases": [{"id": "c1", "input": …, "expected": …, "criteria": ["…"]}]}`
+  - 問題は、基本設計書と要件から、AI に任せる仕事の代表を 5〜20 個選ぶ。`expected`（機械で比べられる答え）か `criteria`（言葉の基準）の少なくとも一方を書く
+  - 一度使った版は書き換えない。直すときは `version` を上げ、基準を作り直す（基準と SHA-256 が合わないと、比べる台本が止める）
+- `eval_command` は、問題を解かせて採点し、`evals/results.jsonl` に 1 行 1 つ書く（`evals/results.jsonl` は git に入れない）。1 行の形は次のとおり（観測の約束の `gen_ai.evaluation.result` と同じ名前）
+
+```json
+{"event": "gen_ai.evaluation.result", "case": "c1", "attributes": {"gen_ai.evaluation.name": "exact_match", "gen_ai.evaluation.score.value": 1.0, "gen_ai.evaluation.score.label": "pass", "gen_ai.evaluation.explanation": "…", "gen_ai.request.model": "<モデルの名前>", "app_creator.evaluator.kind": "machine"}}
+```
+
+   - 採点の項目の名前は英小文字・数字・`_`。点は 0〜1 で、大きいほど良い
+   - 主な点は機械の採点（`machine`。期待と同じか・形が正しいか など）。すべての問題を、どの項目でも採点する
+   - LLM に採点させる点を足すなら `llm_judge` にする。参考として出るだけで、基準にも合否にも使わない
+   - モデルは環境変数で選ぶ。鍵が無いとき（役のコンテナ・テスト・鍵を入れていない CI）は、作り物のモデル（決まった答えを返すもの）で動くようにする。`gen_ai.request.model` にはそのモデルの名前（作り物なら `stub`）を書く
+   - ネットワークを使わずに、作り物のモデルで動くことを、テストでも確かめる
+- 比べる台本を `.baton/evals_compare.py` に、下の 2 つめのものをそのまま置く（1 文字も変えない。合否はこの台本が決める）
+- `eval_command` を一度動かし、`python3 .baton/evals_compare.py baseline` で基準 `evals/baseline.json` を作る（作り物のモデルの基準になる。本物のモデルの基準は、人が確かめて足す）。`python3 .baton/evals_compare.py check` が通ることを確かめる
+- 回帰のワークフローを `.github/workflows/baton-evals.yml` に置く。下の 1 つめのひな形をそのまま写し、`BATON_FILL` の 1 か所だけを、CI と同じ手順で埋める。`BATON_FILL` の行は消す。「評価」の step から下は 1 文字も変えない（ランナーが、この Issue を読む）
+
+```yaml
+$evals_workflow```
+
+```python
+$evals_compare```
 ## 守ること
 - 機能のコードは書かない（タスクごとに別の役が書く）。観測の初期化と約束のテストは土台なので、この役が書く
 - `docs/baton/$feature_id/` の設計書は変えない

@@ -13,8 +13,8 @@ from typing import Any
 from application_creator.adapters import git
 from application_creator.adapters.state import StateStore
 from application_creator.core.feature import PROJECT_FILE, ProjectInfo
-from application_creator.core.fingerprint import Fingerprint, fingerprint, slo_fingerprint
-from application_creator.core.improvement import EMULATOR_LABEL, improvement_ids, run_id_of, slo_of, triage
+from application_creator.core.fingerprint import Fingerprint, eval_fingerprint, fingerprint, slo_fingerprint
+from application_creator.core.improvement import EMULATOR_LABEL, eval_of, improvement_ids, run_id_of, slo_of, triage
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.runner.forge import Forge
 
@@ -61,8 +61,11 @@ def intake(
     run_id = run_id_of(str(signal.get("body") or ""))
     ci_log = forge.run_log(run_id) if run_id is not None else ""
     slo = slo_of(str(signal.get("body") or ""))
+    regressed = eval_of(str(signal.get("body") or ""))
     if slo is not None:
         fp = slo_fingerprint(slo)
+    elif regressed is not None:
+        fp = eval_fingerprint(regressed)  # 評価の回帰（M16）。ログは起票役が読むので、上で取っておく
     else:
         fp = fingerprint("e2e" if run_id is not None else "issue", ci_log or f"{title}\n{signal.get('body') or ''}")
     verdict, related = triage(fp, store.known_items())

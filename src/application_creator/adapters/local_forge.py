@@ -106,6 +106,9 @@ class LocalForge:
     def set_pr_base(self, pr: int, base: str) -> None:
         self.prs[pr]["base"] = base
 
+    def set_pr_body(self, pr: int, body: str) -> None:
+        self.prs[pr]["body"] = body
+
     def run_ci(self, sha: str) -> tuple[bool, str]:
         """そのコミットの CI を（まだなら）動かす。新しい clone で動かし、終わったら消す。"""
         if sha not in self._ci:

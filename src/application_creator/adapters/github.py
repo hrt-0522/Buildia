@@ -175,6 +175,9 @@ class GitHub:
     def set_pr_base(self, pr: int, base: str) -> None:
         _check(self._http.patch(self._path(f"/pulls/{pr}"), json={"base": base}))
 
+    def set_pr_body(self, pr: int, body: str) -> None:
+        _check(self._http.patch(self._path(f"/pulls/{pr}"), json={"body": body}))
+
     def ensure_pr(self, branch: str, title: str, body: str, base: str = "main") -> int:
         for pr in self._get("/pulls", state="open", head=f"{self.owner}:{branch}", per_page=100):
             if pr["head"]["ref"] == branch:

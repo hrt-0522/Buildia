@@ -44,6 +44,24 @@ def slo_of(body: str) -> str | None:
     return found.group(1)
 
 
+EVAL_MARKER = re.compile(r"<!--\s*application-creator-eval:\s*(\S+?)\s*-->")
+EVAL_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
+
+
+def eval_of(body: str) -> list[str] | None:
+    """評価の回帰（ひな形の baton-evals.yml が立てる Issue）の、悪くなった項目の名前（並べ替えたもの）。
+
+    読めなければ None。
+    """
+    found = EVAL_MARKER.search(body or "")
+    if not found:
+        return None
+    names = found.group(1).split(",")
+    if not all(EVAL_NAME.fullmatch(n) for n in names):
+        return None
+    return sorted(set(names))
+
+
 @dataclass(frozen=True)
 class KnownItem:
     issue: int

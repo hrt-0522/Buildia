@@ -52,6 +52,11 @@ def slo_fingerprint(slo: str) -> Fingerprint:
     return _make("slo", [slo])
 
 
+def eval_fingerprint(names: list[str]) -> Fingerprint:
+    """評価の回帰は、悪くなった項目の名前だけで決める。点が違っても同じ項目なら同じ失敗として 1 つにまとめる。"""
+    return _make("eval", sorted(set(names)))
+
+
 def strip_line_stamps(log: str) -> str:
     """行の頭の時刻を消す（GitHub Actions のログ）。"""
     return LINE_STAMP.sub("", log)

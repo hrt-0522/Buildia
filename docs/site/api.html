@@ -425,11 +425,19 @@
 </tr>
 <tr>
 <td>API が無いとき</td>
-<td>API の約束のテストは要らない。基本設計書にそう書く</td>
+<td>API の約束のテストは要らない。基本設計書にそう書く。<code>api</code> の job も何もしない</td>
+</tr>
+<tr>
+<td>書き方と壊す変更</td>
+<td>ひな形のワークフロー <code>baton-contracts</code> の <code>api</code> の job（土台役は変えない）。<code>api/openapi.json</code> があるときだけ、Spectral で書き方を、oasdiff で壊す変更（PR の向け先と比べる）を確かめる。道具は Docker のイメージをダイジェストで固定し、ネットワークを切って動かす。言語を問わない（#156）</td>
+</tr>
+<tr>
+<td>書き方のルール</td>
+<td><code>api/spectral.yaml</code> があればそれ。無ければ Spectral の標準（<code>spectral:oas</code> の recommended）で、error だけで落とす。Application Creator 自身のルール（operationId・要件の番号・一覧の区切り）は、プロダクトに押し付けない</td>
 </tr>
 </tbody>
 </table>
-<p>設計書のスキル <code>api</code>（API 設計書）も、置き場所を <code>api/openapi.json</code> にそろえた。Spectral と oasdiff は、まだプロダクトに求めない（言語と道具に寄るため。#156 で決める）。</p>
+<p>設計書のスキル <code>api</code>（API 設計書）も、置き場所を <code>api/openapi.json</code> にそろえた。</p>
 </section>
 
 <section id="future">
@@ -437,7 +445,6 @@
 <ul>
 <li>鍵をたくさん出すようになったら、鍵を出す役を OpenID Connect に替える。範囲の名前（read・operate・admin）はそのまま使う</li>
 <li>ネットワーク越しの MCP は OAuth 2.1 にする</li>
-<li>プロダクトの API にも、書き方の検査（Spectral）と壊す変更の検出（oasdiff）を、ひな形のワークフローで渡すか決める（#156）</li>
 <li>人ごと・プロダクトごとの権限は、使う人が増えたときに決める（<a href="stakeholders.html#scale">利用者と関係者</a>）</li>
 </ul>
 </section>

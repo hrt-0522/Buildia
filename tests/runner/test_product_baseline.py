@@ -51,12 +51,12 @@ def runs(job: str) -> str:
 
 
 def ci_command(scripts: Path) -> str:
-    """作り物の CI：テストと、ひな形の contracts と freshness の job の run。PR の本文は空（理由を書かない）。"""
+    """作り物の CI：テストと、ひな形の contracts と freshness の job の run。PR の本文は FakeForge が渡す。"""
     (scripts / "contracts.sh").write_text(runs("contracts"), encoding="utf-8")
     (scripts / "freshness.sh").write_text(runs("freshness"), encoding="utf-8")
     return (
         f"{TEST_COMMAND} && bash {scripts}/contracts.sh && "
-        f'BASE_SHA="$(git merge-base origin/main HEAD)" HEAD_REF=x PR_BODY= bash {scripts}/freshness.sh'
+        f'BASE_SHA="$(git merge-base origin/main HEAD)" HEAD_REF=x bash {scripts}/freshness.sh'
     )
 
 
@@ -87,6 +87,10 @@ def test_a_product_made_by_fake_roles_passes_its_contracts_and_freshness_in_ci(t
         ).stdout
     )
     assert project["contract_command"] == CONTRACT_COMMAND
+    # タスクの PR は、コードだけを変えたので、実装役の理由を本文に持つ。機能の PR はひな形の docs/design.md も
+    # 置いたので、理由は要らない（ランナーは入れない。#158）
+    for pr in forge.prs.values():
+        assert ("\n文書の変更なし：" in pr["body"]) is (pr["branch"] != "docs/F001"), pr["branch"]
 
 
 def test_the_fake_ci_catches_a_code_change_without_docs(tmp_path: Path) -> None:
@@ -103,7 +107,7 @@ def test_the_fake_ci_catches_a_code_change_without_docs(tmp_path: Path) -> None:
     )
     ident = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
     subprocess.run(["git", *ident, "commit", "-qam", "code only"], cwd=work, check=True)
-    env = os.environ | {"PYTHONDONTWRITEBYTECODE": "1"}
+    env = os.environ | {"PYTHONDONTWRITEBYTECODE": "1", "PR_BODY": ""}
     done = subprocess.run(
         ["bash", "-c", ci_command(scripts)], cwd=work, capture_output=True, text=True, env=env, check=False
     )

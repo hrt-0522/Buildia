@@ -138,7 +138,7 @@
 <tr>
 <td>Collector（<code>127.0.0.1:4318</code>、役のコンテナからは <code>http://collector:4318</code>）</td>
 <td>サーバー・ランナー・役のコンテナの OTLP</td>
-<td>Mac の中と、Docker のネットワーク <code>application-creator</code> の中だけに開く。中身（プロンプト・ツールの入出力）を送る設定を付けない。認証情報を渡さない（<a href="observability.html#store">観測の設計</a>）</td>
+<td>Mac の中と、Docker のネットワーク <code>application-creator</code> と <code>application-creator-agents</code> の中だけに開く。中身（プロンプト・ツールの入出力）を送る設定を付けない。認証情報を渡さない（<a href="observability.html#store">観測の設計</a>）</td>
 </tr>
 <tr>
 <td>Mac の受け口（接続済みのフォルダの <code>runs/jobs/</code>）</td>
@@ -158,7 +158,7 @@
 <tr>
 <td>Web の調べ物</td>
 <td>調査役の Web 検索と取得</td>
-<td>調査役は書く場所を持たない（返すだけ）</td>
+<td>調査役は書く場所を持たない（返すだけ）。Web へ出られるのは調査役のコンテナだけ（プロキシの Web の口）</td>
 </tr>
 <tr>
 <td>取り込んだリポジトリの中身</td>
@@ -214,8 +214,8 @@
 <td>T5</td>
 <td>I</td>
 <td>エージェントがコンテナの中の Claude のトークンや、作業ツリーの中身を外へ送る</td>
-<td>コンテナに渡す秘密は Claude のトークンだけ。作り物の役はネットワークを切る。コンテナは毎回捨てる。本物の役の通信先を絞るのは、これから</td>
-<td>一部（これから：M14、#145）</td>
+<td>コンテナに渡す秘密は Claude のトークンだけ。作り物の役はネットワークを切る。コンテナは毎回捨てる。本物の役は外へ直接出られないネットワーク（internal）にだけ入れ、外へはプロキシを通す。プロキシが通すのは Anthropic の API とパッケージの置き場の 443 番だけ（調査役だけ、公開の名前の 443 番ならどこでも）。アドレスの直書きと内側のアドレスは、どちらの口も断る（<a href="basic-design.html#sandbox">9.2</a>、<code>core/egress.py</code>）</td>
+<td>ある（調査役の Web と Anthropic の API へは送れる。下の「残るリスク」）</td>
 </tr>
 <tr>
 <td>T6</td>
@@ -321,7 +321,7 @@
 <tr>
 <td>コンテナの中で Claude のトークンが見える</td>
 <td>Agent SDK がコンテナの中で動くので、トークンを渡すしかない</td>
-<td>通信先を絞って、外へ送る経路を減らす（#145）</td>
+<td>通信先を絞った（#145）。ほとんどの役は Anthropic の API とパッケージの置き場にしか届かない。調査役は Web に届くので、理屈の上では外へ送れる。調査役は書く場所を持たず、入口の文に従わない指示を持つ。受け入れる</td>
 </tr>
 <tr>
 <td>同じ利用者の悪いプロセスは、Mac の中の口（画面・Collector・受け口のフォルダ）に届く</td>

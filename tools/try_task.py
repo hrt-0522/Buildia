@@ -21,6 +21,7 @@ import time
 import traceback
 from pathlib import Path
 
+from application_creator.adapters import egress
 from application_creator.adapters.github import GitHub
 from application_creator.adapters.images import build_product_image, ensure_agent_image
 from application_creator.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
@@ -118,13 +119,22 @@ def try_once() -> dict[str, object]:
     gh = GitHub(owner, name, pat)
     repo = make_repo(gh)
 
-    image = build_product_image(repo, base=ensure_agent_image(install_sdk=True, install_emulator=False))
+    base = ensure_agent_image(install_sdk=True, install_emulator=False)
+    network = egress.ensure(base)  # 本物の役は、通信を絞るネットワークの中でだけ動かす（#145）
+    image = build_product_image(repo, base=base)
 
     home = OUT / "home"
     store = StateStore(home / "state.db")
     store.load_plan(Plan(plan_id="M4-try", tasks=[T1, unfixable()]))
     started = time.monotonic()
-    Runner(store=store, repo=repo, home=home, executor=DockerExecutor(image, claude), forge=gh, poll_s=15).run()
+    Runner(
+        store=store,
+        repo=repo,
+        home=home,
+        executor=DockerExecutor(image, claude, egress_network=network),
+        forge=gh,
+        poll_s=15,
+    ).run()
 
     states = {t.task_id: t.status for t in store.tasks()}
     p1, p2 = store.progress("T1"), store.progress("T2")

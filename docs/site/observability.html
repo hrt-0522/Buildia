@@ -277,18 +277,62 @@
 <td><code>app_creator.container.memory.max</code>・<code>app_creator.disk.free</code></td>
 <td>コンテナの最大メモリとディスクの空き</td>
 </tr>
-<tr>
-<td><code>app_creator.fleet.unplanned_down.duration</code></td>
-<td>動かしたいのに、設計どおりの待ちでもなく止まっていた時間（SLO。M12）</td>
-</tr>
 </tbody>
 </table>
-<p>M11 で入れたのは、関門の判定・試行の数・待ち時間（利用枠）。残り（CI の時間を含む）は M12 で SLO と一緒に入れる。</p>
+<p>M11 で入れたのは、関門の判定・試行の数・待ち時間（利用枠）。残り（CI の時間を含む）は M12 で画面と一緒に入れる。止まっていた時間は、メトリクスではなく下の SLO の出来事から数える。</p>
 </section>
 
 <section id="logs">
 <h2><span class="num">7</span>ログ</h2>
 <p>Python のログにトレースの ID とスパンの ID を入れ、OTLP でも送る（<code>adapters/telemetry.py</code> のログの口）。ランナーは、タスクのノードを扱う間、そのタスクのスパンの中にいることにする。ログからトレースへ、トレースからログへ飛べる。サーバーのログは、サーバーの操作のスパンと一緒に入れる（これから）。</p>
+<h3 id="slo-events">SLO の出来事</h3>
+<p><a href="slo.html">監視の目標（SLO）</a> を数えるための出来事は、名前（<code>event_name</code>）の付いた OTLP のログで送る（<code>TelemetrySink.event</code>）。名前と属性は名前の一覧（<code>core/telemetry.py</code>、版 1.1.0）にある。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>出来事</th>
+<th>出すところ</th>
+<th>属性</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>app_creator.fleet.heartbeat</code></td>
+<td>fleet の 1 周（30 秒に 1 回まで）</td>
+<td>―</td>
+</tr>
+<tr>
+<td><code>app_creator.fleet.stopped</code></td>
+<td>fleet を決まった形で止めたとき（SIGTERM を含む）</td>
+<td>―</td>
+</tr>
+<tr>
+<td><code>app_creator.fleet.slept</code></td>
+<td>同じプロセスのまま時間が 2 分より飛んだとき（Mac が眠っていた）</td>
+<td><code>app_creator.fleet.slept_from</code>（眠り始め）</td>
+</tr>
+<tr>
+<td><code>app_creator.runner.recovered</code></td>
+<td>中断していたタスクを続きから動かし直したとき</td>
+<td><code>app_creator.recovery.duration</code>（前の最後の生きている印からの秒）</td>
+</tr>
+<tr>
+<td><code>app_creator.intake.triaged</code></td>
+<td>入口の Issue を仕分けたとき</td>
+<td><code>app_creator.intake.duration</code>（Issue を作ってからの秒）・<code>app_creator.issue.number</code></td>
+</tr>
+<tr>
+<td><code>app_creator.task.merged</code></td>
+<td>ランナーが PR をマージしたとき</td>
+<td><code>app_creator.merge.ci_green</code>（マージしたコミットで CI が通っていたか）</td>
+</tr>
+<tr>
+<td><code>app_creator.service.started</code></td>
+<td>常駐の fleet が起きたとき</td>
+<td><code>app_creator.service.commit_time</code>（動かすコードのコミットの時刻）</td>
+</tr>
+</tbody>
+</table>
 </section>
 
 <section id="store">
@@ -296,7 +340,7 @@
 <ol>
 <li>サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（<code>application-creator-collector</code>、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（<code>127.0.0.1:4318</code>）にだけ開く。役のコンテナは、同じ Docker のネットワーク（<code>application-creator</code>）の中で <code>http://collector:4318</code> に送る。設定は <code>adapters/collector.yaml</code></li>
 <li>Collector は、OTLP の JSON Lines でファイルに書く（<code>&lt;root&gt;/telemetry/{traces,metrics,logs}.jsonl</code>。100MB を超えたら時刻の付いた名前に回し、古いものも消さない）。Application Creator の git には入れない</li>
-<li>分析と画面は、DuckDB でそのファイルを読む（M12）</li>
+<li>分析と画面は、DuckDB でそのファイルを読む（<code>adapters/analysis.py</code>。回したファイルも読み、書きかけの最後の行は飛ばす）。SLO の計算は <code>core/slo.py</code></li>
 <li>メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない</li>
 </ol>
 <p>残す期間：観測のファイルは消さない（月ごとに圧縮）。消す決まりは、置き場を Mac の外に移す段で決める。</p>

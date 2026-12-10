@@ -51,7 +51,7 @@ Application Creator を動かし続けるための今の手順を表す。コー
 | 止めるスイッチ | `<root>/products/<名前>/paused.json` |
 | 観測の記録（トレース・メトリクス・ログ） | `<root>/telemetry/{traces,metrics,logs}.jsonl`（100MB で回す。消さない） |
 | 設定のバージョンの元の JSON | `<root>/telemetry/configs/<バージョン>.json` |
-| SLO の知らせ | `<root>/runs/alerts.jsonl`（これから。M12、#114） |
+| SLO の知らせ | `<root>/runs/slo.json`（今の値。fleet が 5 分ごとに書き直す）・`<root>/runs/alerts.jsonl`（鳴り始めと止んだときに 1 行足す） |
 
 {#service}
 ## 設置・更新・止め方・起こし方
@@ -79,7 +79,8 @@ Application Creator を動かし続けるための今の手順を表す。コー
 ### 観測の Collector
 
 - `run`・`feature`・`daemon`・`fleet` に `--telemetry` を付けると、ランナーが Collector のコンテナを起こし（動いていればそのまま）、ランナーと役のコンテナの送り先にする（`adapters/collector.py`）
-- 今、サーバーが起こす常駐の fleet には `--telemetry` を付けていない。常駐で記録を集めるのは、Mac でのメモリを測ってから決める（#139）
+- サーバーが起こす常駐の fleet には `--telemetry` を付ける。Collector を起こせない（Colima が止まっているなど）ときは、記録を送らずに動き続ける。Mac でのメモリは #139 で測る
+- SLO をその場で計算するには `python -m application_creator.runner slo --root <root>`（[監視の目標](slo.md#calc)）
 - 止めるときは Colima の Docker で `application-creator-collector` を止める。記録のファイルは残る
 
 ### 戻す
@@ -131,7 +132,7 @@ Application Creator は 1 人・1 台の Mac で使う道具なので、版番�
 | 変更の記録 | squash マージのコミット（Conventional Commits の題と PR の番号）が、そのまま変更の記録。別の CHANGELOG は持たない |
 | Application Creator の版 | `service.version` はコミットの頭 12 桁（`git rev-parse --short=12 HEAD`）。git でなければ配布の版。環境変数 `APPLICATION_CREATOR_VERSION` で上書きできる（`adapters/telemetry.py`）。すべての記録に付く |
 | 設定のバージョン | 結果を左右する設定（役の指示・モデル・道具・書いてよい場所・上限・スキル・設計書の種類）を並べた JSON の SHA-256 の頭 12 桁（`app_creator.config.version`）。元の JSON は `<root>/telemetry/configs/` に残す（[約束 1](observability.md#contracts)） |
-| 名前の一覧のバージョン | 観測の名前の一覧の版（`core/telemetry.py` の `SCHEMA_VERSION`。今は 1.0.0）。名前を変えたら上げる。契約テストが指紋とバージョンの組を確かめる（[約束 2](observability.md#contracts)） |
+| 名前の一覧のバージョン | 観測の名前の一覧の版（`core/telemetry.py` の `SCHEMA_VERSION`。今は 1.1.0）。名前を変えたら上げる。契約テストが指紋とバージョンの組を確かめる（[約束 2](observability.md#contracts)） |
 | 役のイメージ | Dockerfile とコードから作った指紋のタグ。中身が同じなら作り直さない |
 | 届け方 | マージしたら、受け口の `update` → `try_service.py`（[main にマージしたあと](#service)） |
 
@@ -141,7 +142,7 @@ Application Creator は 1 人・1 台の Mac で使う道具なので、版番�
 {.label-first}
 | 未決 | 推奨 | 決める時期 |
 |---|---|---|
-| 常駐の fleet で観測を集めるか | Collector のメモリを Mac で測ってから、常駐にも `--telemetry` を付ける | #139 |
+| 常駐の Collector のメモリ | 常駐に `--telemetry` を付けた。Mac で測り、256MB に収まらなければ SDK からファイルに直接書く形に替える | #139 |
 | 更新を人の手から外すか | main の更新を見つけたら、受け口が `update` と `try_service.py` を自分で動かす形にする。`fresh_deploy` の結果を見てから決める | M12 の結果を見てから |
 | 見張りの止まりに気づく | 見張りの生きている印を SLO で数え、知らせる | [監視の目標](slo.md#open) |
 

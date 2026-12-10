@@ -119,21 +119,36 @@ meta:
 | `app_creator.issue.lead_time` | 入口の Issue からマージまでの時間 |
 | `app_creator.ci.duration` | CI を待った時間 |
 | `app_creator.container.memory.max`・`app_creator.disk.free` | コンテナの最大メモリとディスクの空き |
-| `app_creator.fleet.unplanned_down.duration` | 動かしたいのに、設計どおりの待ちでもなく止まっていた時間（SLO。M12） |
 
-M11 で入れたのは、関門の判定・試行の数・待ち時間（利用枠）。残り（CI の時間を含む）は M12 で SLO と一緒に入れる。
+M11 で入れたのは、関門の判定・試行の数・待ち時間（利用枠）。残り（CI の時間を含む）は M12 で画面と一緒に入れる。止まっていた時間は、メトリクスではなく下の SLO の出来事から数える。
 
 {#logs}
 ## ログ
 
 Python のログにトレースの ID とスパンの ID を入れ、OTLP でも送る（`adapters/telemetry.py` のログの口）。ランナーは、タスクのノードを扱う間、そのタスクのスパンの中にいることにする。ログからトレースへ、トレースからログへ飛べる。サーバーのログは、サーバーの操作のスパンと一緒に入れる（これから）。
 
+{#slo-events}
+### SLO の出来事
+
+[監視の目標（SLO）](slo.md) を数えるための出来事は、名前（`event_name`）の付いた OTLP のログで送る（`TelemetrySink.event`）。名前と属性は名前の一覧（`core/telemetry.py`、版 1.1.0）にある。
+
+{.label-first}
+| 出来事 | 出すところ | 属性 |
+|---|---|---|
+| `app_creator.fleet.heartbeat` | fleet の 1 周（30 秒に 1 回まで） | ― |
+| `app_creator.fleet.stopped` | fleet を決まった形で止めたとき（SIGTERM を含む） | ― |
+| `app_creator.fleet.slept` | 同じプロセスのまま時間が 2 分より飛んだとき（Mac が眠っていた） | `app_creator.fleet.slept_from`（眠り始め） |
+| `app_creator.runner.recovered` | 中断していたタスクを続きから動かし直したとき | `app_creator.recovery.duration`（前の最後の生きている印からの秒） |
+| `app_creator.intake.triaged` | 入口の Issue を仕分けたとき | `app_creator.intake.duration`（Issue を作ってからの秒）・`app_creator.issue.number` |
+| `app_creator.task.merged` | ランナーが PR をマージしたとき | `app_creator.merge.ci_green`（マージしたコミットで CI が通っていたか） |
+| `app_creator.service.started` | 常駐の fleet が起きたとき | `app_creator.service.commit_time`（動かすコードのコミットの時刻） |
+
 {#store}
 ## 集め方と置き場
 
 1. サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（`application-creator-collector`、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（`127.0.0.1:4318`）にだけ開く。役のコンテナは、同じ Docker のネットワーク（`application-creator`）の中で `http://collector:4318` に送る。設定は `adapters/collector.yaml`
 2. Collector は、OTLP の JSON Lines でファイルに書く（`<root>/telemetry/{traces,metrics,logs}.jsonl`。100MB を超えたら時刻の付いた名前に回し、古いものも消さない）。Application Creator の git には入れない
-3. 分析と画面は、DuckDB でそのファイルを読む（M12）
+3. 分析と画面は、DuckDB でそのファイルを読む（`adapters/analysis.py`。回したファイルも読み、書きかけの最後の行は飛ばす）。SLO の計算は `core/slo.py`
 4. メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない
 
 残す期間：観測のファイルは消さない（月ごとに圧縮）。消す決まりは、置き場を Mac の外に移す段で決める。

@@ -143,7 +143,7 @@ class GitHub:
             for i in issues:
                 found.setdefault(int(i["number"]), i)
         return [
-            {"number": number, "title": i["title"], "body": i.get("body") or ""}
+            {"number": number, "title": i["title"], "body": i.get("body") or "", "created_at": i.get("created_at")}
             for number, i in sorted(found.items())
             if not i.get("pull_request")
         ]

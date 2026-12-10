@@ -30,11 +30,11 @@ Application Creator（道具そのもの）を動かし続けるための目標�
 {.label-first}
 | ID | 名前 | 何を数えるか（良いもの ÷ 全体） | 目標（28 日） | 元になる記録 |
 |---|---|---|---|---|
-| `fleet_up` | fleet が止まらない | 動かしたい時間（登録したプロダクトがあり、止めるスイッチで止めていない時間）のうち、fleet が動いているか、設計どおりに待っている（利用枠・メモリ・ディスクの待ち）時間 | 99%（予算は約 6.7 時間） | メトリクス `app_creator.fleet.unplanned_down.duration`（これから）と、fleet の生きている印 |
-| `recovery` | 落ちても 2 分以内に続きから戻る | fleet の再起動のうち、2 分以内に、中断していたタスクを続きから動かし直した回数 | 99% | 再起動の時刻と、中断していたタスクの次のノードのスパンの始まり |
-| `intake` | 入口の Issue を 15 分以内に仕分ける | 入口の Issue（ラベル `application-creator`）のうち、立ってから 15 分以内に仕分けた（[11.1](basic-design.md#improvement) の 4 つのどれかにした）もの。止めるスイッチと 1 日の上限で手を付けずに残したものは数えない | 99% | 仕分けのスパンと、Issue の作られた時刻 |
-| `merge_on_green` | CI が通っていないコミットをマージしない | ランナーがした main へのマージのうち、マージしたコミットで CI のチェックがすべて成功していたもの | 100%（破ったら必ず振り返る） | マージの関門の評価の記録（`gen_ai.evaluation.result`、関門 `merge`） |
-| `fresh_deploy` | 新しいコードで動く | Application Creator の main へのマージのうち、24 時間以内に常駐（サーバーと fleet）がそのコードで動き出したもの | 95% | 記録の `service.version`（コミットの頭 12 桁）と、GitHub のマージの時刻 |
+| `fleet_up` | fleet が止まらない | 最初の印から今までの 1 分ずつのうち、fleet の生きている印があった 1 分。印が無くても、決まった形で止めたあと（止めた印から次に起きるまで）と、Mac が眠っていた間は数えない。利用枠・メモリ・ディスクの待ちのあいだも fleet は回るので、良いほうに入る | 99%（予算は約 6.7 時間） | 出来事 `app_creator.fleet.heartbeat`・`stopped`・`slept` |
+| `recovery` | 落ちても 2 分以内に続きから戻る | fleet の再起動のうち、2 分以内に、中断していたタスクを続きから動かし直した回数 | 99% | 出来事 `app_creator.runner.recovered`（前の最後の生きている印から、続きを動かし始めるまでの秒） |
+| `intake` | 入口の Issue を 15 分以内に仕分ける | 入口の Issue（ラベル `application-creator`）のうち、立ってから 15 分以内に仕分けた（[11.1](basic-design.md#improvement) の 4 つのどれかにした）もの。止めるスイッチと 1 日の上限で手を付けずに残したものは数えない | 99% | 出来事 `app_creator.intake.triaged`（Issue を作ってから仕分けるまでの秒） |
+| `merge_on_green` | CI が通っていないコミットをマージしない | ランナーがした main へのマージのうち、マージしたコミットで CI のチェックがすべて成功していたもの | 100%（破ったら必ず振り返る） | 出来事 `app_creator.task.merged`（マージしたコミットと、CI が通ったコミットが同じか） |
+| `fresh_deploy` | 新しいコードで動く | Application Creator の main へのマージのうち、24 時間以内に常駐（サーバーと fleet）がそのコードで動き出したもの | 95% | 出来事 `app_creator.service.started`（動かすコードのコミットの時刻）と、手元の git の `origin/main` のコミットの時刻（squash マージなので 1 コミット = 1 マージ） |
 
 `merge_on_green` は予算を持たない。1 件でも破れたら、その場で知らせ、振り返りを書く。
 
@@ -42,9 +42,10 @@ Application Creator（道具そのもの）を動かし続けるための目標�
 ## 計算のしかた
 
 - 計算はプログラムがする（合否をエージェントに決めさせない）。Collector が書いた OTLP の JSON Lines のファイル（`<root>/telemetry/{traces,metrics,logs}.jsonl`。[集め方と置き場](observability.md#store)）を DuckDB で読む
-- 置き場は `src/application_creator/adapters/analysis.py`（DuckDB でファイルを読む）と `src/application_creator/core/slo.py`（SLO の定義と、予算と減り方の計算。ほかに依存しない）。M12（#114）で作っている
-- 動かし方は `python -m application_creator.runner slo`（M12 で作っている）
-- 計算に使うメトリクスのうち、まだ出していないもの（`app_creator.fleet.unplanned_down.duration` など）は、M12 で SLO と一緒に入れる（[メトリクス](observability.md#metrics)）
+- 置き場は `src/application_creator/adapters/analysis.py`（DuckDB でファイルを読む）と `src/application_creator/core/slo.py`（SLO の定義と、予算と減り方の計算。ほかに依存しない）
+- 元にするのは、名前の付いた OTLP のログ（[SLO の出来事](observability.md#slo-events)）。メトリクスは集め方（間引き・まとめ）で値が変わるので、数える元にしない
+- 常駐の fleet が 5 分ごとに計算し、`<root>/runs/slo.json` に書く。その場で計算するには `python -m application_creator.runner slo --root <root>`
+- 鳴り始めたときと止んだときだけ、`<root>/runs/alerts.jsonl` に 1 行足す（鳴り続けている間は書かない）
 
 {#alerting}
 ## 知らせ方
@@ -82,7 +83,8 @@ Google の SRE Workbook の方法（複数の窓での予算の減り方）に�
 
 - **見張る側が見張られる側と同じ Mac にいる。** Mac が眠る・電源が落ちると、知らせを出す側も止まる
 - **Mac の受け口の見張りは SLO に入っていない。** 見張りが止まると、受け口への依頼（更新・試し）が動かない。2026-11-26 から 12 日のあいだ、誰も気づかなかった（[障害の振り返り](postmortems.md)）。今は `runs/jobs/status.json` の `at` で見分けるだけ（[運用の手順](operations.md#watcher-down)）
-- **Mac の蓋を閉じた時間を「止まった」に数えない。** 要件で受け入れている（[実行環境](requirements.md#runtime)）
+- **Mac の蓋を閉じた時間を「止まった」に数えない。** 要件で受け入れている（[実行環境](requirements.md#runtime)）。fleet は、同じプロセスのまま時間が飛んだことで眠りを見分ける
+- **仕分けないまま放っておかれた Issue は数えに入らない。** 数えるのは仕分けた Issue だけ。仕分けが止まっていれば `fleet_up` か `intake` の遅れで見える
 
 {#open}
 ## 未決事項と推奨

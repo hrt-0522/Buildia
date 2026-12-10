@@ -164,7 +164,7 @@
 </tr>
 <tr>
 <td>SLO の知らせ</td>
-<td><code>&lt;root&gt;/runs/alerts.jsonl</code>（これから。M12、#114）</td>
+<td><code>&lt;root&gt;/runs/slo.json</code>（今の値。fleet が 5 分ごとに書き直す）・<code>&lt;root&gt;/runs/alerts.jsonl</code>（鳴り始めと止んだときに 1 行足す）</td>
 </tr>
 </tbody>
 </table>
@@ -224,7 +224,8 @@
 <h3>観測の Collector</h3>
 <ul>
 <li><code>run</code>・<code>feature</code>・<code>daemon</code>・<code>fleet</code> に <code>--telemetry</code> を付けると、ランナーが Collector のコンテナを起こし（動いていればそのまま）、ランナーと役のコンテナの送り先にする（<code>adapters/collector.py</code>）</li>
-<li>今、サーバーが起こす常駐の fleet には <code>--telemetry</code> を付けていない。常駐で記録を集めるのは、Mac でのメモリを測ってから決める（#139）</li>
+<li>サーバーが起こす常駐の fleet には <code>--telemetry</code> を付ける。Collector を起こせない（Colima が止まっているなど）ときは、記録を送らずに動き続ける。Mac でのメモリは #139 で測る</li>
+<li>SLO をその場で計算するには <code>python -m application_creator.runner slo --root &lt;root&gt;</code>（<a href="slo.html#calc">監視の目標</a>）</li>
 <li>止めるときは Colima の Docker で <code>application-creator-collector</code> を止める。記録のファイルは残る</li>
 </ul>
 <h3>戻す</h3>
@@ -336,7 +337,7 @@
 </tr>
 <tr>
 <td>名前の一覧のバージョン</td>
-<td>観測の名前の一覧の版（<code>core/telemetry.py</code> の <code>SCHEMA_VERSION</code>。今は 1.0.0）。名前を変えたら上げる。契約テストが指紋とバージョンの組を確かめる（<a href="observability.html#contracts">約束 2</a>）</td>
+<td>観測の名前の一覧の版（<code>core/telemetry.py</code> の <code>SCHEMA_VERSION</code>。今は 1.1.0）。名前を変えたら上げる。契約テストが指紋とバージョンの組を確かめる（<a href="observability.html#contracts">約束 2</a>）</td>
 </tr>
 <tr>
 <td>役のイメージ</td>
@@ -362,8 +363,8 @@
 </thead>
 <tbody>
 <tr>
-<td>常駐の fleet で観測を集めるか</td>
-<td>Collector のメモリを Mac で測ってから、常駐にも <code>--telemetry</code> を付ける</td>
+<td>常駐の Collector のメモリ</td>
+<td>常駐に <code>--telemetry</code> を付けた。Mac で測り、256MB に収まらなければ SDK からファイルに直接書く形に替える</td>
 <td>#139</td>
 </tr>
 <tr>

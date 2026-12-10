@@ -17,6 +17,7 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 from string import Template
 
@@ -47,7 +48,15 @@ from application_creator.core.plan import NodeSpec, Plan, TaskSpec
 from application_creator.core.schedule import backoff_s, ready
 from application_creator.core.scope import out_of_scope
 from application_creator.core.telemetry import (
+    INTAKE_DURATION,
+    INTAKE_TRIAGED,
+    ISSUE_NUMBER,
+    MERGE_CI_GREEN,
     NULL_TELEMETRY,
+    RECOVERY_DURATION,
+    RUNNER_RECOVERED,
+    TASK_MERGED,
+    Attributes,
     EvaluationResult,
     TelemetrySink,
     VersionStamp,
@@ -207,6 +216,7 @@ class Runner:
         self.disk_wait_s = disk_wait_s
         self.telemetry = telemetry  # 観測（SQLite のスパンと同じものを送る。docs/observability.md）
         self.config_version = config_version
+        self.last_seen: float | None = None  # 前に動いていたときの最後の生きている印（入口が起こす前に読む）
         self.product = product or name  # 観測のバージョンの印に入れるプロダクトの名前
         self._disk: tuple[float, str | None] | None = None  # 測った時刻と、そのときの知らせ
         self._signals_at = 0.0
@@ -265,11 +275,14 @@ class Runner:
         # 落ちたランナーのコンテナは動き続けている。作業ツリーを戻す前に止めて消す（戻したあとに書かれないように）
         if (interrupted := self.store.running_run_ids()) and isinstance(self.executor, Cleanable):
             self.executor.cleanup(interrupted)
-        for task_id in self.store.recover():
+        resumed = self.store.recover()
+        for task_id in resumed:
             worktree = self.home / "work" / task_id
             if worktree.exists():
                 git.discard_changes(worktree)
             log.info("中断していた %s を、最後のノードの切れ目から動かし直す", task_id)
+        if resumed and self.last_seen is not None:  # SLO「落ちても 2 分以内に続きから戻る」
+            self._event(RUNNER_RECOVERED, {RECOVERY_DURATION: max(0.0, time.time() - self.last_seen)})
 
     # トレース
 
@@ -316,6 +329,13 @@ class Runner:
         span = self.store.span(task_span)
         if span is not None:
             self._put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}), task_id=task_id)
+
+    def _event(self, name: str, attributes: Attributes, task_id: str | None = None) -> None:
+        """SLO の出来事を送る（docs/slo.md）。観測が落ちても、仕事は止めない。"""
+        try:
+            self.telemetry.event(name, attributes, self._stamp(task_id=task_id))
+        except Exception:
+            log.exception("観測に出来事を送れなかった（%s）", name)
 
     def _stamp(self, plan_id: str | None = None, task_id: str | None = None) -> VersionStamp:
         """観測の約束 1：バージョンの印。"""
@@ -858,6 +878,11 @@ class Runner:
                 if not self._within_daily_limit():
                     return
                 intake(self.store, self.forge, self.repo, self._main_ref(), signal, self.make_improvement)
+                if created := signal.get("created_at"):  # SLO「入口の Issue を 15 分以内に仕分ける」
+                    waited = time.time() - datetime.fromisoformat(str(created)).timestamp()
+                    self._event(
+                        INTAKE_TRIAGED, {INTAKE_DURATION: max(0.0, waited), ISSUE_NUMBER: int(signal["number"])}
+                    )
             for pr in bumps:
                 if not self._within_daily_limit():
                     return
@@ -1078,7 +1103,10 @@ class Runner:
         if state == "pending":
             self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=now + self.poll_s))
             return
-        self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=None))
+        green = progress.head_sha if state == "success" else progress.ci_green_sha
+        self.store.set_progress(
+            task.task_id, replace(progress, ci_missing_since=None, poll_at=None, ci_green_sha=green)
+        )
         self._run_span(
             task.task_id,
             f"ci {task.task_id}",
@@ -1132,6 +1160,8 @@ class Runner:
             task.task_id, f"merge {task.task_id}", started, True, {"pr": progress.pr_number}, [("merge", "pass", None)]
         )
         self.telemetry.merged_after(progress.attempt, self._stamp(task_id=task.task_id))
+        # SLO「CI が通っていないコミットをマージしない」。マージしたコミットで CI が通っていたか
+        self._event(TASK_MERGED, {MERGE_CI_GREEN: progress.ci_green_sha == progress.head_sha}, task.task_id)
         self._passed(task.task_id, self.store.progress(task.task_id))
 
     def _memory_ok(self) -> bool:

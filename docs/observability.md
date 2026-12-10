@@ -158,7 +158,7 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 {#store}
 ## 集め方と置き場
 
-1. サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（`application-creator-collector`、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（`127.0.0.1:4318`）にだけ開く。役のコンテナは、同じ Docker のネットワーク（`application-creator`）の中で `http://collector:4318` に送る。設定は `adapters/collector.yaml`
+1. サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（`application-creator-collector`、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（`127.0.0.1:4318`）にだけ開く。役のコンテナは、通信を絞る内側のネットワーク（`application-creator-agents`、[9.2](basic-design.md#sandbox)）の中で `http://collector:4318` に送る（プロキシを通さない）。設定は `adapters/collector.yaml`
 2. Collector は、OTLP の JSON Lines でファイルに書く（`<root>/telemetry/{traces,metrics,logs}.jsonl`。100MB を超えたら時刻の付いた名前に回し、古いものも消さない）。Application Creator の git には入れない
 3. 分析と画面は、DuckDB でそのファイルを読む（`adapters/analysis.py`。回したファイルも読み、書きかけの最後の行は飛ばす）。SLO の計算は `core/slo.py`
 4. メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない

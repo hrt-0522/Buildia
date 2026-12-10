@@ -31,8 +31,9 @@ Application Creator を動かし続けるための今の手順を表す。コー
 | 受け口の見張り | Mac（launchd） | 依頼のファイルを拾い、`update`（git pull と uv sync）と `try`（`tools/try_*.py`）を 1 つずつ動かす。2 秒ごとに見る | launchd のラベル `dev.application-creator.jobs`。`python -m application_creator.jobs watch` |
 | サーバー | Mac（launchd） | 画面と API を出す。fleet の生きている印を見張り、30 秒より古ければ起こし直す。Mac の中（127.0.0.1）にだけ開く | launchd のラベル `dev.application-creator.server`。ふつうは `http://127.0.0.1:8765`（ふさがっていれば 8775 までの次の空き） |
 | fleet（ランナー） | Mac（サーバーが別のセッションで起こす） | 登録したプロダクトのグラフをまとめて動かす。push・PR・マージ・リポジトリの作成をする。サーバーを止めても止まらない。置き場所ごとに 1 つだけ（ロック） | `python -m application_creator.runner fleet --root <root> --github`。生きている印は `<root>/fleet.json` |
-| 役のコンテナ | Colima の Docker | 1 つの役の 1 つのタスクだけをして捨てられる。同時に全体で 2 つまで。メモリの上限 1.5GB。GitHub の書き込み権限は無い | イメージ `application-creator-agent:<指紋>`。観測を送るときは Docker のネットワーク `application-creator` に入る |
-| Collector | Colima の Docker | OTLP を受け、ファイルに書く。受け口は Mac の中（`127.0.0.1:4318`）だけ。役のコンテナからは `http://collector:4318` | コンテナ `application-creator-collector`、ネットワーク `application-creator`、メモリの上限 256MB、落ちたら Docker が起こし直す |
+| 役のコンテナ | Colima の Docker | 1 つの役の 1 つのタスクだけをして捨てられる。同時に全体で 2 つまで。メモリの上限 1.5GB。GitHub の書き込み権限は無い | イメージ `application-creator-agent:<指紋>`。本物の役は、外へ直接出られないネットワーク `application-creator-agents` にだけ入る。作り物の役はネットワークを使わない |
+| Collector | Colima の Docker | OTLP を受け、ファイルに書く。受け口は Mac の中（`127.0.0.1:4318`）だけ。役のコンテナからは `http://collector:4318` | コンテナ `application-creator-collector`、ネットワーク `application-creator`（本物の役を動かすときは `application-creator-agents` にもつなぐ）、メモリの上限 256MB、落ちたら Docker が起こし直す |
+| 通信を絞るプロキシ | Colima の Docker | 本物の役のコンテナから外へ出る、ただ 1 つの道。Anthropic の API とパッケージの置き場だけを通す（調査役の口は、公開の名前の 443 番ならどこでも）。Mac の側にはポートを開かない | コンテナ `application-creator-egress`（エージェントのイメージ）、ネットワーク `application-creator` と `application-creator-agents`、メモリの上限 64MB、落ちたら Docker が起こし直す |
 | 秘密 | Mac のキーチェーン | GitHub の PAT と Claude のトークン。fleet が取り出す | ファイルにも画面にも出さない |
 
 常駐の置き場所（`<root>`）は `~/Private/Tech/Dev/baton-home`。Colima がコンテナに見せるのはホームの下だけなので、マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（`/var/folders/…`）に置かない。
@@ -82,6 +83,15 @@ Application Creator を動かし続けるための今の手順を表す。コー
 - サーバーが起こす常駐の fleet には `--telemetry` を付ける。Collector を起こせない（Colima が止まっているなど）ときは、記録を送らずに動き続ける。Mac でのメモリは #139 で測る
 - SLO をその場で計算するには `python -m application_creator.runner slo --root <root>`（[監視の目標](slo.md#calc)）
 - 止めるときは Colima の Docker で `application-creator-collector` を止める。記録のファイルは残る
+
+### 通信を絞るプロキシ
+
+- 本物の役を動かすランナー（`run`・`feature`・`daemon`・`fleet`）は、動き出すときにプロキシのコンテナを起こす（動いていればそのまま。イメージが変わったら起こし直す）。起こせなければ、本物の役を動かさずに止まる（`adapters/egress.py`）
+- 役のコンテナは `application-creator-agents`（internal）にだけ入り、`HTTPS_PROXY=http://egress:3128` で外へ出る。Web を読む道具を持つ調査役だけ `http://egress:3129`。Collector も、このネットワークにつなぐ
+- 通した・断ったことは、プロキシのコンテナのログに名前とポートだけ残る（`docker logs application-creator-egress`）。ヘッダーと中身は残さない
+- プロダクトが別の置き場（例：`github.com`）を要るときは、fleet の環境変数 `APPLICATION_CREATOR_EGRESS_ALLOW` にカンマ区切りで足す。名前だけ（アドレス・ワイルドカード・ポートは断る）
+- Colima の上での確かめは、受け口で `try_egress.py`（`runs/M14-egress/checks.json`）。常駐のプロキシとは別の名前で起こし、終わったら片付ける
+- 止めるときは Colima の Docker で `application-creator-egress` を止める。止めたままだと、次に動き出したランナーが起こし直す
 
 ### 戻す
 
@@ -152,4 +162,5 @@ Application Creator は 1 人・1 台の Mac で使う道具なので、版番�
 - `src/application_creator/jobs/`（受け口の見張りと launchd）、`src/application_creator/server/launchd.py`・`supervisor.py`（サーバーの常駐と fleet の起こし直し）
 - `tools/try_service.py`・`try_cleanup.py`・`try_colima_restart.py`
 - `src/application_creator/adapters/collector.py`（Collector）
+- `src/application_creator/adapters/egress.py`・`agent/egress.py`・`core/egress.py`（通信を絞るプロキシ）、`tools/try_egress.py`
 - [#124](https://github.com/hrt-0522/application-creator/issues/124)

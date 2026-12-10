@@ -28,11 +28,11 @@ def launch(tmp_path: Path, fake: list[FakeAction] | None) -> ContainerSpec:
     spy = Spy()
     spec = RunSpec(run_id="r1", task_id="T1", role=ROLE, prompt="p", fake_script=fake)
     repo = make_repo(tmp_path / "repo")
-    run_once(spec, repo, tmp_path / "runs" / "r1", image="img", containers=spy, telemetry_env=OTEL, network_name="n")
+    run_once(spec, repo, tmp_path / "runs" / "r1", image="img", containers=spy, telemetry_env=OTEL, egress_network="n")
     return spy.specs[0]
 
 
-def test_a_real_role_gets_the_telemetry_settings_and_the_network(tmp_path: Path) -> None:
+def test_a_real_role_gets_the_telemetry_settings_and_the_inside_network(tmp_path: Path) -> None:
     spec = launch(tmp_path, None)
     assert spec.env["OTEL_EXPORTER_OTLP_ENDPOINT"] == "http://collector:4318"
     assert spec.network_name == "n"

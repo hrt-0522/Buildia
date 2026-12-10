@@ -30,7 +30,7 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-from application_creator.adapters import analysis, collector, git, products
+from application_creator.adapters import analysis, collector, egress, git, products
 from application_creator.adapters.containers import disk_problem, vm_available_mb, vm_free_disk_mb
 from application_creator.adapters.github import GitHub
 from application_creator.adapters.images import (
@@ -41,6 +41,7 @@ from application_creator.adapters.images import (
 from application_creator.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from application_creator.adapters.state import StateStore
 from application_creator.adapters.telemetry import OtelTelemetry, from_env, save_config, service_commit_time
+from application_creator.core.egress import ALLOW_ENV, parse_allow
 from application_creator.core.liveness import HEARTBEAT_S
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.core.products import ProductInfo, ProductRequest
@@ -105,10 +106,21 @@ def _maybe_collector(args: argparse.Namespace, root: Path) -> None:
         )
 
 
-def _agent_telemetry() -> dict[str, object]:
-    """役のコンテナに渡す観測の設定と、入れるネットワーク。Collector が無ければ渡さない。"""
+def _agent_telemetry() -> dict[str, str] | None:
+    """役のコンテナに渡す観測の設定。Collector が無ければ渡さない。"""
     endpoint = os.environ.get(AGENT_OTLP)
-    return {"telemetry_env": agent_env(endpoint), "network_name": collector.NETWORK} if endpoint else {}
+    return agent_env(endpoint) if endpoint else None
+
+
+def start_egress(image: str) -> str:
+    """通信を絞るプロキシを起こし（動いていればそのまま）、本物の役が入るネットワークを返す（#145）。
+
+    足す名前は APPLICATION_CREATOR_EGRESS_ALLOW（カンマ区切り）。起こせなければ例外にする（本物の役を、
+    通信を絞らずに動かさない）。Collector より後に呼ぶ（動いている Collector を内側のネットワークにつなぐため）。
+    """
+    network = egress.ensure(image, extra_hosts=parse_allow(os.environ.get(ALLOW_ENV)))
+    logging.getLogger("application_creator.runner").info("本物の役は通信を絞るネットワーク（%s）で動かす", network)
+    return network
 
 
 class DiskSpaceError(RuntimeError):
@@ -140,15 +152,20 @@ def make_executor(name: str, plan: Plan | None, repo: Path, feature: bool = Fals
         real = plan is None or any(n.kind == "agent" and n.fake_script is None for t in tasks for n in t.nodes)
         aws = feature or any(task.aws for task in tasks)
         base = ensure_agent_image(install_sdk=real, install_emulator=aws)
+        # 古いイメージを消す前に、プロキシを今のイメージで起こし直す（古いプロキシがイメージをつかんだままにしない）
+        network = start_egress(base) if real else None
         removed = prune_application_creator_images(keep={base})  # 動き出すときは、ほかに使っているものは無い
         if removed:
             logging.getLogger("application_creator.runner").info("古いイメージを消した：%s", ", ".join(removed))
         _check_disk(base)
         token = read_secret(CLAUDE_TOKEN_SERVICE) if real else None
         if feature:
-            return DockerExecutor(base, token, image_for=build_product_image, **_agent_telemetry()), base  # type: ignore[arg-type]
+            docker_executor = DockerExecutor(
+                base, token, image_for=build_product_image, telemetry_env=_agent_telemetry(), egress_network=network
+            )
+            return docker_executor, base
         image = build_product_image(repo, base=base)
-        return DockerExecutor(image, token, **_agent_telemetry()), image  # type: ignore[arg-type]
+        return DockerExecutor(image, token, telemetry_env=_agent_telemetry(), egress_network=network), image
     module, _, attr = name.partition(":")
     factory = getattr(importlib.import_module(module), attr)
     executor: Executor = factory()

@@ -20,6 +20,7 @@ import sys
 import traceback
 from pathlib import Path
 
+from application_creator.adapters import egress
 from application_creator.adapters.containers import docker_host
 from application_creator.adapters.git import add_worktree
 from application_creator.adapters.images import ensure_agent_image
@@ -74,7 +75,10 @@ def try_once() -> dict[str, bool]:
     worktree = make_repo(OUT / "work")
     print(f"== 本物の役を 1 回動かす（{MODEL}）")
     spec = RunSpec(run_id="M1-try-real", task_id="M1", role=SAMPLE_ROLE, prompt=PROMPT)
-    record = run_once(spec, worktree, OUT / "run", image=image, claude_token=token, timeout_s=600)
+    network = egress.ensure(image)  # 本物の役は、通信を絞るネットワークの中でだけ動かす（#145）
+    record = run_once(
+        spec, worktree, OUT / "run", image=image, claude_token=token, timeout_s=600, egress_network=network
+    )
     del token
     return {
         "役が最後まで動いた": record.verdict == "passed",

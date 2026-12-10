@@ -245,6 +245,18 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 出力（結果の JSON、メッセージの記録） | 書き込み専用のフォルダをマウント |
 | Claude のトークン | 環境変数 `CLAUDE_CODE_OAUTH_TOKEN`（キーチェーンからランナーが取り出す） |
 | GitHub の権限 | 渡さない |
+| ネットワーク | 作り物の役は使わない。本物の役は、外へ直接出られない Docker のネットワーク `application-creator-agents`（internal）にだけ入る。外へは同じネットワークのプロキシ（名前 `egress`）を `HTTPS_PROXY` で通る。Collector もこのネットワークにつなぐ |
+
+{.label-first}
+| プロキシの口 | 使う役 | 通すもの |
+|---|---|---|
+| `egress:3128`（絞った口） | 調査役のほか全部 | HTTPS の CONNECT で、`api.anthropic.com`・`pypi.org`・`files.pythonhosted.org`・`registry.npmjs.org` の 443 番だけ。足す名前は `APPLICATION_CREATOR_EGRESS_ALLOW` |
+| `egress:3129`（Web の口） | Web を読む道具（WebFetch・WebSearch）を持つ役（調査役） | 公開の名前の 443 番ならどこでも |
+
+- どちらの口も、アドレスの直書き・点の無い名前・`localhost` や `.internal` などの内側の名前を断る。名前を引いた結果が内側のアドレス（手元・私設・リンクローカル）なら断る。CONNECT のほかの要求は 403
+- プロキシは、エージェントの土台のイメージで `application_creator.agent.egress` を動かすコンテナ（`application-creator-egress`）。外へ出られるネットワーク `application-creator` と内側の両方に入る。ふつうのユーザーで動き、`cap_drop=ALL`・`no-new-privileges`・読み取り専用の / 。記録は名前とポートだけ
+- 決まりは `core/egress.py`、プロキシは `agent/egress.py`、コンテナとネットワークの起こし方は `adapters/egress.py`。ランナーは本物の役を動かすとき、動き出す前にプロキシを起こす。起こせなければ本物の役を動かさない（`run_once` も、内側のネットワークが無ければ本物の役を断る）
+- 役のコンテナには `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` も渡す（自動の更新や利用状況の送信を止める）
 
 ### 9.3 認証を差し替えられるようにする
 

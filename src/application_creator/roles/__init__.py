@@ -34,8 +34,12 @@ def _read(role: str) -> str:
     return (files("application_creator.roles") / f"{role}.md").read_text(encoding="utf-8")
 
 
+# どの役の指示にも最後に足す約束（セキュリティ設計書 T4、#145）。入口の文に混ざった指示で役を操られないように
+UNTRUSTED_INPUT_RULE = _read("_untrusted")
+
+
 def instructions(role: str, **values: str) -> str:
-    return Template(_read(role)).substitute(values)
+    return Template(_read(role)).substitute(values).rstrip() + "\n\n" + UNTRUSTED_INPUT_RULE
 
 
 def detail_designer(task_id: str) -> RoleSpec:

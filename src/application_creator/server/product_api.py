@@ -717,5 +717,6 @@ def get_quality(p: Home, root: Root) -> s.Quality:
 
 @router.get("/products/{product}/evaluation", **requirements("FR-28", tag="observe"))
 def get_evaluation(p: Home, root: Root) -> s.Evaluation:
-    """評価の枠（どの設定が良いか）：設定のバージョンごとの関門の判定とマージまでの試行の数。"""
+    """評価の枠（どの設定が良いか）：設定のバージョンごとの関門の判定とマージまでの試行の数と、外からの採点
+    （評価の実験の、隠した受け入れテストなど。docs/evaluation.md）。"""
     return s.Evaluation.model_validate({"configs": analysis.evaluation(root / "telemetry", product=p.observed)})

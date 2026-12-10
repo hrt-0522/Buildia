@@ -1,0 +1,8 @@
+{
+  "name": "wordcount-cli",
+  "kind": "request",
+  "title": "行・単語・文字を数えるコマンド",
+  "test_command": "python -m unittest discover -s tests",
+  "accept_command": "python -m unittest discover -s hidden -v",
+  "timeout_s": 3600
+}

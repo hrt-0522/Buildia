@@ -52,6 +52,8 @@ Application Creator を動かし続けるための今の手順を表す。コー
 | 止めるスイッチ | `<root>/products/<名前>/paused.json` |
 | 観測の記録（トレース・メトリクス・ログ） | `<root>/telemetry/{traces,metrics,logs}.jsonl`（100MB で回す。消さない） |
 | 設定のバージョンの元の JSON | `<root>/telemetry/configs/<バージョン>.json` |
+| 評価の実験の結果 | `<実験の root>/experiments/<ID>/results.json`（点）・`experiment.json`（選んだもの）・`runs/<問題>/<設定>/r<N>/`（手元の origin・ランナーの状態・`accept.log`） |
+| 評価の器の確かめ | 写しの `runs/M15-eval/checks.json`。失敗したら `runs/M15-eval/error.txt` |
 | SLO の知らせ | `<root>/runs/slo.json`（今の値。fleet が 5 分ごとに書き直す）・`<root>/runs/alerts.jsonl`（鳴り始めと止んだときに 1 行足す） |
 
 {#service}
@@ -92,6 +94,16 @@ Application Creator を動かし続けるための今の手順を表す。コー
 - プロダクトが別の置き場（例：`github.com`）を要るときは、fleet の環境変数 `APPLICATION_CREATOR_EGRESS_ALLOW` にカンマ区切りで足す。名前だけ（アドレス・ワイルドカード・ポートは断る）
 - Colima の上での確かめは、受け口で `try_egress.py`（`runs/M14-egress/checks.json`）。常駐のプロキシとは別の名前で起こし、終わったら片付ける
 - 止めるときは Colima の Docker で `application-creator-egress` を止める。止めたままだと、次に動き出したランナーが起こし直す
+
+### 評価の実験
+
+設定 A と B のどちらが良いかを、問題のセットで比べる（[評価の設計](evaluation.md)）。本番の状態・記録・GitHub には触れない。
+
+- 作り物の役で器を確かめる：受け口に `{"kind": "try", "script": "try_eval.py", "args": []}`。`runs/M15-eval/checks.json` の `ok` を見る。利用枠は使わない
+- 手で回す：`python -m application_creator.evaluation run --suite starter@v1 --config baseline --config sloppy --fake --root <実験の root>`。`--repeat N` でくり返し、`--problem <名前>` で問題を絞る
+- 本物の役で回す：`--fake` を外す。Colima とキーチェーンの Claude の鍵が要り、利用枠を使う。どの枠で回すかは人が決めてから（#117）。実験の root はホームの下に置く（Colima が見せるのはホームの下だけ）
+- 画面に出す：`--telemetry` を付けると Collector に送る。常駐と同じ root（`baton-home`）を使えば、評価の画面に設定のバージョンごとの外からの採点が並ぶ
+- 問題を直したいとき：版のフォルダは書き換えない。`v<N+1>` を作り、`uv run python tools/lock_suite.py <名前>@v<N+1>` で台帳に足す
 
 ### 戻す
 

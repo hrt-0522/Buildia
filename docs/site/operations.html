@@ -177,6 +177,14 @@
 <td><code>&lt;root&gt;/telemetry/configs/&lt;バージョン&gt;.json</code></td>
 </tr>
 <tr>
+<td>評価の実験の結果</td>
+<td><code>&lt;実験の root&gt;/experiments/&lt;ID&gt;/results.json</code>（点）・<code>experiment.json</code>（選んだもの）・<code>runs/&lt;問題&gt;/&lt;設定&gt;/r&lt;N&gt;/</code>（手元の origin・ランナーの状態・<code>accept.log</code>）</td>
+</tr>
+<tr>
+<td>評価の器の確かめ</td>
+<td>写しの <code>runs/M15-eval/checks.json</code>。失敗したら <code>runs/M15-eval/error.txt</code></td>
+</tr>
+<tr>
 <td>SLO の知らせ</td>
 <td><code>&lt;root&gt;/runs/slo.json</code>（今の値。fleet が 5 分ごとに書き直す）・<code>&lt;root&gt;/runs/alerts.jsonl</code>（鳴り始めと止んだときに 1 行足す）</td>
 </tr>
@@ -250,6 +258,15 @@
 <li>プロダクトが別の置き場（例：<code>github.com</code>）を要るときは、fleet の環境変数 <code>APPLICATION_CREATOR_EGRESS_ALLOW</code> にカンマ区切りで足す。名前だけ（アドレス・ワイルドカード・ポートは断る）</li>
 <li>Colima の上での確かめは、受け口で <code>try_egress.py</code>（<code>runs/M14-egress/checks.json</code>）。常駐のプロキシとは別の名前で起こし、終わったら片付ける</li>
 <li>止めるときは Colima の Docker で <code>application-creator-egress</code> を止める。止めたままだと、次に動き出したランナーが起こし直す</li>
+</ul>
+<h3>評価の実験</h3>
+<p>設定 A と B のどちらが良いかを、問題のセットで比べる（<a href="evaluation.html">評価の設計</a>）。本番の状態・記録・GitHub には触れない。</p>
+<ul>
+<li>作り物の役で器を確かめる：受け口に <code>{&quot;kind&quot;: &quot;try&quot;, &quot;script&quot;: &quot;try_eval.py&quot;, &quot;args&quot;: []}</code>。<code>runs/M15-eval/checks.json</code> の <code>ok</code> を見る。利用枠は使わない</li>
+<li>手で回す：<code>python -m application_creator.evaluation run --suite starter@v1 --config baseline --config sloppy --fake --root &lt;実験の root&gt;</code>。<code>--repeat N</code> でくり返し、<code>--problem &lt;名前&gt;</code> で問題を絞る</li>
+<li>本物の役で回す：<code>--fake</code> を外す。Colima とキーチェーンの Claude の鍵が要り、利用枠を使う。どの枠で回すかは人が決めてから（#117）。実験の root はホームの下に置く（Colima が見せるのはホームの下だけ）</li>
+<li>画面に出す：<code>--telemetry</code> を付けると Collector に送る。常駐と同じ root（<code>baton-home</code>）を使えば、評価の画面に設定のバージョンごとの外からの採点が並ぶ</li>
+<li>問題を直したいとき：版のフォルダは書き換えない。<code>v&lt;N+1&gt;</code> を作り、<code>uv run python tools/lock_suite.py &lt;名前&gt;@v&lt;N+1&gt;</code> で台帳に足す</li>
 </ul>
 <h3>戻す</h3>
 <p>main に入った変更で壊れたときは、その PR を戻す PR（<code>git revert</code>）を作り、同じ流れ（CI → squash マージ）で入れてから、上の 1〜3 をやり直す。手元だけを前のコミットに戻すことはしない。戻したら、<a href="postmortems.html">障害の振り返り</a> に書く。</p>

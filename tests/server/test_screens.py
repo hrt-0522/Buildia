@@ -18,7 +18,7 @@ from application_creator.adapters import products
 from application_creator.core import telemetry as t
 from application_creator.core.products import ProductInfo
 from application_creator.server.app import create_root_app
-from tests.adapters.test_analysis import gate, metric_line, write
+from tests.adapters.test_analysis import gate, metric_line, run_scores, trace_line, write
 
 
 def free_port() -> int:
@@ -44,6 +44,7 @@ def observe(home: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
         gate("merge", "pass", 2, 10, product="demo", config="c2"),
     ]
     write(folder, "metrics.jsonl", [metric_line(t.GATE_VERDICTS, verdicts)])
+    write(folder, "traces.jsonl", [trace_line([run_scores("c2", 1.0), run_scores("c2", 0.5, leak=1)])])
     slo_rows = [
         {
             "key": "fleet_up",
@@ -240,5 +241,10 @@ def test_evaluation_page_lists_config_versions(page: Page, base_url: str) -> Non
     page.goto(base_url + "/evaluation")
     page.get_by_role("heading", name="評価").wait_for()
     assert "75.0%" in page.get_by_test_id("config-c1").inner_text()
-    assert "M15 で入る" in page.get_by_test_id("config-c2").inner_text()
+    assert "実験なし" in page.get_by_test_id("config-c1").inner_text()
+    c2 = page.get_by_test_id("config-c2").inner_text()
+    assert "75.0%" in c2  # 受け入れテストの合格の割合（2 回の平均）
+    assert "50.0%" in c2  # 関門の甘さ
+    assert "$0.50" in c2
+    assert "60 秒" in c2
     assert no_horizontal_scroll(page)

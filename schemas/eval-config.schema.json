@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "ConfigDiff": {
+      "additionalProperties": false,
+      "description": "本番の設定からの差分。空なら本番と同じ（baseline）。",
+      "properties": {
+        "models": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "モデルの差し替え（default：ふつうの役、research：調査役と起票役）",
+          "propertyNames": {
+            "enum": [
+              "default",
+              "research"
+            ]
+          },
+          "title": "Models",
+          "type": "object"
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits",
+          "description": "試行と周の上限"
+        },
+        "prompt_additions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "役の名前（実装役など）ごとに、指示の最後に足す文",
+          "title": "Prompt Additions",
+          "type": "object"
+        }
+      },
+      "title": "ConfigDiff",
+      "type": "object"
+    },
+    "Limits": {
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Attempts"
+        },
+        "max_rounds": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Rounds"
+        }
+      },
+      "title": "Limits",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "比べる設定 1 つ（evals/configs/<名前>.json）。",
+  "properties": {
+    "name": {
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Name",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "diff": {
+      "$ref": "#/$defs/ConfigDiff"
+    },
+    "fake": {
+      "default": "correct",
+      "description": "作り物の役で回すときの台本（correct：正しく解く／sloppy：見えるテストだけ通す）",
+      "enum": [
+        "correct",
+        "sloppy"
+      ],
+      "title": "Fake",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "title": "EvalConfig",
+  "type": "object"
+}

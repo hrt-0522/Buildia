@@ -7,12 +7,15 @@ export type Adoption = { repo: string; title?: string; };
 
 export type Attempts = { merged: number; mean: number | null; };
 
-export type ConfigScore = { config_version: string; gates: GateLabels; pass_rate: number | null; merged: number; attempts_mean: number | null; external: number | null; };
+export type ConfigScore = { config_version: string; gates: GateLabels; pass_rate: number | null; merged: number; attempts_mean: number | null; external: ExternalScores | null; };
 
 /** 作っている途中のアプリ（ランナーがまだ受け取っていない依頼）。 */
 export type Creating = { name: string; title: string; adopt: string | null; };
 
 export type Evaluation = { configs: ConfigScore[]; };
+
+/** 外からの採点（評価の実験。docs/evaluation.md）の、設定のバージョンごとの平均。 */
+export type ExternalScores = { runs: number; hidden_tests: number | null; merged_rate: number | null; attempts_mean: number | null; stopped_for_human_rate: number | null; gate_leak_rate: number | null; cost_usd_mean: number | null; duration_s_mean: number | null; judge: Record<string, number | null>; };
 
 export type Failure = { task_id: string; fingerprint: string; kind: string; node: string; count: number; first_at: number; last_at: number; detail: string; fixed_by: FixedBy | null; };
 

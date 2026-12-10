@@ -168,6 +168,11 @@
 <td>今の状態（SQLite）と、設計物・ログ・トレース（ファイル）</td>
 <td>―</td>
 </tr>
+<tr>
+<td>評価の実験</td>
+<td>問題のセットを、比べる設定ごとにランナーで解かせ、役から隠した受け入れテストで採点する（<code>python -m application_creator.evaluation</code>。12.3 と <a href="evaluation.html">評価の設計</a>）</td>
+<td>本番の状態・記録・GitHub に触れない。手元の git と別の置き場（<code>&lt;root&gt;/experiments/&lt;ID&gt;/</code>）だけを使う</td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -702,6 +707,7 @@
 </tbody>
 </table>
 <p class="callout">「必須」の判定はレビュー役（モデル）が付けるので、厳密には合否の一部をモデルが決めている。そこで、レビューで止まるのは 2 周までにして、最後は CI（プログラム）だけが合否を決める形にした。</p>
+<p>関門が甘くないかは、ループの外の「外からの採点」で確かめる（<a href="evaluation.html">評価の設計</a>）。関門をすべて通って main に入ったのに、役に見せない受け入れテストが落ちたら、関門の甘さ（<code>gate_leak</code>）として数える。</p>
 </section>
 
 <section id="orchestration">
@@ -1130,7 +1136,7 @@
 </tr>
 <tr>
 <td>評価</td>
-<td>設定のバージョンごとの関門の合格率とマージまでの試行の数。外からの採点は M15（#117）で入る</td>
+<td>設定のバージョンごとの関門の合格率とマージまでの試行の数（このプロダクト）に、評価の実験の外からの採点（受け入れテストの合格の割合・マージまで行った割合・試行・人の確認待ち・関門の甘さ・額・時間）を並べる。外からの採点はプロダクトを問わず、設定のバージョンで合わせる（12.3）</td>
 </tr>
 <tr>
 <td>役ごとの数</td>
@@ -1154,6 +1160,46 @@
 </tr>
 </tbody>
 </table>
+<h3 id="evaluation">12.3 評価の実験（M15）</h3>
+<p>設定 A と B のどちらが良いかを、ループの外から採点する（<a href="evaluation.html">評価の設計</a>）。置き場と部品は次のとおり。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>部品</th>
+<th>場所</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>問題のセットと設定</td>
+<td><code>evals/suites/&lt;名前&gt;/v&lt;版&gt;/</code>・<code>evals/configs/&lt;名前&gt;.json</code>・台帳 <code>evals/suites.lock.json</code></td>
+<td>問題と、本番からの設定の差分。台帳にない版と、中身が台帳と違う版は使わない（<code>tools/lock_suite.py</code> で足す）</td>
+</tr>
+<tr>
+<td>形と決まった手順</td>
+<td><code>core/evaluation.py</code></td>
+<td>problem.json と設定と results.json の型（JSON Schema は <code>schemas/eval-*.schema.json</code>）。差分を当てた設定のバージョン、テストの数の読み方、点の付け方</td>
+</tr>
+<tr>
+<td>手元の Forge</td>
+<td><code>adapters/local_forge.py</code></td>
+<td>GitHub の代わり。origin は手元の裸のリポジトリ、PR はブランチ、CI は渡されたもので動かし、マージは squash して push</td>
+</tr>
+<tr>
+<td>実験</td>
+<td><code>evaluation/</code>（<code>harness.py</code>・<code>suites.py</code>・<code>fakes.py</code>・<code>inline.py</code>）</td>
+<td>問題 × 設定 × くり返しごとに、手元の origin とランナーを作って解かせ、main に受け入れテストを写して採点する</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>層：<code>evaluation</code> はランナーの上に乗る（runner・adapters・core・roles を使う）。runner と server は <code>evaluation</code> を import しない。画面は観測の記録（<code>gen_ai.evaluation.result</code>、<code>app_creator.evaluator.kind=external</code>）だけを読む。作り物の回で役をこのプロセスで動かすため、<code>evaluation</code> だけは agent（作り物の役の動かし方）も使う。向きは import-linter で検査する</li>
+<li>流れ：ランナーはふだんどおり動く。違うのは Forge（手元の git）と、設定の差分を当てたタスク（役のモデル・指示の足し書き・試行と周の上限）と、設定のバージョンだけ</li>
+<li>作り物の回（<code>--fake</code>）：役・CI・受け入れテストを、このプロセスの中で動かす（<code>evaluation/inline.py</code>）。台本は問題のフォルダの <code>fake/&lt;correct か sloppy&gt;/</code></li>
+<li>本物の回：常駐と同じ DockerExecutor を使う。役は通信を絞るネットワーク（9 節）、CI と受け入れテストはネットワークを切ったコンテナ（<code>run_check</code>）で動かす。受け入れテストは役のコンテナに入らない</li>
+<li>結果：<code>&lt;root&gt;/experiments/&lt;ID&gt;/results.json</code> と、問題 1 つの根のスパンの中の評価の記録。画面は、設定のバージョンごとに平均して並べる（<code>adapters/analysis.py</code> の <code>evaluation</code>）</li>
+</ul>
 </section>
 
 <section id="ci">

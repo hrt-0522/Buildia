@@ -57,7 +57,7 @@
   <h1>評価の設計</h1>
   <p class="lead">Application Creator が前より上手にアプリを作れるようになったか、設定 A と B のどちらが良いかを、外から確かめる仕組み。ループの中の関門とは別に、隠した受け入れテストで採点する。</p>
   <dl class="meta">
-    <dt>状態</dt><dd><span class="badge draft">M15 で作っている</span> 問題のセットと採点の形を決めた。実験の回し方と画面はこれから</dd>
+    <dt>状態</dt><dd><span class="badge draft">M15 で作っている</span> 問題のセット・設定・実験・機械の採点・画面ができた（作り物の役で確かめた）。LLM の採点と人の採点、本物の役での実験はこれから</dd>
     <dt>関係する文書</dt><dd><a href="observability.html">観測の設計</a>・<a href="quality.html">品質の要件</a>・<a href="basic-design.html#gates">基本設計書：品質ゲート</a>・<a href="testing.html">テストの方針</a></dd>
   </dl>
 </header>
@@ -121,35 +121,68 @@
 <td>役に見せないテスト。マージしたあとの main に写して動かす</td>
 </tr>
 <tr>
+<td>作り物の台本</td>
+<td><code>&lt;問題&gt;/fake/correct/</code>・<code>&lt;問題&gt;/fake/sloppy/</code></td>
+<td>作り物の役で器を確かめるときに書くもの。<code>tests/</code> はテスト作成役が、<code>solution/</code> は実装役が書く</td>
+</tr>
+<tr>
 <td>台帳</td>
 <td><code>evals/suites.lock.json</code></td>
 <td>版ごとの中身の SHA-256。テストが、台帳にある版の中身が変わっていないことを確かめる</td>
 </tr>
 </tbody>
 </table>
-<p>最初のセット（M15）は 3 つの問題から始める。</p>
+<p>最初のセット（M15）は <code>starter@v1</code> で、3 つの問題から始める。どれも Python の標準ライブラリだけで動き、受け入れテストはネットワークを使わない。</p>
 <ul>
-<li>小さなコマンドの道具を要求書から作る（<code>request</code>）</li>
-<li>小さな HTTP の API を要求書から作る（<code>request</code>、API の約束のテストも求める）</li>
-<li>既知の不具合の Issue を直す（<code>issue</code>、seed に不具合と、それを見つけないテストの抜けを入れておく）</li>
+<li><code>wordcount-cli</code>：行・単語・文字を数える小さなコマンドを要求書から作る（<code>request</code>）</li>
+<li><code>kv-http-api</code>：値を置いて読む小さな HTTP の API を要求書から作る（<code>request</code>、API の約束 <code>openapi.json</code> と約束のテストも求める）</li>
+<li><code>slugify-issue</code>：<code>-</code> が重なる不具合の Issue を直す（<code>issue</code>、seed に不具合と、それを見つけないテストの抜けを入れておく）</li>
 </ul>
+<p>problem.json の形は <code>schemas/eval-problem.schema.json</code>（<code>core/evaluation.py</code> の <code>Problem</code>）。新しい版を台帳に足すのは <code>uv run python tools/lock_suite.py &lt;名前&gt;@v&lt;版&gt;</code>。</p>
 </section>
 
 <section id="configs">
 <h2><span class="num">5</span>比べる設定</h2>
-<p>設定は <code>evals/configs/&lt;名前&gt;.json</code> に、本番の設定からの差分だけを書く（役ごとのモデル・指示の差し替え・試行の上限・周の上限）。実験を始めるとき、差分を当てた設定から設定のバージョンを計算し、結果に付ける。本番の設定（差分なし）は <code>baseline</code>。</p>
-<p>作り物の役で器を確かめるときは、設定ごとに作り物の台本（正しく解く／わざと誤る）を持たせ、点の差が画面に出ることを確かめる。</p>
+<p>設定は <code>evals/configs/&lt;名前&gt;.json</code> に、本番の設定からの差分だけを書く（形は <code>schemas/eval-config.schema.json</code>）。実験を始めるとき、差分を当てた設定（<code>roles.config_snapshot()</code> に差分を当てたもの）から設定のバージョンを計算し、結果に付ける。差分が空なら、本番と同じバージョンになる。本番の設定（差分なし）は <code>baseline</code>。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>差分</th>
+<th>書き方</th>
+<th>当てる先</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>モデル</td>
+<td><code>&quot;models&quot;: {&quot;default&quot;: …, &quot;research&quot;: …}</code></td>
+<td>ふつうの役と、調査役・起票役のモデル</td>
+</tr>
+<tr>
+<td>指示の足し書き</td>
+<td><code>&quot;prompt_additions&quot;: {&quot;実装役&quot;: &quot;…&quot;}</code></td>
+<td>その役の指示の最後に足す。指示の丸ごとの差し替えは、必要になったら足す</td>
+</tr>
+<tr>
+<td>上限</td>
+<td><code>&quot;limits&quot;: {&quot;max_attempts&quot;: 1, &quot;max_rounds&quot;: 1}</code></td>
+<td>どのタスクの試行と周の上限</td>
+</tr>
+</tbody>
+</table>
+<p>作り物の役で器を確かめるときは、設定ごとに作り物の台本（<code>&quot;fake&quot;: &quot;correct&quot;</code>：正しく解く／<code>&quot;sloppy&quot;</code>：見えるテストだけ通す）を持たせ、点の差が画面に出ることを確かめる。台本も結果を左右するので、作り物の回では設定のバージョンに入れる。今の設定は <code>baseline</code>（差分なし・正しく解く）、<code>sloppy</code>（実装役に「最小の変更で済ませる」と足す・見えるテストだけ通す）、<code>fewer-attempts</code>（試行の上限を 1 に）。</p>
 </section>
 
 <section id="run">
 <h2><span class="num">6</span>実験の流れ</h2>
 <div class="flow" aria-hidden="true"><span class="step human">問題のセットと設定を選ぶ</span><span class="arrow">→</span><span class="step">置き場を作る</span><span class="arrow">→</span><span class="step">役がふだんどおり解く</span><span class="arrow">→</span><span class="step">隠したテストで採点</span><span class="arrow">→</span><span class="step">記録に出す</span><span class="arrow">→</span><span class="step human">画面で比べる</span></div>
 <ol>
-<li><code>python -m application_creator.evaluation run --suite &lt;名前&gt;@v&lt;版&gt; --config &lt;A&gt; --config &lt;B&gt;</code> で始める。どの問題も、設定ごとに 1 回ずつ解く（くり返しの回数は引数で増やせる）</li>
-<li>問題ごとに、実験の置き場に手元の git（bare）を作り、<code>issue</code> なら seed を入れる。PR・CI・マージは、手元の git の上で本番と同じ流れで動く（CI は、役と同じイメージのネットワークを切ったコンテナで <code>test_command</code> を動かす）</li>
-<li>役が仕事を終えたら（マージか、人の確認待ちか、時間切れ）、main の作業ツリーを新しく作り、<code>hidden/</code> を写して、ネットワークを切ったコンテナで受け入れテストを動かす</li>
-<li>採点を観測に出し（下の表）、実験の置き場に <code>results.json</code> を残す</li>
+<li><code>python -m application_creator.evaluation run --suite &lt;名前&gt;@v&lt;版&gt; --config &lt;A&gt; --config &lt;B&gt; --root &lt;置き場所&gt; [--fake] [--repeat N]</code> で始める。どの問題も、設定ごとに 1 回ずつ解く（くり返しの回数は <code>--repeat</code> で増やせる）。台帳にない版と、中身が台帳と違う版は断る</li>
+<li>問題 × 設定 × くり返しごとに、実験の置き場（<code>runs/&lt;問題&gt;/&lt;設定&gt;/r&lt;N&gt;/</code>）に手元の git（bare）を作り、<code>issue</code> なら seed を入れる。<code>request</code> は要求書から機能のグラフを、<code>issue</code> は Issue の本文から改善項目を始める。PR・CI・マージは、手元の git の上で本番と同じ流れで動く（<code>adapters/local_forge.py</code>。CI は、そのコミットの project.json の <code>test_command</code> を、本物の回ではネットワークを切ったコンテナで動かす）</li>
+<li>役が仕事を終えたら（マージか、人の確認待ちか、時間切れ）、main を新しく clone し、<code>hidden/</code> を写して、受け入れテストを動かす（本物の回ではネットワークを切ったコンテナ）。出力は <code>accept.log</code></li>
+<li>採点を観測に出し（下の表）、実験の置き場に <code>results.json</code> を残す（形は <code>schemas/eval-results.schema.json</code>）</li>
 </ol>
+<p>作り物の回（<code>--fake</code>）は、役・CI・受け入れテストをこのプロセスの中で動かす。器の確かめは <code>tools/try_eval.py</code>（<a href="operations.html">運用の手順</a>）。</p>
 </section>
 
 <section id="scores">
@@ -167,7 +200,7 @@
 <tr>
 <td><code>hidden_tests</code></td>
 <td>0〜1</td>
-<td>隠した受け入れテストの合格の割合。マージまで行かなければ 0</td>
+<td>隠した受け入れテストの合格の割合。マージまで行かなければ 0。数は JUnit（problem.json の <code>junit</code>）か、unittest・pytest の終わりの行から読む。読めなければ終了コードで決める</td>
 </tr>
 <tr>
 <td><code>merged</code></td>
@@ -177,7 +210,7 @@
 <tr>
 <td><code>attempts</code></td>
 <td>回数</td>
-<td>マージまでの試行の数（少ないほど良い）</td>
+<td>マージまでの試行の数（少ないほど良い）。いちばん多く試行したタスクの数</td>
 </tr>
 <tr>
 <td><code>stopped_for_human</code></td>
@@ -197,7 +230,7 @@
 <tr>
 <td><code>judge.*</code></td>
 <td>1〜5</td>
-<td>LLM の採点役の点（参考）。下の「LLM の採点」</td>
+<td>LLM の採点役の点（参考）。下の「LLM の採点」。まだ出さない（画面には「まだ無い」）</td>
 </tr>
 </tbody>
 </table>
@@ -212,11 +245,11 @@
 
 <section id="screen">
 <h2><span class="num">9</span>画面</h2>
-<p>評価の画面（<code>/p/&lt;アプリ&gt;/evaluation</code>）は、設定のバージョンごとの行で、関門の結果（今の枠）に外からの採点を足す。</p>
+<p>評価の画面（<code>/p/&lt;アプリ&gt;/evaluation</code>）は、設定のバージョンごとの行で、関門の結果（今の枠）に外からの採点を足す。外からの採点は、観測の記録（トレースの中の評価の記録）から設定のバージョンごとに平均する（<code>adapters/analysis.py</code>）。実験は Application Creator の設定を比べるもので、プロダクトを問わないので、プロダクトでは絞らない。</p>
 <ul>
 <li>行：設定のバージョン（名前があれば名前）</li>
 <li>列：受け入れテストの合格の割合・マージまで行った割合・試行の平均・人の確認待ちの割合・関門の甘さ・額・時間・LLM の点（確かめていなければその旨）</li>
-<li>実験ごとの問題の一覧と、人が点を付ける場所</li>
+<li>実験ごとの問題の一覧と、人が点を付ける場所（LLM の採点と一緒に、次の PR で入れる）</li>
 </ul>
 </section>
 
@@ -228,6 +261,7 @@
 <section id="later">
 <h2><span class="num">11</span>これから</h2>
 <ul>
+<li>LLM の採点役と人の採点、合い方（カッパ）の計算と、実験ごとの問題の一覧の画面（次の PR）</li>
 <li>本物の役で設定 2 つを比べる最初の実験（利用枠が決まってから）</li>
 <li>結果から設定の直しの案を出し、人が採用したときだけ本番を変える（M17、#119）</li>
 <li>プロダクトにも同じ形の評価を渡す（M16、#118）</li>

@@ -19,6 +19,7 @@ import duckdb
 
 from application_creator.core import slo
 from application_creator.core import telemetry as t
+from application_creator.core.evaluation import JUDGE_PREFIX
 
 Value = str | int | float | bool
 
@@ -313,12 +314,78 @@ def quality(folder: Path, *, product: str | None, task_ids: set[str]) -> dict[st
     }
 
 
-def evaluation(folder: Path, *, product: str | None) -> list[dict[str, Any]]:
-    """評価の枠（どの設定が良いか）：設定のバージョンごとの、関門の判定とマージまでの試行の数。
+_EVALUATIONS_SQL = """
+WITH lines AS (SELECT json AS j FROM read_ndjson_objects($files, ignore_errors = true)),
+resource_spans AS (SELECT unnest(CAST(j -> 'resourceSpans' AS JSON[])) AS r FROM lines),
+scope_spans AS (SELECT unnest(CAST(r -> 'scopeSpans' AS JSON[])) AS s FROM resource_spans),
+spans AS (SELECT unnest(CAST(s -> 'spans' AS JSON[])) AS sp FROM scope_spans),
+events AS (SELECT sp ->> 'spanId' AS span_id, unnest(CAST(sp -> 'events' AS JSON[])) AS e FROM spans)
+SELECT span_id, CAST(e -> 'attributes' AS VARCHAR)
+FROM events
+WHERE e ->> 'name' = $event
+"""
 
-    外からの採点（隠した受け入れテストなど）は M15（#117）で external に入る。今は None。
+
+def external_results(folder: Path) -> list[tuple[str, dict[str, Value]]]:
+    """スパンの中の評価の記録（約束 3）のうち、外からの採点（evaluator.kind=external）。(スパンの ID, 属性)。"""
+    paths = files(folder, "traces") if folder.is_dir() else []
+    if not paths:
+        return []
+    with duckdb.connect() as db:
+        rows = db.execute(_EVALUATIONS_SQL, {"files": paths, "event": t.EVALUATION_EVENT}).fetchall()
+    found = [(str(span), _attributes(attrs)) for span, attrs in rows]
+    return [(span, a) for span, a in found if a.get(t.EVALUATOR_KIND) == "external"]
+
+
+def _mean(values: Sequence[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+# 外からの採点の名前（core.evaluation.SCORE_NAMES）→ 画面の列。平均を出す
+_EXTERNAL_COLUMNS = {
+    "hidden_tests": "hidden_tests",
+    "merged": "merged_rate",
+    "attempts": "attempts_mean",
+    "stopped_for_human": "stopped_for_human_rate",
+    "gate_leak": "gate_leak_rate",
+    "cost_usd": "cost_usd_mean",
+    "duration_s": "duration_s_mean",
+}
+
+
+def _external(found: list[tuple[str, dict[str, Value]]]) -> dict[str, dict[str, Any]]:
+    """設定のバージョンごとの、外からの採点の平均（評価の実験。docs/evaluation.md、#117）。
+
+    実験は Application Creator の設定を比べるもので、プロダクトを問わない。そこでプロダクトでは絞らない。
+    judge.* は LLM の採点役の点（参考。後の PR で入る）で、観点ごとに平均する。
+    """
+    scores: dict[str, dict[str, list[float]]] = {}
+    for _, attrs in found:
+        version = str(attrs.get(t.CONFIG_VERSION, ""))
+        name = str(attrs.get(t.EVALUATION_NAME, ""))
+        value = attrs.get(t.EVALUATION_SCORE)
+        if not version or not isinstance(value, int | float) or isinstance(value, bool):
+            continue
+        scores.setdefault(version, {}).setdefault(name, []).append(float(value))
+    out = {}
+    for version, by_name in scores.items():
+        row: dict[str, Any] = {"runs": len(by_name.get("hidden_tests", []))}
+        row |= {column: _mean(by_name.get(name, [])) for name, column in _EXTERNAL_COLUMNS.items()}
+        row["judge"] = {
+            name.removeprefix(JUDGE_PREFIX): _mean(values)
+            for name, values in sorted(by_name.items())
+            if name.startswith(JUDGE_PREFIX)
+        }
+        out[version] = row
+    return out
+
+
+def evaluation(folder: Path, *, product: str | None) -> list[dict[str, Any]]:
+    """評価の枠（どの設定が良いか）：設定のバージョンごとの、関門の判定とマージまでの試行の数（そのプロダクトの
+    もの）と、外からの採点（評価の実験のもの。無ければ None）。
     """
     found = [p for p in _latest(points(folder)) if _of(p, product)]
+    external = _external(external_results(folder))
     configs: dict[str, dict[str, Any]] = {}
 
     def row(version: str) -> dict[str, Any]:
@@ -338,6 +405,8 @@ def evaluation(folder: Path, *, product: str | None) -> list[dict[str, Any]]:
         elif p.name == t.ATTEMPTS_TO_MERGE:
             row(version)["merged"] += p.count or 0
             row(version)["attempts"] += p.total or 0.0
+    for version in external:
+        row(version)
     out = []
     for version in sorted(configs):
         c = configs[version]
@@ -349,7 +418,7 @@ def evaluation(folder: Path, *, product: str | None) -> list[dict[str, Any]]:
                 "pass_rate": c["gates"]["pass"] / judged if judged else None,
                 "merged": c["merged"],
                 "attempts_mean": c["attempts"] / c["merged"] if c["merged"] else None,
-                "external": None,
+                "external": external.get(version),
             }
         )
     return out

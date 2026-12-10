@@ -1,0 +1,8 @@
+{
+  "name": "fewer-attempts",
+  "description": "試行の上限を 1 にした設定。やり直しを減らして、額と点がどう変わるかを見る",
+  "diff": {
+    "limits": {"max_attempts": 1}
+  },
+  "fake": "correct"
+}

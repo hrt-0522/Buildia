@@ -49,7 +49,7 @@ USER agent
 ```yaml
 $signals_workflow```
 
-7. `.github/dependabot.yml` を作る。このプロダクトの依存の種類（例：pip、npm）と `github-actions` を、週に 1 回更新する
+7. $dependabot_step
 
 8. そのコマンドで、テストが通ることを確かめる。テストのコマンドは、`.baton/Dockerfile` で入れた道具だけで動くようにする（CI とコンテナで同じコマンドを使う）
 

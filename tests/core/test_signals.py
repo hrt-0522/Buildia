@@ -58,3 +58,16 @@ def test_the_foundation_role_gets_the_template_in_its_instructions() -> None:
     values = foundation_prompt_values()
     assert "<!-- baton-run: " in values["signals_workflow"]
     assert "BATON_FILL" in values["signals_workflow"]
+
+
+def test_an_adopted_product_does_not_need_dependabot(tmp_path: Path) -> None:
+    """取り込んだリポジトリは Dependabot の PR を扱わないので、土台役に設定を足させない（11.3 節、#131）。"""
+    write_foundation(tmp_path)
+    (tmp_path / DEPENDABOT_FILE).unlink()
+    assert validate("project_adopted", tmp_path, PROJECT_FILE) == []
+
+
+def test_an_adopted_product_still_needs_the_signals_workflow(tmp_path: Path) -> None:
+    write_foundation(tmp_path)
+    (tmp_path / SIGNALS_WORKFLOW).unlink()
+    assert any(SIGNALS_WORKFLOW in p for p in validate("project_adopted", tmp_path, PROJECT_FILE))

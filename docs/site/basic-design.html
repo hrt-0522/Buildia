@@ -799,8 +799,39 @@
 <td>GitHub の権限</td>
 <td>渡さない</td>
 </tr>
+<tr>
+<td>ネットワーク</td>
+<td>作り物の役は使わない。本物の役は、外へ直接出られない Docker のネットワーク <code>application-creator-agents</code>（internal）にだけ入る。外へは同じネットワークのプロキシ（名前 <code>egress</code>）を <code>HTTPS_PROXY</code> で通る。Collector もこのネットワークにつなぐ</td>
+</tr>
 </tbody>
 </table>
+<table class="label-first">
+<thead>
+<tr>
+<th>プロキシの口</th>
+<th>使う役</th>
+<th>通すもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>egress:3128</code>（絞った口）</td>
+<td>調査役のほか全部</td>
+<td>HTTPS の CONNECT で、<code>api.anthropic.com</code>・<code>pypi.org</code>・<code>files.pythonhosted.org</code>・<code>registry.npmjs.org</code> の 443 番だけ。足す名前は <code>APPLICATION_CREATOR_EGRESS_ALLOW</code></td>
+</tr>
+<tr>
+<td><code>egress:3129</code>（Web の口）</td>
+<td>Web を読む道具（WebFetch・WebSearch）を持つ役（調査役）</td>
+<td>公開の名前の 443 番ならどこでも</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>どちらの口も、アドレスの直書き・点の無い名前・<code>localhost</code> や <code>.internal</code> などの内側の名前を断る。名前を引いた結果が内側のアドレス（手元・私設・リンクローカル）なら断る。CONNECT のほかの要求は 403</li>
+<li>プロキシは、エージェントの土台のイメージで <code>application_creator.agent.egress</code> を動かすコンテナ（<code>application-creator-egress</code>）。外へ出られるネットワーク <code>application-creator</code> と内側の両方に入る。ふつうのユーザーで動き、<code>cap_drop=ALL</code>・<code>no-new-privileges</code>・読み取り専用の / 。記録は名前とポートだけ</li>
+<li>決まりは <code>core/egress.py</code>、プロキシは <code>agent/egress.py</code>、コンテナとネットワークの起こし方は <code>adapters/egress.py</code>。ランナーは本物の役を動かすとき、動き出す前にプロキシを起こす。起こせなければ本物の役を動かさない（<code>run_once</code> も、内側のネットワークが無ければ本物の役を断る）</li>
+<li>役のコンテナには <code>CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1</code> も渡す（自動の更新や利用状況の送信を止める）</li>
+</ul>
 <h3>9.3 認証を差し替えられるようにする</h3>
 <p>コンテナに渡す認証は、設定 1 か所で「プランのトークン」と「API キー」を切り替えられるようにする。Anthropic の方針が変わったときに、コードを直さずに済ませるため。</p>
 <h3>9.4 AWS Emulator</h3>

@@ -44,13 +44,13 @@ class DockerExecutor:
         claude_token: str | None = None,
         image_for: Callable[[Path, str], str] | None = None,
         telemetry_env: dict[str, str] | None = None,
-        network_name: str | None = None,
+        egress_network: str | None = None,
     ) -> None:
         self.image = image
         self.claude_token = claude_token
         self.image_for = image_for
         self.telemetry_env = telemetry_env  # 役の Claude Code の観測の設定（core.telemetry.agent_env）
-        self.network_name = network_name  # Collector と同じネットワーク
+        self.egress_network = egress_network  # 本物の役が入る、通信を絞るネットワーク（adapters/egress.py）
 
     def _image(self, worktree: Path) -> str:
         return self.image_for(worktree, self.image) if self.image_for else self.image
@@ -63,7 +63,7 @@ class DockerExecutor:
             image=self._image(worktree),
             claude_token=self.claude_token,
             telemetry_env=self.telemetry_env,
-            network_name=self.network_name,
+            egress_network=self.egress_network,
         )
 
     def check(

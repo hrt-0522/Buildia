@@ -1,13 +1,17 @@
 """M9：手持ちのリポジトリを取り込み、Issue が自動で直るかを、常駐の Application Creator で確かめる。受け口から動かす：
 
-  {"kind": "try", "script": "try_adopt.py", "args": ["owner/名前", "Issue の題", "Issue の本文"]}
+  {"kind": "try", "script": "try_adopt.py", "args": ["owner/名前", "Issue の題", "Issue の本文", "fix"]}
+
+4 つめ（fix か feature）は省略できる。
 
 前に try_service.py --no-check で常駐を起こしておく（画面の URL は runs/M8-try/checks.json）。
 
 1. 画面の API で、リポジトリの取り込みを頼む。fleet が clone して登録し、取り込みのタスク（A001）を積む
 2. A001 が main にマージされるまで待つ（取り込み役 → 形の検査 → PR → CI → マージ）
 3. そのリポジトリに Issue を 1 つ立て、ラベル application-creator を付ける
-4. ランナーが Issue を拾い、直して（または機能として始めて）、Issue を閉じるまで待つ
+4. ランナーが Issue を拾い、直して（または機能として要件定義から作って）、Issue を閉じるまで待つ。
+   直しのタスクが終わったら仕分けを読み直し、機能に回っていれば、機能のタスクがすべて終わるまで追う
+5. 4 つめの引数（fix か feature）があれば、仕分けがそのとおりかも確かめる
 
 途中で止まったら、そのときの状態を残して終わる。結果は runs/M9-try/checks.json。
 取り込みは消さない（人のリポジトリなので）。止めるときは、画面の「自動の仕事を止める」か、受け口の stop。
@@ -32,6 +36,7 @@ OUT = ROOT / "runs" / "M9-try"
 SERVICE = ROOT / "runs" / "M8-try" / "checks.json"
 DONE = ("done",)
 STUCK = ("waiting_human", "failed")
+KINDS = ("fix", "feature")
 
 
 def wait_for(fn: Any, timeout_s: float, every_s: float = 10.0) -> Any:
@@ -57,10 +62,70 @@ def settled(http: httpx.Client, name: str, task_id: str) -> dict[str, Any] | Non
     return task if task is not None and task["status"] in (*DONE, *STUCK) else None
 
 
+def kind_of(row: dict[str, Any]) -> str:
+    """仕分けの行から、直しか機能か。機能に回すと verdict が feature（終われば feature_done）になる。"""
+    return "feature" if row["verdict"] in ("feature", "feature_done") else "fix"
+
+
+def feature_state(tasks: list[dict[str, Any]], feature_id: str) -> str | None:
+    """機能 F00x と、計画で展開した F00x-* の行き着いた先。すべて done なら done、どれかが止まれば止まった状態。"""
+    mine = [t for t in tasks if t["task_id"] == feature_id or t["task_id"].startswith(f"{feature_id}-")]
+    if not any(t["task_id"] == feature_id for t in mine):
+        return None
+    if stuck := next((t["status"] for t in mine if t["status"] in STUCK), None):
+        return str(stuck)
+    if all(t["status"] in DONE for t in mine) and len(mine) > 1:
+        return "done"
+    return None
+
+
+def kind_checks(expected: str | None, actual: str) -> dict[str, bool]:
+    return {} if expected is None else {f"仕分けが期待どおり（{expected}）": expected == actual}
+
+
+def follow(
+    http: httpx.Client,
+    gh: GitHub,
+    name: str,
+    row: dict[str, Any],
+    issue: int,
+    expected: str | None,
+    result: dict[str, Any],
+) -> None:
+    """拾った Issue を、直しなら直しのマージまで、機能に回ったら機能のタスクがすべて終わるまで追う。"""
+    checks: dict[str, bool] = result["checks"]
+
+    def picked() -> dict[str, Any] | None:
+        items = http.get(f"/p/{name}/api/improvements").json()["items"]
+        return next((i for i in items if i["issue"] == issue), None)
+
+    first = wait_for(lambda: settled(http, name, row["task_id"]), 2 * 60 * 60, 60)
+    row = picked() or row  # 直しのタスクが終わったあとの仕分け。機能に回っていれば feature
+    result["triage"] = row
+    kind = kind_of(row)
+    result["kind"] = kind
+    checks.update(kind_checks(expected, kind))
+    if kind == "feature":
+        feature_id = row["task_id"]
+        checks["機能として要件定義から始まった"] = True
+
+        def finished() -> str | None:
+            return feature_state(http.get(f"/p/{name}/api/tasks").json()["tasks"], feature_id)
+
+        state = wait_for(finished, 4 * 60 * 60, 60)
+        result["feature"] = {"task_id": feature_id, "status": state}
+        checks["機能のタスクがすべてマージされた"] = state == "done"
+    else:
+        result["fix"] = first
+        checks["直しの PR がマージされた"] = first["status"] == "done"
+    checks["Issue が閉じた"] = wait_for(lambda: True if gh.issue(issue)["state"] == "closed" else None, 15 * 60, 30)
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
-        raise SystemExit("使い方：try_adopt.py owner/名前 'Issue の題' 'Issue の本文'")
-    repo, title, body = argv
+    if len(argv) not in (3, 4) or (len(argv) == 4 and argv[3] not in KINDS):
+        raise SystemExit("使い方：try_adopt.py owner/名前 'Issue の題' 'Issue の本文' [fix|feature]")
+    repo, title, body = argv[:3]
+    expected = argv[3] if len(argv) == 4 else None
     OUT.mkdir(parents=True, exist_ok=True)
     result: dict[str, Any] = {"repo": repo, "checks": {}}
     checks: dict[str, bool] = result["checks"]
@@ -96,16 +161,7 @@ def main(argv: list[str]) -> int:
         row = wait_for(picked, 20 * 60, 30)
         result["triage"] = row
         checks["Issue を拾った"] = True
-        task_id = row["task_id"]
-        if row["verdict"] in ("feature", "feature_done"):
-            feature = wait_for(lambda: settled(http, name, task_id), 3 * 60 * 60, 60)
-            result["feature"] = feature
-            checks["機能として要件定義から始まった"] = True
-        else:
-            fix = wait_for(lambda: settled(http, name, task_id), 2 * 60 * 60, 60)
-            result["fix"] = fix
-            checks["直しの PR がマージされた"] = fix["status"] == "done"
-            checks["Issue が閉じた"] = gh.issue(issue)["state"] == "closed"
+        follow(http, gh, name, row, issue, expected, result)
     except BaseException:
         (OUT / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
         result["stopped"] = "error.txt を見る"

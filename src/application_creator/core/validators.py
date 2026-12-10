@@ -31,12 +31,16 @@ def _shape(model: type[Model]) -> Callable[[object], list[str]]:
 CHECKS: dict[str, Callable[[object], list[str]]] = {
     "task_list": _shape(TaskList),
     "project": _shape(ProjectInfo),
+    "project_adopted": _shape(ProjectInfo),
     "adopted_project": _shape(ProjectInfo),
 }
 
 
-def _foundation(worktree: Path, data: object) -> list[str]:
-    """土台役のひな形（M7）：E2E とベンチマークのコマンド、定期のシグナルのワークフロー、Dependabot の設定。"""
+def _foundation(worktree: Path, data: object, dependabot: bool = True) -> list[str]:
+    """土台役のひな形（M7）：E2E とベンチマークのコマンド、定期のシグナルのワークフロー、Dependabot の設定。
+
+    取り込んだリポジトリ（dependabot=False）では、Dependabot の設定を求めない。依存の更新は持ち主が決める（11.3 節）。
+    """
     problems = []
     if isinstance(data, dict):
         problems += [
@@ -53,7 +57,7 @@ def _foundation(worktree: Path, data: object) -> list[str]:
             problems.append(f"{SIGNALS_WORKFLOW} に {FILL_MARK} が残っている。プロダクトの道具を入れる手順を書く")
         if report_job() not in text:
             problems.append(f"{SIGNALS_WORKFLOW} の report の job が、ひな形と違う。report はひな形のまま変えない")
-    if not (worktree / DEPENDABOT_FILE).exists():
+    if dependabot and not (worktree / DEPENDABOT_FILE).exists():
         problems.append(f"{DEPENDABOT_FILE} が無い。プロダクトの依存の種類ごとに、週に 1 回の更新を書く")
     return problems
 
@@ -82,8 +86,8 @@ def validate(check: str, worktree: Path, path: str) -> list[str]:
     except json.JSONDecodeError as exc:
         return [f"{path} が JSON として読めない：{exc}"]
     problems = [f"{path}：{p}" for p in CHECKS[check](data)]
-    if check == "project":
-        problems += _foundation(worktree, data)
+    if check in ("project", "project_adopted"):
+        problems += _foundation(worktree, data, dependabot=check == "project")
     if check == "adopted_project":
         problems += _adopted(worktree)
     return problems

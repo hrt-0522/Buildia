@@ -8,6 +8,7 @@ from importlib.resources import files
 from string import Template
 
 from application_creator.core.feature import (
+    DEPENDABOT_FILE,
     EXEC_PLAN_SCHEMA,
     FINDINGS_SCHEMA,
     IMPLEMENTATION_SCHEMA,
@@ -148,16 +149,28 @@ def basic_designer(feature_id: str) -> RoleSpec:
     )
 
 
-def foundation_prompt_values() -> dict[str, str]:
-    return {"signals_workflow": signals_template()}
+DEPENDABOT_STEP = (
+    f"`{DEPENDABOT_FILE}` を作る。このプロダクトの依存の種類（例：pip、npm）と `github-actions` を、週に 1 回更新する"
+)
+DEPENDABOT_STEP_ADOPTED = (
+    f"`{DEPENDABOT_FILE}` は足さない・変えない。取り込んだリポジトリなので、依存の更新は持ち主が決める"
+    "（Application Creator は Dependabot の PR を扱わない）"
+)
 
 
-def foundation(feature_id: str) -> RoleSpec:
-    """`.github/` を書けるのはこの役だけ。設計書は変えさせない。"""
+def foundation_prompt_values(adopted: bool = False) -> dict[str, str]:
+    return {
+        "signals_workflow": signals_template(),
+        "dependabot_step": DEPENDABOT_STEP_ADOPTED if adopted else DEPENDABOT_STEP,
+    }
+
+
+def foundation(feature_id: str, adopted: bool = False) -> RoleSpec:
+    """`.github/` を書けるのはこの役だけ。設計書は変えさせない。取り込んだリポジトリでは Dependabot の設定も。"""
     return RoleSpec(
         name="土台役",
         writable=["*"],
-        protected=[f"docs/baton/{feature_id}"],
+        protected=[f"docs/baton/{feature_id}", *([DEPENDABOT_FILE] if adopted else [])],
         tools=[*TOOLS_READ, "Write", "Edit", "Bash"],
         model=MODEL,
         max_turns=60,
@@ -170,12 +183,14 @@ def orchestrator() -> RoleSpec:
     )
 
 
-def feature_flow(feature_id: str, title: str, request: str) -> TaskSpec:
+def feature_flow(feature_id: str, title: str, request: str, adopted: bool = False) -> TaskSpec:
     """機能のグラフ（基本設計書 5 節の図）：要件定義 → 基本設計 → 土台 → PR・CI・マージ → 計画と展開。
 
     要求書は docs/baton/<機能>/request.md に置いて残す（ランナーが置く。どの役も書けない）。
 
     設計物と土台は 1 つの PR で main に入れる。CI が土台を確かめる。計画は、それが main に入ってから立てる。
+
+    adopted：取り込んだリポジトリの機能。土台役は Dependabot の設定を足さず、形の検査も求めない（11.3 節）。
     """
     values = {"feature_id": feature_id, "title": title, "request": request}
     folder = f"docs/baton/{feature_id}"
@@ -214,10 +229,16 @@ def feature_flow(feature_id: str, title: str, request: str) -> TaskSpec:
             ),
             NodeSpec(
                 name="foundation",
-                role=foundation(feature_id),
-                prompt=instructions("foundation", **values, **foundation_prompt_values()),
+                role=foundation(feature_id, adopted),
+                prompt=instructions("foundation", **values, **foundation_prompt_values(adopted)),
             ),
-            NodeSpec(name="project-check", kind="validate", check="project", path=PROJECT_FILE, back_to="foundation"),
+            NodeSpec(
+                name="project-check",
+                kind="validate",
+                check="project_adopted" if adopted else "project",
+                path=PROJECT_FILE,
+                back_to="foundation",
+            ),
             NodeSpec(name="pr", kind="pull_request"),
             NodeSpec(name="ci", kind="ci", back_to="foundation"),
             NodeSpec(

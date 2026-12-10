@@ -934,6 +934,7 @@
 <li>取り込み役はアプリのコードを直さない。もともとテストが落ちているリポジトリは、2 回落ちたところで人の確認待ちにする（11.2 の止める規則）</li>
 <li>取り込みのタスクがマージされるまで、入口の Issue は見ない（改善項目には <code>project.json</code> が要るため）</li>
 <li>取り込んだリポジトリでは、Dependabot の PR を既定で扱わない（<code>product.json</code> の <code>dependabot</code> を false）。土台役が書いた、更新をまとめる設定が無いため。画面で入れられる</li>
+<li>取り込んだリポジトリで機能を作るときも、土台役は <code>.github/dependabot.yml</code> を足さない・変えない（依存の更新は持ち主が決める）。形の検査もそれを求めない（<code>project_adopted</code>）</li>
 </ul>
 <h3>11.4 直しと機能の追加を分ける（v1.9）</h3>
 <p>人が立てた Issue には、バグの直しも、機能の追加も入る。どちらかを決めるのは推論なので、起票役が決める（出力の <code>kind</code>：<code>fix</code> か <code>feature</code>）。</p>

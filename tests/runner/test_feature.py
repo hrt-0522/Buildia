@@ -6,12 +6,14 @@ from pathlib import Path
 import pytest
 
 from application_creator.adapters.state import StateStore
+from application_creator.core.feature import DEPENDABOT_FILE
 from application_creator.core.models import FakeAction, RoleSpec, RunSpec
 from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.core.products import ProductInfo
 from application_creator.core.scope import out_of_scope
 from application_creator.roles import feature_flow
 from application_creator.runner import executors
-from application_creator.runner.__main__ import feature_plan, main
+from application_creator.runner.__main__ import feature_plan, feature_starter, main
 from application_creator.runner.loop import Runner
 from application_creator.runner.product import init_product_repo
 from tests.helpers import InlineExecutor, make_repo
@@ -147,3 +149,38 @@ def test_the_repository_name_can_differ_from_the_folder(tmp_path: Path) -> None:
     init_product_repo(hub, repo, "天気を出す CLI", name="weather-cli")
     assert hub.created == ["weather-cli"]
     assert "# weather-cli" in git(repo, "show", "origin/main:README.md")
+
+
+def _foundation_node(flow: TaskSpec) -> NodeSpec:
+    return next(n for n in flow.nodes if n.name == "foundation")
+
+
+def test_in_an_adopted_product_the_foundation_may_not_touch_dependabot() -> None:
+    """取り込んだリポジトリの依存の更新は持ち主が決める（11.3 節、#131）。"""
+    flow = feature_flow("F001", "合計", REQUEST, adopted=True)
+    node = _foundation_node(flow)
+    assert node.role is not None
+    assert out_of_scope([DEPENDABOT_FILE], node.role.writable, node.role.protected)
+    assert DEPENDABOT_FILE in node.prompt
+    assert "足さない" in node.prompt
+    check = next(n for n in flow.nodes if n.name == "project-check")
+    assert check.check == "project_adopted"
+
+
+def test_in_a_new_product_the_foundation_writes_dependabot() -> None:
+    flow = feature_flow("F001", "合計", REQUEST)
+    node = _foundation_node(flow)
+    assert node.role is not None
+    assert not out_of_scope([DEPENDABOT_FILE], node.role.writable, node.role.protected)
+    assert f"{DEPENDABOT_FILE}` を作る" in node.prompt
+    assert next(n for n in flow.nodes if n.name == "project-check").check == "project"
+
+
+def test_the_runner_of_an_adopted_product_starts_adopted_features() -> None:
+    info = ProductInfo(name="calc", title="calc", repo_url="https://github.com/o/calc", created_at=0, adopted=True)
+    flow = feature_starter(info)("F001", "合計", REQUEST)
+    assert next(n for n in flow.nodes if n.name == "project-check").check == "project_adopted"
+    plain = info.model_copy(update={"adopted": False})
+    assert next(
+        n for n in feature_starter(plain)("F001", "合計", REQUEST).nodes if n.name == "project-check"
+    ).check == ("project")

@@ -23,6 +23,8 @@ import shutil
 import sys
 import threading
 import time
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from application_creator.adapters import git, products
@@ -36,7 +38,7 @@ from application_creator.adapters.images import (
 from application_creator.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from application_creator.adapters.state import StateStore
 from application_creator.core.liveness import HEARTBEAT_S
-from application_creator.core.plan import Plan
+from application_creator.core.plan import Plan, TaskSpec
 from application_creator.core.products import ProductInfo, ProductRequest
 from application_creator.roles import feature_flow
 from application_creator.runner.daemon import Heartbeat, acquire_lock
@@ -51,6 +53,11 @@ LOG_FORMAT = "%(asctime)s %(levelname)s %(message)s"
 
 def feature_plan(request: Path, feature_id: str, title: str) -> Plan:
     return Plan(plan_id=feature_id, tasks=[feature_flow(feature_id, title, request.read_text(encoding="utf-8"))])
+
+
+def feature_starter(info: ProductInfo) -> Callable[[str, str, str], TaskSpec]:
+    """そのプロダクトの機能のグラフ。取り込んだものは、土台役に Dependabot の設定を足させない（11.3 節）。"""
+    return partial(feature_flow, adopted=info.adopted)
 
 
 class DiskSpaceError(RuntimeError):
@@ -169,6 +176,7 @@ def build_fleet(
             name=f"p:{info.name}",
             daily_limit=info.daily_limit,
             take_dependabot=info.dependabot,
+            start_feature=feature_starter(info),
             on_repo_gone=lambda reason: products.pause(
                 root, info.name, f"GitHub のリポジトリが見つからない：{reason}", time.time()
             ),

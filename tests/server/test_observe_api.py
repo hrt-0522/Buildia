@@ -9,7 +9,7 @@ from application_creator.adapters import products
 from application_creator.core import telemetry as t
 from application_creator.core.products import ProductInfo
 from application_creator.server.app import create_app, create_root_app
-from tests.adapters.test_analysis import gate, metric_line, write
+from tests.adapters.test_analysis import gate, metric_line, run_scores, trace_line, write
 
 
 def test_quality_and_evaluation(tmp_path: Path) -> None:
@@ -28,6 +28,7 @@ def test_quality_and_evaluation(tmp_path: Path) -> None:
             ),
         ],
     )
+    write(observe, "traces.jsonl", [trace_line([run_scores("c1", 0.5, leak=1)])])
     (tmp_path / "runs").mkdir()
     (tmp_path / "runs" / "slo.json").write_text(json.dumps({"at": 1, "objectives": []}), encoding="utf-8")
     products.register(tmp_path, ProductInfo(name="todo", title="やること", repo_url=None, created_at=1))
@@ -41,6 +42,10 @@ def test_quality_and_evaluation(tmp_path: Path) -> None:
     configs = client.get("/api/v1/products/todo/evaluation").json()["configs"]
     assert configs[0]["config_version"] == "c1"
     assert configs[0]["pass_rate"] == 2 / 3
+    # 外からの採点（評価の実験、#117）は型の付いた形で返す
+    assert configs[0]["experiment"]["hidden_tests"] == 0.5
+    assert configs[0]["experiment"]["gate_leak_rate"] == 1.0
+    assert configs[0]["experiment"]["judge"] == {}
 
 
 def test_without_records_the_pages_are_empty(tmp_path: Path) -> None:

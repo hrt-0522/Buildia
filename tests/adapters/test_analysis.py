@@ -326,7 +326,109 @@ def test_evaluation_compares_config_versions(tmp_path: Path) -> None:
     assert configs[0]["gates"] == {"pass": 3, "fail": 1, "human": 0}
     assert configs[0]["pass_rate"] == 0.75
     assert configs[1]["attempts_mean"] == 1.0
-    assert configs[0]["external"] is None  # 外からの採点は M15（#117）
+    assert configs[0]["experiment"] is None  # 評価の実験の記録（トレース）が無ければ、外からの採点は無い
+
+
+def external(name: str, score: float, config: str, product: str = "eval:starter@v1/p1") -> dict[str, object]:
+    return {
+        t.EVALUATION_NAME: name,
+        t.EVALUATION_SCORE: score,
+        t.EVALUATOR_KIND: "external",
+        t.EVALUATOR_VERSION: "harness-1",
+        t.PRODUCT: product,
+        t.CONFIG_VERSION: config,
+    }
+
+
+def trace_line(spans: list[list[dict[str, object]]]) -> str:
+    """Collector の file 出力（OTLP の JSON）の形のトレース。スパン 1 つに、評価の記録（出来事）を並べる。"""
+    return json.dumps(
+        {
+            "resourceSpans": [
+                {
+                    "resource": {"attributes": [{"key": t.SERVICE_NAME, "value": _value("application-creator")}]},
+                    "scopeSpans": [
+                        {
+                            "scope": {"name": "application_creator"},
+                            "spans": [
+                                {
+                                    "traceId": f"{i:032x}",
+                                    "spanId": f"{i:016x}",
+                                    "name": "evaluation p",
+                                    "startTimeUnixNano": "1",
+                                    "endTimeUnixNano": "2",
+                                    "events": [
+                                        {
+                                            "timeUnixNano": "2",
+                                            "name": t.EVALUATION_EVENT,
+                                            "attributes": [{"key": k, "value": _value(v)} for k, v in e.items()],
+                                        }
+                                        for e in events
+                                    ],
+                                }
+                                for i, events in enumerate(spans, start=1)
+                            ],
+                        }
+                    ],
+                }
+            ]
+        }
+    )
+
+
+def run_scores(
+    config: str, hidden: float, *, merged: int = 1, leak: int = 0, human: int = 0
+) -> list[dict[str, object]]:
+    return [
+        external("hidden_tests", hidden, config),
+        external("merged", merged, config),
+        external("attempts", 1 + human, config),
+        external("stopped_for_human", human, config),
+        external("gate_leak", leak, config),
+        external("cost_usd", 0.5, config),
+        external("duration_s", 60.0, config),
+    ]
+
+
+def test_evaluation_adds_external_scores_per_config(tmp_path: Path) -> None:
+    """外からの採点（評価の実験、#117）は設定のバージョンごとに平均する。実験の記録はプロダクトを問わず数える。"""
+    write(tmp_path, "metrics.jsonl", [metric_line(t.GATE_VERDICTS, [gate("ci", "pass", 3, 10, config="c1")])])
+    gate_event: dict[str, object] = {
+        t.EVALUATION_NAME: "ci",
+        t.EVALUATION_LABEL: "pass",
+        t.EVALUATOR_KIND: "gate",
+        t.CONFIG_VERSION: "c1",
+    }
+    write(
+        tmp_path,
+        "traces.jsonl",
+        [
+            trace_line(
+                [run_scores("c1", 1.0), [*run_scores("c1", 0.6, leak=1), external("judge.readability", 4, "c1")]]
+            ),
+            trace_line([run_scores("c3", 0.0, merged=0, human=1), [gate_event]]),
+            '{"resourceSpans": [',  # 書きかけの行は飛ばす
+        ],
+    )
+    configs = {c["config_version"]: c for c in analysis.evaluation(tmp_path, product="todo")}
+    assert sorted(configs) == ["c1", "c3"]
+    assert configs["c1"]["gates"] == {"pass": 3, "fail": 0, "human": 0}
+    assert configs["c1"]["external"] is None
+    assert configs["c1"]["experiment"] == {
+        "runs": 2,
+        "hidden_tests": 0.8,
+        "merged_rate": 1.0,
+        "attempts_mean": 1.0,
+        "stopped_for_human_rate": 0.0,
+        "gate_leak_rate": 0.5,
+        "cost_usd_mean": 0.5,
+        "duration_s_mean": 60.0,
+        "judge": {"readability": 4.0},
+    }
+    c3 = configs["c3"]
+    assert (c3["pass_rate"], c3["merged"], c3["attempts_mean"]) == (None, 0, None)
+    assert c3["experiment"]["stopped_for_human_rate"] == 1.0
+    assert c3["experiment"]["judge"] == {}
 
 
 def test_no_metrics_files(tmp_path: Path) -> None:

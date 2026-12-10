@@ -1,0 +1,6 @@
+{
+  "name": "baseline",
+  "description": "本番の設定（差分なし）。作り物の回では、正しく解く台本を使う",
+  "diff": {},
+  "fake": "correct"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "kv-http-api",
+  "kind": "request",
+  "title": "値を置いて読む小さな HTTP の API",
+  "test_command": "python -m unittest discover -s tests",
+  "accept_command": "python -m unittest discover -s hidden -v",
+  "timeout_s": 3600
+}

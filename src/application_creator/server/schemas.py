@@ -442,13 +442,34 @@ class GateLabels(Out):
     human: int
 
 
+class ExternalScores(Out):
+    """外からの採点（評価の実験。docs/evaluation.md）の、設定のバージョンごとの平均。"""
+
+    runs: int = Field(description="採点した回の数（問題 × くり返し）")
+    hidden_tests: float | None = Field(description="受け入れテストの合格の割合の平均（0〜1）")
+    merged_rate: float | None = Field(description="人の手を借りずにマージまで行った割合")
+    attempts_mean: float | None = Field(description="試行の数の平均")
+    stopped_for_human_rate: float | None = Field(description="人の確認待ちで止まった割合")
+    gate_leak_rate: float | None = Field(description="関門を通ったのに受け入れテストが落ちた割合（関門の甘さ）")
+    cost_usd_mean: float | None = Field(description="定価に直した額の平均（ドル）")
+    duration_s_mean: float | None = Field(description="かかった時間の平均（秒）")
+    judge: dict[str, float | None] = Field(description="LLM の採点役の点の平均（観点ごと、1〜5。参考）。まだ無い")
+
+
 class ConfigScore(Out):
     config_version: str
     gates: GateLabels
     pass_rate: float | None
     merged: int
     attempts_mean: float | None
-    external: float | None = Field(description="外からの採点（M15 で入る）。今は null")
+    external: float | None = Field(
+        default=None,
+        deprecated=True,
+        description="使わない（いつも null）。外からの採点は experiment にある。v1 の中で型を変えないために残す",
+    )
+    experiment: ExternalScores | None = Field(
+        description="外からの採点（評価の実験）。この設定で実験を回していなければ null"
+    )
 
 
 class Evaluation(Out):

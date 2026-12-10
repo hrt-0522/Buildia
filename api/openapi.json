@@ -1893,7 +1893,7 @@
           "observe"
         ],
         "summary": "Get Evaluation",
-        "description": "評価の枠（どの設定が良いか）：設定のバージョンごとの関門の判定とマージまでの試行の数。",
+        "description": "評価の枠（どの設定が良いか）：設定のバージョンごとの関門の判定とマージまでの試行の数と、外からの採点\n（評価の実験の、隠した受け入れテストなど。docs/evaluation.md）。",
         "operationId": "get_evaluation",
         "parameters": [
           {
@@ -2570,7 +2570,19 @@
               }
             ],
             "title": "External",
-            "description": "外からの採点（M15 で入る）。今は null"
+            "description": "使わない（いつも null）。外からの採点は experiment にある。v1 の中で型を変えないために残す",
+            "deprecated": true
+          },
+          "experiment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalScores"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "外からの採点（評価の実験）。この設定で実験を回していなければ null"
           }
         },
         "type": "object",
@@ -2580,7 +2592,8 @@
           "pass_rate",
           "merged",
           "attempts_mean",
-          "external"
+          "external",
+          "experiment"
         ],
         "title": "ConfigScore"
       },
@@ -2655,6 +2668,128 @@
           "configs"
         ],
         "title": "Evaluation"
+      },
+      "ExternalScores": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "title": "Runs",
+            "description": "採点した回の数（問題 × くり返し）"
+          },
+          "hidden_tests": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Tests",
+            "description": "受け入れテストの合格の割合の平均（0〜1）"
+          },
+          "merged_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged Rate",
+            "description": "人の手を借りずにマージまで行った割合"
+          },
+          "attempts_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempts Mean",
+            "description": "試行の数の平均"
+          },
+          "stopped_for_human_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped For Human Rate",
+            "description": "人の確認待ちで止まった割合"
+          },
+          "gate_leak_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Leak Rate",
+            "description": "関門を通ったのに受け入れテストが落ちた割合（関門の甘さ）"
+          },
+          "cost_usd_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd Mean",
+            "description": "定価に直した額の平均（ドル）"
+          },
+          "duration_s_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S Mean",
+            "description": "かかった時間の平均（秒）"
+          },
+          "judge": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Judge",
+            "description": "LLM の採点役の点の平均（観点ごと、1〜5。参考）。まだ無い"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "hidden_tests",
+          "merged_rate",
+          "attempts_mean",
+          "stopped_for_human_rate",
+          "gate_leak_rate",
+          "cost_usd_mean",
+          "duration_s_mean",
+          "judge"
+        ],
+        "title": "ExternalScores",
+        "description": "外からの採点（評価の実験。docs/evaluation.md）の、設定のバージョンごとの平均。"
       },
       "Failure": {
         "properties": {

@@ -65,14 +65,29 @@
 <section id="now">
 <h2><span class="num">2</span>今あるもの</h2>
 <ul>
-<li>ランナーが、OpenTelemetry と同じ形のスパン（<code>core/trace.py</code> の <code>Span</code>）を、プロダクトごとの状態の SQLite（<code>spans</code> の表）に書く。計画 → タスク → ノードの実行（<code>validate</code>・<code>pr</code>・<code>ci</code>・<code>merge</code> など）が親子になる。1 つの計画が 1 つのトレース</li>
-<li>終わったスパンは、同じ ID・同じ親・同じ時刻で OTLP にも送る（<code>Runner._put_span</code>）。バージョンの印（約束 1）を付け、関門の判定（ノードの実行・設計物の形・CI・マージ）を評価の記録（約束 3）として、そのスパンの出来事にする。送り先（<code>OTEL_EXPORTER_OTLP_ENDPOINT</code>）が無ければ送らない</li>
-<li>メトリクスは、関門の判定の数・利用枠の待ち時間・マージまでの試行の数を送る</li>
-<li>ランナーのログは、タスクを扱っている間はそのタスクのスパンの ID 付きで OTLP にも送る</li>
-<li>画面の「トレース」は、SQLite の表を <code>/api/traces</code> で読む</li>
-<li>コンテナの中のエージェントのメッセージは、実行ごとの JSONL に残す（<a href="basic-design.html#observability">基本設計書 12.1</a>）</li>
+<li>
+<p>ランナーが、OpenTelemetry と同じ形のスパン（<code>core/trace.py</code> の <code>Span</code>）を、プロダクトごとの状態の SQLite（<code>spans</code> の表）に書く。計画 → タスク → ノードの実行（<code>validate</code>・<code>pr</code>・<code>ci</code>・<code>merge</code> など）が親子になる。1 つの計画が 1 つのトレース</p>
+</li>
+<li>
+<p>終わったスパンは、同じ ID・同じ親・同じ時刻で OTLP にも送る（<code>Runner._put_span</code>）。バージョンの印（約束 1）を付け、関門の判定（ノードの実行・設計物の形・CI・マージ）を評価の記録（約束 3）として、そのスパンの出来事にする。送り先（<code>OTEL_EXPORTER_OTLP_ENDPOINT</code>）が無ければ送らない</p>
+</li>
+<li>
+<p>メトリクスは、関門の判定の数・利用枠の待ち時間・マージまでの試行の数を送る</p>
+</li>
+<li>
+<p>ランナーのログは、タスクを扱っている間はそのタスクのスパンの ID 付きで OTLP にも送る</p>
+</li>
+<li>
+<p>画面の「トレース」は、SQLite の表を <code>/api/traces</code> で読む</p>
+</li>
+<li>
+<p>コンテナの中のエージェントのメッセージは、実行ごとの JSONL に残す（<a href="basic-design.html#observability">基本設計書 12.1</a>）</p>
+</li>
+<li>
+<p>サーバーは、操作のスパンを送り、依頼に <code>traceparent</code> を書く（<a href="#traces">文脈の引き継ぎ</a>）</p>
+</li>
 </ul>
-<p>足りないところ：Collector がまだ無い（送り先が無い）。トレースの単位が計画のまま。サーバーの操作と、それで動いたランナーの仕事がつながらない。役のコンテナの中の記録（Claude Code の OTel）をまだ受けていない。</p>
+<p>足りないところ：Collector がまだ無い（送り先が無い）。トレースの単位が計画のまま（#136）。役のコンテナの中の記録（Claude Code の OTel）をまだ受けていない。</p>
 </section>
 
 <section id="shape">
@@ -193,13 +208,15 @@
 <section id="traces">
 <h2><span class="num">5</span>トレース</h2>
 <h3>トレースの単位</h3>
-<p>今は 1 つの計画が 1 つのトレースで、利用枠の待ちを挟んで何日も続く。一般のトレースの道具は短いものを前提にしていて、開くのも探すのも重い。</p>
+<p>今は 1 つの計画が 1 つのトレースで、利用枠の待ちを挟んで何日も続く（仕事の単位で切るのは M12。#136）。一般のトレースの道具は短いものを前提にしていて、開くのも探すのも重い。</p>
 <p>そこで、トレースは仕事の単位で切る。「タスクの 1 試行」「要求定義の 1 回のやり取り」「改善項目の仕分け 1 回」「プロダクトの取り込み 1 回」がそれぞれ 1 つのトレース。機能（計画）全体は短い親のトレースにし、スパンのリンクでつなぐ。機能全体の経過は、メトリクスと状態で見る。</p>
 <h3>文脈の引き継ぎ</h3>
 <ul>
-<li>サーバーの操作（新しいプロダクト・取り込み・要求定義の発言・止めるスイッチ）は、ランナーへの依頼のファイル（<code>inbox/</code>）に W3C Trace Context の <code>traceparent</code> を書く。ランナーはそれを親にして仕事のトレースを始める。サーバーの操作と、それで動いた仕事が 1 本のトレースでつながる</li>
-<li>ランナーは、役のコンテナを起こすとき、環境変数 <code>TRACEPARENT</code> に実行のスパンを入れる。Claude Code の <code>claude_code.interaction</code> のスパンがその子になる</li>
+<li>サーバーの操作（新しいプロダクト <code>product create</code>・取り込み <code>product adopt</code>・要求定義の発言 <code>interview message</code>・始める <code>interview start</code>）は、短いスパンを観測に送り、ランナーへの依頼のファイル（<code>inbox/</code>）に W3C Trace Context の <code>traceparent</code> を書く（<code>ProductRequest</code>・<code>InboxItem</code> の <code>traceparent</code>）</li>
+<li>ランナーは、依頼から作る計画（<code>Plan.traceparent</code>）のトレースを、そのスパンの続きにする。計画のスパンの親がサーバーの操作のスパンになり、サーバーの操作と、それで動いた仕事が 1 本のトレースでつながる。取り込みは、fleet の登録のスパン（<code>product adopt</code>）を挟んで、取り込みの計画につながる</li>
+<li>ランナーは、役のコンテナを起こすとき、実行のスパンの <code>traceparent</code> を実行の指示（<code>RunSpec.traceparent</code>）に入れる。コンテナの中の起動プログラムが環境変数 <code>TRACEPARENT</code> にし、Claude Code の <code>claude_code.interaction</code> のスパンがその子になる</li>
 <li>サーバーとランナーは別のプロセスで、ランナーはサーバーより長く動くので、プロセスを起こすときの環境変数ではなく、依頼ごとに渡す</li>
+<li>止めるスイッチはランナーの仕事を始めないので、まだつながない</li>
 </ul>
 </section>
 

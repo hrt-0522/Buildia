@@ -16,7 +16,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from string import Template
 
@@ -46,7 +46,13 @@ from application_creator.core.models import RoleSpec, RunRecord, RunSpec
 from application_creator.core.plan import NodeSpec, Plan, TaskSpec
 from application_creator.core.schedule import backoff_s, ready
 from application_creator.core.scope import out_of_scope
-from application_creator.core.telemetry import NULL_TELEMETRY, EvaluationResult, TelemetrySink, VersionStamp
+from application_creator.core.telemetry import (
+    NULL_TELEMETRY,
+    EvaluationResult,
+    TelemetrySink,
+    VersionStamp,
+    format_traceparent,
+)
 from application_creator.core.trace import Span, new_span_id
 from application_creator.core.validators import validate
 from application_creator.roles import (
@@ -105,6 +111,7 @@ class Launched:
     worktree: Path
     started_ns: int
     gate_tree: Path | None = None  # 結合タスクのゲート：この機能の実装が無い状態にテストを重ねた、一時の作業ツリー
+    span_id: str = field(default_factory=new_span_id)  # 実行のスパン。役のコンテナに TRACEPARENT として渡す
 
 
 def _tests_passed(task: TaskSpec) -> str:
@@ -274,7 +281,7 @@ class Runner:
                     Span(
                         trace_id=trace_id,
                         span_id=span_id,
-                        parent_span_id=None,
+                        parent_span_id=self.store.plan_parent(plan_id),
                         name=f"plan {plan_id}",
                         start_ns=time.time_ns(),
                     )
@@ -360,12 +367,13 @@ class Runner:
         ok: bool,
         attrs: dict[str, str | int | float | bool],
         verdicts: Sequence[Verdict3] = (),
+        span_id: str | None = None,
     ) -> None:
         trace_id, _, task_span = self.store.plan_trace(task_id)
         self._put_span(
             Span(
                 trace_id=trace_id,
-                span_id=new_span_id(),
+                span_id=span_id or new_span_id(),
                 parent_span_id=task_span,
                 name=name,
                 start_ns=start_ns,
@@ -451,6 +459,7 @@ class Runner:
             role = role.model_copy(update={"writable": list(progress.conflicts)})
             files = "\n".join(f"- {f}" for f in progress.conflicts)
             prompt = f"{prompt}\n\n## コンフリクトしたファイル（書いてよいのはここだけ）\n\n{files}"
+        run_span = new_span_id()
         spec = RunSpec(
             run_id=run_id,
             task_id=task_id,
@@ -460,12 +469,13 @@ class Runner:
             node=node.name,
             attempt=self.store.attempt_of(run_id),
             aws=task.aws,
+            traceparent=format_traceparent(self.store.plan_trace(task_id)[0], run_span),
         )
         log.info("%s を起こす（%s）", run_id, role.name if node.kind == "agent" else node.kind)
         gate_tree = None
         if node.kind == "tests_must_fail" and task.fail_base:
             gate_tree = self._gate_tree(task, worktree)
-        return Launched(task_id, run_id, spec, node, worktree, time.time_ns(), gate_tree)
+        return Launched(task_id, run_id, spec, node, worktree, time.time_ns(), gate_tree, run_span)
 
     def _gate_tree(self, task: TaskSpec, worktree: Path) -> Path:
         """この機能の実装が無い状態（fail_base）に、このタスクの役が書いたもの（テストと設計書）だけを重ねる。
@@ -569,6 +579,7 @@ class Runner:
             record.verdict == "passed",
             attrs,
             verdicts,
+            span_id=launched.span_id,
         )
         log.info("%s：%s", launched.run_id, record.verdict)
 
@@ -732,7 +743,9 @@ class Runner:
     def _heard(self, item: InboxItem) -> None:
         iid = item.interview_id
         if self.store.interview(iid) is None:
-            self.store.load_plan(Plan(plan_id=iid, tasks=[self.make_interview(iid, item.title or iid)]))
+            self.store.load_plan(
+                Plan(plan_id=iid, tasks=[self.make_interview(iid, item.title or iid)], traceparent=item.traceparent)
+            )
             self.store.ensure_interview(iid, item.title or iid)
         if self.store.interview(iid).feature_id:  # type: ignore[union-attr]
             log.warning("%s はもう機能を始めた。発言は受け取らない", iid)
@@ -755,7 +768,11 @@ class Runner:
         feature_id = self._next_feature_id()
         title = item.title or interview.title
         self.store.load_plan(
-            Plan(plan_id=feature_id, tasks=[self.start_feature(feature_id, title, draft.read_text(encoding="utf-8"))])
+            Plan(
+                plan_id=feature_id,
+                tasks=[self.start_feature(feature_id, title, draft.read_text(encoding="utf-8"))],
+                traceparent=item.traceparent,
+            )
         )
         self.store.update_interview(iid, feature_id=feature_id)
         self.store.go_to(iid, 0, "done")

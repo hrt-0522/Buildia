@@ -139,6 +139,11 @@ class TaskSpec(Model):
 class Plan(Model):
     plan_id: str
     tasks: list[TaskSpec]
+    traceparent: str | None = Field(
+        default=None,
+        max_length=64,
+        description="観測の文脈（W3C Trace Context）。あれば、計画のトレースをその続きにする",
+    )
 
     @model_validator(mode="after")
     def _check_graph(self) -> "Plan":

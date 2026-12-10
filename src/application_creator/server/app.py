@@ -5,6 +5,7 @@
 
 import asyncio
 import json
+import logging
 import re
 import time
 from collections.abc import AsyncIterator
@@ -24,6 +25,8 @@ from application_creator.core.interview import INTERVIEW_ID, InboxItem
 from application_creator.core.liveness import alive
 from application_creator.core.products import GITHUB_REPO, ProductRequest, name_from_repo
 from application_creator.core.schedule import blocked
+from application_creator.core.telemetry import NULL_TELEMETRY, TelemetrySink, VersionStamp, format_traceparent
+from application_creator.core.trace import Span, new_span_id, new_trace_id
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_PARALLEL = 2
@@ -360,6 +363,28 @@ class Start(BaseModel):
     title: str = Field(default="", max_length=200)
 
 
+def _operation(telemetry: TelemetrySink, name: str, product: str) -> str:
+    """サーバーの操作 1 つのスパンを観測に送り、ランナーに渡す traceparent を返す（観測の設計の文脈の引き継ぎ）。
+
+    サーバーは依頼を置くだけなので、スパンは短い。ランナーの仕事は、このスパンの子として続く。
+    """
+    now = time.time_ns()
+    span = Span(
+        trace_id=new_trace_id(),
+        span_id=new_span_id(),
+        parent_span_id=None,
+        name=name,
+        start_ns=now,
+        end_ns=now,
+        status="ok",
+    )
+    try:
+        telemetry.span(span, VersionStamp(product=product))
+    except Exception:  # 観測が落ちても、操作は止めない
+        logging.getLogger("application_creator.server").exception("観測にスパンを送れなかった（%s）", name)
+    return format_traceparent(span.trace_id, span.span_id)
+
+
 def _same_site(request: Request) -> None:
     """ほかのサイトのページからの書き込みを断る（利用枠を使う操作のため）。Origin が無いもの（curl など）は通す。"""
     origin = request.headers.get("origin")
@@ -367,7 +392,9 @@ def _same_site(request: Request) -> None:
         raise HTTPException(status_code=403, detail="ほかのサイトからは書けない")
 
 
-def interview_api(home: Path, store: StateStore) -> APIRouter:
+def interview_api(
+    home: Path, store: StateStore, telemetry: TelemetrySink = NULL_TELEMETRY, product: str = ""
+) -> APIRouter:
     """要求定義の対話。サーバーは状態を書かず、発言と「始める」を inbox に置くだけ（ランナーが拾う）。"""
     api = APIRouter(prefix="/api/interviews")
 
@@ -432,7 +459,9 @@ def interview_api(home: Path, store: StateStore) -> APIRouter:
         ids = [r.interview_id for r in store.interviews()] + [i.interview_id for i in interviews.pending(home)]
         number = max((int(i[1:]) for i in ids), default=0) + 1
         iid = f"I{number:03d}"
-        interviews.post(home, InboxItem(interview_id=iid, kind="message", text=body.text, title=body.title))
+        context = _operation(telemetry, "interview message", product or home.name)
+        item = InboxItem(interview_id=iid, kind="message", text=body.text, title=body.title, traceparent=context)
+        interviews.post(home, item)
         return {"interview_id": iid}
 
     @api.post("/{iid}/messages")
@@ -442,7 +471,8 @@ def interview_api(home: Path, store: StateStore) -> APIRouter:
         row = store.interview(iid)
         if row is not None and row.feature_id:
             raise HTTPException(status_code=409, detail="この対話は、もう機能を始めた")
-        interviews.post(home, InboxItem(interview_id=iid, kind="message", text=body.text))
+        context = _operation(telemetry, "interview message", product or home.name)
+        interviews.post(home, InboxItem(interview_id=iid, kind="message", text=body.text, traceparent=context))
         return {"ok": True}
 
     @api.post("/{iid}/start")
@@ -452,7 +482,8 @@ def interview_api(home: Path, store: StateStore) -> APIRouter:
         row = store.interview(iid)
         if row is None or row.feature_id or draft(iid) is None:
             raise HTTPException(status_code=409, detail="要求書の下書きがまだ無いか、もう始めた")
-        interviews.post(home, InboxItem(interview_id=iid, kind="start", title=body.title))
+        context = _operation(telemetry, "interview start", product or home.name)
+        interviews.post(home, InboxItem(interview_id=iid, kind="start", title=body.title, traceparent=context))
         return {"ok": True}
 
     return api
@@ -501,13 +532,13 @@ def stream_api(home: Path) -> APIRouter:
     return api
 
 
-def create_app(home: Path) -> FastAPI:
+def create_app(home: Path, telemetry: TelemetrySink = NULL_TELEMETRY, product: str = "") -> FastAPI:
     app = FastAPI(title="Application Creator")
     store = StateStore(home / "state.db")
     app.include_router(state_api(home, store))
     app.include_router(work_api(home, store))
     app.include_router(feature_api(home, store))
-    app.include_router(interview_api(home, store))
+    app.include_router(interview_api(home, store, telemetry, product))
     app.include_router(stream_api(home))
 
     if (STATIC / "assets").exists():
@@ -528,7 +559,7 @@ def create_app(home: Path) -> FastAPI:
 # 複数のプロダクト（M8、基本設計書 12.2 節）
 
 
-def products_api(root: Path) -> APIRouter:
+def products_api(root: Path, telemetry: TelemetrySink = NULL_TELEMETRY) -> APIRouter:
     """アプリの一覧と、新しいアプリの依頼。サーバーは依頼を置くだけ（リポジトリはランナーが作る）。"""
     api = APIRouter(prefix="/api")
 
@@ -560,7 +591,9 @@ def products_api(root: Path) -> APIRouter:
     def create(request: Request, body: ProductRequest) -> dict[str, str]:
         _same_site(request)
         try:
-            products.post(root, body)
+            products.post(
+                root, body.model_copy(update={"traceparent": _operation(telemetry, "product create", body.name)})
+            )
         except products.ProductExists as exc:
             raise HTTPException(status_code=409, detail=f"{body.name} はもうある") from exc
         return {"name": body.name}
@@ -571,7 +604,12 @@ def products_api(root: Path) -> APIRouter:
         _same_site(request)
         name = name_from_repo(body.repo)
         try:
-            wanted = ProductRequest(name=name, title=body.title or body.repo.split("/")[-1], adopt=body.repo)
+            wanted = ProductRequest(
+                name=name,
+                title=body.title or body.repo.split("/")[-1],
+                adopt=body.repo,
+                traceparent=_operation(telemetry, "product adopt", name),
+            )
             products.post(root, wanted)
         except products.ProductExists as exc:
             raise HTTPException(status_code=409, detail=f"{name} はもうある") from exc
@@ -604,9 +642,10 @@ def products_api(root: Path) -> APIRouter:
 class _ProductDispatch:
     """/p/<名前>/… を、そのプロダクトの画面と API（create_app）に渡す。それ以外は一覧の側へ。"""
 
-    def __init__(self, root: Path, outer: FastAPI) -> None:
+    def __init__(self, root: Path, outer: FastAPI, telemetry: TelemetrySink = NULL_TELEMETRY) -> None:
         self.root = root
         self.outer = outer
+        self.telemetry = telemetry
         self.apps: dict[str, FastAPI] = {}
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
@@ -620,16 +659,16 @@ class _ProductDispatch:
             if name not in self.apps:
                 home = products.home_of(self.root, name)
                 home.mkdir(parents=True, exist_ok=True)
-                self.apps[name] = create_app(home)
+                self.apps[name] = create_app(home, self.telemetry, name)
             await self.apps[name](dict(scope, path=rest, raw_path=rest.encode()), receive, send)
             return
         await self.outer(scope, receive, send)
 
 
-def create_root_app(root: Path) -> Any:
-    """複数のプロダクトを扱う画面（常駐の形）。"""
+def create_root_app(root: Path, telemetry: TelemetrySink = NULL_TELEMETRY) -> Any:
+    """複数のプロダクトを扱う画面（常駐の形）。telemetry は観測の口（サーバーの操作のスパンを送る）。"""
     app = FastAPI(title="Application Creator")
-    app.include_router(products_api(root))
+    app.include_router(products_api(root, telemetry))
     if (STATIC / "assets").exists():
         app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
 
@@ -642,4 +681,4 @@ def create_root_app(root: Path) -> Any:
             raise HTTPException(status_code=503, detail="画面がまだ作られていない（ui/ で npm run build）")
         return FileResponse(index, headers={"Cache-Control": "no-store"})
 
-    return _ProductDispatch(root, app)
+    return _ProductDispatch(root, app, telemetry)

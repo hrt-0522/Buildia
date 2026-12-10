@@ -19,6 +19,14 @@ from typing import Protocol
 from application_creator.adapters import products
 from application_creator.core.plan import Plan
 from application_creator.core.products import ProductInfo, ProductRequest
+from application_creator.core.telemetry import (
+    NULL_TELEMETRY,
+    TelemetrySink,
+    VersionStamp,
+    format_traceparent,
+    parse_traceparent,
+)
+from application_creator.core.trace import Span, new_span_id, new_trace_id
 from application_creator.roles import ADOPTION_ID, adoption_task
 
 log = logging.getLogger("application_creator.runner")
@@ -49,8 +57,10 @@ class Fleet:
         max_parallel: int = 2,
         idle_s: float = 5.0,
         now: Callable[[], float] = time.time,
+        telemetry: TelemetrySink = NULL_TELEMETRY,
     ) -> None:
         self.root = root
+        self.telemetry = telemetry
         self.make_runner = make_runner
         self.create_repo = create_repo
         self.adopt_repo = adopt_repo
@@ -67,6 +77,7 @@ class Fleet:
                 products.set_aside(path, f"{request.name} はもう登録されている")
                 continue
             repo = products.repo_of(self.root, request.name)
+            span = self._request_span(request)
             try:
                 if request.adopt is not None:
                     url, base = self.adopt_repo(request, repo)
@@ -77,6 +88,7 @@ class Fleet:
                 shutil.rmtree(folder, ignore_errors=True)
                 verb = "取り込め" if request.adopt is not None else "作れ"
                 products.set_aside(path, f"リポジトリを{verb}なかった：{exc}")
+                self._end_request(request, span, ok=False, error=str(exc))
                 continue
             adopted = request.adopt is not None
             info = ProductInfo(
@@ -90,10 +102,39 @@ class Fleet:
             )
             products.register(self.root, info)
             if adopted:
-                plan = Plan(plan_id=ADOPTION_ID, tasks=[adoption_task(request.title)])
+                plan = Plan(
+                    plan_id=ADOPTION_ID,
+                    tasks=[adoption_task(request.title)],
+                    traceparent=format_traceparent(span.trace_id, span.span_id),  # 取り込みの仕事も同じトレースに
+                )
                 products.queue_plan(self.root, request.name, plan)
+            self._end_request(request, span, ok=True)
             products.done(path)
             log.info("プロダクト %s を登録した（%s%s）", request.name, url, "、取り込み" if adopted else "")
+
+    def _request_span(self, request: ProductRequest) -> Span:
+        """依頼 1 つのスパン。サーバーの操作のスパン（依頼の traceparent）の子にする。"""
+        parent = parse_traceparent(request.traceparent) if request.traceparent else None
+        return Span(
+            trace_id=parent[0] if parent else new_trace_id(),
+            span_id=new_span_id(),
+            parent_span_id=parent[1] if parent else None,
+            name="product adopt" if request.adopt is not None else "product create",
+            start_ns=time.time_ns(),
+        )
+
+    def _end_request(self, request: ProductRequest, span: Span, *, ok: bool, error: str | None = None) -> None:
+        ended = span.model_copy(
+            update={
+                "end_ns": time.time_ns(),
+                "status": "ok" if ok else "error",
+                "attributes": {"error": error} if error else {},
+            }
+        )
+        try:
+            self.telemetry.span(ended, VersionStamp(product=request.name))
+        except Exception:  # 観測が落ちても、仕事は止めない
+            log.exception("観測にスパンを送れなかった（%s）", span.name)
 
     def _start(self, info: ProductInfo) -> None:
         runner = self.make_runner(info, self.slots)

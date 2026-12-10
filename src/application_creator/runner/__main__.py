@@ -224,7 +224,12 @@ def build_fleet(
         return f"https://github.com/{owner}/{name}", base
 
     return Fleet(
-        root, make_runner=make_runner, create_repo=create_repo, adopt_repo=adopt_repo, max_parallel=max_parallel
+        root,
+        make_runner=make_runner,
+        create_repo=create_repo,
+        adopt_repo=adopt_repo,
+        max_parallel=max_parallel,
+        telemetry=telemetry,
     )
 
 

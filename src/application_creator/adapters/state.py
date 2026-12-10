@@ -15,6 +15,7 @@ from application_creator.core.improvement import KnownItem
 from application_creator.core.models import RunRecord
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.core.schedule import TaskState
+from application_creator.core.telemetry import parse_traceparent
 from application_creator.core.trace import Span, new_span_id, new_trace_id
 
 SCHEMA = """
@@ -55,6 +56,12 @@ CREATE TABLE IF NOT EXISTS improvements (
   fingerprint TEXT NOT NULL, task_id TEXT, related INTEGER, at REAL NOT NULL
 );
 """
+
+
+def _trace_of(plan: Plan) -> str:
+    """計画のトレース。traceparent があれば、そのトレースの続きにする（サーバーの操作とつなぐ）。"""
+    parsed = parse_traceparent(plan.traceparent) if plan.traceparent else None
+    return parsed[0] if parsed else new_trace_id()
 
 
 IMPROVEMENT_COLUMNS = "issue, title, verdict, kind, fingerprint, task_id, related, at"
@@ -145,7 +152,7 @@ class StateStore:
             self._db.execute("BEGIN")
             self._db.execute(
                 "INSERT INTO plans VALUES (?, ?, ?, ?)",
-                (plan.plan_id, plan.model_dump_json(), new_trace_id(), new_span_id()),
+                (plan.plan_id, plan.model_dump_json(), _trace_of(plan), new_span_id()),
             )
             for position, task in enumerate(plan.tasks):
                 self._db.execute(
@@ -251,6 +258,13 @@ class StateStore:
             (task_id,),
         ).fetchone()
         return row[0], row[1], row[2]
+
+    def plan_parent(self, plan_id: str) -> str | None:
+        """計画のスパンの親（計画に traceparent があれば、そのスパン。観測の文脈の引き継ぎ）。"""
+        row = self._db.execute("SELECT spec FROM plans WHERE plan_id=?", (plan_id,)).fetchone()
+        header = json.loads(row[0]).get("traceparent") if row else None
+        parsed = parse_traceparent(header) if header else None
+        return parsed[1] if parsed else None
 
     def plans(self) -> list[tuple[str, str, str]]:
         """(plan_id, trace_id, span_id)"""

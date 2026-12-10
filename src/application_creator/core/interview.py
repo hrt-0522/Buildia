@@ -20,6 +20,9 @@ class InboxItem(Model):
     kind: Literal["message", "start"]
     text: str = Field(default="", max_length=20_000)
     title: str = Field(default="", max_length=200)
+    traceparent: str | None = Field(
+        default=None, max_length=64, description="観測の文脈（W3C Trace Context）。サーバーの操作のスパン"
+    )
 
 
 class ListenerTurn(Model):

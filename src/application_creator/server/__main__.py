@@ -7,6 +7,9 @@ python -m application_creator.server uninstall-launchd
 """
 
 import argparse
+import atexit
+import logging
+import os
 import sys
 import threading
 from pathlib import Path
@@ -14,11 +17,22 @@ from pathlib import Path
 import uvicorn
 
 from application_creator.adapters.state import StateStore
+from application_creator.adapters.telemetry import OtelTelemetry, from_env
+from application_creator.core.telemetry import TelemetrySink
 from application_creator.server import launchd
 from application_creator.server.app import create_app, create_root_app
 from application_creator.server.supervisor import Supervisor
 
 DEFAULT_HOME = Path.home() / "Library" / "Application Support" / "baton"
+
+
+def start_telemetry() -> TelemetrySink:
+    """観測の口（docs/observability.md）。送り先は OTEL_EXPORTER_OTLP_ENDPOINT。無ければ何も送らない。"""
+    sink = from_env(os.environ, service_name="application-creator-server")
+    if isinstance(sink, OtelTelemetry):
+        logging.getLogger("application_creator").addHandler(sink.log_handler())
+        atexit.register(sink.shutdown)
+    return sink
 
 
 def main(argv: list[str]) -> int:
@@ -38,14 +52,15 @@ def main(argv: list[str]) -> int:
         root.mkdir(parents=True, exist_ok=True)
         supervisor = Supervisor.for_fleet(root)
         threading.Thread(target=supervisor.run, name="supervisor", daemon=True).start()
-        uvicorn.run(create_root_app(root), host="127.0.0.1", port=args.port, log_level="info")
+        telemetry = start_telemetry()
+        uvicorn.run(create_root_app(root, telemetry), host="127.0.0.1", port=args.port, log_level="info")
         supervisor.stop.set()
     elif args.command == "serve":
         home = args.home or DEFAULT_HOME
         home.mkdir(parents=True, exist_ok=True)
         supervisor = Supervisor(home, StateStore(home / "state.db"))
         threading.Thread(target=supervisor.run, name="supervisor", daemon=True).start()
-        uvicorn.run(create_app(home), host="127.0.0.1", port=args.port, log_level="info")
+        uvicorn.run(create_app(home, start_telemetry()), host="127.0.0.1", port=args.port, log_level="info")
         supervisor.stop.set()
     elif args.command == "install-launchd":
         target, flag = (args.root, "--root") if args.root is not None else (args.home or DEFAULT_HOME, "--home")

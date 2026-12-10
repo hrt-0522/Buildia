@@ -30,7 +30,7 @@ def test_a_new_interview_is_put_in_the_inbox(client: TestClient, home: Path) -> 
     made = client.post("/api/interviews", json={"title": "数える CLI", "text": "行を数えたい"}, headers=LOCAL)
     assert made.status_code == 200
     assert made.json() == {"interview_id": "I001"}
-    items = interviews.pending(home)
+    items = [i.model_copy(update={"traceparent": None}) for i in interviews.pending(home)]  # 文脈は別のテストで
     assert items == [InboxItem(interview_id="I001", kind="message", text="行を数えたい", title="数える CLI")]
     # 次の対話は、拾われる前でも別の番号になる
     client.post("/api/interviews", json={"title": "a", "text": "b"}, headers=LOCAL)

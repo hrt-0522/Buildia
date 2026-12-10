@@ -28,6 +28,9 @@ class ContainerSpec:
     memory: str = "1536m"
     user: str = "agent"
     entrypoint: list[str] | None = None
+    network_name: str | None = (
+        None  # 入れる Docker のネットワーク（Collector に届くように）。network が True のときだけ
+    )
 
 
 @dataclass(frozen=True)
@@ -128,6 +131,7 @@ class DockerContainers:
             environment=spec.env,
             mounts=[DockerMount(m.target, str(m.source), type="bind", read_only=m.read_only) for m in spec.mounts],
             network_disabled=not spec.network,
+            network=spec.network_name if spec.network else None,
             mem_limit=spec.memory,
             labels=spec.labels,
             user=spec.user,

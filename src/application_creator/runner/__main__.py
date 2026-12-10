@@ -29,7 +29,7 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-from application_creator.adapters import git, products
+from application_creator.adapters import collector, git, products
 from application_creator.adapters.containers import disk_problem, vm_available_mb, vm_free_disk_mb
 from application_creator.adapters.github import GitHub
 from application_creator.adapters.images import (
@@ -43,7 +43,7 @@ from application_creator.adapters.telemetry import OtelTelemetry, from_env, save
 from application_creator.core.liveness import HEARTBEAT_S
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.core.products import ProductInfo, ProductRequest
-from application_creator.core.telemetry import TelemetrySink, config_version
+from application_creator.core.telemetry import TelemetrySink, agent_env, config_version
 from application_creator.roles import config_snapshot, feature_flow
 from application_creator.runner.daemon import Heartbeat, acquire_lock
 from application_creator.runner.executors import DockerExecutor, Executor
@@ -77,6 +77,30 @@ def start_telemetry(root: Path) -> tuple[TelemetrySink, str]:
         logging.getLogger("application_creator").addHandler(sink.log_handler())
         atexit.register(sink.shutdown)
     return sink, version
+
+
+AGENT_OTLP = "APPLICATION_CREATOR_AGENT_OTLP"  # 役のコンテナの送り先。start_collector が置く
+
+
+def start_collector(root: Path) -> str:
+    """Collector を起こし（動いていればそのまま）、ランナーと役のコンテナの送り先にする（--telemetry）。"""
+    endpoint = collector.ensure(root)
+    collector.wait_ready(endpoint)
+    os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = endpoint
+    os.environ[AGENT_OTLP] = collector.AGENT_ENDPOINT
+    logging.getLogger("application_creator.runner").info("観測の Collector に送る（%s）", endpoint)
+    return endpoint
+
+
+def _maybe_collector(args: argparse.Namespace, root: Path) -> None:
+    if args.telemetry:
+        start_collector(root)
+
+
+def _agent_telemetry() -> dict[str, object]:
+    """役のコンテナに渡す観測の設定と、入れるネットワーク。Collector が無ければ渡さない。"""
+    endpoint = os.environ.get(AGENT_OTLP)
+    return {"telemetry_env": agent_env(endpoint), "network_name": collector.NETWORK} if endpoint else {}
 
 
 class DiskSpaceError(RuntimeError):
@@ -114,9 +138,9 @@ def make_executor(name: str, plan: Plan | None, repo: Path, feature: bool = Fals
         _check_disk(base)
         token = read_secret(CLAUDE_TOKEN_SERVICE) if real else None
         if feature:
-            return DockerExecutor(base, token, image_for=build_product_image), base
+            return DockerExecutor(base, token, image_for=build_product_image, **_agent_telemetry()), base  # type: ignore[arg-type]
         image = build_product_image(repo, base=base)
-        return DockerExecutor(image, token), image
+        return DockerExecutor(image, token, **_agent_telemetry()), image  # type: ignore[arg-type]
     module, _, attr = name.partition(":")
     factory = getattr(importlib.import_module(module), attr)
     executor: Executor = factory()
@@ -241,6 +265,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--repo", type=Path, required=True)
     run.add_argument("--home", type=Path, default=DEFAULT_HOME)
     run.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
+    run.add_argument("--telemetry", action="store_true", help="観測の Collector を起こし、記録を OTLP で送る")
     run.add_argument("--max-parallel", type=int, default=2)
     run.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（PAT はキーチェーン）")
     feat = sub.add_parser("feature", help="要求書 1 つから、機能を最後まで（または止まるところまで）動かす")
@@ -251,12 +276,14 @@ def _parser() -> argparse.ArgumentParser:
     feat.add_argument("--new", action="store_true", help="GitHub にリポジトリを作る（名前は --repo のフォルダの名前）")
     feat.add_argument("--home", type=Path, help="状態の置き場所。無ければ <既定の場所>/products/<--repo の名前>")
     feat.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
+    feat.add_argument("--telemetry", action="store_true", help="観測の Collector を起こし、記録を OTLP で送る")
     feat.add_argument("--max-parallel", type=int, default=2)
     feat.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（機能では必須）")
     dmn = sub.add_parser("daemon", help="常駐して、home/inbox の計画を拾って動かす")
     dmn.add_argument("--repo", type=Path, required=True)
     dmn.add_argument("--home", type=Path, default=DEFAULT_HOME)
     dmn.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
+    dmn.add_argument("--telemetry", action="store_true", help="観測の Collector を起こし、記録を OTLP で送る")
     dmn.add_argument("--max-parallel", type=int, default=2)
     dmn.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（PAT はキーチェーン）")
     dmn.add_argument("--heartbeat-s", type=float, default=HEARTBEAT_S, help="生きている印を書く間隔（秒）")
@@ -268,6 +295,7 @@ def _parser() -> argparse.ArgumentParser:
         "--root", type=Path, default=DEFAULT_HOME, help="Application Creator の置き場所（products/ と inbox/）"
     )
     flt.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
+    flt.add_argument("--telemetry", action="store_true", help="観測の Collector を起こし、記録を OTLP で送る")
     flt.add_argument("--max-parallel", type=int, default=2, help="同時に動かすコンテナの数（全部のプロダクトで）")
     flt.add_argument("--github", action="store_true", help="PR・CI・マージとリポジトリの作成を本物の GitHub で行う")
     flt.add_argument(
@@ -290,6 +318,7 @@ def _run_fleet(args: argparse.Namespace) -> int:
             "この root では、もう fleet が動いている。何もしないで終わる"
         )
         return 0
+    _maybe_collector(args, root)
     with lock:
         build_fleet(root, args.executor, args.github, args.max_parallel, args.signal_poll_s).run()
     return 0
@@ -324,6 +353,7 @@ def main(argv: list[str]) -> int:
         (args.home / "runner.json").write_text(
             json.dumps({"argv": argv, "cwd": str(Path.cwd())}, ensure_ascii=False), encoding="utf-8"
         )
+    _maybe_collector(args, args.home)
     feature = args.command == "feature"
     plan: Plan | None = None
     if feature:

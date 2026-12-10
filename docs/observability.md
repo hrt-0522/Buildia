@@ -32,7 +32,10 @@ meta:
 
 - サーバーは、操作のスパンを送り、依頼に `traceparent` を書く（[文脈の引き継ぎ](#traces)）
 
-足りないところ：Collector がまだ無い（送り先が無い）。トレースの単位が計画のまま（#136）。役のコンテナの中の記録（Claude Code の OTel）をまだ受けていない。
+- `--telemetry` を付けて `run`・`feature`・`daemon`・`fleet` を動かすと、Collector のコンテナを起こし（`adapters/collector.py`）、ランナーの記録をそこへ送る（[集め方と置き場](#store)）
+- 本物の役のコンテナには、Claude Code の OTel を Collector へ送る環境変数（`core/telemetry.py` の `agent_env`）と、タスクの印（`OTEL_RESOURCE_ATTRIBUTES`）と `TRACEPARENT` を渡す。中身（プロンプトや出力）を送る設定は入れない。作り物の役には渡さない
+
+足りないところ：トレースの単位が計画のまま（#136）。ファイルを読む分析と画面（M12）。
 
 {#shape}
 ## 全体の形（これから）
@@ -126,10 +129,10 @@ M11 で入れたのは、関門の判定・試行の数・待ち時間（利用�
 Python のログにトレースの ID とスパンの ID を入れ、OTLP でも送る（`adapters/telemetry.py` のログの口）。ランナーは、タスクのノードを扱う間、そのタスクのスパンの中にいることにする。ログからトレースへ、トレースからログへ飛べる。サーバーのログは、サーバーの操作のスパンと一緒に入れる（これから）。
 
 {#store}
-## 集め方と置き場（これから）
+## 集め方と置き場
 
-1. サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナで常駐させ、受け口は Mac の中（`127.0.0.1:4318`）にだけ開く。役のコンテナからは Colima のホストの名前で届く
-2. Collector は、OTLP の JSON Lines でファイルに書く（`<root>/telemetry/{traces,metrics,logs}.jsonl`。大きくなったら時刻の付いた名前に回す）。Application Creator の git には入れない
+1. サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（`application-creator-collector`、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（`127.0.0.1:4318`）にだけ開く。役のコンテナは、同じ Docker のネットワーク（`application-creator`）の中で `http://collector:4318` に送る。設定は `adapters/collector.yaml`
+2. Collector は、OTLP の JSON Lines でファイルに書く（`<root>/telemetry/{traces,metrics,logs}.jsonl`。100MB を超えたら時刻の付いた名前に回し、古いものも消さない）。Application Creator の git には入れない
 3. 分析と画面は、DuckDB でそのファイルを読む（M12）
 4. メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない
 
@@ -142,7 +145,7 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 
 1. 約束 1〜3 を型で書き、名前の一覧にバージョンを付ける。契約テストを足す
 2. ランナーとサーバーが OTel の API でスパン・関門の判定・メトリクスを出す。SDK は入口で組み立てる。今の SQLite のスパンと OTLP を**両方**書く
-3. Collector を常駐させ、ファイルに書く。依頼のファイルと役のコンテナに `traceparent` を渡す。作り物の役で 1 タスクを流して、ファイルにバージョンの印つきのトレース・メトリクス・ログが出ることを確かめる
+3. Collector を常駐させ、ファイルに書く。依頼のファイルと役のコンテナに `traceparent` を渡す。作り物の役で 1 タスクを流して、ファイルにバージョンの印つきのトレース・メトリクス・ログが出ることを確かめる（`tests/integration/test_collector.py`。CI は本物の Collector で動かす）
 4. メトリクスの残りと、DuckDB で読む画面（M12）
 5. 画面を移し終えたら、SQLite のスパンをやめる
 

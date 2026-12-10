@@ -122,7 +122,7 @@ def run_check(
     return code, outcome.logs
 
 
-def run_once(
+def run_once(  # noqa: PLR0913 - 差し替えられる部品と観測の設定を受け取るため
     spec: RunSpec,
     worktree: Path,
     run_dir: Path,
@@ -131,12 +131,17 @@ def run_once(
     claude_token: str | None = None,
     containers: Containers | None = None,
     timeout_s: float = DEFAULT_TIMEOUT_S,
+    telemetry_env: dict[str, str] | None = None,
+    network_name: str | None = None,
 ) -> RunRecord:
     started = time.monotonic()
     run_dir.mkdir(parents=True, exist_ok=True)
     run_dir.chmod(0o777)  # コンテナのふつうのユーザーが結果を書けるように
 
     env = container_env(spec.run_id, claude_token)
+    real = spec.fake_script is None  # 作り物の役はネットワークを使わないので、観測の設定も渡さない
+    if real and telemetry_env:
+        env |= telemetry_env
     if leaked := forbidden_keys(env):
         raise RuntimeError(f"コンテナに渡してはいけない環境変数がある：{leaked}")
 
@@ -150,7 +155,8 @@ def run_once(
                 image=image,
                 mounts=_mounts(spec, worktree, input_dir, run_dir),
                 env=env,
-                network=spec.fake_script is None,  # 作り物の役はネットワークを使わない
+                network=real,  # 作り物の役はネットワークを使わない
+                network_name=network_name if real else None,
                 labels={"application_creator.run_id": spec.run_id, "application_creator.task_id": spec.task_id},
             ),
             timeout_s,

@@ -43,16 +43,28 @@ class DockerExecutor:
         image: str,
         claude_token: str | None = None,
         image_for: Callable[[Path, str], str] | None = None,
+        telemetry_env: dict[str, str] | None = None,
+        network_name: str | None = None,
     ) -> None:
         self.image = image
         self.claude_token = claude_token
         self.image_for = image_for
+        self.telemetry_env = telemetry_env  # 役の Claude Code の観測の設定（core.telemetry.agent_env）
+        self.network_name = network_name  # Collector と同じネットワーク
 
     def _image(self, worktree: Path) -> str:
         return self.image_for(worktree, self.image) if self.image_for else self.image
 
     def __call__(self, spec: RunSpec, worktree: Path, run_dir: Path) -> RunRecord:
-        return run_once(spec, worktree, run_dir, image=self._image(worktree), claude_token=self.claude_token)
+        return run_once(
+            spec,
+            worktree,
+            run_dir,
+            image=self._image(worktree),
+            claude_token=self.claude_token,
+            telemetry_env=self.telemetry_env,
+            network_name=self.network_name,
+        )
 
     def check(
         self, run_id: str, command: str, worktree: Path, run_dir: Path, aws: bool = False, writable: bool = False

@@ -27,7 +27,7 @@
           <li><a href="#traces">5. トレース</a></li>
           <li><a href="#metrics">6. メトリクス（これから）</a></li>
           <li><a href="#logs">7. ログ</a></li>
-          <li><a href="#store">8. 集め方と置き場（これから）</a></li>
+          <li><a href="#store">8. 集め方と置き場</a></li>
           <li><a href="#migration">9. 移り方</a></li>
           <li><a href="#open">10. 未決事項と推奨</a></li>
           <li><a href="#sources">11. 出典</a></li>
@@ -86,8 +86,14 @@
 <li>
 <p>サーバーは、操作のスパンを送り、依頼に <code>traceparent</code> を書く（<a href="#traces">文脈の引き継ぎ</a>）</p>
 </li>
+<li>
+<p><code>--telemetry</code> を付けて <code>run</code>・<code>feature</code>・<code>daemon</code>・<code>fleet</code> を動かすと、Collector のコンテナを起こし（<code>adapters/collector.py</code>）、ランナーの記録をそこへ送る（<a href="#store">集め方と置き場</a>）</p>
+</li>
+<li>
+<p>本物の役のコンテナには、Claude Code の OTel を Collector へ送る環境変数（<code>core/telemetry.py</code> の <code>agent_env</code>）と、タスクの印（<code>OTEL_RESOURCE_ATTRIBUTES</code>）と <code>TRACEPARENT</code> を渡す。中身（プロンプトや出力）を送る設定は入れない。作り物の役には渡さない</p>
+</li>
 </ul>
-<p>足りないところ：Collector がまだ無い（送り先が無い）。トレースの単位が計画のまま（#136）。役のコンテナの中の記録（Claude Code の OTel）をまだ受けていない。</p>
+<p>足りないところ：トレースの単位が計画のまま（#136）。ファイルを読む分析と画面（M12）。</p>
 </section>
 
 <section id="shape">
@@ -282,10 +288,10 @@
 </section>
 
 <section id="store">
-<h2><span class="num">8</span>集め方と置き場（これから）</h2>
+<h2><span class="num">8</span>集め方と置き場</h2>
 <ol>
-<li>サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナで常駐させ、受け口は Mac の中（<code>127.0.0.1:4318</code>）にだけ開く。役のコンテナからは Colima のホストの名前で届く</li>
-<li>Collector は、OTLP の JSON Lines でファイルに書く（<code>&lt;root&gt;/telemetry/{traces,metrics,logs}.jsonl</code>。大きくなったら時刻の付いた名前に回す）。Application Creator の git には入れない</li>
+<li>サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（<code>application-creator-collector</code>、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（<code>127.0.0.1:4318</code>）にだけ開く。役のコンテナは、同じ Docker のネットワーク（<code>application-creator</code>）の中で <code>http://collector:4318</code> に送る。設定は <code>adapters/collector.yaml</code></li>
+<li>Collector は、OTLP の JSON Lines でファイルに書く（<code>&lt;root&gt;/telemetry/{traces,metrics,logs}.jsonl</code>。100MB を超えたら時刻の付いた名前に回し、古いものも消さない）。Application Creator の git には入れない</li>
 <li>分析と画面は、DuckDB でそのファイルを読む（M12）</li>
 <li>メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない</li>
 </ol>
@@ -298,7 +304,7 @@
 <ol>
 <li>約束 1〜3 を型で書き、名前の一覧にバージョンを付ける。契約テストを足す</li>
 <li>ランナーとサーバーが OTel の API でスパン・関門の判定・メトリクスを出す。SDK は入口で組み立てる。今の SQLite のスパンと OTLP を<strong>両方</strong>書く</li>
-<li>Collector を常駐させ、ファイルに書く。依頼のファイルと役のコンテナに <code>traceparent</code> を渡す。作り物の役で 1 タスクを流して、ファイルにバージョンの印つきのトレース・メトリクス・ログが出ることを確かめる</li>
+<li>Collector を常駐させ、ファイルに書く。依頼のファイルと役のコンテナに <code>traceparent</code> を渡す。作り物の役で 1 タスクを流して、ファイルにバージョンの印つきのトレース・メトリクス・ログが出ることを確かめる（<code>tests/integration/test_collector.py</code>。CI は本物の Collector で動かす）</li>
 <li>メトリクスの残りと、DuckDB で読む画面（M12）</li>
 <li>画面を移し終えたら、SQLite のスパンをやめる</li>
 </ol>

@@ -983,7 +983,7 @@
 <section id="observability">
 <h2><span class="num">12</span>可視化</h2>
 <h3>12.1 記録するもの</h3>
-<p>記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は <a href="observability.html">観測の設計</a>。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は <code>src/application_creator/core/telemetry.py</code>（OpenTelemetry に依存しない）、設定のバージョンに入れるものは <code>roles.config_snapshot()</code>。OpenTelemetry の SDK と送り先は <code>src/application_creator/adapters/telemetry.py</code> だけが使い、ランナーは送る口（<code>TelemetrySink</code>）を入口で受け取る。</p>
+<p>記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は <a href="observability.html">観測の設計</a>。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は <code>src/application_creator/core/telemetry.py</code>（OpenTelemetry に依存しない）、設定のバージョンに入れるものは <code>roles.config_snapshot()</code>。OpenTelemetry の SDK と送り先は <code>src/application_creator/adapters/telemetry.py</code> だけが使い、ランナーは送る口（<code>TelemetrySink</code>）を入口で受け取る。Collector のコンテナの起こし方は <code>src/application_creator/adapters/collector.py</code>、設定は同じ場所の <code>collector.yaml</code>。役のコンテナに渡す OTel の環境変数は <code>core/telemetry.py</code> の <code>agent_env</code>。</p>
 <table class="label-first">
 <thead>
 <tr>

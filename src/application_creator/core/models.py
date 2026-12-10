@@ -54,6 +54,11 @@ class RunSpec(Model):
     attempt: int = 1
     aws: bool = Field(default=False, description="AWS を使うタスク。コンテナの中で AWS Emulator を起動する")
     fake_script: list[FakeAction] | None = Field(default=None, description="あれば Claude を呼ばずにこれを行う")
+    traceparent: str | None = Field(
+        default=None,
+        max_length=64,
+        description="観測の文脈（W3C Trace Context）。この実行のスパン。役（Claude Code）のトレースがその子になる",
+    )
 
 
 class ActionOutcome(Model):

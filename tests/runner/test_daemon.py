@@ -53,11 +53,13 @@ def test_a_plan_put_in_the_inbox_is_run(daemon: Runner) -> None:
     inbox = daemon.home / "inbox"
     inbox.mkdir(parents=True, exist_ok=True)
     (inbox / "F001.json").write_text(plan("F001").model_dump_json(), encoding="utf-8")
-    wait_for(lambda: [t.status for t in daemon.store.tasks()] == ["done"])
+    # ランナーのスレッドと同じつなぎを別のスレッドから読むと、行が壊れて見えることがある。読む側は自分のつなぎを使う
+    watcher = StateStore(daemon.home / "state.db")
+    wait_for(lambda: [t.status for t in watcher.tasks()] == ["done"])
     assert (inbox / "done" / "F001.json").exists()
     # 終わっても止まらず、次の計画を待つ
     (inbox / "F002.json").write_text(plan("F002").model_dump_json(), encoding="utf-8")
-    wait_for(lambda: [t.status for t in daemon.store.tasks()] == ["done", "done"])
+    wait_for(lambda: [t.status for t in watcher.tasks()] == ["done", "done"])
 
 
 def test_a_broken_plan_is_set_aside_with_the_reason(tmp_path: Path) -> None:

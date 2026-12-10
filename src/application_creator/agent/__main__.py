@@ -39,6 +39,8 @@ def run(spec: RunSpec, workdir: Path, output: Path) -> AgentResult:
 
 
 def _run(spec: RunSpec, workdir: Path, output: Path) -> AgentResult:
+    if spec.traceparent:
+        os.environ["TRACEPARENT"] = spec.traceparent  # Claude Code のトレースを、ランナーの実行のスパンの子にする
     record = Recorder(output / layout.MESSAGES_FILE)
     record({"type": "start", "run_id": spec.run_id, "task_id": spec.task_id, "role": spec.role.name})
     if spec.fake_script is not None:

@@ -441,6 +441,20 @@
       },
       "title": "Tasks",
       "type": "array"
+    },
+    "traceparent": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "観測の文脈（W3C Trace Context）。あれば、計画のトレースをその続きにする",
+      "title": "Traceparent"
     }
   },
   "required": [

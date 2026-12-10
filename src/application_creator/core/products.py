@@ -30,6 +30,9 @@ class ProductRequest(Model):
         pattern=GITHUB_REPO,
         description="既存のリポジトリを取り込むなら、その `owner/名前`（v1.9、基本設計書 11.3 節）。無ければ新しく作る",
     )
+    traceparent: str | None = Field(
+        default=None, max_length=64, description="観測の文脈（W3C Trace Context）。サーバーの操作のスパン"
+    )
 
     @field_validator("adopt")
     @classmethod

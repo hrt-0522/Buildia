@@ -3,12 +3,18 @@
 形（種類・見出し・前置き）はここで決め、プログラムが検査する。中身の深さは役に任せる
 （「未定」と書いてよい。当てはまらない種類は、対象外にできるものだけ、理由を書いて対象外にする）。
 1 種類に 1 つのスキル（`application_creator/skills/<key>/`：SKILL.md とひな形 template.md）がある。
+
+12 種類は、32 本の標準の文書の表（core/doc_catalog.py）の一部にあたる（#112）。プロダクトは
+`docs/documents.md` に表を持ち、設計書が受け持つ行には設計書へのリンクを書く（COVERED_BY）。
+残りの行は「まだ：#Issue」か「要らない：理由」。表のひな形はスキル documents にある。
 """
 
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
+
+from application_creator.core.doc_catalog import CATALOG, catalog_cells, validate_catalog
 
 DESIGN_DIR = "docs/design"
 ADR_DIR = f"{DESIGN_DIR}/adr"
@@ -89,6 +95,29 @@ DESIGN_DOCS: tuple[DesignDoc, ...] = (
 )
 
 
+PRODUCT_DOCUMENTS = "docs/documents.md"
+
+# 32 本の表の行（doc_catalog の key）→ その行を受け持つ設計書（DESIGN_DOCS の key）。
+# 詳細設計書はタスクごとなので、表には載せない（設計書の一覧の中で扱う）。
+COVERED_BY: dict[str, tuple[str, ...]] = {
+    "quality": ("basic-design",),
+    "context": ("basic-design",),
+    "solution-strategy": ("basic-design",),
+    "building-blocks": ("basic-design", "class-diagram"),
+    "runtime": ("sequence",),
+    "deployment": ("infrastructure",),
+    "decisions": ("adr",),
+    "data": ("data-model",),
+    "api": ("api",),
+    "screens": ("screens",),
+    "observability": ("operations",),
+    "security": ("security",),
+    "testing": ("test-design",),
+    "runbook": ("operations",),
+    "slo": ("operations",),
+}
+
+
 def by_key(key: str) -> DesignDoc:
     return next(d for d in DESIGN_DOCS if d.key == key)
 
@@ -158,9 +187,30 @@ def _check(doc: DesignDoc, root: Path, rel: str) -> list[str]:
     return _heading_problems(doc, rel, text)
 
 
+def _link_target(doc: DesignDoc) -> str:
+    """表（docs/documents.md）から設計書へのリンク先。ADR はフォルダ。"""
+    rel = f"{ADR_DIR}/" if doc.per == "decision" else doc.path
+    return rel.removeprefix("docs/")
+
+
+def validate_documents(root: Path) -> list[str]:
+    """プロダクトの文書の表：32 行がそろい、設計書が受け持つ行には、その設計書へのリンクがあるか。"""
+    path = root / PRODUCT_DOCUMENTS
+    problems = [f"{PRODUCT_DOCUMENTS}：{p}" for p in validate_catalog(path)]
+    if not path.exists():
+        return [f"{PRODUCT_DOCUMENTS} が無い。スキル documents のひな形から書く"]
+    cells = catalog_cells(path)
+    for row in CATALOG:
+        for key in COVERED_BY.get(row.key, ()):
+            target = _link_target(by_key(key))
+            if row.name in cells and f"({target}" not in cells[row.name]:
+                problems.append(f"{PRODUCT_DOCUMENTS}：{row.name}の行に {target} へのリンクが無い")
+    return problems
+
+
 def validate_design_set(root: Path) -> list[str]:
-    """プロダクトに 1 組の設計書（詳細設計書を除く 11 種類）がそろい、形が合っているか。問題の一覧を返す。"""
-    problems: list[str] = []
+    """プロダクトに 1 組の設計書（詳細設計書を除く 11 種類）と文書の表がそろい、形が合っているか。"""
+    problems: list[str] = validate_documents(root)
     for doc in DESIGN_DOCS:
         if doc.per == "product":
             problems += _check(doc, root, doc.path)

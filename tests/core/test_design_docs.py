@@ -8,6 +8,7 @@ import pytest
 from application_creator.core.design_docs import (
     ADR_DIR,
     DESIGN_DOCS,
+    PRODUCT_DOCUMENTS,
     DesignDoc,
     by_key,
     headings_of,
@@ -28,8 +29,14 @@ def skill(doc: DesignDoc) -> str:
     return (files("application_creator.skills") / doc.key / "SKILL.md").read_text(encoding="utf-8")
 
 
+def documents_template() -> str:
+    return (files("application_creator.skills") / "documents" / "template.md").read_text(encoding="utf-8")
+
+
 def write_full_set(root: Path) -> None:
-    """ひな形をそのまま写した 1 組（プロダクト 1 つ分と、タスク 1 つ分）。"""
+    """ひな形をそのまま写した 1 組（プロダクト 1 つ分と、タスク 1 つ分）。表のまだの行には番号を入れる。"""
+    (root / "docs").mkdir(parents=True, exist_ok=True)
+    (root / PRODUCT_DOCUMENTS).write_text(documents_template().replace("まだ：#番号", "まだ：#1"), encoding="utf-8")
     for doc in DESIGN_DOCS:
         rel = {"task": task_design_path(TASK), "decision": f"{ADR_DIR}/0001-first-decision.md"}.get(doc.per, doc.path)
         path = root / rel

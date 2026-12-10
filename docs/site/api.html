@@ -244,12 +244,40 @@
 </tr>
 <tr>
 <td>observe</td>
-<td><code>…/traces</code>・<code>metrics/roles</code>・<code>metrics/tasks</code>・<code>quality</code>・<code>evaluation</code></td>
-<td>トレース・メトリクス・品質と費用・評価</td>
+<td><code>…/traces</code>・<code>metrics/roles</code>・<code>metrics/tasks</code>・<code>quality</code>・<code>evaluation</code>、<code>/api/v1/experiments</code>・<code>/api/v1/experiments/{experiment_id}/ratings</code></td>
+<td>トレース・メトリクス・品質と費用・評価。評価の実験の一覧と、人の採点（下の表）</td>
+</tr>
+</tbody>
+</table>
+<p>評価の実験はプロダクトを問わないので、プロダクトの下に置かない（<a href="evaluation.html#judge">評価の設計</a>）。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>操作</th>
+<th>道</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>list_experiments</code></td>
+<td><code>GET /api/v1/experiments</code></td>
+<td>終わった実験（新しい順）と、回ごとの機械の点・LLM の点・人の点</td>
+</tr>
+<tr>
+<td><code>list_experiment_ratings</code></td>
+<td><code>GET /api/v1/experiments/{experiment_id}/ratings</code></td>
+<td>人が付けた点。実験が無ければ 404</td>
+</tr>
+<tr>
+<td><code>rate_experiment_run</code></td>
+<td><code>POST /api/v1/experiments/{experiment_id}/ratings</code></td>
+<td>回 1 つに人が点を付ける（1〜5 の外は 422）。同じ回は置き換える。実験か回が無ければ 404</td>
 </tr>
 </tbody>
 </table>
 <ul>
+<li>評価（<code>…/evaluation</code>）の答えには、LLM の点と人の点の合い方（<code>judge_agreement</code>）も入る</li>
 <li>約束は <code>GET /api/v1/openapi.json</code>、読める説明は <code>/api/v1/docs</code></li>
 <li>画面は <code>/</code>（アプリの一覧）と <code>/p/&lt;名前&gt;/…</code>。API に当たらない GET には画面（index.html）を返す。設計物の HTML は <code>/p/&lt;名前&gt;/site/…</code></li>
 <li>1 つだけ見る形（<code>serve --home</code>）でも API は同じ形で、その置き場所を名前 <code>local</code> のアプリとして見せる</li>

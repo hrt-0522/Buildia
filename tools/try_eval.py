@@ -3,7 +3,8 @@
   uv run python tools/try_eval.py
 
 最初のセット（starter@v1）を、設定 baseline（正しく解く台本）と sloppy（見えるテストだけ通す台本）で解かせ、
-隠した受け入れテストの点と関門の甘さに差が出ることを確かめる。手元の git だけで動き、GitHub には触れない。
+隠した受け入れテストの点と関門の甘さに差が出ることと、
+LLM の採点役（作り物の答え）が点を付けることを確かめる。手元の git だけで動き、GitHub には触れない。
 
 結果はすべて runs/M15-eval/ に残す（人に画面の出力を写してもらわない）。
   checks.json   合否と、確かめたこと
@@ -17,7 +18,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from application_creator.core.evaluation import ExperimentResults
+from application_creator.core.evaluation import ExperimentResults, ProblemResult
 from application_creator.evaluation.harness import run_experiment
 from application_creator.evaluation.inline import InlineChecker
 from application_creator.evaluation.suites import DEFAULT_EVALS
@@ -39,7 +40,13 @@ def judge(results: ExperimentResults) -> dict[str, bool]:
         "sloppy は受け入れテストのどこかで落ちた": bool(sloppy) and all(r.scores.hidden_tests < 1.0 for r in sloppy),
         "sloppy は関門の甘さ（gate_leak）が 1": bool(sloppy) and all(r.scores.gate_leak == 1 for r in sloppy),
         "設定のバージョンが分かれた": results.configs.get("baseline") != results.configs.get("sloppy"),
+        "LLM の採点役（作り物）がどの回にも点を付けた": all(r.judge is not None for r in good + sloppy),
+        "LLM の点も baseline のほうが高い": _judge_total(good) > _judge_total(sloppy),
     }
+
+
+def _judge_total(rows: list[ProblemResult]) -> int:
+    return sum(sum(r.judge.scores().values()) for r in rows if r.judge is not None)
 
 
 def main() -> int:

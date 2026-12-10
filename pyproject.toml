@@ -129,6 +129,13 @@ type = "independence"
 modules = ["application_creator.runner", "application_creator.server"]
 
 [[tool.importlinter.contracts]]
+name = "ランナーは評価の点（LLM の採点・人の採点を含む core.evaluation）を読まない。点は参考で、関門と自動の判断に使わない"
+type = "forbidden"
+source_modules = ["application_creator.runner"]
+forbidden_modules = ["application_creator.core.evaluation"]
+allow_indirect_imports = true  # 役の定義（roles）が採点役の答えの形を使うため。ランナーが直に読むことは断る
+
+[[tool.importlinter.contracts]]
 name = "評価（evaluation）はランナーの上に乗る。ランナーとサーバーは評価を import しない（画面は観測の記録だけを読む）"
 type = "forbidden"
 source_modules = ["application_creator.runner", "application_creator.server"]

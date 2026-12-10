@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "HumanRating": {
+      "additionalProperties": false,
+      "description": "実験の回 1 つ（問題 × 設定 × くり返し）に、人が付けた点。",
+      "properties": {
+        "problem": {
+          "title": "Problem",
+          "type": "string"
+        },
+        "config": {
+          "title": "Config",
+          "type": "string"
+        },
+        "repeat": {
+          "minimum": 1,
+          "title": "Repeat",
+          "type": "integer"
+        },
+        "scores": {
+          "$ref": "#/$defs/HumanScores"
+        },
+        "rated_at": {
+          "title": "Rated At",
+          "type": "number"
+        }
+      },
+      "required": [
+        "problem",
+        "config",
+        "repeat",
+        "scores",
+        "rated_at"
+      ],
+      "title": "HumanRating",
+      "type": "object"
+    },
+    "HumanScores": {
+      "additionalProperties": false,
+      "description": "人が付けた点。観点は LLM の採点役と同じ。",
+      "properties": {
+        "requirements_fit": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Requirements Fit",
+          "type": "integer"
+        },
+        "readability": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Readability",
+          "type": "integer"
+        },
+        "design_consistency": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Design Consistency",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requirements_fit",
+        "readability",
+        "design_consistency"
+      ],
+      "title": "HumanScores",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "人の採点（<root>/experiments/<ID>/ratings.json）。同じ回は、あとから付けた点で置き換える。",
+  "properties": {
+    "ratings": {
+      "items": {
+        "$ref": "#/$defs/HumanRating"
+      },
+      "title": "Ratings",
+      "type": "array"
+    }
+  },
+  "title": "Ratings",
+  "type": "object"
+}

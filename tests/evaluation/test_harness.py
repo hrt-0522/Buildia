@@ -12,12 +12,19 @@ import pytest
 
 from application_creator.adapters.containers import ContainerOutcome
 from application_creator.core import telemetry as t
-from application_creator.core.evaluation import EVALUATOR_VERSION, SCORE_NAMES, ExperimentResults
+from application_creator.core.evaluation import (
+    EVALUATOR_VERSION,
+    JUDGE_CRITERIA,
+    JUDGE_PREFIX,
+    SCORE_NAMES,
+    ExperimentResults,
+)
 from application_creator.core.models import AgentResult, RunRecord, RunSpec, Usage
 from application_creator.evaluation.__main__ import main
 from application_creator.evaluation.harness import run_experiment
 from application_creator.evaluation.inline import InlineChecker
 from application_creator.evaluation.suites import DEFAULT_EVALS, read_lock
+from application_creator.roles import JUDGE_VERSION
 from application_creator.runner.single_run import finalize
 from tests.helpers import RecordingTelemetry
 
@@ -99,9 +106,9 @@ def test_scores_are_emitted_as_external_evaluations(
     for span, stamp, evals in roots:
         assert span.parent_span_id is None
         assert span.end_ns is not None
-        assert [e.name for e in evals] == list(SCORE_NAMES)
+        assert [e.name for e in evals][: len(SCORE_NAMES)] == list(SCORE_NAMES)
         assert {e.evaluator_kind for e in evals} == {"external"}
-        assert {e.evaluator_version for e in evals} == {EVALUATOR_VERSION}
+        assert {e.evaluator_version for e in evals[: len(SCORE_NAMES)]} == {EVALUATOR_VERSION}
         assert stamp.config_version in results.configs.values()
         assert stamp.product.startswith("eval:starter@v1/")
         assert evals[0].attributes()[t.CONFIG_VERSION] == stamp.config_version
@@ -152,6 +159,8 @@ def test_the_real_mode_runs_roles_ci_and_acceptance_through_the_backend(tmp_path
     assert backend.specs
     assert all(s.fake_script is None for s in backend.specs)
     assert r.outcome in ("waiting_human", "stuck")
+    assert r.judge is None
+    assert all(s.node != "judge" for s in backend.specs)
     assert r.scores.merged == 0
     assert r.scores.hidden_tests == 0.0
     assert r.scores.cost_usd == pytest.approx(0.25 * len(backend.specs))
@@ -178,6 +187,7 @@ def test_a_timeout_stops_the_run(tmp_path: Path) -> None:
     [r] = results.results
     assert r.outcome == "timeout"
     assert (r.scores.merged, r.scores.hidden_tests) == (0, 0.0)
+    assert r.judge is None  # マージまで行かなければ、LLM の採点役は動かさない
 
 
 def test_the_command_line_runs_a_fake_experiment(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -207,3 +217,34 @@ def test_the_command_line_runs_a_fake_experiment(tmp_path: Path, capsys: pytest.
 def test_an_unknown_suite_or_unlocked_version_is_refused(tmp_path: Path) -> None:
     assert "starter@v9" not in read_lock(DEFAULT_EVALS)
     assert main(["run", "--suite", "starter@v9", "--config", "baseline", "--fake", "--root", str(tmp_path)]) == 2
+
+
+def test_the_judge_scores_merged_runs_after_the_acceptance_tests(
+    experiment: tuple[ExperimentResults, Path, RecordingTelemetry],
+) -> None:
+    """LLM の採点役（参考）は、マージまで行った回だけ、受け入れテストのあとで動く。点は results.json と記録に出す。"""
+    results, root, telemetry = experiment
+    folder = root / "experiments" / results.experiment_id
+    for r in results.results:
+        assert r.judge is not None, r.problem
+        assert set(r.judge.scores()) == set(JUDGE_CRITERIA)
+        # 採点役が読む main の写しには、隠した受け入れテストを入れない
+        judged = folder / r.folder / "judge"
+        assert (judged / "docs" / "baton").is_dir()
+        assert not (judged / "hidden").exists()
+    # 作り物の台本：正しく解いた回のほうが点が高い
+    got = {(r.config, r.problem): r for r in results.results}
+    for problem in ("wordcount-cli", "kv-http-api", "slugify-issue"):
+        good, sloppy = got["baseline", problem].judge, got["sloppy", problem].judge
+        assert good is not None
+        assert sloppy is not None
+        assert sum(good.scores().values()) > sum(sloppy.scores().values())
+    roots = [evals for span, _, evals in telemetry.spans if span.name.startswith("evaluation ")]
+    for evals in roots:
+        judge = [e for e in evals if e.name.startswith(JUDGE_PREFIX)]
+        assert [e.name for e in judge] == [f"{JUDGE_PREFIX}{c}" for c in JUDGE_CRITERIA]
+        assert {e.evaluator_kind for e in judge} == {"external"}
+        assert {e.evaluator_version for e in judge} == {JUDGE_VERSION}
+        assert JUDGE_VERSION != EVALUATOR_VERSION
+        assert all(e.explanation for e in judge)
+        assert all(e.score is not None and 1 <= e.score <= 5 for e in judge)

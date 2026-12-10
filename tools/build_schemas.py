@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from application_creator.core.evaluation import EvalConfig, ExperimentResults, Problem
+from application_creator.core.evaluation import EvalConfig, ExperimentResults, Problem, Ratings
 from application_creator.core.feature import ExecPlan, Findings, ImplementationReport, ProjectInfo, TaskList
 from application_creator.core.interview import ListenerTurn, ResearchNotes
 from application_creator.core.plan import Plan
@@ -28,6 +28,7 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "eval-problem.schema.json": Problem,
     "eval-config.schema.json": EvalConfig,
     "eval-results.schema.json": ExperimentResults,
+    "eval-ratings.schema.json": Ratings,
 }
 
 

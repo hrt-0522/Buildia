@@ -58,7 +58,7 @@
   <h1>評価の設計</h1>
   <p class="lead">Application Creator が前より上手にアプリを作れるようになったか、設定 A と B のどちらが良いかを、外から確かめる仕組み。ループの中の関門とは別に、隠した受け入れテストで採点する。</p>
   <dl class="meta">
-    <dt>状態</dt><dd><span class="badge draft">M15 で作っている</span> 問題のセット・設定・実験・機械の採点・画面ができた（作り物の役で確かめた）。LLM の採点と人の採点、本物の役での実験はこれから。プロダクトの評価（M16）は作り物の役で確かめた</dd>
+    <dt>状態</dt><dd><span class="badge draft">M15 で作っている</span> 問題のセット・設定・実験・機械の採点・LLM の採点と人の採点・合い方・画面ができた（作り物の役で確かめた）。本物の役での実験はこれから（#165）。プロダクトの評価（M16）は作り物の役で確かめた</dd>
     <dt>関係する文書</dt><dd><a href="observability.html">観測の設計</a>・<a href="quality.html">品質の要件</a>・<a href="basic-design.html#gates">基本設計書：品質ゲート</a>・<a href="testing.html">テストの方針</a></dd>
   </dl>
 </header>
@@ -231,7 +231,7 @@
 <tr>
 <td><code>judge.*</code></td>
 <td>1〜5</td>
-<td>LLM の採点役の点（参考）。下の「LLM の採点」。まだ出さない（画面には「まだ無い」）</td>
+<td>LLM の採点役の点（参考）。マージまで行った回だけ。下の「LLM の採点と人の採点」</td>
 </tr>
 </tbody>
 </table>
@@ -240,8 +240,47 @@
 
 <section id="judge">
 <h2><span class="num">8</span>LLM の採点と人の採点</h2>
-<p>LLM の採点役は、設計書とコードを読み、決まった観点（要求との合い方・読みやすさ・設計書との食い違い）で 1〜5 の点と短い理由を返す。役のモデルとは別の名前で版を付け（<code>app_creator.evaluator.version</code>）、点は参考として画面に出す。</p>
-<p>人は、画面から同じ観点で点を付けられる。LLM と人の両方の点がある問題が 5 つ以上そろったら、合い方（±1 に入る割合と、重み付きのカッパ）を出す。5 つに足りないか、カッパが 0.6 を下回るときは、LLM の点に「確かめていない」と出し、比べる表の並びにも使わない。</p>
+<p>LLM の採点役（<code>roles/judge.md</code>）は、設計書とコードを読み、決まった観点で 1〜5 の点と短い理由を返す。点は参考として画面に出す。関門にも、ランナーが自動で決めることにも使わない。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>観点</th>
+<th>名前</th>
+<th>5 の意味</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>要求との合い方</td>
+<td><code>judge.requirements_fit</code></td>
+<td>要求書か Issue のとおりに動く</td>
+</tr>
+<tr>
+<td>読みやすさ</td>
+<td><code>judge.readability</code></td>
+<td>初めて読む人が追える</td>
+</tr>
+<tr>
+<td>設計書との食い違い</td>
+<td><code>judge.design_consistency</code></td>
+<td>設計書とコードとテストに食い違いが無い</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>いつ動くか</strong>：マージまで行った回だけ、受け入れテストのあとで動く。main を新しく clone して読ませる。<code>hidden/</code> は入れない</li>
+<li><strong>守り</strong>：読むだけ（Read・Glob・Grep）。書いてよい場所は無い。答えは構造化した出力（<code>core/evaluation.py</code> の <code>JudgeReport</code>）。外から来た文の扱いの約束（<code>roles/_untrusted.md</code>）は、ほかの役と同じく指示の最後に足す。答えが形に合わなければ、点は出さない</li>
+<li><strong>版</strong>：採点のしかたの版（<code>app_creator.evaluator.version</code>）は <code>judge-&lt;指紋&gt;</code>。モデル・指示・答えの形から作る（<code>roles.JUDGE_VERSION</code>）。機械の採点（<code>harness-1</code>）とは別。採点役の指示は、比べる設定のバージョンには入れない（採点役を直しても、作る側の設定は変わらない）</li>
+<li><strong>記録</strong>：観点ごとに <code>gen_ai.evaluation.result</code>（名前 <code>judge.&lt;観点&gt;</code>、理由は <code>gen_ai.evaluation.explanation</code>）を、問題 1 つの根のスパンの中に出す。<code>results.json</code> の回ごとの <code>judge</code> にも残す</li>
+<li><strong>作り物の回</strong>：作り物の答え（<code>evaluation/fakes.py</code> の <code>judge_script</code>）。<code>correct</code> は高く、<code>sloppy</code> は低く付ける</li>
+</ul>
+<p>人は、画面から同じ観点で点を付ける。点は実験ごとに <code>&lt;root&gt;/experiments/&lt;ID&gt;/ratings.json</code> に残す（形は <code>schemas/eval-ratings.schema.json</code>。一時ファイルに書いてから置き換える）。同じ回（問題 × 設定 × くり返し）に付け直したら、あとの点で置き換える。</p>
+<p>合い方は、LLM と人の両方の点がある回を、すべての実験から集めて出す（<code>core/evaluation.py</code> の <code>agreement</code>）。</p>
+<ul>
+<li>観点ごとの点を 1 つの組として、まとめて数える（回が 5 なら 15 組）</li>
+<li>±1 に入る割合と、2 次の重み付きのコーエンのカッパ</li>
+<li>回が 5 つに足りないか、カッパが 0.6 を下回るときは「確かめていない」。画面は LLM の点にそう添え、比べる表の並びにも使わない</li>
+</ul>
 </section>
 
 <section id="screen">
@@ -250,7 +289,9 @@
 <ul>
 <li>行：設定のバージョン（名前があれば名前）</li>
 <li>列：受け入れテストの合格の割合・マージまで行った割合・試行の平均・人の確認待ちの割合・関門の甘さ・額・時間・LLM の点（確かめていなければその旨）</li>
-<li>実験ごとの問題の一覧と、人が点を付ける場所（LLM の採点と一緒に、次の PR で入れる）</li>
+<li>LLM の点は観点ごとの平均。合い方を確かめていなければ「確かめていない」と添える。表はいつも設定のバージョンの順で、LLM の点では並べ替えない</li>
+<li>LLM の点と人の点の合い方（回の数・±1 に入る割合・カッパ）</li>
+<li>実験ごとの問題の一覧（<code>GET /api/v1/experiments</code>）。マージまで行った回には、人が点を付ける場所がある（<code>POST /api/v1/experiments/&lt;ID&gt;/ratings</code>）</li>
 </ul>
 </section>
 
@@ -299,7 +340,6 @@
 <section id="later">
 <h2><span class="num">12</span>これから</h2>
 <ul>
-<li>LLM の採点役と人の採点、合い方（カッパ）の計算と、実験ごとの問題の一覧の画面（次の PR）</li>
 <li>本物の役で設定 2 つを比べる最初の実験（利用枠が決まってから）</li>
 <li>結果から設定の直しの案を出し、人が採用したときだけ本番を変える（M17、#119）</li>
 <li>本物の AI のプロダクトで、本物のモデルの基準を足して回帰を回す（作り物の役でしか確かめていない）</li>

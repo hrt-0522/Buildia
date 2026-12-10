@@ -16,7 +16,14 @@ export type Creating = { name: string; title: string; adopt: string | null; };
 
 export type DiskFree = { location: string; free_mb: number; at: number; };
 
-export type Evaluation = { configs: ConfigScore[]; };
+export type Evaluation = { configs: ConfigScore[]; judge_agreement: JudgeAgreement; };
+
+export type Experiment = { experiment_id: string; suite: string; fake: boolean; started_at: number; ended_at: number; configs: Record<string, string>; runs: ExperimentRun[]; };
+
+export type ExperimentPage = { items: Experiment[]; next_cursor: string | null; };
+
+/** 実験の回 1 つ（問題 × 設定 × くり返し）。 */
+export type ExperimentRun = { problem: string; kind: "request" | "issue"; config: string; config_version: string; repeat: number; outcome: "merged" | "waiting_human" | "timeout" | "stuck"; hidden_tests: number; judge: JudgeScores | null; human: HumanScores | null; };
 
 /** 外からの採点（評価の実験。docs/evaluation.md）の、設定のバージョンごとの平均。 */
 export type ExternalScores = { runs: number; hidden_tests: number | null; merged_rate: number | null; attempts_mean: number | null; stopped_for_human_rate: number | null; gate_leak_rate: number | null; cost_usd_mean: number | null; duration_s_mean: number | null; judge: Record<string, number | null>; };
@@ -43,6 +50,8 @@ export type GateLabels = { pass: number; fail: number; human: number; };
 
 export type Health = { ok: boolean; instance: string; };
 
+export type HumanScores = { requirements_fit: number; readability: number; design_consistency: number; };
+
 export type HumanStop = { kind: string; count: number; };
 
 export type Improvement = { issue: number; title: string; verdict: string; kind: string; fingerprint: string; task_id: string | null; related: number | null; at: number; task_status: string | null; };
@@ -57,6 +66,14 @@ export type InterviewSummary = { interview_id: string; title: string; status: st
 
 export type InterviewSummaryPage = { items: InterviewSummary[]; next_cursor: string | null; };
 
+/** LLM の採点役と人の点の合い方（docs/evaluation.md の「LLM の採点と人の採点」）。 */
+export type JudgeAgreement = { rated: number; pairs: number; within_one: number | null; kappa: number | null; status: "verified" | "unverified"; min_rated: number; min_kappa: number; };
+
+export type JudgeItem = { score: number; reason: string; };
+
+/** LLM の採点役の点（参考）。 */
+export type JudgeScores = { requirements_fit: JudgeItem; readability: JudgeItem; design_consistency: JudgeItem; };
+
 export type LeadTime = { kind: string; count: number; mean_s: number | null; };
 
 export type LogChunk = { text: string; offset: number; };
@@ -68,6 +85,9 @@ export type Message = { speaker: string; text: string; at: number; };
 export type NewInterview = { title: string; text: string; };
 
 export type NewProduct = { name: string; title: string; };
+
+/** 人の点。同じ回にもう点があれば置き換える。 */
+export type NewRating = { problem: string; config: string; repeat: number; requirements_fit: number; readability: number; design_consistency: number; };
 
 export type Ok = { ok: boolean; };
 
@@ -93,6 +113,10 @@ export type ProductDetail = { name: string; title: string; repo_url: string | nu
 export type ProductPage = { items: Product[]; next_cursor: string | null; };
 
 export type Quality = { slo: SloReport | null; gates: GateCount[]; attempts: Attempts; waits: WaitTotal[]; tokens: TokenTotal[]; cost_usd: number; ci: CiTotal[]; human_stops: HumanStop[]; lead_times: LeadTime[]; memory: MemoryPeak[]; disk: DiskFree[]; };
+
+export type Rating = { problem: string; config: string; repeat: number; scores: HumanScores; rated_at: number; };
+
+export type RatingPage = { items: Rating[]; next_cursor: string | null; };
 
 export type RoleMetrics = { role: string; runs: number; passed: number; first_runs: number; first_passed: number; duration_s: number; input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number; cost_usd: number; max_memory_peak_mb: number | null; };
 

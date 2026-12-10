@@ -130,7 +130,8 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 - 置き場所は、プロダクトのリポジトリの `docs/design/` に 1 組。機能ごとに書き足し、各設計書の「変更の記録」に 1 行残す
 - 1 種類に 1 つのスキル（`src/application_creator/skills/<種類>/` の `SKILL.md` とひな形 `template.md`）がある。1 回の実行で書く設計書は 1 つだけにする
 - 種類・見出し・検査は `src/application_creator/core/design_docs.py`。役の流れへの組み込みは #97
-- 設計書は、もっと大きな「32 本の標準の文書の表」（Textbook Creator と同じ型。arc42・ISO/IEC 25010・ISO/IEC/IEEE 29148・運用の文書）の一部にあたる。表と検査は `src/application_creator/core/doc_catalog.py`。Application Creator 自身の表は [文書の一覧](documents.md)。プロダクトへの持ち込みは M10（#112）
+- 設計書は、もっと大きな「32 本の標準の文書の表」（Textbook Creator と同じ型。arc42・ISO/IEC 25010・ISO/IEC/IEEE 29148・運用の文書）の一部にあたる。表と検査は `src/application_creator/core/doc_catalog.py`。Application Creator 自身の表は [文書の一覧](documents.md)
+- プロダクトも `docs/documents.md` に同じ 32 本の表を持つ（スキル `documents` にひな形）。設計書が受け持つ行（構成要素 → 基本設計書とクラス図、実行時の振る舞い → シーケンス図、観測・SLO・運用の手順 → 運用・監視設計書 など）には設計書へのリンクを書く。対応は `core/design_docs.py` の `COVERED_BY`、検査は `validate_documents`（設計書の 1 組の検査に含む）
 
 {#roles}
 ## 役（エージェント）

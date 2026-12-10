@@ -516,7 +516,8 @@
 <li>置き場所は、プロダクトのリポジトリの <code>docs/design/</code> に 1 組。機能ごとに書き足し、各設計書の「変更の記録」に 1 行残す</li>
 <li>1 種類に 1 つのスキル（<code>src/application_creator/skills/&lt;種類&gt;/</code> の <code>SKILL.md</code> とひな形 <code>template.md</code>）がある。1 回の実行で書く設計書は 1 つだけにする</li>
 <li>種類・見出し・検査は <code>src/application_creator/core/design_docs.py</code>。役の流れへの組み込みは #97</li>
-<li>設計書は、もっと大きな「32 本の標準の文書の表」（Textbook Creator と同じ型。arc42・ISO/IEC 25010・ISO/IEC/IEEE 29148・運用の文書）の一部にあたる。表と検査は <code>src/application_creator/core/doc_catalog.py</code>。Application Creator 自身の表は <a href="documents.html">文書の一覧</a>。プロダクトへの持ち込みは M10（#112）</li>
+<li>設計書は、もっと大きな「32 本の標準の文書の表」（Textbook Creator と同じ型。arc42・ISO/IEC 25010・ISO/IEC/IEEE 29148・運用の文書）の一部にあたる。表と検査は <code>src/application_creator/core/doc_catalog.py</code>。Application Creator 自身の表は <a href="documents.html">文書の一覧</a></li>
+<li>プロダクトも <code>docs/documents.md</code> に同じ 32 本の表を持つ（スキル <code>documents</code> にひな形）。設計書が受け持つ行（構成要素 → 基本設計書とクラス図、実行時の振る舞い → シーケンス図、観測・SLO・運用の手順 → 運用・監視設計書 など）には設計書へのリンクを書く。対応は <code>core/design_docs.py</code> の <code>COVERED_BY</code>、検査は <code>validate_documents</code>（設計書の 1 組の検査に含む）</li>
 </ul>
 </section>
 

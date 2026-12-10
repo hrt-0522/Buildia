@@ -115,6 +115,12 @@ def _cell_problems(base: Path, name: str, cell: str) -> list[str]:
     return problems
 
 
+def catalog_cells(path: Path) -> dict[str, str]:
+    """表の「文書」から「場所」のセルへ。表が無ければ空。"""
+    rows = _rows(path.read_text(encoding="utf-8")) if path.exists() else None
+    return {row[1]: row[4] if len(row) > 4 else "" for row in rows or [] if len(row) > 1}
+
+
 def validate_catalog(path: Path) -> list[str]:
     """文書の表の md を確かめ、問題の一覧を返す。リンクは表のファイルからの相対パスで探す。"""
     if not path.exists():
@@ -123,7 +129,7 @@ def validate_catalog(path: Path) -> list[str]:
     if rows is None:
         return [f"{path.name} に文書の表（{HEADER}）が無い"]
     known = {d.name for d in CATALOG}
-    seen = {row[1]: row[4] if len(row) > 4 else "" for row in rows if len(row) > 1}
+    seen = catalog_cells(path)
     problems = [f"{name}：表の文書の一覧に無い" for name in seen if name not in known]
     for doc in CATALOG:
         if doc.name not in seen:

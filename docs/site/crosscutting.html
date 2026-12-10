@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>横断の考え方</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/crosscutting.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="documents.html">文書の一覧</a></li>
+      <li class="current"><a href="crosscutting.html" aria-current="page">横断の考え方</a>
+        <ol class="page-toc">
+          <li><a href="#about">1. この文書について</a></li>
+          <li><a href="#secrets">2. 秘密</a></li>
+          <li><a href="#isolation">3. 閉じ込め</a></li>
+          <li><a href="#gates">4. 合否の決め方</a></li>
+          <li><a href="#errors">5. 誤りの扱い</a></li>
+          <li><a href="#never-stop">6. 止めない・再開する</a></li>
+          <li><a href="#records">7. 記録</a></li>
+          <li><a href="#config">8. 設定とバージョン</a></li>
+          <li><a href="#docs">9. 文書</a></li>
+        </ol>
+      </li>
+      <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="glossary.html">用語集</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 横断の考え方</div>
+  <h1>横断の考え方</h1>
+  <p class="lead">どの部品にも共通する決まり。秘密・閉じ込め・合否の決め方・誤りの扱い・止めない・記録・設定のバージョン。</p>
+</header>
+
+<section id="about">
+<h2><span class="num">1</span>この文書について</h2>
+<p>基本設計書のあちこちにある、部品をまたいで効く決まりを 1 か所にまとめる（arc42 の 8 節にあたる）。細かいところは、それぞれのリンク先が正本。言葉の意味は <a href="glossary.html">用語集</a>。</p>
+</section>
+
+<section id="secrets">
+<h2><span class="num">2</span>秘密</h2>
+<ul>
+<li>エージェントのコンテナに GitHub の書き込み権限と本物の AWS の認証情報を渡さない（<a href="requirements.html#principles">エージェントの原則</a>）。GitHub への書き込み（push・PR・マージ）はランナーがする</li>
+<li>コンテナに渡す秘密は Claude のトークン（<code>CLAUDE_CODE_OAUTH_TOKEN</code>）だけ。ランナーが Mac のキーチェーンから取り出す（<a href="basic-design.html#sandbox">サンドボックス</a>）</li>
+<li>ランナーはコンテナを起こすとき、AWS の認証情報の環境変数を必ず消す</li>
+<li>観測の記録にも秘密を入れない。コンテナに渡す観測の設定は、送り先と <code>TRACEPARENT</code> だけ（<a href="observability.html#shape">観測の設計</a>）</li>
+<li>秘密がリポジトリに入っていないかは、CI の gitleaks が履歴のすべてで確かめる</li>
+</ul>
+</section>
+
+<section id="isolation">
+<h2><span class="num">3</span>閉じ込め</h2>
+<ul>
+<li>1 つの役は 1 つのことだけをし、1 回の実行は 1 つのタスクだけを 1 つのコンテナで扱う。コンテナは毎回捨てる</li>
+<li>「書いてよい場所」は 3 重に守る。OS の側（書いてはいけないフォルダを読み取り専用で重ねる）、道具の側（役ごとに道具を絞り、フックで確かめる）、差分の側（PR の前にランナーが差分の範囲を検査する。最後の決め手）（<a href="basic-design.html#roles">役</a>）</li>
+<li>コンテナにはメモリの上限を付け、同時に動かすのは全体で 2 つまで（<a href="basic-design.html#orchestration">同時に動かす数</a>）</li>
+<li>コードの層は import-linter で守る。<code>core</code> はほかに依存せず、<code>runner</code> と <code>server</code> は互いを import しない</li>
+</ul>
+</section>
+
+<section id="gates">
+<h2><span class="num">4</span>合否の決め方</h2>
+<ul>
+<li>合否はエージェントに判断させない。CI とプログラムが決める（<a href="basic-design.html#gates">品質ゲート</a>）</li>
+<li>推論が要る処理だけをエージェントに、決まった手順はプログラムに</li>
+<li>レビュー役の「必須」の指摘で止まるのは 2 周まで。最後は CI だけが合否を決める</li>
+<li>関門の判定は、観測に評価の記録（<code>gen_ai.evaluation.result</code>、<code>app_creator.evaluator.kind=gate</code>）として出す（<a href="observability.html#contracts">約束 3</a>）</li>
+</ul>
+</section>
+
+<section id="errors">
+<h2><span class="num">5</span>誤りの扱い</h2>
+<ul>
+<li>失敗は、種類と中身を正規化したハッシュ（フィンガープリント）にする（<a href="basic-design.html#improvement">11.2</a>）</li>
+<li>同じタスクの同じノードで同じフィンガープリントが 2 回続いたら、上限の前でも止めて人の確認待ちにする。ぶれても回り続けないように、同じノードが 4 回落ちたら止める</li>
+<li>上限（試行・周・戻り道）に届いたら、人の確認待ち。理由と失敗のログをタスクの Issue に書く</li>
+<li>利用枠の上限の返事が来たら、全体で新しい実行を起こすのを止め、戻る時刻まで待つ。下のモデルに自動で落とさない</li>
+</ul>
+</section>
+
+<section id="never-stop">
+<h2><span class="num">6</span>止めない・再開する</h2>
+<ul>
+<li>状態はノードの切れ目ごとに SQLite に書く。起こし直せば途中から動く（<a href="basic-design.html#orchestration">8.3</a>）</li>
+<li>エージェントの実行は途中から再開しない。中断したら、コンテナを捨て、作業ツリーを実行の前のコミットに戻してやり直す</li>
+<li>ランナーは 5 秒ごとに生きている印を書き、サーバーは印が 30 秒より古ければ起こし直す</li>
+<li>止めるスイッチ（<code>paused.json</code>）で、プロダクトごとに止められる（<a href="basic-design.html#improvement">11.5</a>）</li>
+</ul>
+</section>
+
+<section id="records">
+<h2><span class="num">7</span>記録</h2>
+<ul>
+<li>どの記録にも、何の、どのバージョンについてかの印（プロダクト・機能・タスク・試行・コミット・設定のバージョン・Application Creator のコミット）を付ける（<a href="observability.html#contracts">約束 1</a>）</li>
+<li>送り方は OTLP。トレースは仕事の単位で切り、サーバーの操作とランナーの仕事は <code>traceparent</code> でつなぐ（<a href="observability.html#traces">観測の設計</a>）</li>
+<li>記録は消さない。前の回の試行の記録も残す（<code>-2</code>、<code>-3</code> …）</li>
+</ul>
+</section>
+
+<section id="config">
+<h2><span class="num">8</span>設定とバージョン</h2>
+<ul>
+<li>モデル・指示・上限は役の設定に書き、コードを変えずに入れ替えられるようにする。モデルは版を固定した名前で書く</li>
+<li>結果を左右する設定を並べた JSON の指紋を「設定のバージョン」にする（<a href="observability.html#contracts">約束 1</a>）。評価で設定を比べるときの単位になる</li>
+<li>認証は、設定 1 か所で「プランのトークン」と「API キー」を切り替えられるようにする（<a href="basic-design.html#sandbox">9.3</a>）</li>
+</ul>
+</section>
+
+<section id="docs">
+<h2><span class="num">9</span>文書</h2>
+<ul>
+<li>人と AI が読む文書は md が正本で、HTML はそこから作る。文書は 32 本の標準の型でそろえる（<a href="documents.html">文書の一覧</a>）</li>
+<li>コードを変えた PR は、対応する文書も同じ PR で直す。CI が確かめる</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/crosscutting.md</footer>
+
+</main>
+</div>
+</body>
+</html>

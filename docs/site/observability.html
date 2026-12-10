@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>観測の設計</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/observability.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="documents.html">文書の一覧</a></li>
+      <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li class="current"><a href="observability.html" aria-current="page">観測の設計</a>
+        <ol class="page-toc">
+          <li><a href="#about">1. この文書について</a></li>
+          <li><a href="#now">2. 今あるもの</a></li>
+          <li><a href="#shape">3. 全体の形（これから）</a></li>
+          <li><a href="#contracts">4. 約束</a></li>
+          <li><a href="#traces">5. トレース</a></li>
+          <li><a href="#metrics">6. メトリクス（これから）</a></li>
+          <li><a href="#logs">7. ログ（これから）</a></li>
+          <li><a href="#store">8. 集め方と置き場（これから）</a></li>
+          <li><a href="#migration">9. 移り方</a></li>
+          <li><a href="#open">10. 未決事項と推奨</a></li>
+          <li><a href="#sources">11. 出典</a></li>
+        </ol>
+      </li>
+      <li><a href="glossary.html">用語集</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 観測の設計</div>
+  <h1>観測の設計</h1>
+  <p class="lead">どのエージェントが何をして、どこで時間と利用枠を使い、前より良くなったかを数字で答えるための記録の出し方と置き場。</p>
+  <dl class="meta">
+    <dt>状態</dt><dd><span class="badge draft">M11 で作っている</span> 「これから」と書いたものはまだ無い</dd>
+    <dt>決めたこと</dt><dd><a href="basic-design.html#decisions">基本設計書 D10</a></dd>
+  </dl>
+</header>
+
+<section id="about">
+<h2><span class="num">1</span>この文書について</h2>
+<p>観測の基盤の設計を表す。今あるものと、これから作るもの（「これから」と書く）を分けて書き、コードを変えた PR で一緒に直す。お手本は Textbook Creator の観測の設計（docs/design/observability.md）。決めたこと（約束を先に型で固め、送り方を OTLP にする）は <a href="basic-design.html#decisions">基本設計書 D10</a>。</p>
+<p>観測は、次の問いに答えるためにある。</p>
+<ol>
+<li>今、どのプロダクトのどの役が動いていて、何を待っているか（状態）</li>
+<li>このタスクはなぜ落ちたか、どこで時間と利用枠を使ったか（トレース）</li>
+<li>Application Creator は良くなっているか、悪くなっているか（品質と費用のメトリクス）</li>
+<li>設定 A と B のどちらが良いか（評価の基盤が答える。観測はその記録を受けて並べる。M15）</li>
+</ol>
+</section>
+
+<section id="now">
+<h2><span class="num">2</span>今あるもの</h2>
+<ul>
+<li>ランナーが、OpenTelemetry と同じ形のスパン（<code>core/trace.py</code> の <code>Span</code>）を、プロダクトごとの状態の SQLite（<code>spans</code> の表）に書く。計画 → タスク → ノードの実行（<code>validate</code>・<code>pr</code>・<code>ci</code>・<code>merge</code> など）が親子になる。1 つの計画が 1 つのトレース</li>
+<li>画面の「トレース」は、その表を <code>/api/traces</code> で読む</li>
+<li>メトリクスは記録していない。ログは各プロセスのファイル（<code>runs/</code> など）で、トレースと突き合わせられない</li>
+<li>コンテナの中のエージェントのメッセージは、実行ごとの JSONL に残す（<a href="basic-design.html#observability">基本設計書 12.1</a>）</li>
+</ul>
+<p>足りないところは 4 つ。標準の部品と送り方（OTLP）を使っていない。メトリクスを持たない。ログとトレースを突き合わせにくい。サーバーの操作と、それで動いたランナーの仕事がつながらない。</p>
+</section>
+
+<section id="shape">
+<h2><span class="num">3</span>全体の形（これから）</h2>
+<figure class="diagram">
+<svg aria-label="観測の全体の形" role="img" viewbox="0 0 860 400">
+<defs>
+<marker id="ar" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10">
+<path class="d-arrow" d="M0,0 L10,5 L0,10 z"></path>
+</marker>
+</defs>
+<rect class="d-box host" height="56" rx="8" width="190" x="20" y="20"></rect>
+<text class="d-text bold" text-anchor="middle" x="115" y="44">サーバー</text>
+<text class="d-text small" text-anchor="middle" x="115" y="62">画面と API</text>
+<rect class="d-box host" height="56" rx="8" width="190" x="20" y="130"></rect>
+<text class="d-text bold" text-anchor="middle" x="115" y="154">ランナー（fleet）</text>
+<text class="d-text small" text-anchor="middle" x="115" y="172">OTel の API だけを使う</text>
+<rect class="d-box agent" height="56" rx="8" width="190" x="20" y="240"></rect>
+<text class="d-text bold" text-anchor="middle" x="115" y="264">役のコンテナ</text>
+<text class="d-text small" text-anchor="middle" x="115" y="282">Claude Code が出す OTel</text>
+<rect class="d-box" height="50" rx="8" width="190" x="20" y="330"></rect>
+<text class="d-text bold" text-anchor="middle" x="115" y="360">評価の基盤（M15）</text>
+<rect class="d-box ext" height="70" rx="8" width="180" x="330" y="150"></rect>
+<text class="d-text bold" text-anchor="middle" x="420" y="174">Collector</text>
+<text class="d-text small" text-anchor="middle" x="420" y="192">OpenTelemetry</text>
+<rect class="d-box" height="56" rx="8" width="240" x="600" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="720" y="64">ファイル</text>
+<text class="d-text small" text-anchor="middle" x="720" y="82">OTLP の JSON Lines</text>
+<rect class="d-box" height="56" rx="8" width="240" x="600" y="160"></rect>
+<text class="d-text bold" text-anchor="middle" x="720" y="184">DuckDB で読む → 画面</text>
+<text class="d-text small" text-anchor="middle" x="720" y="202">M12</text>
+<rect class="d-box" height="56" rx="8" width="240" x="600" y="280"></rect>
+<text class="d-text bold" text-anchor="middle" x="720" y="304">トレースを探る道具</text>
+<text class="d-text small" text-anchor="middle" x="720" y="322">既製。要るときだけ（M12）</text>
+<line class="d-line" marker-end="url(#ar)" x1="210" x2="328" y1="48" y2="185"></line>
+<line class="d-line" marker-end="url(#ar)" x1="210" x2="328" y1="158" y2="185"></line>
+<line class="d-line" marker-end="url(#ar)" x1="210" x2="328" y1="268" y2="185"></line>
+<line class="d-line" marker-end="url(#ar)" x1="210" x2="328" y1="355" y2="185"></line>
+<line class="d-line" marker-end="url(#ar)" x1="115" x2="115" y1="76" y2="128" style="stroke-dasharray: 5 4"></line>
+<text class="d-text small" text-anchor="start" x="122" y="108">traceparent（依頼）</text>
+<line class="d-line" marker-end="url(#ar)" x1="115" x2="115" y1="186" y2="238" style="stroke-dasharray: 5 4"></line>
+<text class="d-text small" text-anchor="start" x="122" y="218">TRACEPARENT</text>
+<line class="d-line" marker-end="url(#ar)" x1="510" x2="598" y1="170" y2="70"></line>
+<line class="d-line" marker-end="url(#ar)" x1="720" x2="720" y1="96" y2="158"></line>
+<line class="d-line" marker-end="url(#ar)" x1="510" x2="598" y1="205" y2="305" style="stroke-dasharray: 5 4"></line>
+<text class="d-text small" text-anchor="middle" x="280" y="135">OTLP</text>
+</svg>
+<figcaption>観測の全体の形。どれも OTLP で Collector に送るだけ。点線は文脈（traceparent）の引き継ぎ</figcaption>
+</figure>
+<ul>
+<li>サーバー・ランナー・役のコンテナは、どれも OTLP で Collector に送るだけ。置き場や見る道具を替えても、送る側は変わらない</li>
+<li><code>core</code> と <code>runner</code> が import してよいのは OpenTelemetry の <strong>API</strong> だけ。SDK と送り先は、プロセスの入口（<code>runner/__main__.py</code>・<code>server/__main__.py</code>）で組み立てる（<code>adapters/telemetry.py</code>）。送り先が無ければ何も送らない（API は何もしない実装になる）</li>
+<li>コンテナの中のエージェントは、Agent SDK（Claude Code）が出す OpenTelemetry をそのまま使う。コンテナに渡すのは送り先と <code>TRACEPARENT</code> だけで、認証情報は渡さない（<a href="requirements.html#principles">エージェントの原則</a>のまま）。プロンプトやツールの中身を記録に入れる設定（<code>OTEL_LOG_USER_PROMPTS</code> など）は付けない</li>
+<li>エージェントのメッセージの全文（JSONL）は送らない。大きく、プロダクトの中身そのものだから。置き場所をスパンの属性に書く</li>
+</ul>
+</section>
+
+<section id="contracts">
+<h2><span class="num">4</span>約束</h2>
+<p>観測・評価・生成（今のランナー）は、下の 3 つの約束を通してしか話さない。どれも型（pydantic）で書き、バージョンを付け、契約テストで守る（<code>core/telemetry.py</code>。これから）。4 つめの約束（成果物を読む API）は M13 の API の設計で決める。</p>
+<h3>約束 1：バージョンの印</h3>
+<p>どの記録にも、それが「何の、どのバージョンについて」かを付ける。トレースではスパンとリソースの属性、評価では評価の記録の属性になる。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>属性</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>app_creator.product</code></td>
+<td>プロダクトの名前</td>
+</tr>
+<tr>
+<td><code>app_creator.feature.id</code></td>
+<td>機能（<code>F001</code> …）か改善項目（<code>K001</code> …）</td>
+</tr>
+<tr>
+<td><code>app_creator.task.id</code></td>
+<td>タスク（<code>F001-T001</code> …）</td>
+</tr>
+<tr>
+<td><code>app_creator.attempt</code></td>
+<td>試行の番号（1 から）</td>
+</tr>
+<tr>
+<td><code>app_creator.product.git_sha</code></td>
+<td>その時点のプロダクトの main のコミット</td>
+</tr>
+<tr>
+<td><code>app_creator.config.version</code></td>
+<td>設定のバージョン（下）</td>
+</tr>
+<tr>
+<td><code>service.version</code></td>
+<td>Application Creator 自身のコミット（リソースの属性）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>設定のバージョン</strong>：結果を左右する設定を決まった順に並べた JSON の SHA-256 の頭 12 桁。含めるのは、役ごとの指示の文面・モデル・使える道具・書いてよい場所、上限（試行の数・周の数）、スキルの中身、設計書の種類の一覧。元の JSON は、バージョンごとに一度だけ <code>&lt;root&gt;/telemetry/configs/&lt;バージョン&gt;.json</code> に残す。理由：評価で「どの設定が良いか」を比べるとき、結果を左右するものが 1 つでも抜けると、違う設定を同じバージョンとして比べてしまう。コードの直しは指示の文面と別に効くので、<code>service.version</code> は別に持つ。</p>
+<h3>約束 2：記録の形</h3>
+<ul>
+<li>送り方は OTLP（HTTP）。トレース・メトリクス・ログの 3 種類</li>
+<li>名前は、OpenTelemetry の規約にあるもの（<code>gen_ai.*</code>・<code>error.type</code> など）はそのまま使う。Application Creator の言葉は <code>app_creator.*</code></li>
+<li>名前の一覧にバージョンを付け（<code>schema_url</code>）、一覧が変わったらバージョンを上げる。契約テストが、一覧とバージョンの組を確かめる。生成 AI の規約はまだ「開発中」で名前が変わりうるため</li>
+</ul>
+<h3>約束 3：評価の記録</h3>
+<p>関門の判定も外からの採点も、同じ形で出す。OpenTelemetry の出来事 <code>gen_ai.evaluation.result</code>（<code>gen_ai.evaluation.name</code>・<code>gen_ai.evaluation.score.value</code>・<code>gen_ai.evaluation.score.label</code>・<code>gen_ai.evaluation.explanation</code>）に、バージョンの印（約束 1）と次の 2 つを足す。採点したスパンの中で出す。</p>
+<ul>
+<li><code>app_creator.evaluator.kind</code>：<code>gate</code>（ループの中の関門）か <code>external</code>（外からの採点。M15）</li>
+<li><code>app_creator.evaluator.version</code>：採点のしかたのバージョン</li>
+</ul>
+<p>関門は <a href="basic-design.html#gates">品質ゲート</a> のもの（設計物の形・レビュー・テストが先に落ちる・差分の範囲・CI）。ラベルは <code>pass</code>・<code>fail</code>・<code>human</code>（人の確認待ち）。</p>
+</section>
+
+<section id="traces">
+<h2><span class="num">5</span>トレース</h2>
+<h3>トレースの単位</h3>
+<p>今は 1 つの計画が 1 つのトレースで、利用枠の待ちを挟んで何日も続く。一般のトレースの道具は短いものを前提にしていて、開くのも探すのも重い。</p>
+<p>そこで、トレースは仕事の単位で切る。「タスクの 1 試行」「要求定義の 1 回のやり取り」「改善項目の仕分け 1 回」「プロダクトの取り込み 1 回」がそれぞれ 1 つのトレース。機能（計画）全体は短い親のトレースにし、スパンのリンクでつなぐ。機能全体の経過は、メトリクスと状態で見る。</p>
+<h3>文脈の引き継ぎ</h3>
+<ul>
+<li>サーバーの操作（新しいプロダクト・取り込み・要求定義の発言・止めるスイッチ）は、ランナーへの依頼のファイル（<code>inbox/</code>）に W3C Trace Context の <code>traceparent</code> を書く。ランナーはそれを親にして仕事のトレースを始める。サーバーの操作と、それで動いた仕事が 1 本のトレースでつながる</li>
+<li>ランナーは、役のコンテナを起こすとき、環境変数 <code>TRACEPARENT</code> に実行のスパンを入れる。Claude Code の <code>claude_code.interaction</code> のスパンがその子になる</li>
+<li>サーバーとランナーは別のプロセスで、ランナーはサーバーより長く動くので、プロセスを起こすときの環境変数ではなく、依頼ごとに渡す</li>
+</ul>
+</section>
+
+<section id="metrics">
+<h2><span class="num">6</span>メトリクス（これから）</h2>
+<p>記録して読む形にする。すべてにバージョンの印のうち <code>app_creator.product</code>・<code>app_creator.config.version</code>・<code>service.version</code> を付ける。タスクの ID のように値の種類が多いものはメトリクスに付けず、トレースで見る。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>名前</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gen_ai.client.token.usage</code>・<code>gen_ai.client.operation.duration</code></td>
+<td>役・モデルごとのトークンと時間（規約。Claude Code が出すものも使う）</td>
+</tr>
+<tr>
+<td><code>app_creator.cost</code></td>
+<td>API の定価に直した額</td>
+</tr>
+<tr>
+<td><code>app_creator.wait.duration</code></td>
+<td>利用枠・メモリ・ディスクで待った時間（待ちの種類つき）</td>
+</tr>
+<tr>
+<td><code>app_creator.gate.verdicts</code></td>
+<td>関門の判定の数（関門・ラベルつき）</td>
+</tr>
+<tr>
+<td><code>app_creator.task.attempts_to_merge</code></td>
+<td>タスクがマージまでに使った試行の数。1 なら 1 周目で合格</td>
+</tr>
+<tr>
+<td><code>app_creator.task.stopped_for_human</code></td>
+<td>人の確認待ちで止まった数（フィンガープリントの種類つき）</td>
+</tr>
+<tr>
+<td><code>app_creator.issue.lead_time</code></td>
+<td>入口の Issue からマージまでの時間</td>
+</tr>
+<tr>
+<td><code>app_creator.ci.duration</code></td>
+<td>CI を待った時間</td>
+</tr>
+<tr>
+<td><code>app_creator.container.memory.max</code>・<code>app_creator.disk.free</code></td>
+<td>コンテナの最大メモリとディスクの空き</td>
+</tr>
+<tr>
+<td><code>app_creator.fleet.unplanned_down.duration</code></td>
+<td>動かしたいのに、設計どおりの待ちでもなく止まっていた時間（SLO。M12）</td>
+</tr>
+</tbody>
+</table>
+<p>M11 で入れるのは、関門の判定・試行の数・待ち時間・CI の時間まで。残りは M12 で SLO と一緒に入れる。</p>
+</section>
+
+<section id="logs">
+<h2><span class="num">7</span>ログ（これから）</h2>
+<p>Python のログにトレースの ID とスパンの ID を入れ、OTLP でも送る。ログからトレースへ、トレースからログへ飛べるようにする。</p>
+</section>
+
+<section id="store">
+<h2><span class="num">8</span>集め方と置き場（これから）</h2>
+<ol>
+<li>サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナで常駐させ、受け口は Mac の中（<code>127.0.0.1:4318</code>）にだけ開く。役のコンテナからは Colima のホストの名前で届く</li>
+<li>Collector は、OTLP の JSON Lines でファイルに書く（<code>&lt;root&gt;/telemetry/{traces,metrics,logs}.jsonl</code>。大きくなったら時刻の付いた名前に回す）。Application Creator の git には入れない</li>
+<li>分析と画面は、DuckDB でそのファイルを読む（M12）</li>
+<li>メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない</li>
+</ol>
+<p>残す期間：観測のファイルは消さない（月ごとに圧縮）。消す決まりは、置き場を Mac の外に移す段で決める。</p>
+</section>
+
+<section id="migration">
+<h2><span class="num">9</span>移り方</h2>
+<p>どの段も、戻すときはその段の PR だけを戻せば済む大きさにする。</p>
+<ol>
+<li>約束 1〜3 を型で書き、名前の一覧にバージョンを付ける。契約テストを足す</li>
+<li>ランナーとサーバーが OTel の API でスパン・関門の判定・メトリクスを出す。SDK は入口で組み立てる。今の SQLite のスパンと OTLP を<strong>両方</strong>書く</li>
+<li>Collector を常駐させ、ファイルに書く。依頼のファイルと役のコンテナに <code>traceparent</code> を渡す。作り物の役で 1 タスクを流して、ファイルにバージョンの印つきのトレース・メトリクス・ログが出ることを確かめる</li>
+<li>メトリクスの残りと、DuckDB で読む画面（M12）</li>
+<li>画面を移し終えたら、SQLite のスパンをやめる</li>
+</ol>
+</section>
+
+<section id="open">
+<h2><span class="num">10</span>未決事項と推奨</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>未決</th>
+<th>推奨</th>
+<th>決める時期</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Collector を 8GB の Mac で常駐させるか</td>
+<td>常駐させ、メモリを測る。合わなければ SDK からファイルに直接書く</td>
+<td>M11 の確かめ</td>
+</tr>
+<tr>
+<td>トレースを探る道具</td>
+<td>まず Phoenix を手元で。Elastic License 2.0 なので、人にサービスとして出すときは Langfuse か Jaeger に替える</td>
+<td>M12</td>
+</tr>
+<tr>
+<td>Claude Code のトレース（beta）を使うか</td>
+<td>使う（<code>CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1</code>）。名前が変わりうるので、画面は <code>claude_code.*</code> の名前に頼りすぎない</td>
+<td>M11</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="sources">
+<h2><span class="num">11</span>出典</h2>
+<ul>
+<li><a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-events.md">OpenTelemetry の生成 AI の出来事（gen_ai.evaluation.result）</a>（状態は「開発中」）</li>
+<li><a href="https://opentelemetry.io/docs/specs/otel/protocol/file-exporter/">OTLP File Exporter</a></li>
+<li><a href="https://code.claude.com/docs/en/agent-sdk/observability">Agent SDK の OpenTelemetry</a>（<code>TRACEPARENT</code> の引き継ぎ、トレースは beta。2026-12-10 に確かめた）</li>
+<li><a href="https://claude.ai/artifact/9UdDiRjV4jyDzGTxotTCNi">観測と評価の基盤 設計とロードマップ（2026-12-10、本人了承）</a></li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/observability.md</footer>
+
+</main>
+</div>
+</body>
+</html>

@@ -35,6 +35,9 @@
         </ol>
       </li>
       <li><a href="documents.html">文書の一覧</a></li>
+      <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="glossary.html">用語集</a></li>
     </ol>
   </nav>
 </aside>
@@ -980,6 +983,7 @@
 <section id="observability">
 <h2><span class="num">12</span>可視化</h2>
 <h3>12.1 記録するもの</h3>
+<p>記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は <a href="observability.html">観測の設計</a>。下の表は、何を記録するかの一覧。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -1182,6 +1186,11 @@
 <td>D9</td>
 <td>手持ちのリポジトリの、どの Issue を実装するか（2026-12-08）</td>
 <td>あなたがラベル <code>application-creator</code> を付けたものだけ。手持ちのリポジトリには、メモや相談など、実装してほしくない Issue も混ざるため</td>
+</tr>
+<tr>
+<td>D10</td>
+<td>観測の記録をどう出すか（2026-12-10）</td>
+<td>約束（バージョンの印・記録の形・評価の記録）を先に型で固め、契約テストで守る。送り方は OpenTelemetry の OTLP にし、Collector でファイルに集める。ランナーとサーバーは OTel の API だけを使い、SDK はプロセスの入口で組み立てる。移るあいだは SQLite のスパンと両方書く（<a href="observability.html">観測の設計</a>）。Textbook Creator と同じ形にし、置き場や見る道具を替えても送る側を変えずに済ませるため</td>
 </tr>
 </tbody>
 </table>

@@ -33,6 +33,9 @@ PAGES: list[tuple[str, str]] = [
     ("requirements", "要件定義書"),
     ("basic-design", "基本設計書"),
     ("documents", "文書の一覧"),
+    ("crosscutting", "横断の考え方"),
+    ("observability", "観測の設計"),
+    ("glossary", "用語集"),
 ]
 
 FIGURE = re.compile(r"<!--\s*figure:\s*(\S+)\s*\|\s*(.*?)\s*-->")

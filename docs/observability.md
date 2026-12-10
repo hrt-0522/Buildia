@@ -1,0 +1,158 @@
+---
+title: 観測の設計
+kicker: APPLICATION CREATOR · 観測の設計
+lead: どのエージェントが何をして、どこで時間と利用枠を使い、前より良くなったかを数字で答えるための記録の出し方と置き場。
+numbered: true
+meta:
+  - [状態, '<span class="badge draft">M11 で作っている</span> 「これから」と書いたものはまだ無い']
+  - [決めたこと, '[基本設計書 D10](basic-design.md#decisions)']
+---
+
+{#about}
+## この文書について
+
+観測の基盤の設計を表す。今あるものと、これから作るもの（「これから」と書く）を分けて書き、コードを変えた PR で一緒に直す。お手本は Textbook Creator の観測の設計（docs/design/observability.md）。決めたこと（約束を先に型で固め、送り方を OTLP にする）は [基本設計書 D10](basic-design.md#decisions)。
+
+観測は、次の問いに答えるためにある。
+
+1. 今、どのプロダクトのどの役が動いていて、何を待っているか（状態）
+2. このタスクはなぜ落ちたか、どこで時間と利用枠を使ったか（トレース）
+3. Application Creator は良くなっているか、悪くなっているか（品質と費用のメトリクス）
+4. 設定 A と B のどちらが良いか（評価の基盤が答える。観測はその記録を受けて並べる。M15）
+
+{#now}
+## 今あるもの
+
+- ランナーが、OpenTelemetry と同じ形のスパン（`core/trace.py` の `Span`）を、プロダクトごとの状態の SQLite（`spans` の表）に書く。計画 → タスク → ノードの実行（`validate`・`pr`・`ci`・`merge` など）が親子になる。1 つの計画が 1 つのトレース
+- 画面の「トレース」は、その表を `/api/traces` で読む
+- メトリクスは記録していない。ログは各プロセスのファイル（`runs/` など）で、トレースと突き合わせられない
+- コンテナの中のエージェントのメッセージは、実行ごとの JSONL に残す（[基本設計書 12.1](basic-design.md#observability)）
+
+足りないところは 4 つ。標準の部品と送り方（OTLP）を使っていない。メトリクスを持たない。ログとトレースを突き合わせにくい。サーバーの操作と、それで動いたランナーの仕事がつながらない。
+
+{#shape}
+## 全体の形（これから）
+
+<!-- figure: diagrams/observability.svg | 観測の全体の形。どれも OTLP で Collector に送るだけ。点線は文脈（traceparent）の引き継ぎ -->
+
+- サーバー・ランナー・役のコンテナは、どれも OTLP で Collector に送るだけ。置き場や見る道具を替えても、送る側は変わらない
+- `core` と `runner` が import してよいのは OpenTelemetry の **API** だけ。SDK と送り先は、プロセスの入口（`runner/__main__.py`・`server/__main__.py`）で組み立てる（`adapters/telemetry.py`）。送り先が無ければ何も送らない（API は何もしない実装になる）
+- コンテナの中のエージェントは、Agent SDK（Claude Code）が出す OpenTelemetry をそのまま使う。コンテナに渡すのは送り先と `TRACEPARENT` だけで、認証情報は渡さない（[エージェントの原則](requirements.md#principles)のまま）。プロンプトやツールの中身を記録に入れる設定（`OTEL_LOG_USER_PROMPTS` など）は付けない
+- エージェントのメッセージの全文（JSONL）は送らない。大きく、プロダクトの中身そのものだから。置き場所をスパンの属性に書く
+
+{#contracts}
+## 約束
+
+観測・評価・生成（今のランナー）は、下の 3 つの約束を通してしか話さない。どれも型（pydantic）で書き、バージョンを付け、契約テストで守る（`core/telemetry.py`。これから）。4 つめの約束（成果物を読む API）は M13 の API の設計で決める。
+
+### 約束 1：バージョンの印
+
+どの記録にも、それが「何の、どのバージョンについて」かを付ける。トレースではスパンとリソースの属性、評価では評価の記録の属性になる。
+
+{.label-first}
+| 属性 | 中身 |
+|---|---|
+| `app_creator.product` | プロダクトの名前 |
+| `app_creator.feature.id` | 機能（`F001` …）か改善項目（`K001` …） |
+| `app_creator.task.id` | タスク（`F001-T001` …） |
+| `app_creator.attempt` | 試行の番号（1 から） |
+| `app_creator.product.git_sha` | その時点のプロダクトの main のコミット |
+| `app_creator.config.version` | 設定のバージョン（下） |
+| `service.version` | Application Creator 自身のコミット（リソースの属性） |
+
+**設定のバージョン**：結果を左右する設定を決まった順に並べた JSON の SHA-256 の頭 12 桁。含めるのは、役ごとの指示の文面・モデル・使える道具・書いてよい場所、上限（試行の数・周の数）、スキルの中身、設計書の種類の一覧。元の JSON は、バージョンごとに一度だけ `<root>/telemetry/configs/<バージョン>.json` に残す。理由：評価で「どの設定が良いか」を比べるとき、結果を左右するものが 1 つでも抜けると、違う設定を同じバージョンとして比べてしまう。コードの直しは指示の文面と別に効くので、`service.version` は別に持つ。
+
+### 約束 2：記録の形
+
+- 送り方は OTLP（HTTP）。トレース・メトリクス・ログの 3 種類
+- 名前は、OpenTelemetry の規約にあるもの（`gen_ai.*`・`error.type` など）はそのまま使う。Application Creator の言葉は `app_creator.*`
+- 名前の一覧にバージョンを付け（`schema_url`）、一覧が変わったらバージョンを上げる。契約テストが、一覧とバージョンの組を確かめる。生成 AI の規約はまだ「開発中」で名前が変わりうるため
+
+### 約束 3：評価の記録
+
+関門の判定も外からの採点も、同じ形で出す。OpenTelemetry の出来事 `gen_ai.evaluation.result`（`gen_ai.evaluation.name`・`gen_ai.evaluation.score.value`・`gen_ai.evaluation.score.label`・`gen_ai.evaluation.explanation`）に、バージョンの印（約束 1）と次の 2 つを足す。採点したスパンの中で出す。
+
+- `app_creator.evaluator.kind`：`gate`（ループの中の関門）か `external`（外からの採点。M15）
+- `app_creator.evaluator.version`：採点のしかたのバージョン
+
+関門は [品質ゲート](basic-design.md#gates) のもの（設計物の形・レビュー・テストが先に落ちる・差分の範囲・CI）。ラベルは `pass`・`fail`・`human`（人の確認待ち）。
+
+{#traces}
+## トレース
+
+### トレースの単位
+
+今は 1 つの計画が 1 つのトレースで、利用枠の待ちを挟んで何日も続く。一般のトレースの道具は短いものを前提にしていて、開くのも探すのも重い。
+
+そこで、トレースは仕事の単位で切る。「タスクの 1 試行」「要求定義の 1 回のやり取り」「改善項目の仕分け 1 回」「プロダクトの取り込み 1 回」がそれぞれ 1 つのトレース。機能（計画）全体は短い親のトレースにし、スパンのリンクでつなぐ。機能全体の経過は、メトリクスと状態で見る。
+
+### 文脈の引き継ぎ
+
+- サーバーの操作（新しいプロダクト・取り込み・要求定義の発言・止めるスイッチ）は、ランナーへの依頼のファイル（`inbox/`）に W3C Trace Context の `traceparent` を書く。ランナーはそれを親にして仕事のトレースを始める。サーバーの操作と、それで動いた仕事が 1 本のトレースでつながる
+- ランナーは、役のコンテナを起こすとき、環境変数 `TRACEPARENT` に実行のスパンを入れる。Claude Code の `claude_code.interaction` のスパンがその子になる
+- サーバーとランナーは別のプロセスで、ランナーはサーバーより長く動くので、プロセスを起こすときの環境変数ではなく、依頼ごとに渡す
+
+{#metrics}
+## メトリクス（これから）
+
+記録して読む形にする。すべてにバージョンの印のうち `app_creator.product`・`app_creator.config.version`・`service.version` を付ける。タスクの ID のように値の種類が多いものはメトリクスに付けず、トレースで見る。
+
+{.label-first}
+| 名前 | 中身 |
+|---|---|
+| `gen_ai.client.token.usage`・`gen_ai.client.operation.duration` | 役・モデルごとのトークンと時間（規約。Claude Code が出すものも使う） |
+| `app_creator.cost` | API の定価に直した額 |
+| `app_creator.wait.duration` | 利用枠・メモリ・ディスクで待った時間（待ちの種類つき） |
+| `app_creator.gate.verdicts` | 関門の判定の数（関門・ラベルつき） |
+| `app_creator.task.attempts_to_merge` | タスクがマージまでに使った試行の数。1 なら 1 周目で合格 |
+| `app_creator.task.stopped_for_human` | 人の確認待ちで止まった数（フィンガープリントの種類つき） |
+| `app_creator.issue.lead_time` | 入口の Issue からマージまでの時間 |
+| `app_creator.ci.duration` | CI を待った時間 |
+| `app_creator.container.memory.max`・`app_creator.disk.free` | コンテナの最大メモリとディスクの空き |
+| `app_creator.fleet.unplanned_down.duration` | 動かしたいのに、設計どおりの待ちでもなく止まっていた時間（SLO。M12） |
+
+M11 で入れるのは、関門の判定・試行の数・待ち時間・CI の時間まで。残りは M12 で SLO と一緒に入れる。
+
+{#logs}
+## ログ（これから）
+
+Python のログにトレースの ID とスパンの ID を入れ、OTLP でも送る。ログからトレースへ、トレースからログへ飛べるようにする。
+
+{#store}
+## 集め方と置き場（これから）
+
+1. サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナで常駐させ、受け口は Mac の中（`127.0.0.1:4318`）にだけ開く。役のコンテナからは Colima のホストの名前で届く
+2. Collector は、OTLP の JSON Lines でファイルに書く（`<root>/telemetry/{traces,metrics,logs}.jsonl`。大きくなったら時刻の付いた名前に回す）。Application Creator の git には入れない
+3. 分析と画面は、DuckDB でそのファイルを読む（M12）
+4. メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない
+
+残す期間：観測のファイルは消さない（月ごとに圧縮）。消す決まりは、置き場を Mac の外に移す段で決める。
+
+{#migration}
+## 移り方
+
+どの段も、戻すときはその段の PR だけを戻せば済む大きさにする。
+
+1. 約束 1〜3 を型で書き、名前の一覧にバージョンを付ける。契約テストを足す
+2. ランナーとサーバーが OTel の API でスパン・関門の判定・メトリクスを出す。SDK は入口で組み立てる。今の SQLite のスパンと OTLP を**両方**書く
+3. Collector を常駐させ、ファイルに書く。依頼のファイルと役のコンテナに `traceparent` を渡す。作り物の役で 1 タスクを流して、ファイルにバージョンの印つきのトレース・メトリクス・ログが出ることを確かめる
+4. メトリクスの残りと、DuckDB で読む画面（M12）
+5. 画面を移し終えたら、SQLite のスパンをやめる
+
+{#open}
+## 未決事項と推奨
+
+{.label-first}
+| 未決 | 推奨 | 決める時期 |
+|---|---|---|
+| Collector を 8GB の Mac で常駐させるか | 常駐させ、メモリを測る。合わなければ SDK からファイルに直接書く | M11 の確かめ |
+| トレースを探る道具 | まず Phoenix を手元で。Elastic License 2.0 なので、人にサービスとして出すときは Langfuse か Jaeger に替える | M12 |
+| Claude Code のトレース（beta）を使うか | 使う（`CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1`）。名前が変わりうるので、画面は `claude_code.*` の名前に頼りすぎない | M11 |
+
+{#sources}
+## 出典
+
+- [OpenTelemetry の生成 AI の出来事（gen_ai.evaluation.result）](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-events.md)（状態は「開発中」）
+- [OTLP File Exporter](https://opentelemetry.io/docs/specs/otel/protocol/file-exporter/)
+- [Agent SDK の OpenTelemetry](https://code.claude.com/docs/en/agent-sdk/observability)（`TRACEPARENT` の引き継ぎ、トレースは beta。2026-12-10 に確かめた）
+- [観測と評価の基盤 設計とロードマップ（2026-12-10、本人了承）](https://claude.ai/artifact/9UdDiRjV4jyDzGTxotTCNi)

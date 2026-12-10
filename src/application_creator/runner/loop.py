@@ -19,6 +19,7 @@ from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from string import Template
 from typing import Any
@@ -33,6 +34,7 @@ from application_creator.adapters.containers import DiskReading
 from application_creator.adapters.power import keep_awake
 from application_creator.adapters.state import StateStore
 from application_creator.core.errors import MergeRefusedError, RepoGoneError
+from application_creator.core.evaluation import ConfigDiff
 from application_creator.core.feature import (
     PROJECT_FILE,
     ExecPlan,
@@ -70,6 +72,7 @@ from application_creator.core.telemetry import (
 from application_creator.core.trace import Span, SpanLink, new_span_id, new_trace_id
 from application_creator.core.validators import validate
 from application_creator.roles import (
+    apply_config,
     dependency_task,
     feature_flow,
     feature_tasks,
@@ -197,8 +200,12 @@ class Runner:
         telemetry: TelemetrySink = NULL_TELEMETRY,
         config_version: str | None = None,
         product: str | None = None,
+        config_diff: ConfigDiff | None = None,
     ) -> None:
         self.store = store
+        if config_diff is not None and config_diff != ConfigDiff():
+            # 人が採用した本番の設定の差分（docs/evaluation.md）。どのタスクも、読み出すときに当てる
+            store.spec_transform = partial(apply_config, diff=config_diff)
         self.repo = repo
         self.home = home
         self.executor = executor

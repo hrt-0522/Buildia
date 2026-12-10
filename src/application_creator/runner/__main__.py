@@ -30,7 +30,7 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-from application_creator.adapters import analysis, collector, egress, git, products
+from application_creator.adapters import analysis, collector, egress, git, products, proposals
 from application_creator.adapters.containers import DiskReading, disk_problem, vm_available_mb, vm_free_disk_mb
 from application_creator.adapters.github import GitHub
 from application_creator.adapters.images import (
@@ -42,6 +42,7 @@ from application_creator.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_P
 from application_creator.adapters.state import StateStore
 from application_creator.adapters.telemetry import OtelTelemetry, from_env, save_config, service_commit_time
 from application_creator.core.egress import ALLOW_ENV, parse_allow
+from application_creator.core.evaluation import ConfigDiff, apply_diff
 from application_creator.core.liveness import HEARTBEAT_S
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.core.products import ProductInfo, ProductRequest
@@ -66,18 +67,46 @@ def feature_starter(info: ProductInfo) -> Callable[[str, str, str], TaskSpec]:
     return partial(feature_flow, adopted=info.adopted)
 
 
-def start_telemetry(root: Path) -> tuple[TelemetrySink, str]:
-    """観測の口と設定のバージョン（docs/observability.md）。送り先は OTEL_EXPORTER_OTLP_ENDPOINT。
+def production_config(root: Path) -> tuple[str, ConfigDiff | None]:
+    """本番の設定のバージョンと、人が採用した差分（<root>/config/active.json。docs/evaluation.md）。
 
-    設定のバージョンの元の JSON は root/telemetry/configs/ に版ごとに一度だけ残す。送り先があれば、
-    ログも OTLP で送り、終わるときに残りを送ってから閉じる。
+    差分が無ければコードの設定のまま。設定のバージョンは差分を当てたものから計算し、その元の JSON を
+    root/telemetry/configs/ に残す。どの差分を当てたかを記録に書く。ここは読むだけで、active.json は書かない。
     """
-    version, text = config_version(config_snapshot())
+    active = proposals.active(root)
+    diff = active.diff if active else None
+    version, text = config_version(apply_diff(config_snapshot(), diff or ConfigDiff()))
     save_config(root, version, text)
+    log = logging.getLogger("application_creator.runner")
+    if active is None:
+        log.info("本番の設定：差分なし（コードの設定のまま）。設定のバージョン %s", version)
+    else:
+        log.info(
+            "本番の設定：差分 %s（採用した案 %s）を当てる。設定のバージョン %s",
+            active.name,
+            active.proposal_id,
+            version,
+        )
+    return version, diff
+
+
+def start_runtime(root: Path) -> tuple[TelemetrySink, str, ConfigDiff | None]:
+    """観測の口と、本番の設定（バージョンと差分）。"""
+    version, diff = production_config(root)
     sink = from_env(os.environ, service_name="application-creator-runner")
     if isinstance(sink, OtelTelemetry):
         logging.getLogger("application_creator").addHandler(sink.log_handler())
         atexit.register(sink.shutdown)
+    return sink, version, diff
+
+
+def start_telemetry(root: Path) -> tuple[TelemetrySink, str]:
+    """観測の口と設定のバージョン（docs/observability.md）。送り先は OTEL_EXPORTER_OTLP_ENDPOINT。
+
+    設定のバージョンの元の JSON は root/telemetry/configs/ に版ごとに一度だけ残す。送り先があれば、
+    ログも OTLP で送り、終わるときに残りを送ってから閉じる。人が採用した本番の設定の差分があれば当てる。
+    """
+    sink, version, _ = start_runtime(root)
     return sink, version
 
 
@@ -211,7 +240,7 @@ def build_fleet(
     run_executor, image = make_executor(executor, None, root, feature=True)
     pat = read_secret(GITHUB_PAT_SERVICE) if github else None
     handlers: dict[str, logging.Handler] = {}
-    telemetry, config = start_telemetry(root)
+    telemetry, config, diff = start_runtime(root)
 
     def make_runner(info: ProductInfo, slots: threading.BoundedSemaphore) -> _ProductRunner:
         home = products.home_of(root, info.name).resolve()  # 取り込んだプロダクトは、元の場所へのリンク
@@ -254,6 +283,7 @@ def build_fleet(
             disk_probe=lambda: DiskReading(_host_free_mb(), vm_free_disk_mb(image) if image else None),
             telemetry=telemetry,
             config_version=config,
+            config_diff=diff,
             product=info.name,
         )
         return _ProductRunner(runner, heartbeat_s)
@@ -419,7 +449,7 @@ def main(argv: list[str]) -> int:
     store = StateStore(args.home / "state.db")
     if plan is not None:
         store.load_plan(plan)
-    telemetry, config = start_telemetry(args.home)
+    telemetry, config, diff = start_runtime(args.home)
     executor, image = make_executor(args.executor, plan, args.repo.resolve(), feature=feature)
     forge = None
     if args.github:
@@ -436,6 +466,7 @@ def main(argv: list[str]) -> int:
         signal_poll_s=getattr(args, "signal_poll_s", 300.0),
         telemetry=telemetry,
         config_version=config,
+        config_diff=diff,
         product=args.repo.resolve().name,
     )
     if args.command == "daemon":

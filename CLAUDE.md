@@ -52,6 +52,7 @@
 - `src/application_creator/` は層に分ける。`core`（ほかに依存しない）、`agent`（コンテナの中。core だけ）、`adapters`（外の世界とのつなぎ。core だけ）、`runner`、`server`（runner と server は互いを import しない）、`evaluation`（評価の実験。runner の上に乗る。runner と server からは import しない）。向きは `pyproject.toml` の import-linter の約束で検査する
 - API は `/api/v1` の 1 つ（`docs/api.md`）。答えと送る中身の型は `server/schemas.py`。変えたら `uv run python tools/build_openapi.py` で `api/openapi.json` と画面の型 `ui/src/lib/schema.ts` を作り直してコミットする。画面は API の型だけで読む
 - 画面は `ui/`（React・TypeScript・Vite・Tailwind）。`npm run build` で `src/application_creator/server/static/` に書き出し、それもコミットする（Mac では Node なしで動かすため。CI で作り直して食い違いを検査する）。画面のテストは本物のブラウザ（Playwright の Chromium）で、`tests/server/test_screens.py`。無ければ飛ばす（CI では `APPLICATION_CREATOR_REQUIRE_BROWSER=1` で飛ばさない）
+- 本番の設定の差分（`<root>/config/active.json`）を書くのは `adapters/proposals.py` の `adopt` と `rollback` だけで、呼ぶのはサーバーの API（人の操作）だけ。ランナーと評価は読むか、案を置くだけ（`tests/test_no_automatic_adoption.py`）
 - 評価の問題のセット（`evals/suites/<名前>/v<版>/`）は一度使ったら書き換えない。直すなら新しい版を作り、`uv run python tools/lock_suite.py <名前>@v<版>` で台帳（`evals/suites.lock.json`）に足す。`tests/evaluation/test_suites.py` が書き換えを見つける。中身は作らせるプロダクトのコードなので ruff の対象から外している
 - コンテナを使うテスト（`tests/integration/`）は Docker が要る。無ければ飛ばす（CI では `APPLICATION_CREATOR_REQUIRE_DOCKER=1` で飛ばさない）。TLS を検査するプロキシの内側でイメージを作るときは、`APPLICATION_CREATOR_EXTRA_CA_CERT` に証明書のパスを入れる
 - コミットの前に、CI と同じ検査を手元で通す：

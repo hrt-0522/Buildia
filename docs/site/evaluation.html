@@ -34,9 +34,10 @@
           <li><a href="#scores">7. 採点</a></li>
           <li><a href="#judge">8. LLM の採点と人の採点</a></li>
           <li><a href="#screen">9. 画面</a></li>
-          <li><a href="#money">10. 実験の利用枠</a></li>
-          <li><a href="#products">11. プロダクトの評価（M16）</a></li>
-          <li><a href="#later">12. これから</a></li>
+          <li><a href="#proposals">10. 設定の直しの案と採用（M17）</a></li>
+          <li><a href="#money">11. 実験の利用枠</a></li>
+          <li><a href="#products">12. プロダクトの評価（M16）</a></li>
+          <li><a href="#later">13. これから</a></li>
         </ol>
       </li>
       <li><a href="quality.html">品質の要件</a></li>
@@ -58,7 +59,7 @@
   <h1>評価の設計</h1>
   <p class="lead">Application Creator が前より上手にアプリを作れるようになったか、設定 A と B のどちらが良いかを、外から確かめる仕組み。ループの中の関門とは別に、隠した受け入れテストで採点する。</p>
   <dl class="meta">
-    <dt>状態</dt><dd><span class="badge draft">M15 で作っている</span> 問題のセット・設定・実験・機械の採点・画面ができた（作り物の役で確かめた）。LLM の採点と人の採点、本物の役での実験はこれから。プロダクトの評価（M16）は作り物の役で確かめた</dd>
+    <dt>状態</dt><dd><span class="badge draft">M15 で作っている</span> 問題のセット・設定・実験・機械の採点・画面ができた（作り物の役で確かめた）。LLM の採点と人の採点、本物の役での実験はこれから。プロダクトの評価（M16）は作り物の役で確かめた。設定の直しの案と人の採用（M17）は作り物の役で確かめた</dd>
     <dt>関係する文書</dt><dd><a href="observability.html">観測の設計</a>・<a href="quality.html">品質の要件</a>・<a href="basic-design.html#gates">基本設計書：品質ゲート</a>・<a href="testing.html">テストの方針</a></dd>
   </dl>
 </header>
@@ -85,6 +86,7 @@
 <li><strong>答えは役から隠す。</strong> 受け入れテストは役のコンテナに入れない。役が仕事を終えて main にマージしたあとで、プログラムが別のコンテナで動かす</li>
 <li><strong>一度使った問題は書き換えない。</strong> 問題のセットには版を付ける。直したいときは新しい版を作る。版ごとの中身のハッシュを台帳に残し、テストが書き換えを見つける</li>
 <li><strong>実験は本番と分ける。</strong> 実験は別の置き場（<code>&lt;root&gt;/experiments/&lt;ID&gt;/</code>）と、手元の git（GitHub にリポジトリを作らない）で動かす。本番の状態・記録・利用枠の待ちに混ぜない</li>
+<li><strong>本番を変えるのは人だけ。</strong> 結果から設定の直しの案を出すのはプログラム。本番の設定は、人が案を採用したときだけ変わる（<a href="#proposals">設定の直しの案と採用</a>）</li>
 <li><strong>小さく始める。</strong> 1 回の実験は、問題 3 つ × 設定 2 つから。まず作り物の役で器を確かめ、本物の役で回すのはそのあと</li>
 </ul>
 </section>
@@ -144,7 +146,7 @@
 
 <section id="configs">
 <h2><span class="num">5</span>比べる設定</h2>
-<p>設定は <code>evals/configs/&lt;名前&gt;.json</code> に、本番の設定からの差分だけを書く（形は <code>schemas/eval-config.schema.json</code>）。実験を始めるとき、差分を当てた設定（<code>roles.config_snapshot()</code> に差分を当てたもの）から設定のバージョンを計算し、結果に付ける。差分が空なら、本番と同じバージョンになる。本番の設定（差分なし）は <code>baseline</code>。</p>
+<p>設定は <code>evals/configs/&lt;名前&gt;.json</code> に、本番の設定からの差分だけを書く（形は <code>schemas/eval-config.schema.json</code>）。実験を始めるとき、差分を当てた設定（<code>roles.config_snapshot()</code> に差分を当てたもの）から設定のバージョンを計算し、結果に付ける。差分が空なら、本番と同じバージョンになる。本番の設定（差分なし）は <code>baseline</code>。本番に人が採用した差分があるときは、その差分と同じ設定を基準にする（<a href="#proposals">設定の直しの案と採用</a>）。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -171,7 +173,7 @@
 </tr>
 </tbody>
 </table>
-<p>作り物の役で器を確かめるときは、設定ごとに作り物の台本（<code>&quot;fake&quot;: &quot;correct&quot;</code>：正しく解く／<code>&quot;sloppy&quot;</code>：見えるテストだけ通す）を持たせ、点の差が画面に出ることを確かめる。台本も結果を左右するので、作り物の回では設定のバージョンに入れる。今の設定は <code>baseline</code>（差分なし・正しく解く）、<code>sloppy</code>（実装役に「最小の変更で済ませる」と足す・見えるテストだけ通す）、<code>fewer-attempts</code>（試行の上限を 1 に）。</p>
+<p>作り物の役で器を確かめるときは、設定ごとに作り物の台本（<code>&quot;fake&quot;: &quot;correct&quot;</code>：正しく解く／<code>&quot;sloppy&quot;</code>：見えるテストだけ通す）を持たせ、点の差が画面に出ることを確かめる。台本も結果を左右するので、作り物の回では設定のバージョンに入れる。今の設定は <code>baseline</code>（差分なし・正しく解く）、<code>sloppy</code>（実装役に「最小の変更で済ませる」と足す・見えるテストだけ通す）、<code>fewer-attempts</code>（試行の上限を 1 に）、<code>careful</code>（実装役に「端の場合まで確かめる」と足す・正しく解く）。</p>
 </section>
 
 <section id="run">
@@ -182,6 +184,7 @@
 <li>問題 × 設定 × くり返しごとに、実験の置き場（<code>runs/&lt;問題&gt;/&lt;設定&gt;/r&lt;N&gt;/</code>）に手元の git（bare）を作り、<code>issue</code> なら seed を入れる。<code>request</code> は要求書から機能のグラフを、<code>issue</code> は Issue の本文から改善項目を始める。PR・CI・マージは、手元の git の上で本番と同じ流れで動く（<code>adapters/local_forge.py</code>。CI は、そのコミットの project.json の <code>test_command</code> を、本物の回ではネットワークを切ったコンテナで動かす）</li>
 <li>役が仕事を終えたら（マージか、人の確認待ちか、時間切れ）、main を新しく clone し、<code>hidden/</code> を写して、受け入れテストを動かす（本物の回ではネットワークを切ったコンテナ）。出力は <code>accept.log</code></li>
 <li>採点を観測に出し（下の表）、実験の置き場に <code>results.json</code> を残す（形は <code>schemas/eval-results.schema.json</code>）</li>
+<li>基準の設定（<code>--baseline</code>、既定は <code>baseline</code>）より良い設定を、設定の直しの案として <code>&lt;root&gt;/proposals/</code> に置く（<a href="#proposals">設定の直しの案と採用</a>）</li>
 </ol>
 <p>作り物の回（<code>--fake</code>）は、役・CI・受け入れテストをこのプロセスの中で動かす。器の確かめは <code>tools/try_eval.py</code>（<a href="operations.html">運用の手順</a>）。</p>
 </section>
@@ -254,13 +257,94 @@
 </ul>
 </section>
 
+<section id="proposals">
+<h2><span class="num">10</span>設定の直しの案と採用（M17）</h2>
+<p>実験の結果から、本番の設定（役の指示・モデル・上限）の直しを案として出す。案を出すのはプログラム、本番に入れるのは人。</p>
+<div class="flow" aria-hidden="true"><span class="step">実験を回す</span><span class="arrow">→</span><span class="step">プログラムが基準と比べる</span><span class="arrow">→</span><span class="step">案を置く</span><span class="arrow">→</span><span class="step human">画面で根拠を読む</span><span class="arrow">→</span><span class="step human">採用か見送り</span><span class="arrow">→</span><span class="step">ランナーが次に起きると効く</span></div>
+<h3>案にする決まり</h3>
+<p>基準の設定と、ほかの設定を 1 つずつ比べる。次をすべて満たすときだけ案にする（<code>core/proposals.py</code> の <code>judge</code>。しきい値は <code>ProposalPolicy</code>、版は <code>policy-1</code>）。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>決まり</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>同じ問題で比べる</td>
+<td>同じ問題のセットの版で、両方が同じ問題を同じ回数だけ解いた</td>
+</tr>
+<tr>
+<td>どの問題でも悪くならない</td>
+<td>問題ごとに、受け入れテストの点が下がらず、関門の甘さが増えない</td>
+</tr>
+<tr>
+<td>どれかが良くなる</td>
+<td>主な点（受け入れテスト・マージまで行った割合・人の確認待ちの割合）の平均が 0.05 を超えて良くなるか、試行の平均が 0.5 を超えて減る</td>
+</tr>
+<tr>
+<td>額と時間の幅</td>
+<td>額の平均は基準の 1.5 倍まで。時間の平均は基準の 1.5 倍 ＋ 60 秒まで</td>
+</tr>
+<tr>
+<td>設定が変わっていない</td>
+<td>設定の JSON とコードが実験のときと同じ（設定のバージョンが合う）。本番に当てると基準と同じになるもの（作り物の台本だけが違う）は案にしない</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>LLM の採点役の点（<code>judge.*</code>）は読まない。合否はエージェントに判断させない</li>
+<li>案は <code>&lt;root&gt;/proposals/&lt;ID&gt;.json</code>（形は <code>schemas/config-proposal.schema.json</code>）。ID は <code>&lt;実験&gt;-&lt;設定&gt;</code>。同じ案を出し直しても、人が決めたことは上書きしない</li>
+<li>根拠として、問題ごとの点（基準・案・差）と全体の平均、良くなった点の名前を残す</li>
+<li>出し直すときは <code>python -m application_creator.evaluation propose --experiment &lt;ID&gt; --root &lt;置き場所&gt; [--baseline &lt;名前&gt;]</code></li>
+</ul>
+<h3>人が決める</h3>
+<p>画面「設定の直しの案」（<code>/p/&lt;アプリ&gt;/proposals</code>）か API（<code>/api/v1/proposals</code>・<code>/api/v1/config</code>、<a href="api.html">API の設計</a>）で決める。どれも確かめてから決まる。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>操作</th>
+<th>すること</th>
+<th>本番の設定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>採用する</td>
+<td>本番の設定の差分（<code>&lt;root&gt;/config/active.json</code>）を、案の差分にする</td>
+<td>変わる（ランナーが次に起きたときから）</td>
+</tr>
+<tr>
+<td>見送る</td>
+<td>案を「見送った」にする</td>
+<td>変わらない</td>
+</tr>
+<tr>
+<td>1 つ前に戻す</td>
+<td>本番の設定を、採用の前に戻す。戻すのは 1 段だけ</td>
+<td>変わる（同じく次に起きたときから）</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>根拠が古い案は採用できない。</strong> 案の基準のバージョンが、今の本番の設定のバージョンと違えば断る。採用したあと、基準が今の本番と違う案は「古くなった」にする。コードが変わったときも基準が変わるので、実験をやり直す</li>
+<li><strong>作り物の役の実験の案</strong>は、本物の役の良し悪しが分からない。採用するときは、それを分かっていると確かめる（API では <code>accept_fake_evidence</code>）</li>
+<li>決めたことは <code>&lt;root&gt;/config/audit.jsonl</code> に 1 行ずつ残す（いつ・どの案・どの入口・前と後の設定のバージョン・メモ）。今の入口は <code>api</code>。鍵（#149）が入ったら、鍵の名前にする</li>
+<li>ランナー（fleet）は起きるとき <code>active.json</code> を読み、差分を当てた設定からバージョンを計算する。記録に「本番の設定：差分 …（採用した案 …）」と書く。どのタスクにも、役に渡すときに差分を当てる</li>
+<li>自動で採用する道は無い。ランナーと評価は <code>active.json</code> を書かない（テストで確かめる）</li>
+</ul>
+<h3>確かめたこと</h3>
+<p>作り物の役で、端から端まで通した（<code>tests/evaluation/test_proposals.py</code>）。本番が <code>sloppy</code> の差分のとき、<code>sloppy</code> と <code>careful</code> を比べると <code>careful</code> が案になる。案を出してもランナーは前のバージョンのまま。API で採用すると、ランナーが次に起きたとき新しいバージョンで記録し、実装役の指示に <code>careful</code> の足し書きが入る。本物の役での実験は #165。</p>
+</section>
+
 <section id="money">
-<h2><span class="num">10</span>実験の利用枠</h2>
+<h2><span class="num">11</span>実験の利用枠</h2>
 <p>本物の役で実験を回すと、Claude の利用枠を使う。どの枠で回すか（本番と同じプランの枠か、実験だけ別の鍵か）は、始める前に人が決める（M15 の Issue #117）。決まるまでは作り物の役だけで回す。</p>
 </section>
 
 <section id="products">
-<h2><span class="num">11</span>プロダクトの評価（M16）</h2>
+<h2><span class="num">12</span>プロダクトの評価（M16）</h2>
 <p>Application Creator が作るプロダクトが AI のモデルを使うなら、同じ考え方の評価を、土台役が最初から作る（<a href="basic-design.html#improvement">基本設計書 11.7</a>）。</p>
 <table class="label-first">
 <thead>
@@ -297,11 +381,12 @@
 </section>
 
 <section id="later">
-<h2><span class="num">12</span>これから</h2>
+<h2><span class="num">13</span>これから</h2>
 <ul>
 <li>LLM の採点役と人の採点、合い方（カッパ）の計算と、実験ごとの問題の一覧の画面（次の PR）</li>
 <li>本物の役で設定 2 つを比べる最初の実験（利用枠が決まってから）</li>
-<li>結果から設定の直しの案を出し、人が採用したときだけ本番を変える（M17、#119）</li>
+<li>本物の役で、設定の直しの案が出るかを確かめる（#165。利用枠が決まってから）</li>
+<li>落ちた問題から、新しい設定の案を書く役（読むだけの役。書いた案は実験で確かめてから案にする）。要るかは人が決める</li>
 <li>本物の AI のプロダクトで、本物のモデルの基準を足して回帰を回す（作り物の役でしか確かめていない）</li>
 </ul>
 </section>

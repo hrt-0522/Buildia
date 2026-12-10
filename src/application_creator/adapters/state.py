@@ -6,6 +6,7 @@
 import json
 import sqlite3
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -147,6 +148,8 @@ def add_links(db: sqlite3.Connection, columns: set[str]) -> None:
 
 class StateStore:
     def __init__(self, path: Path) -> None:
+        # 読み出すタスクに当てる変換（本番の設定の差分。ランナーが置く）。状態に書いた中身は変えない
+        self.spec_transform: Callable[[TaskSpec], TaskSpec] | None = None
         path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
         self._db.execute("PRAGMA journal_mode=WAL")
@@ -232,7 +235,8 @@ class StateStore:
 
     def task_spec(self, task_id: str) -> TaskSpec:
         row = self._db.execute("SELECT spec FROM tasks WHERE task_id=?", (task_id,)).fetchone()
-        return TaskSpec.model_validate_json(row[0])
+        spec = TaskSpec.model_validate_json(row[0])
+        return self.spec_transform(spec) if self.spec_transform is not None else spec
 
     def task_state(self, task_id: str) -> TaskState:
         return next(t for t in self.tasks() if t.task_id == task_id)

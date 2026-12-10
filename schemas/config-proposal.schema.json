@@ -1,0 +1,387 @@
+{
+  "$defs": {
+    "ConfigDiff": {
+      "additionalProperties": false,
+      "description": "本番の設定からの差分。空なら本番と同じ（baseline）。",
+      "properties": {
+        "models": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "モデルの差し替え（default：ふつうの役、research：調査役と起票役）",
+          "propertyNames": {
+            "enum": [
+              "default",
+              "research"
+            ]
+          },
+          "title": "Models",
+          "type": "object"
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits",
+          "description": "試行と周の上限"
+        },
+        "prompt_additions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "役の名前（実装役など）ごとに、指示の最後に足す文",
+          "title": "Prompt Additions",
+          "type": "object"
+        }
+      },
+      "title": "ConfigDiff",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "案の根拠：問題ごとの点と差、全体の平均、良くなった点の名前。",
+      "properties": {
+        "problems": {
+          "items": {
+            "$ref": "#/$defs/ProblemEvidence"
+          },
+          "title": "Problems",
+          "type": "array"
+        },
+        "baseline": {
+          "$ref": "#/$defs/ScoreMeans"
+        },
+        "candidate": {
+          "$ref": "#/$defs/ScoreMeans"
+        },
+        "delta": {
+          "$ref": "#/$defs/ScoreMeans"
+        },
+        "improved": {
+          "description": "基準より決まった差を超えて良くなった主な点",
+          "items": {
+            "type": "string"
+          },
+          "title": "Improved",
+          "type": "array"
+        }
+      },
+      "required": [
+        "problems",
+        "baseline",
+        "candidate",
+        "delta",
+        "improved"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Limits": {
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Attempts"
+        },
+        "max_rounds": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Rounds"
+        }
+      },
+      "title": "Limits",
+      "type": "object"
+    },
+    "ProblemEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "problem": {
+          "title": "Problem",
+          "type": "string"
+        },
+        "runs": {
+          "description": "設定ごとに解いた回の数（くり返し）",
+          "minimum": 1,
+          "title": "Runs",
+          "type": "integer"
+        },
+        "baseline": {
+          "$ref": "#/$defs/ScoreMeans"
+        },
+        "candidate": {
+          "$ref": "#/$defs/ScoreMeans"
+        },
+        "delta": {
+          "$ref": "#/$defs/ScoreMeans"
+        }
+      },
+      "required": [
+        "problem",
+        "runs",
+        "baseline",
+        "candidate",
+        "delta"
+      ],
+      "title": "ProblemEvidence",
+      "type": "object"
+    },
+    "ProposalPolicy": {
+      "additionalProperties": false,
+      "description": "案にする決まり（しきい値）。変えたら version を上げる（案に残す）。",
+      "properties": {
+        "version": {
+          "default": "policy-1",
+          "title": "Version",
+          "type": "string"
+        },
+        "rate_margin": {
+          "default": 0.05,
+          "description": "割合の点（受け入れテスト・マージ・人の確認待ち）の差の下限",
+          "minimum": 0,
+          "title": "Rate Margin",
+          "type": "number"
+        },
+        "attempts_margin": {
+          "default": 0.5,
+          "description": "試行の数の平均の差の下限",
+          "minimum": 0,
+          "title": "Attempts Margin",
+          "type": "number"
+        },
+        "max_cost_ratio": {
+          "default": 1.5,
+          "description": "額の平均は、基準の何倍までよいか",
+          "minimum": 1,
+          "title": "Max Cost Ratio",
+          "type": "number"
+        },
+        "cost_slack_usd": {
+          "default": 0.0,
+          "description": "額の上限に足す余り（基準が 0 のときのため）",
+          "minimum": 0,
+          "title": "Cost Slack Usd",
+          "type": "number"
+        },
+        "max_duration_ratio": {
+          "default": 1.5,
+          "description": "時間の平均は、基準の何倍までよいか",
+          "minimum": 1,
+          "title": "Max Duration Ratio",
+          "type": "number"
+        },
+        "duration_slack_s": {
+          "default": 60.0,
+          "description": "時間の上限に足す余り（短い回のぶれのため）",
+          "minimum": 0,
+          "title": "Duration Slack S",
+          "type": "number"
+        },
+        "min_problems": {
+          "default": 1,
+          "description": "両方の設定で解いた問題の数の下限",
+          "minimum": 1,
+          "title": "Min Problems",
+          "type": "integer"
+        }
+      },
+      "title": "ProposalPolicy",
+      "type": "object"
+    },
+    "ScoreMeans": {
+      "additionalProperties": false,
+      "description": "点の平均（差のときは、案 − 基準）。",
+      "properties": {
+        "hidden_tests": {
+          "title": "Hidden Tests",
+          "type": "number"
+        },
+        "merged": {
+          "title": "Merged",
+          "type": "number"
+        },
+        "attempts": {
+          "title": "Attempts",
+          "type": "number"
+        },
+        "stopped_for_human": {
+          "title": "Stopped For Human",
+          "type": "number"
+        },
+        "gate_leak": {
+          "title": "Gate Leak",
+          "type": "number"
+        },
+        "cost_usd": {
+          "title": "Cost Usd",
+          "type": "number"
+        },
+        "duration_s": {
+          "title": "Duration S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "hidden_tests",
+        "merged",
+        "attempts",
+        "stopped_for_human",
+        "gate_leak",
+        "cost_usd",
+        "duration_s"
+      ],
+      "title": "ScoreMeans",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "設定の直しの案 1 つ（<root>/proposals/<ID>.json）。",
+  "properties": {
+    "id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "experiment_id": {
+      "title": "Experiment Id",
+      "type": "string"
+    },
+    "suite": {
+      "description": "問題のセットと版（<名前>@v<版>）",
+      "title": "Suite",
+      "type": "string"
+    },
+    "fake": {
+      "description": "作り物の役の実験から出た案か（本番の役の良し悪しは分からない）",
+      "title": "Fake",
+      "type": "boolean"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "number"
+    },
+    "policy": {
+      "$ref": "#/$defs/ProposalPolicy"
+    },
+    "baseline": {
+      "description": "基準にした設定の名前",
+      "title": "Baseline",
+      "type": "string"
+    },
+    "baseline_version": {
+      "description": "基準の設定を本番に当てたときの設定のバージョン。採用のとき今の本番と比べる",
+      "title": "Baseline Version",
+      "type": "string"
+    },
+    "candidate": {
+      "description": "案の設定の名前（evals/configs/<名前>.json）",
+      "title": "Candidate",
+      "type": "string"
+    },
+    "candidate_description": {
+      "default": "",
+      "title": "Candidate Description",
+      "type": "string"
+    },
+    "diff": {
+      "$ref": "#/$defs/ConfigDiff",
+      "description": "採用したら本番に当てる差分（コードの設定からの差分）"
+    },
+    "candidate_version": {
+      "description": "採用したあとの本番の設定のバージョン",
+      "title": "Candidate Version",
+      "type": "string"
+    },
+    "experiment_versions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "実験の中の設定のバージョン（基準と案。作り物の台本を含む）",
+      "title": "Experiment Versions",
+      "type": "object"
+    },
+    "evidence": {
+      "$ref": "#/$defs/Evidence"
+    },
+    "status": {
+      "default": "proposed",
+      "enum": [
+        "proposed",
+        "adopted",
+        "rejected",
+        "superseded",
+        "rolled_back"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "decided_at": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Decided At"
+    },
+    "decided_by": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "決めた入口（今は api。鍵が入ったら鍵の名前）",
+      "title": "Decided By"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "決めた人の短いメモ",
+      "title": "Note"
+    }
+  },
+  "required": [
+    "id",
+    "experiment_id",
+    "suite",
+    "fake",
+    "created_at",
+    "policy",
+    "baseline",
+    "baseline_version",
+    "candidate",
+    "diff",
+    "candidate_version",
+    "experiment_versions",
+    "evidence"
+  ],
+  "title": "Proposal",
+  "type": "object"
+}

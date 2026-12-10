@@ -32,7 +32,6 @@ from application_creator.adapters.telemetry import save_config
 from application_creator.core.evaluation import (
     EVALUATOR_VERSION,
     SCORE_NAMES,
-    ConfigDiff,
     EvalConfig,
     ExperimentResults,
     Outcome,
@@ -51,8 +50,9 @@ from application_creator.core.trace import Span, new_span_id, new_trace_id
 from application_creator.evaluation import fakes
 from application_creator.evaluation.suites import SuiteProblem, load_config, load_problems
 from application_creator.roles import (
-    MODEL,
-    RESEARCH_MODEL,
+    apply_config as apply_to_task,
+)
+from application_creator.roles import (
     config_snapshot,
     feature_flow,
     feature_tasks,
@@ -89,24 +89,6 @@ def arm(root: Path, config: EvalConfig, fake: bool) -> Arm:
     version, text = version_of(apply_diff(config_snapshot(), config.diff, config.fake if fake else None))
     save_config(root, version, text)
     return Arm(config, version)
-
-
-def apply_to_task(task: TaskSpec, diff: ConfigDiff) -> TaskSpec:
-    """設定の差分をタスクに当てる：役のモデル・指示の足し書き・試行と周の上限。"""
-    models = {MODEL: diff.models.get("default"), RESEARCH_MODEL: diff.models.get("research")}
-    nodes = []
-    for node in task.nodes:
-        if node.role is None:
-            nodes.append(node)
-            continue
-        role = node.role
-        if (model := models.get(role.model or "")) is not None:
-            role = role.model_copy(update={"model": model})
-        prompt = node.prompt
-        if extra := diff.prompt_additions.get(role.name):
-            prompt = f"{prompt}\n\n## この設定で足す指示\n\n{extra}"
-        nodes.append(node.model_copy(update={"role": role, "prompt": prompt}))
-    return task.model_copy(update={"nodes": nodes, **diff.limits.model_dump(exclude_none=True)})
 
 
 def _project(checkout: Path) -> ProjectInfo | None:

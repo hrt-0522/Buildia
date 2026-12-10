@@ -1,11 +1,14 @@
 """評価の実験を動かす（docs/evaluation.md・docs/operations.md）。
 
 python -m application_creator.evaluation run --suite starter@v1 --config baseline --config sloppy \\
-    [--repeat N] [--fake] [--problem 名前 ...] --root <置き場所> [--telemetry]
+    [--repeat N] [--fake] [--problem 名前 ...] [--baseline 名前] --root <置き場所> [--telemetry]
+python -m application_creator.evaluation propose --experiment <ID> [--baseline 名前] --root <置き場所>
 
 --fake は作り物の役で回す（利用枠を使わない）。--fake が無ければ本物の役で回す（Colima とキーチェーンの
 Claude の鍵が要る。役は通信を絞るネットワーク、CI と受け入れテストはネットワークを切ったコンテナで動かす）。
-結果は <root>/experiments/<ID>/results.json。終了コード：終わったら 0、引数か問題のセットが違えば 2。
+結果は <root>/experiments/<ID>/results.json。終わったら、基準の設定（--baseline、既定は baseline）より良い設定を
+設定の直しの案として <root>/proposals/ に置く（本番の設定は変えない。採用は人が画面か API で）。
+終了コード：終わったら 0、引数か問題のセットが違えば 2。
 """
 
 import argparse
@@ -17,6 +20,7 @@ from pathlib import Path
 from application_creator.adapters.containers import vm_available_mb
 from application_creator.evaluation.harness import Backend, run_experiment
 from application_creator.evaluation.inline import InlineChecker
+from application_creator.evaluation.proposals import Considered, propose
 from application_creator.evaluation.suites import DEFAULT_EVALS, SuiteError
 from application_creator.runner.__main__ import LOG_FORMAT, make_executor, start_collector, start_telemetry
 from application_creator.runner.executors import DockerExecutor
@@ -47,13 +51,37 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--max-parallel", type=int, default=2)
     run.add_argument("--poll-s", type=float, default=0.5, help="CI を見に行く間隔（秒）")
     run.add_argument("--timeout-s", type=float, help="問題ごとの時間の上限を、この秒数にする")
+    run.add_argument("--baseline", default="baseline", help="案を出すときの基準の設定（今の本番と同じ差分のもの）")
+    prop = sub.add_parser("propose", help="終わった実験の結果から、設定の直しの案を出し直す")
+    prop.add_argument("--experiment", required=True, help="実験の ID（<root>/experiments/<ID>/）")
+    prop.add_argument("--baseline", default="baseline", help="基準の設定（今の本番と同じ差分のもの）")
+    prop.add_argument("--root", type=Path, required=True, help="置き場所")
+    prop.add_argument("--evals", type=Path, default=DEFAULT_EVALS, help="設定の置き場（evals/）")
     return parser
+
+
+def _print_considered(considered: list[Considered]) -> None:
+    for c in considered:
+        if c.proposal is not None:
+            improved = ", ".join(c.proposal.evidence.improved)
+            print(f"案\t{c.candidate}\t{c.proposal.id}\t良くなった点 {improved}")
+        else:
+            print(f"案にしない\t{c.candidate}\t{'／'.join(c.judgement.reasons)}")
 
 
 def main(argv: list[str]) -> int:
     args = _parser().parse_args(argv)
     root: Path = args.root.resolve()
     root.mkdir(parents=True, exist_ok=True)
+    if args.command == "propose":
+        try:
+            _print_considered(
+                propose(root=root, evals=args.evals, experiment_id=args.experiment, baseline=args.baseline)
+            )
+        except SuiteError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        return 0
     if not logging.getLogger().handlers:
         logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
     if args.telemetry:
@@ -90,6 +118,10 @@ def main(argv: list[str]) -> int:
             f"関門の甘さ {r.scores.gate_leak}"
         )
     print(root / "experiments" / results.experiment_id / "results.json")
+    if args.baseline in results.configs:
+        _print_considered(
+            propose(root=root, evals=args.evals, experiment_id=results.experiment_id, baseline=args.baseline)
+        )
     return 0
 
 

@@ -13,7 +13,20 @@ from application_creator.server.app import create_app, create_root_app
 ROOT = Path(__file__).resolve().parents[2]
 PROBLEM = "application/problem+json"
 # API で満たす要件（ほかの要件は、ループの中の動き。API からは始める・止める・読むでしか触れない）
-API_REQUIREMENTS = {"FR-01", "FR-02", "FR-03", "FR-21", "FR-23", "FR-24", "FR-25", "FR-26", "FR-28", "FR-29", "FR-30"}
+API_REQUIREMENTS = {
+    "FR-01",
+    "FR-02",
+    "FR-03",
+    "FR-21",
+    "FR-23",
+    "FR-24",
+    "FR-25",
+    "FR-26",
+    "FR-28",
+    "FR-29",
+    "FR-30",
+    "FR-32",
+}
 
 
 @pytest.fixture

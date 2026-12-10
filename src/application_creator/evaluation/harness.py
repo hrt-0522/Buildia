@@ -5,7 +5,8 @@
 ランナーはふだんどおり動き、PR・CI・マージは手元の git（adapters.local_forge）で行う。GitHub には触れない。
 
 役が仕事を終えたら（マージ・人の確認待ち・時間切れ）、main を新しく clone し、hidden/ を写して受け入れテストを
-動かす。点は gen_ai.evaluation.result（外からの採点）として問題 1 つの根のスパンの中に出し、results.json に残す。
+動かす。マージまで行った回は、そのあとで LLM の採点役（参考）に、別に clone した main（hidden/ は入れない）を
+読ませる。点は gen_ai.evaluation.result（外からの採点）として問題 1 つの根のスパンの中に出し、results.json に残す。
 
 役・CI・受け入れテストは、どれも backend（Executor と Checker の形）に頼む。作り物の回はこのプロセスの中
 （evaluation.inline.InlineChecker）、本物の回は DockerExecutor（CI と受け入れテストはネットワークを切った
@@ -29,15 +30,18 @@ from pydantic import ValidationError
 from application_creator.adapters.local_forge import LocalForge, clone, init_origin
 from application_creator.adapters.state import StateStore
 from application_creator.adapters.telemetry import save_config
+from application_creator.core.config_diff import apply_diff
 from application_creator.core.evaluation import (
     EVALUATOR_VERSION,
+    JUDGE_CRITERIA,
+    JUDGE_PREFIX,
     SCORE_NAMES,
     EvalConfig,
     ExperimentResults,
+    JudgeReport,
     Outcome,
     ProblemResult,
     TestCounts,
-    apply_diff,
     hidden_counts,
     score,
 )
@@ -50,13 +54,16 @@ from application_creator.core.trace import Span, new_span_id, new_trace_id
 from application_creator.evaluation import fakes
 from application_creator.evaluation.suites import SuiteProblem, load_config, load_problems
 from application_creator.roles import (
-    apply_config as apply_to_task,
-)
-from application_creator.roles import (
+    JUDGE_VERSION,
     config_snapshot,
     feature_flow,
     feature_tasks,
     improvement_task,
+    judge,
+    judge_prompt,
+)
+from application_creator.roles import (
+    apply_config as apply_to_task,
 )
 from application_creator.runner.loop import Runner, with_setup
 
@@ -167,6 +174,40 @@ def accept(item: SuiteProblem, origin: Path, folder: Path, backend: Backend) -> 
     return hidden_counts(code, output, junit)
 
 
+def run_judge(
+    item: SuiteProblem, config: Arm, origin: Path, folder: Path, settings: "RunSettings"
+) -> JudgeReport | None:
+    """LLM の採点役（参考）に、main を読ませて点を付けさせる。hidden/ は見せない（新しく clone した main だけ）。
+
+    答えが形に合わないか、役が失敗したら None（点を出さない）。点は関門にも、ランナーの判断にも使わない。
+    """
+    checkout = folder / "judge"
+    if checkout.exists():
+        shutil.rmtree(checkout)
+    clone(origin, checkout)
+    spec = RunSpec(
+        run_id=f"judge-{item.problem.name}-{folder.parent.name}-{folder.name}",
+        task_id="judge",
+        role=judge(),
+        prompt=judge_prompt(item.problem.title, item.prompt),
+        node="judge",
+        fake_script=fakes.judge_script(config.config.fake) if settings.fake else None,
+    )
+    try:
+        record = settings.backend(spec, checkout, folder / "judge-run")
+    except Exception:
+        log.exception("%s（%s）の採点役が止まった", item.problem.name, config.config.name)
+        return None
+    if record.verdict != "passed":
+        log.warning("%s（%s）の採点役：%s", item.problem.name, config.config.name, record.verdict)
+        return None
+    try:
+        return JudgeReport.model_validate(record.structured)
+    except ValidationError:
+        log.warning("%s（%s）の採点役の答えが形に合わない", item.problem.name, config.config.name)
+        return None
+
+
 @dataclass(frozen=True)
 class RunSettings:
     fake: bool
@@ -227,6 +268,7 @@ def solve(
         timer.cancel()
     outcome = _outcome(store, runner.stop.is_set())
     hidden = accept(item, origin, folder, settings.backend)
+    report = run_judge(item, config, origin, folder, settings) if outcome == "merged" else None
     tasks = store.tasks()
     scores = score(
         outcome,
@@ -247,21 +289,30 @@ def solve(
         status="ok" if outcome == "merged" else "error",
     )
     values = scores.model_dump()
-    settings.telemetry.span(
-        span,
-        stamp,
-        [
+    results = [
+        EvaluationResult(
+            name=name,
+            score=float(values[name]),
+            label=outcome if name == "merged" else None,
+            evaluator_kind="external",
+            evaluator_version=EVALUATOR_VERSION,
+            stamp=stamp,
+        )
+        for name in SCORE_NAMES
+    ]
+    if report is not None:
+        results += [
             EvaluationResult(
-                name=name,
-                score=float(values[name]),
-                label=outcome if name == "merged" else None,
+                name=f"{JUDGE_PREFIX}{criterion}",
+                score=float(getattr(report, criterion).score),
+                explanation=getattr(report, criterion).reason,
                 evaluator_kind="external",
-                evaluator_version=EVALUATOR_VERSION,
+                evaluator_version=JUDGE_VERSION,
                 stamp=stamp,
             )
-            for name in SCORE_NAMES
-        ],
-    )
+            for criterion in JUDGE_CRITERIA
+        ]
+    settings.telemetry.span(span, stamp, results)
     log.info("%s（%s）：%s、受け入れ %d/%d", problem.name, config.config.name, outcome, hidden.passed, hidden.total)
     return ProblemResult(
         problem=problem.name,
@@ -274,6 +325,7 @@ def solve(
         scores=scores,
         trace_id=trace_id,
         folder=folder.relative_to(folder.parents[3]).as_posix(),
+        judge=report,
     )
 
 

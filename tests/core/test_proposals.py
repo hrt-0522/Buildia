@@ -5,14 +5,8 @@
 
 import pytest
 
-from application_creator.core.evaluation import (
-    JUDGE_PREFIX,
-    SCORE_NAMES,
-    ConfigDiff,
-    ExperimentResults,
-    ProblemResult,
-    Scores,
-)
+from application_creator.core.config_diff import ConfigDiff
+from application_creator.core.evaluation import JUDGE_PREFIX, SCORE_NAMES, ExperimentResults, ProblemResult, Scores
 from application_creator.core.evaluation import (
     TestCounts as Counts,
 )

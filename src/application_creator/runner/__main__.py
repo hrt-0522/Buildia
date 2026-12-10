@@ -41,8 +41,8 @@ from application_creator.adapters.images import (
 from application_creator.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from application_creator.adapters.state import StateStore
 from application_creator.adapters.telemetry import OtelTelemetry, from_env, save_config, service_commit_time
+from application_creator.core.config_diff import ConfigDiff, apply_diff
 from application_creator.core.egress import ALLOW_ENV, parse_allow
-from application_creator.core.evaluation import ConfigDiff, apply_diff
 from application_creator.core.liveness import HEARTBEAT_S
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.core.products import ProductInfo, ProductRequest

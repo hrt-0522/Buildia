@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from application_creator.adapters import proposals as store
-from application_creator.core.evaluation import ConfigDiff
+from application_creator.core.config_diff import ConfigDiff
 from application_creator.core.proposals import Evidence, Proposal, ScoreMeans, production_version
 from application_creator.roles import config_snapshot
 from application_creator.server import config_api

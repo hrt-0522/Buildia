@@ -4,12 +4,15 @@
 モデルは版を固定した名前で書く。利用枠が足りないときも、下のモデルに落とさない（要件 6 節）。
 """
 
+import hashlib
+import json
 from importlib.resources import files
 from string import Template
 from typing import Any
 
+from application_creator.core.config_diff import ConfigDiff
 from application_creator.core.design_docs import DESIGN_DOCS
-from application_creator.core.evaluation import ConfigDiff
+from application_creator.core.evaluation import JUDGE_SCHEMA
 from application_creator.core.feature import (
     DEPENDABOT_FILE,
     EXEC_PLAN_SCHEMA,
@@ -496,6 +499,35 @@ def dependency_task(item_id: str, title: str, signal: str, test_command: str, br
     )
 
 
+# 評価の採点役（docs/evaluation.md の「LLM の採点と人の採点」）。作る側の役ではないので、設定のバージョン
+# （config_snapshot）には入れない。代わりに、モデル・指示・答えの形から自分の版（JUDGE_VERSION）を作る
+
+JUDGE_MODEL = MODEL
+JUDGE_FILE = "judge.md"
+
+
+def judge() -> RoleSpec:
+    """読むだけ。点は構造化した出力（core.evaluation.JudgeReport）で返す。"""
+    return RoleSpec(name="採点役", writable=[], tools=TOOLS_READ, model=JUDGE_MODEL, output_schema=JUDGE_SCHEMA)
+
+
+def judge_prompt(title: str, request: str) -> str:
+    return instructions("judge", title=title, request=request)
+
+
+def _judge_version() -> str:
+    """採点のしかたの版（約束 3 の app_creator.evaluator.version）。モデル・指示・答えの形のどれかが変われば変わる。"""
+    text = json.dumps(
+        {"model": JUDGE_MODEL, "prompt": _read("judge"), "rule": UNTRUSTED_INPUT_RULE, "schema": JUDGE_SCHEMA},
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return f"judge-{hashlib.sha256(text.encode()).hexdigest()[:12]}"
+
+
+JUDGE_VERSION = _judge_version()
+
+
 def config_snapshot() -> dict[str, Any]:
     """設定のバージョン（観測の約束 1）に入れるもの：結果を左右する設定のすべて。
 
@@ -509,7 +541,7 @@ def config_snapshot() -> dict[str, Any]:
         "roles": {
             entry.name: entry.read_text(encoding="utf-8")
             for entry in sorted(roles.iterdir(), key=lambda e: e.name)
-            if entry.name.endswith((".md", ".py"))
+            if entry.name.endswith((".md", ".py")) and entry.name != JUDGE_FILE
         },
         "skills": {
             f"{kind.name}/{entry.name}": entry.read_text(encoding="utf-8")

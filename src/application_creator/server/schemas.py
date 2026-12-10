@@ -4,7 +4,7 @@
 ここから作る。送る中身は知らない項目を断る（extra="forbid"）。
 """
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -472,8 +472,91 @@ class ConfigScore(Out):
     )
 
 
+class JudgeAgreement(Out):
+    """LLM の採点役と人の点の合い方（docs/evaluation.md の「LLM の採点と人の採点」）。"""
+
+    rated: int = Field(description="LLM と人の両方の点がある回の数")
+    pairs: int = Field(description="比べた点の組の数（回 × 観点）")
+    within_one: float | None = Field(description="差が 1 以内の割合")
+    kappa: float | None = Field(description="2 次の重み付きのカッパ")
+    status: Literal["verified", "unverified"] = Field(
+        description="verified：回が min_rated 以上で、カッパが min_kappa 以上。"
+        "unverified なら LLM の点は「確かめていない」"
+    )
+    min_rated: int
+    min_kappa: float
+
+
 class Evaluation(Out):
     configs: list[ConfigScore]
+    judge_agreement: JudgeAgreement
+
+
+# 評価の実験と人の採点（docs/evaluation.md、#117）
+
+Score = Annotated[int, Field(ge=1, le=5)]
+
+
+class JudgeItem(Out):
+    score: int = Field(description="1〜5")
+    reason: str
+
+
+class JudgeScores(Out):
+    """LLM の採点役の点（参考）。"""
+
+    requirements_fit: JudgeItem
+    readability: JudgeItem
+    design_consistency: JudgeItem
+
+
+class HumanScores(Out):
+    requirements_fit: int
+    readability: int
+    design_consistency: int
+
+
+class ExperimentRun(Out):
+    """実験の回 1 つ（問題 × 設定 × くり返し）。"""
+
+    problem: str
+    kind: Literal["request", "issue"]
+    config: str
+    config_version: str
+    repeat: int
+    outcome: Literal["merged", "waiting_human", "timeout", "stuck"]
+    hidden_tests: float = Field(description="受け入れテストの合格の割合")
+    judge: JudgeScores | None = Field(description="LLM の採点役の点。マージまで行かなかった回などは null")
+    human: HumanScores | None = Field(description="人が付けた点。まだなら null")
+
+
+class Experiment(Out):
+    experiment_id: str
+    suite: str
+    fake: bool = Field(description="作り物の役で回した")
+    started_at: float
+    ended_at: float
+    configs: dict[str, str] = Field(description="設定の名前 → 設定のバージョン")
+    runs: list[ExperimentRun]
+
+
+class NewRating(Body):
+    """人の点。同じ回にもう点があれば置き換える。"""
+
+    problem: str = Field(min_length=1, max_length=100)
+    config: str = Field(min_length=1, max_length=100)
+    repeat: int = Field(ge=1, le=1000)
+    requirements_fit: Score = Field(description="要求との合い方（1〜5）")
+    readability: Score = Field(description="読みやすさ（1〜5）")
+    design_consistency: Score = Field(description="設計書との食い違い（1〜5。5 は食い違いが無い）")
+
+
+class Rating(Out):
+    problem: str
+    config: str
+    repeat: int
+    scores: HumanScores
+    rated_at: float
 
 
 # 設定の直しの案と本番の設定（docs/evaluation.md の「設定の直しの案と採用」、M17）
@@ -570,6 +653,14 @@ class ProductionConfig(Out):
 
 
 # 一覧の型（名前を付けて、OpenAPI と画面の型で読みやすくする）
+
+
+class ExperimentPage(Page[Experiment]):
+    pass
+
+
+class RatingPage(Page[Rating]):
+    pass
 
 
 class FailurePage(Page[Failure]):

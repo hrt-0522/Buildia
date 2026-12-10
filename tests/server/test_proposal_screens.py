@@ -14,7 +14,7 @@ from playwright.sync_api import Page
 
 from application_creator.adapters import products
 from application_creator.adapters import proposals as store
-from application_creator.core.evaluation import ConfigDiff
+from application_creator.core.config_diff import ConfigDiff
 from application_creator.core.products import ProductInfo
 from application_creator.server.app import create_root_app
 from tests.server.test_config_api import proposal

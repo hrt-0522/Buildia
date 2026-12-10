@@ -12,13 +12,8 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from application_creator.core.evaluation import (
-    SCORE_NAMES,
-    ConfigDiff,
-    ExperimentResults,
-    ProblemResult,
-    apply_diff,
-)
+from application_creator.core.config_diff import ConfigDiff, apply_diff
+from application_creator.core.evaluation import SCORE_NAMES, ExperimentResults, ProblemResult
 from application_creator.core.models import Model
 from application_creator.core.telemetry import config_version
 

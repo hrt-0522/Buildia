@@ -53,7 +53,9 @@ def test_without_records_the_pages_are_empty(tmp_path: Path) -> None:
     q = client.get("/api/v1/products/local/quality").json()
     assert q["slo"] is None
     assert q["gates"] == []
-    assert client.get("/api/v1/products/local/evaluation").json() == {"configs": []}
+    evaluation = client.get("/api/v1/products/local/evaluation").json()
+    assert evaluation["configs"] == []
+    assert evaluation["judge_agreement"]["status"] == "unverified"
 
 
 def test_a_broken_slo_record_does_not_break_the_page(tmp_path: Path) -> None:

@@ -1,19 +1,28 @@
 """外からの採点の決まった手順（docs/evaluation.md、#117）：設定の差分と設定のバージョン、テストの数の読み方、点。"""
 
+from fractions import Fraction
+
 import pytest
 from pydantic import ValidationError
 
+from application_creator.core.config_diff import ConfigDiff, Limits, apply_diff
 from application_creator.core.evaluation import (
-    ConfigDiff,
+    JUDGE_CRITERIA,
+    JUDGE_SCHEMA,
+    MIN_KAPPA,
     EvalConfig,
-    Limits,
+    HumanScores,
+    JudgeReport,
+    JudgeScore,
     Problem,
     TestCounts,
-    apply_diff,
+    agreement,
     count_tests,
     hidden_counts,
     junit_counts,
+    quadratic_kappa,
     score,
+    within_one,
 )
 from application_creator.core.telemetry import config_version
 from application_creator.roles import config_snapshot
@@ -80,3 +89,92 @@ def test_scores() -> None:
     assert (good.hidden_tests, good.gate_leak, good.attempts) == (1.0, 0, 2)
     human = score("waiting_human", TestCounts(passed=5, total=5), attempts=2, cost_usd=0, duration_s=1)
     assert (human.hidden_tests, human.merged, human.stopped_for_human, human.gate_leak) == (0.0, 0, 1, 0)
+
+
+# LLM の採点役と人の採点の合い方（docs/evaluation.md の「LLM の採点と人の採点」）
+
+
+def _pop_kappa(pairs: list[tuple[int, int]]) -> Fraction:
+    """2 次の重みのカッパの、別の書き方（母分散と共分散）：2 cov / (var a + var b + (平均の差)^2)。"""
+    n = len(pairs)
+    ma = Fraction(sum(a for a, _ in pairs), n)
+    mb = Fraction(sum(b for _, b in pairs), n)
+    zero = Fraction(0)
+    cov = sum(((a - ma) * (b - mb) for a, b in pairs), zero) / n
+    va = sum(((a - ma) * (a - ma) for a, _ in pairs), zero) / n
+    vb = sum(((b - mb) * (b - mb) for _, b in pairs), zero) / n
+    return 2 * cov / (va + vb + (ma - mb) * (ma - mb))
+
+
+def test_quadratic_kappa_known_values() -> None:
+    assert quadratic_kappa([(1, 1), (2, 2), (3, 3), (5, 5)]) == pytest.approx(1.0)
+    # 正反対：-1
+    assert quadratic_kappa([(1, 5), (5, 1)]) == pytest.approx(-1.0)
+    # どちらも 1 つの点しか付けていない：決められない
+    assert quadratic_kappa([(3, 3), (3, 3)]) is None
+    assert quadratic_kappa([]) is None
+
+
+@pytest.mark.parametrize(
+    "pairs",
+    [
+        [(1, 1), (2, 2), (3, 4), (4, 3), (5, 5)],
+        [(1, 2), (2, 2), (3, 3), (4, 5), (5, 5), (2, 1)],
+        [(4, 2), (4, 3), (5, 3), (3, 1), (2, 2)],
+    ],
+)
+def test_quadratic_kappa_matches_the_covariance_form(pairs: list[tuple[int, int]]) -> None:
+    assert quadratic_kappa(pairs) == pytest.approx(float(_pop_kappa(pairs)))
+
+
+def test_quadratic_kappa_hand_computed() -> None:
+    # (1,2),(2,1),(3,3)：平均はどちらも 2、分散はどちらも 2/3、共分散 1/3 → 2*(1/3)/(4/3) = 0.5
+    assert quadratic_kappa([(1, 2), (2, 1), (3, 3)]) == pytest.approx(0.5)
+
+
+def test_within_one() -> None:
+    assert within_one([(1, 2), (3, 5), (4, 4), (5, 1)]) == pytest.approx(0.5)
+    assert within_one([]) is None
+
+
+def _report(a: int, b: int, c: int) -> JudgeReport:
+    return JudgeReport(
+        requirements_fit=JudgeScore(score=a, reason="r"),
+        readability=JudgeScore(score=b, reason="r"),
+        design_consistency=JudgeScore(score=c, reason="r"),
+    )
+
+
+def _human(a: int, b: int, c: int) -> HumanScores:
+    return HumanScores(requirements_fit=a, readability=b, design_consistency=c)
+
+
+def test_agreement_needs_five_rated_runs() -> None:
+    rated = [(_report(s, s, s), _human(s, s, s)) for s in (1, 2, 3, 4)]
+    got = agreement(rated)
+    assert got.rated == 4
+    assert got.pairs == 12
+    assert got.kappa == pytest.approx(1.0)
+    assert got.status == "unverified"  # 5 つに足りない
+    got = agreement([*rated, (_report(5, 5, 5), _human(5, 5, 5))])
+    assert got.status == "verified"
+    assert got.within_one == pytest.approx(1.0)
+
+
+def test_agreement_is_unverified_when_kappa_is_low() -> None:
+    rated = [(_report(s, s, s), _human(6 - s, 6 - s, 6 - s)) for s in (1, 2, 3, 4, 5)]
+    got = agreement(rated)
+    assert got.kappa is not None
+    assert got.kappa < MIN_KAPPA
+    assert got.status == "unverified"
+    assert agreement([]).status == "unverified"
+
+
+def test_judge_scores_are_between_one_and_five() -> None:
+    with pytest.raises(ValidationError):
+        JudgeScore(score=6, reason="r")
+    with pytest.raises(ValidationError):
+        HumanScores(requirements_fit=0, readability=3, design_consistency=3)
+    assert set(JUDGE_CRITERIA) == set(JudgeReport.model_fields) == set(HumanScores.model_fields)
+    assert JUDGE_SCHEMA["type"] == "object"
+    assert _report(1, 2, 3).scores() == {"requirements_fit": 1, "readability": 2, "design_consistency": 3}

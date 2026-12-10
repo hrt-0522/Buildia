@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from application_creator.adapters import proposals as store
-from application_creator.core.evaluation import ExperimentResults, apply_diff
+from application_creator.core.config_diff import apply_diff
+from application_creator.core.evaluation import ExperimentResults
 from application_creator.core.proposals import (
     DEFAULT_POLICY,
     Judgement,

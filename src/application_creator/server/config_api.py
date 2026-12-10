@@ -13,7 +13,7 @@ from fastapi import Depends
 from fastapi import Path as PathParam
 
 from application_creator.adapters import proposals
-from application_creator.core.evaluation import ConfigDiff
+from application_creator.core.config_diff import ConfigDiff
 from application_creator.core.proposals import PROPOSAL_ID, Proposal
 from application_creator.roles import config_snapshot
 from application_creator.server import schemas as s

@@ -1211,7 +1211,7 @@
 </tr>
 <tr>
 <td>評価</td>
-<td>設定のバージョンごとの関門の合格率とマージまでの試行の数（このプロダクト）に、評価の実験の外からの採点（受け入れテストの合格の割合・マージまで行った割合・試行・人の確認待ち・関門の甘さ・額・時間）を並べる。外からの採点はプロダクトを問わず、設定のバージョンで合わせる（12.3）</td>
+<td>設定のバージョンごとの関門の合格率とマージまでの試行の数（このプロダクト）に、評価の実験の外からの採点（受け入れテストの合格の割合・マージまで行った割合・試行・人の確認待ち・関門の甘さ・額・時間・LLM の点）を並べる。外からの採点はプロダクトを問わず、設定のバージョンで合わせる（12.3）。LLM の点と人の点の合い方と、実験の問題の一覧と人の採点の場所も出す</td>
 </tr>
 <tr>
 <td>役ごとの数</td>
@@ -1254,7 +1254,22 @@
 <tr>
 <td>形と決まった手順</td>
 <td><code>core/evaluation.py</code></td>
-<td>problem.json と設定と results.json の型（JSON Schema は <code>schemas/eval-*.schema.json</code>）。差分を当てた設定のバージョン、テストの数の読み方、点の付け方</td>
+<td>problem.json と設定と results.json と ratings.json の型（JSON Schema は <code>schemas/eval-*.schema.json</code>）。差分を当てた設定のバージョン、テストの数の読み方、点の付け方。LLM の採点役の答えの形と、人の点との合い方（±1 の割合・2 次の重み付きのカッパ）</td>
+</tr>
+<tr>
+<td>設定の差分</td>
+<td><code>core/config_diff.py</code></td>
+<td>本番の設定からの差分（モデル・上限・指示の足し書き）と、それを当てる手順。評価の実験と、人が採用した本番の差分の両方が使う。採点の点とは分けて置き、ランナーはこちらだけを使う</td>
+</tr>
+<tr>
+<td>採点役</td>
+<td><code>roles/judge.md</code>・<code>roles.judge()</code></td>
+<td>読むだけの役。マージした main を読み、観点ごとに 1〜5 の点と理由を返す。点は参考</td>
+</tr>
+<tr>
+<td>実験の記録と人の採点</td>
+<td><code>adapters/experiments.py</code></td>
+<td>results.json を読み、人の点を ratings.json に書く。サーバーが API（<code>/api/v1/experiments</code>）で使う</td>
 </tr>
 <tr>
 <td>手元の Forge</td>
@@ -1269,11 +1284,12 @@
 </tbody>
 </table>
 <ul>
-<li>層：<code>evaluation</code> はランナーの上に乗る（runner・adapters・core・roles を使う）。runner と server は <code>evaluation</code> を import しない。画面は観測の記録（<code>gen_ai.evaluation.result</code>、<code>app_creator.evaluator.kind=external</code>）だけを読む。作り物の回で役をこのプロセスで動かすため、<code>evaluation</code> だけは agent（作り物の役の動かし方）も使う。向きは import-linter で検査する</li>
+<li>層：<code>evaluation</code> はランナーの上に乗る（runner・adapters・core・roles を使う）。runner と server は <code>evaluation</code> を import しない。画面は観測の記録（<code>gen_ai.evaluation.result</code>、<code>app_creator.evaluator.kind=external</code>）と、実験の置き場の記録（<code>adapters/experiments.py</code>）だけを読む。LLM の点と人の点は参考なので、ランナーは <code>core/evaluation.py</code> を直に import しない（import-linter とテストで確かめる）。本番の差分を当てるのに要る型と手順は <code>core/config_diff.py</code> に分けてある。作り物の回で役をこのプロセスで動かすため、<code>evaluation</code> だけは agent（作り物の役の動かし方）も使う。向きは import-linter で検査する</li>
 <li>流れ：ランナーはふだんどおり動く。違うのは Forge（手元の git）と、設定の差分を当てたタスク（役のモデル・指示の足し書き・試行と周の上限）と、設定のバージョンだけ</li>
 <li>作り物の回（<code>--fake</code>）：役・CI・受け入れテストを、このプロセスの中で動かす（<code>evaluation/inline.py</code>）。台本は問題のフォルダの <code>fake/&lt;correct か sloppy&gt;/</code></li>
 <li>本物の回：常駐と同じ DockerExecutor を使う。役は通信を絞るネットワーク（9 節）、CI と受け入れテストはネットワークを切ったコンテナ（<code>run_check</code>）で動かす。受け入れテストは役のコンテナに入らない</li>
-<li>結果：<code>&lt;root&gt;/experiments/&lt;ID&gt;/results.json</code> と、問題 1 つの根のスパンの中の評価の記録。画面は、設定のバージョンごとに平均して並べる（<code>adapters/analysis.py</code> の <code>evaluation</code>）</li>
+<li>採点役：マージまで行った回だけ、受け入れテストのあとで、hidden/ を入れない main の clone を読ませる。本物の回は役と同じ backend（DockerExecutor）、作り物の回は作り物の答え</li>
+<li>結果：<code>&lt;root&gt;/experiments/&lt;ID&gt;/results.json</code> と、問題 1 つの根のスパンの中の評価の記録。画面は、設定のバージョンごとに平均して並べる（<code>adapters/analysis.py</code> の <code>evaluation</code>）。人の点は <code>&lt;root&gt;/experiments/&lt;ID&gt;/ratings.json</code></li>
 </ul>
 <h3 id="proposals">12.4 設定の直しの案と採用（M17）</h3>
 <p>評価の結果から、本番の設定の直しを案として出す。本番の設定が変わるのは、人が案を採用したときだけ（<a href="evaluation.html#proposals">評価の設計</a>）。</p>

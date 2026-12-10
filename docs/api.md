@@ -73,9 +73,19 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | state | `/api/v1/products/{product}/overview`・`runs`・`log`・`events` | いま動いているもの・実行・ランナーのログ・変わったことの知らせ（Server-Sent Events） |
 | work | `…/tasks`・`waiting`・`failures`・`features`・`improvements` | タスク・確認待ち・失敗・機能・改善項目 |
 | interviews | `…/interviews` | 要求定義の対話 |
-| observe | `…/traces`・`metrics/roles`・`metrics/tasks`・`quality`・`evaluation` | トレース・メトリクス・品質と費用・評価 |
+| observe | `…/traces`・`metrics/roles`・`metrics/tasks`・`quality`・`evaluation`、`/api/v1/experiments`・`/api/v1/experiments/{experiment_id}/ratings` | トレース・メトリクス・品質と費用・評価。評価の実験の一覧と、人の採点（下の表） |
 | config | `GET /api/v1/proposals`・`GET /api/v1/proposals/{id}`・`POST …/{id}/adopt`・`POST …/{id}/reject`・`GET /api/v1/config`・`POST /api/v1/config/rollback` | 設定の直しの案を読む・採用する・見送る、今の本番の設定を読む・1 つ前に戻す（[評価の設計](evaluation.md#proposals)）。プロダクトを問わない |
 
+評価の実験はプロダクトを問わないので、プロダクトの下に置かない（[評価の設計](evaluation.md#judge)）。
+
+{.label-first}
+| 操作 | 道 | 中身 |
+|---|---|---|
+| `list_experiments` | `GET /api/v1/experiments` | 終わった実験（新しい順）と、回ごとの機械の点・LLM の点・人の点 |
+| `list_experiment_ratings` | `GET /api/v1/experiments/{experiment_id}/ratings` | 人が付けた点。実験が無ければ 404 |
+| `rate_experiment_run` | `POST /api/v1/experiments/{experiment_id}/ratings` | 回 1 つに人が点を付ける（1〜5 の外は 422）。同じ回は置き換える。実験か回が無ければ 404 |
+
+- 評価（`…/evaluation`）の答えには、LLM の点と人の点の合い方（`judge_agreement`）も入る
 - 約束は `GET /api/v1/openapi.json`、読める説明は `/api/v1/docs`
 - 画面は `/`（アプリの一覧）と `/p/<名前>/…`。API に当たらない GET には画面（index.html）を返す。設計物の HTML は `/p/<名前>/site/…`
 - 1 つだけ見る形（`serve --home`）でも API は同じ形で、その置き場所を名前 `local` のアプリとして見せる

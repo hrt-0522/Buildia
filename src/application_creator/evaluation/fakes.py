@@ -8,6 +8,7 @@
 import json
 from pathlib import Path
 
+from application_creator.core.config_diff import FakeVariant
 from application_creator.core.feature import (
     COLLECTOR_FILE,
     CONTRACTS_WORKFLOW,
@@ -125,3 +126,20 @@ def issue_task(task: TaskSpec, fake: Path, title: str) -> TaskSpec:
         "scope": "不具合のあるファイルとそのテスト",
     }
     return with_fakes(task, {"file": [output(item)], **_solution(fake, task.task_id)})
+
+
+# 採点役の作り物の答え。correct は高く、sloppy は低く付ける（画面で差が見えることを確かめるため）
+JUDGE_SCORES: dict[FakeVariant, tuple[int, int, int]] = {"correct": (4, 4, 5), "sloppy": (2, 3, 2)}
+
+
+def judge_script(variant: FakeVariant) -> list[FakeAction]:
+    fit, readability, design = JUDGE_SCORES[variant]
+    return [
+        output(
+            {
+                "requirements_fit": {"score": fit, "reason": f"作り物の採点（{variant}）：要求との合い方"},
+                "readability": {"score": readability, "reason": f"作り物の採点（{variant}）：読みやすさ"},
+                "design_consistency": {"score": design, "reason": f"作り物の採点（{variant}）：設計書との食い違い"},
+            }
+        )
+    ]

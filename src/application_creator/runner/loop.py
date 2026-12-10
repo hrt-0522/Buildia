@@ -33,8 +33,8 @@ from application_creator.adapters import docsite, git, interviews
 from application_creator.adapters.containers import DiskReading
 from application_creator.adapters.power import keep_awake
 from application_creator.adapters.state import StateStore
+from application_creator.core.config_diff import ConfigDiff
 from application_creator.core.errors import MergeRefusedError, RepoGoneError
-from application_creator.core.evaluation import ConfigDiff
 from application_creator.core.feature import (
     PROJECT_FILE,
     ExecPlan,

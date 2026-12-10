@@ -16,7 +16,7 @@ from pydantic import Field, model_validator
 from application_creator.core.models import Model
 from application_creator.core.trace import Span
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.1.0"
 SCHEMA_URL = f"https://github.com/hrt-0522/Application-Creator/blob/main/docs/observability.md/{SCHEMA_VERSION}"
 
 # 約束 1：バージョンの印
@@ -52,6 +52,21 @@ ATTEMPTS_TO_MERGE = "app_creator.task.attempts_to_merge"
 WAIT_DURATION = "app_creator.wait.duration"
 CI_DURATION = "app_creator.ci.duration"
 
+# SLO の出来事（docs/slo.md、M12）。OTLP のログ（event_name 付き）で送り、adapters/analysis.py が読む
+FLEET_HEARTBEAT = "app_creator.fleet.heartbeat"
+FLEET_STOPPED = "app_creator.fleet.stopped"
+FLEET_SLEPT = "app_creator.fleet.slept"
+SLEPT_FROM = "app_creator.fleet.slept_from"
+RUNNER_RECOVERED = "app_creator.runner.recovered"
+RECOVERY_DURATION = "app_creator.recovery.duration"
+INTAKE_TRIAGED = "app_creator.intake.triaged"
+INTAKE_DURATION = "app_creator.intake.duration"
+ISSUE_NUMBER = "app_creator.issue.number"
+TASK_MERGED = "app_creator.task.merged"
+MERGE_CI_GREEN = "app_creator.merge.ci_green"
+SERVICE_STARTED = "app_creator.service.started"
+SERVICE_COMMIT_TIME = "app_creator.service.commit_time"
+
 NAMES: tuple[str, ...] = (
     PRODUCT,
     FEATURE_ID,
@@ -78,11 +93,25 @@ NAMES: tuple[str, ...] = (
     ATTEMPTS_TO_MERGE,
     WAIT_DURATION,
     CI_DURATION,
+    FLEET_HEARTBEAT,
+    FLEET_STOPPED,
+    FLEET_SLEPT,
+    SLEPT_FROM,
+    RUNNER_RECOVERED,
+    RECOVERY_DURATION,
+    INTAKE_TRIAGED,
+    INTAKE_DURATION,
+    ISSUE_NUMBER,
+    TASK_MERGED,
+    MERGE_CI_GREEN,
+    SERVICE_STARTED,
+    SERVICE_COMMIT_TIME,
 )
 
 # 版ごとの、名前の一覧の指紋（並べた名前を改行でつないだものの SHA-256 の頭 12 桁）
 NAME_DIGESTS: dict[str, str] = {
     "1.0.0": "001030b583ed",
+    "1.1.0": "6a25ca17c2e5",
 }
 
 Attributes = dict[str, str | int | float | bool]
@@ -185,6 +214,9 @@ class TelemetrySink(Protocol):
     def merged_after(self, attempts: int, stamp: VersionStamp) -> None:
         """タスクがマージまでに使った試行の数。"""
 
+    def event(self, name: str, attributes: Attributes, stamp: VersionStamp | None = None) -> None:
+        """SLO の出来事 1 つ（名前は FLEET_HEARTBEAT など）。OTLP のログとして送る。"""
+
 
 class _NullTelemetry:
     """送り先が無いときの口。何もしない。"""
@@ -196,6 +228,9 @@ class _NullTelemetry:
         return None
 
     def merged_after(self, attempts: int, stamp: VersionStamp) -> None:
+        return None
+
+    def event(self, name: str, attributes: Attributes, stamp: VersionStamp | None = None) -> None:
         return None
 
 

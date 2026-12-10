@@ -63,7 +63,7 @@ class Supervisor:
     @classmethod
     def for_fleet(cls, root: Path, stale_s: float = STALE_S, spawn: Spawn | None = None) -> "Supervisor":
         """常駐（M8）：決まった形で fleet を見張る。一度も動いていなくても起こす。"""
-        argv = ["fleet", "--root", str(root), "--github"]
+        argv = ["fleet", "--root", str(root), "--github", "--telemetry"]  # 観測と SLO（docs/slo.md）
         return cls(
             root,
             stale_s=stale_s,

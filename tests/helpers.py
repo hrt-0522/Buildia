@@ -215,6 +215,7 @@ class RecordingTelemetry:
         self.spans: list[tuple[Span, VersionStamp, list[EvaluationResult]]] = []
         self.waits: list[tuple[str, float, VersionStamp]] = []
         self.merged: list[tuple[int, VersionStamp]] = []
+        self.events: list[tuple[str, dict[str, str | int | float | bool]]] = []
 
     def span(self, span: Span, stamp: VersionStamp, evaluations: Sequence[EvaluationResult] = ()) -> None:
         self.spans.append((span, stamp, list(evaluations)))
@@ -224,3 +225,8 @@ class RecordingTelemetry:
 
     def merged_after(self, attempts: int, stamp: VersionStamp) -> None:
         self.merged.append((attempts, stamp))
+
+    def event(
+        self, name: str, attributes: dict[str, str | int | float | bool], stamp: VersionStamp | None = None
+    ) -> None:
+        self.events.append((name, dict(attributes)))

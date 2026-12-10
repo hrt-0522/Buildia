@@ -366,7 +366,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 
 ### 12.1 記録するもの
 
-記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は [観測の設計](observability.md)。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は `src/application_creator/core/telemetry.py`（OpenTelemetry に依存しない）、設定のバージョンに入れるものは `roles.config_snapshot()`。OpenTelemetry の SDK と送り先は `src/application_creator/adapters/telemetry.py` だけが使い、ランナーは送る口（`TelemetrySink`）を入口で受け取る。Collector のコンテナの起こし方は `src/application_creator/adapters/collector.py`、設定は同じ場所の `collector.yaml`。役のコンテナに渡す OTel の環境変数は `core/telemetry.py` の `agent_env`。
+記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は [観測の設計](observability.md)。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は `src/application_creator/core/telemetry.py`（OpenTelemetry に依存しない）、設定のバージョンに入れるものは `roles.config_snapshot()`。OpenTelemetry の SDK と送り先は `src/application_creator/adapters/telemetry.py` だけが使い、ランナーは送る口（`TelemetrySink`）を入口で受け取る。SLO の計算は `src/application_creator/core/slo.py`、Collector のファイルを DuckDB で読むのは `src/application_creator/adapters/analysis.py`（[監視の目標](slo.md)）。Collector のコンテナの起こし方は `src/application_creator/adapters/collector.py`、設定は同じ場所の `collector.yaml`。役のコンテナに渡す OTel の環境変数は `core/telemetry.py` の `agent_env`。
 
 {.label-first}
 | もの | 取り方 |

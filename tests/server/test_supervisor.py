@@ -110,7 +110,7 @@ def test_the_fleet_is_started_even_before_it_ever_ran(tmp_path: Path) -> None:
     started: list[list[str]] = []
     sup = Supervisor.for_fleet(tmp_path, stale_s=5, spawn=lambda argv, cwd: started.append(argv))
     sup.check_once(now=100.0)
-    assert started == [["fleet", "--root", str(tmp_path), "--github"]]
+    assert started == [["fleet", "--root", str(tmp_path), "--github", "--telemetry"]]
     sup.check_once(now=101.0)  # 起こしたばかり。印を待つ
     assert len(started) == 1
     products.set_fleet_heartbeat(tmp_path, 109.0, 1)

@@ -165,13 +165,25 @@ def test_pr_base_can_be_moved_to_main(gh: GitHub, api: FakeApi) -> None:
 
 def test_signals_are_the_open_application_creator_issues_without_pull_requests(gh: GitHub, api: FakeApi) -> None:
     api.issues = [
-        {"number": 3, "title": "E2E が main で落ちた", "body": "<!-- baton-run: 100 -->", "pull_request": None},
+        {
+            "number": 3,
+            "title": "E2E が main で落ちた",
+            "body": "<!-- baton-run: 100 -->",
+            "pull_request": None,
+            "created_at": "2026-12-10T00:00:00Z",
+        },
         {"number": 4, "title": "PR", "body": "", "pull_request": {"url": "x"}},
         {"number": 5, "title": "人が書いた", "body": None},
     ]
+    # created_at は、仕分けまでの時間の SLO（docs/slo.md）に使う
     assert gh.signals() == [
-        {"number": 3, "title": "E2E が main で落ちた", "body": "<!-- baton-run: 100 -->"},
-        {"number": 5, "title": "人が書いた", "body": ""},
+        {
+            "number": 3,
+            "title": "E2E が main で落ちた",
+            "body": "<!-- baton-run: 100 -->",
+            "created_at": "2026-12-10T00:00:00Z",
+        },
+        {"number": 5, "title": "人が書いた", "body": "", "created_at": None},
     ]
     asked = [r.url.params["labels"] for r in api.requests if r.url.path == "/repos/o/r/issues"]
     assert asked == ["application-creator", "baton"]  # 新しい名前のラベルと、前の名前のラベルの両方を読む

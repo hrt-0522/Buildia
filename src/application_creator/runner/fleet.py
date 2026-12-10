@@ -20,7 +20,13 @@ from application_creator.adapters import products
 from application_creator.core.plan import Plan
 from application_creator.core.products import ProductInfo, ProductRequest
 from application_creator.core.telemetry import (
+    FLEET_HEARTBEAT,
+    FLEET_SLEPT,
+    FLEET_STOPPED,
     NULL_TELEMETRY,
+    SERVICE_COMMIT_TIME,
+    SERVICE_STARTED,
+    SLEPT_FROM,
     TelemetrySink,
     VersionStamp,
     format_traceparent,
@@ -30,6 +36,10 @@ from application_creator.core.trace import Span, new_span_id, new_trace_id
 from application_creator.roles import ADOPTION_ID, adoption_task
 
 log = logging.getLogger("application_creator.runner")
+
+BEAT_EVERY_S = 30.0  # SLO の「fleet が止まらない」は 1 分ごとに数えるので、その半分
+SLEPT_GAP_S = 120.0  # 同じプロセスで、1 周のあいだにこれより時間が飛んだら、Mac が眠っていたとみなす
+SLO_EVERY_S = 300.0
 
 
 class ProductRunner(Protocol):
@@ -48,9 +58,10 @@ def _no_adopt(request: ProductRequest, repo: Path) -> tuple[str, str]:
 
 
 class Fleet:
-    def __init__(
+    def __init__(  # noqa: PLR0913 観測と SLO の口が増えた。どれも名前で渡す
         self,
         root: Path,
+        *,
         make_runner: MakeRunner,
         create_repo: CreateRepo,
         adopt_repo: AdoptRepo = _no_adopt,
@@ -58,9 +69,18 @@ class Fleet:
         idle_s: float = 5.0,
         now: Callable[[], float] = time.time,
         telemetry: TelemetrySink = NULL_TELEMETRY,
+        commit_time: float | None = None,
+        slo_check: Callable[[], object] | None = None,
+        slo_every_s: float = SLO_EVERY_S,
     ) -> None:
         self.root = root
         self.telemetry = telemetry
+        self.commit_time = commit_time
+        self.slo_check = slo_check
+        self.slo_every_s = slo_every_s
+        self._beat_at: float | None = None
+        self._step_at: float | None = None
+        self._slo_at: float | None = None
         self.make_runner = make_runner
         self.create_repo = create_repo
         self.adopt_repo = adopt_repo
@@ -150,8 +170,32 @@ class Fleet:
         thread.start()
         log.info("プロダクト %s のランナーを起こした", info.name)
 
+    def _event(self, name: str, attributes: dict[str, str | int | float | bool] | None = None) -> None:
+        try:
+            self.telemetry.event(name, attributes or {})
+        except Exception:  # 観測が落ちても、仕事は止めない
+            log.exception("観測に出来事を送れなかった（%s）", name)
+
+    def _observe(self) -> None:
+        """SLO の生きている印を送り、ときどき SLO を計算して知らせを書く（docs/slo.md）。"""
+        now = self.now()
+        if self._step_at is not None and now - self._step_at > SLEPT_GAP_S + self.idle_s:
+            # プロセスは生きたまま時間が飛んだ：Mac が眠っていた（要件で受け入れている止まり。数えない）
+            self._event(FLEET_SLEPT, {SLEPT_FROM: self._step_at})
+        self._step_at = now
+        if self._beat_at is None or now - self._beat_at >= BEAT_EVERY_S:
+            self._beat_at = now
+            self._event(FLEET_HEARTBEAT)
+        if self.slo_check is not None and (self._slo_at is None or now - self._slo_at >= self.slo_every_s):
+            self._slo_at = now
+            try:
+                self.slo_check()
+            except Exception:
+                log.exception("SLO を計算できなかった。次の回にまた計算する")
+
     def step(self) -> None:
         products.set_fleet_heartbeat(self.root, self.now(), os.getpid())
+        self._observe()
         self._take_requests()
         for info in products.listed(self.root):
             current = self.runners.get(info.name)
@@ -164,6 +208,8 @@ class Fleet:
                 self._start(info)
 
     def run(self) -> None:
+        if self.commit_time is not None:  # 「main にマージしてから 24 時間以内に新しいコードで動く」の元
+            self._event(SERVICE_STARTED, {SERVICE_COMMIT_TIME: self.commit_time})
         while not self.stop.is_set():
             try:
                 self.step()
@@ -173,6 +219,7 @@ class Fleet:
         self.shutdown()
 
     def shutdown(self) -> None:
+        self._event(FLEET_STOPPED)  # 決まった止め方。ここから次に起きるまでは、止まっていても数えない
         for runner, _ in self.runners.values():
             runner.stop.set()
         for _, thread in self.runners.values():

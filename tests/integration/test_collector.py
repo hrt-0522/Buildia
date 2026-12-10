@@ -9,9 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters import collector
+from application_creator.adapters import analysis, collector
 from application_creator.adapters.state import StateStore
 from application_creator.adapters.telemetry import OtelTelemetry, from_env
+from application_creator.core import telemetry as t
 from application_creator.core.models import FakeAction, RoleSpec
 from application_creator.core.plan import NodeSpec, Plan, TaskSpec
 from application_creator.runner.loop import Runner
@@ -77,6 +78,7 @@ def test_a_fake_task_reaches_the_collector_files(tmp_path: Path, running: str) -
     finally:
         logger.removeHandler(handler)
         logger.setLevel(level)
+    sink.event(t.FLEET_HEARTBEAT, {})  # SLO の出来事（docs/slo.md）。DuckDB で読み戻す
     sink.shutdown()
 
     folder = tmp_path / "telemetry"
@@ -113,3 +115,7 @@ def test_a_fake_task_reaches_the_collector_files(tmp_path: Path, running: str) -
         for record in sl["logRecords"]
     ]
     assert any(record.get("traceId") for record in logs)  # ログからトレースへ飛べる
+    deadline = time.time() + 30
+    while time.time() < deadline and not analysis.events(folder):
+        time.sleep(0.5)
+    assert [e.name for e in analysis.events(folder)] == [t.FLEET_HEARTBEAT]

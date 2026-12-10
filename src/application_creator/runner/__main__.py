@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import shutil
+import signal
 import sys
 import threading
 import time
@@ -29,7 +30,7 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-from application_creator.adapters import collector, git, products
+from application_creator.adapters import analysis, collector, git, products
 from application_creator.adapters.containers import disk_problem, vm_available_mb, vm_free_disk_mb
 from application_creator.adapters.github import GitHub
 from application_creator.adapters.images import (
@@ -39,7 +40,7 @@ from application_creator.adapters.images import (
 )
 from application_creator.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from application_creator.adapters.state import StateStore
-from application_creator.adapters.telemetry import OtelTelemetry, from_env, save_config
+from application_creator.adapters.telemetry import OtelTelemetry, from_env, save_config, service_commit_time
 from application_creator.core.liveness import HEARTBEAT_S
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.core.products import ProductInfo, ProductRequest
@@ -93,8 +94,15 @@ def start_collector(root: Path) -> str:
 
 
 def _maybe_collector(args: argparse.Namespace, root: Path) -> None:
-    if args.telemetry:
+    """--telemetry なら Collector を起こす。起こせなくても仕事は止めない（記録を送らずに動く）。"""
+    if not args.telemetry:
+        return
+    try:
         start_collector(root)
+    except Exception:
+        logging.getLogger("application_creator.runner").exception(
+            "観測の Collector を起こせなかった。記録を送らずに動く"
+        )
 
 
 def _agent_telemetry() -> dict[str, object]:
@@ -167,6 +175,8 @@ class _ProductRunner:
         self.heartbeat_s = heartbeat_s
 
     def run(self, forever: bool = False) -> None:
+        last = self.runner.store.heartbeat()  # 印を書き始める前に、前の最後の印を読む（戻るまでの時間の SLO）
+        self.runner.last_seen = last[0] if last else None
         with Heartbeat(self.runner.store, self.heartbeat_s):
             self.runner.run(forever=forever)
 
@@ -254,7 +264,19 @@ def build_fleet(
         adopt_repo=adopt_repo,
         max_parallel=max_parallel,
         telemetry=telemetry,
+        commit_time=service_commit_time(),
+        slo_check=partial(check_slo, root),
     )
+
+
+def check_slo(root: Path) -> list[dict[str, object]]:
+    """SLO を計算して <root>/runs/slo.json に書き、知らせが鳴り始めたか止んだら runs/alerts.jsonl に足す。"""
+    now = time.time()
+    merges = analysis.main_merges(Path(__file__).resolve().parent, now=now)
+    added = analysis.check(root / "telemetry", root / "runs", now=now, merges=merges)
+    for row in added:
+        logging.getLogger("application_creator.runner").warning("SLO の知らせ：%s（%s）", row["title"], row["state"])
+    return added
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -301,7 +323,17 @@ def _parser() -> argparse.ArgumentParser:
     flt.add_argument(
         "--signal-poll-s", type=float, default=300.0, help="入口の Issue と Dependabot の PR を見る間隔（秒）"
     )
+    slo = sub.add_parser("slo", help="観測の記録から SLO を計算し、知らせを書く（docs/slo.md）")
+    slo.add_argument("--root", type=Path, default=DEFAULT_HOME, help="Application Creator の置き場所")
     return parser
+
+
+def _run_slo(root: Path) -> int:
+    added = check_slo(root)
+    print((root / "runs" / "slo.json").read_text(encoding="utf-8"), end="")
+    for row in added:
+        print(json.dumps(row, ensure_ascii=False))
+    return 0
 
 
 def _run_fleet(args: argparse.Namespace) -> int:
@@ -320,15 +352,18 @@ def _run_fleet(args: argparse.Namespace) -> int:
         return 0
     _maybe_collector(args, root)
     with lock:
-        build_fleet(root, args.executor, args.github, args.max_parallel, args.signal_poll_s).run()
+        fleet = build_fleet(root, args.executor, args.github, args.max_parallel, args.signal_poll_s)
+        # launchd などが止めるとき（SIGTERM）は、決まった止め方にする（SLO で止まっていた時間に数えない）
+        signal.signal(signal.SIGTERM, lambda *_: fleet.stop.set())
+        fleet.run()
     return 0
 
 
 def main(argv: list[str]) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
-    if args.command == "fleet":
-        return _run_fleet(args)
+    if args.command in ("fleet", "slo"):  # 置き場所（root）ごとに動くもの
+        return _run_fleet(args) if args.command == "fleet" else _run_slo(args.root.resolve())
     if args.command == "feature":
         if not args.github:
             parser.error("feature には --github が要る（PR・CI・マージを GitHub で行うため）")
@@ -387,6 +422,8 @@ def main(argv: list[str]) -> int:
         product=args.repo.resolve().name,
     )
     if args.command == "daemon":
+        last = store.heartbeat()
+        runner.last_seen = last[0] if last else None
         with Heartbeat(store, args.heartbeat_s):
             runner.run(forever=True)
         return 0

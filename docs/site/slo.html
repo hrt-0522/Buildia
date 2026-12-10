@@ -84,37 +84,37 @@
 <tr>
 <td><code>fleet_up</code></td>
 <td>fleet が止まらない</td>
-<td>動かしたい時間（登録したプロダクトがあり、止めるスイッチで止めていない時間）のうち、fleet が動いているか、設計どおりに待っている（利用枠・メモリ・ディスクの待ち）時間</td>
+<td>最初の印から今までの 1 分ずつのうち、fleet の生きている印があった 1 分。印が無くても、決まった形で止めたあと（止めた印から次に起きるまで）と、Mac が眠っていた間は数えない。利用枠・メモリ・ディスクの待ちのあいだも fleet は回るので、良いほうに入る</td>
 <td>99%（予算は約 6.7 時間）</td>
-<td>メトリクス <code>app_creator.fleet.unplanned_down.duration</code>（これから）と、fleet の生きている印</td>
+<td>出来事 <code>app_creator.fleet.heartbeat</code>・<code>stopped</code>・<code>slept</code></td>
 </tr>
 <tr>
 <td><code>recovery</code></td>
 <td>落ちても 2 分以内に続きから戻る</td>
 <td>fleet の再起動のうち、2 分以内に、中断していたタスクを続きから動かし直した回数</td>
 <td>99%</td>
-<td>再起動の時刻と、中断していたタスクの次のノードのスパンの始まり</td>
+<td>出来事 <code>app_creator.runner.recovered</code>（前の最後の生きている印から、続きを動かし始めるまでの秒）</td>
 </tr>
 <tr>
 <td><code>intake</code></td>
 <td>入口の Issue を 15 分以内に仕分ける</td>
 <td>入口の Issue（ラベル <code>application-creator</code>）のうち、立ってから 15 分以内に仕分けた（<a href="basic-design.html#improvement">11.1</a> の 4 つのどれかにした）もの。止めるスイッチと 1 日の上限で手を付けずに残したものは数えない</td>
 <td>99%</td>
-<td>仕分けのスパンと、Issue の作られた時刻</td>
+<td>出来事 <code>app_creator.intake.triaged</code>（Issue を作ってから仕分けるまでの秒）</td>
 </tr>
 <tr>
 <td><code>merge_on_green</code></td>
 <td>CI が通っていないコミットをマージしない</td>
 <td>ランナーがした main へのマージのうち、マージしたコミットで CI のチェックがすべて成功していたもの</td>
 <td>100%（破ったら必ず振り返る）</td>
-<td>マージの関門の評価の記録（<code>gen_ai.evaluation.result</code>、関門 <code>merge</code>）</td>
+<td>出来事 <code>app_creator.task.merged</code>（マージしたコミットと、CI が通ったコミットが同じか）</td>
 </tr>
 <tr>
 <td><code>fresh_deploy</code></td>
 <td>新しいコードで動く</td>
 <td>Application Creator の main へのマージのうち、24 時間以内に常駐（サーバーと fleet）がそのコードで動き出したもの</td>
 <td>95%</td>
-<td>記録の <code>service.version</code>（コミットの頭 12 桁）と、GitHub のマージの時刻</td>
+<td>出来事 <code>app_creator.service.started</code>（動かすコードのコミットの時刻）と、手元の git の <code>origin/main</code> のコミットの時刻（squash マージなので 1 コミット = 1 マージ）</td>
 </tr>
 </tbody>
 </table>
@@ -125,9 +125,10 @@
 <h2><span class="num">4</span>計算のしかた</h2>
 <ul>
 <li>計算はプログラムがする（合否をエージェントに決めさせない）。Collector が書いた OTLP の JSON Lines のファイル（<code>&lt;root&gt;/telemetry/{traces,metrics,logs}.jsonl</code>。<a href="observability.html#store">集め方と置き場</a>）を DuckDB で読む</li>
-<li>置き場は <code>src/application_creator/adapters/analysis.py</code>（DuckDB でファイルを読む）と <code>src/application_creator/core/slo.py</code>（SLO の定義と、予算と減り方の計算。ほかに依存しない）。M12（#114）で作っている</li>
-<li>動かし方は <code>python -m application_creator.runner slo</code>（M12 で作っている）</li>
-<li>計算に使うメトリクスのうち、まだ出していないもの（<code>app_creator.fleet.unplanned_down.duration</code> など）は、M12 で SLO と一緒に入れる（<a href="observability.html#metrics">メトリクス</a>）</li>
+<li>置き場は <code>src/application_creator/adapters/analysis.py</code>（DuckDB でファイルを読む）と <code>src/application_creator/core/slo.py</code>（SLO の定義と、予算と減り方の計算。ほかに依存しない）</li>
+<li>元にするのは、名前の付いた OTLP のログ（<a href="observability.html#slo-events">SLO の出来事</a>）。メトリクスは集め方（間引き・まとめ）で値が変わるので、数える元にしない</li>
+<li>常駐の fleet が 5 分ごとに計算し、<code>&lt;root&gt;/runs/slo.json</code> に書く。その場で計算するには <code>python -m application_creator.runner slo --root &lt;root&gt;</code></li>
+<li>鳴り始めたときと止んだときだけ、<code>&lt;root&gt;/runs/alerts.jsonl</code> に 1 行足す（鳴り続けている間は書かない）</li>
 </ul>
 </section>
 
@@ -197,7 +198,8 @@
 <ul>
 <li><strong>見張る側が見張られる側と同じ Mac にいる。</strong> Mac が眠る・電源が落ちると、知らせを出す側も止まる</li>
 <li><strong>Mac の受け口の見張りは SLO に入っていない。</strong> 見張りが止まると、受け口への依頼（更新・試し）が動かない。2026-11-26 から 12 日のあいだ、誰も気づかなかった（<a href="postmortems.html">障害の振り返り</a>）。今は <code>runs/jobs/status.json</code> の <code>at</code> で見分けるだけ（<a href="operations.html#watcher-down">運用の手順</a>）</li>
-<li><strong>Mac の蓋を閉じた時間を「止まった」に数えない。</strong> 要件で受け入れている（<a href="requirements.html#runtime">実行環境</a>）</li>
+<li><strong>Mac の蓋を閉じた時間を「止まった」に数えない。</strong> 要件で受け入れている（<a href="requirements.html#runtime">実行環境</a>）。fleet は、同じプロセスのまま時間が飛んだことで眠りを見分ける</li>
+<li><strong>仕分けないまま放っておかれた Issue は数えに入らない。</strong> 数えるのは仕分けた Issue だけ。仕分けが止まっていれば <code>fleet_up</code> か <code>intake</code> の遅れで見える</li>
 </ul>
 </section>
 

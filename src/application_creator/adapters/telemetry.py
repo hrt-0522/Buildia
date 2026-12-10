@@ -11,6 +11,7 @@ import contextlib
 import contextvars
 import logging
 import subprocess
+import time
 from collections.abc import Iterator, Mapping, Sequence
 from importlib import metadata
 from pathlib import Path
@@ -111,6 +112,7 @@ class OtelTelemetry:
     def __init__(self, tracers: TracerProvider, meters: MeterProvider, logs: LoggerProvider) -> None:
         self._tracers, self._meters, self._logs = tracers, meters, logs
         self._tracer = tracers.get_tracer(SCOPE, schema_url=t.SCHEMA_URL)
+        self._events = logs.get_logger(SCOPE, schema_url=t.SCHEMA_URL)
         meter = meters.get_meter(SCOPE, schema_url=t.SCHEMA_URL)
         self._verdicts = meter.create_counter(t.GATE_VERDICTS, unit="{verdict}", description="関門の判定の数")
         self._waits = meter.create_histogram(t.WAIT_DURATION, unit="s", description="待った時間")
@@ -175,6 +177,19 @@ class OtelTelemetry:
     def merged_after(self, attempts: int, stamp: t.VersionStamp) -> None:
         self._attempts.record(attempts, _metric_attributes(stamp))
 
+    def event(self, name: str, attributes: t.Attributes, stamp: t.VersionStamp | None = None) -> None:
+        self._events.emit(
+            LogRecord(
+                timestamp=time.time_ns(),
+                context=otel_context.get_current(),
+                severity_number=SeverityNumber.INFO,
+                severity_text="INFO",
+                body=name,
+                event_name=name,
+                attributes={**attributes, **(stamp.attributes() if stamp else {})},
+            )
+        )
+
     def log_handler(self) -> logging.Handler:
         return _LogHandler(self._logs)
 
@@ -195,6 +210,23 @@ def service_version() -> str:
         return out.stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return metadata.version("application-creator")
+
+
+def service_commit_time() -> float | None:
+    """動いている Application Creator のコミットの時刻（SLO「新しいコードで動く」）。git でなければ None。"""
+    here = Path(__file__).resolve().parent
+    try:
+        out = subprocess.run(
+            ["git", "log", "-1", "--format=%ct", "HEAD"],
+            cwd=here,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=5,
+        )
+        return float(out.stdout.strip())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
 
 
 def from_env(env: Mapping[str, str], *, service_name: str) -> t.TelemetrySink:

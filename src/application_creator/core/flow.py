@@ -35,6 +35,7 @@ class Progress:
     conflicts: list[str] = field(default_factory=list)
     pr_base: str | None = None
     ci_missing_since: float | None = None
+    ci_green_sha: str | None = None  # CI が通ったコミット（マージの SLO で、マージしたものと比べる）
     notes: list[str] = field(default_factory=list)
     node_failures: dict[str, int] = field(default_factory=dict)  # ノードごとの落ちた回数（合格したら消す）
 

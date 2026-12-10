@@ -107,13 +107,19 @@
 <td>役のコンテナ</td>
 <td>Colima の Docker</td>
 <td>1 つの役の 1 つのタスクだけをして捨てられる。同時に全体で 2 つまで。メモリの上限 1.5GB。GitHub の書き込み権限は無い</td>
-<td>イメージ <code>application-creator-agent:&lt;指紋&gt;</code>。観測を送るときは Docker のネットワーク <code>application-creator</code> に入る</td>
+<td>イメージ <code>application-creator-agent:&lt;指紋&gt;</code>。本物の役は、外へ直接出られないネットワーク <code>application-creator-agents</code> にだけ入る。作り物の役はネットワークを使わない</td>
 </tr>
 <tr>
 <td>Collector</td>
 <td>Colima の Docker</td>
 <td>OTLP を受け、ファイルに書く。受け口は Mac の中（<code>127.0.0.1:4318</code>）だけ。役のコンテナからは <code>http://collector:4318</code></td>
-<td>コンテナ <code>application-creator-collector</code>、ネットワーク <code>application-creator</code>、メモリの上限 256MB、落ちたら Docker が起こし直す</td>
+<td>コンテナ <code>application-creator-collector</code>、ネットワーク <code>application-creator</code>（本物の役を動かすときは <code>application-creator-agents</code> にもつなぐ）、メモリの上限 256MB、落ちたら Docker が起こし直す</td>
+</tr>
+<tr>
+<td>通信を絞るプロキシ</td>
+<td>Colima の Docker</td>
+<td>本物の役のコンテナから外へ出る、ただ 1 つの道。Anthropic の API とパッケージの置き場だけを通す（調査役の口は、公開の名前の 443 番ならどこでも）。Mac の側にはポートを開かない</td>
+<td>コンテナ <code>application-creator-egress</code>（エージェントのイメージ）、ネットワーク <code>application-creator</code> と <code>application-creator-agents</code>、メモリの上限 64MB、落ちたら Docker が起こし直す</td>
 </tr>
 <tr>
 <td>秘密</td>
@@ -234,6 +240,15 @@
 <li>サーバーが起こす常駐の fleet には <code>--telemetry</code> を付ける。Collector を起こせない（Colima が止まっているなど）ときは、記録を送らずに動き続ける。Mac でのメモリは #139 で測る</li>
 <li>SLO をその場で計算するには <code>python -m application_creator.runner slo --root &lt;root&gt;</code>（<a href="slo.html#calc">監視の目標</a>）</li>
 <li>止めるときは Colima の Docker で <code>application-creator-collector</code> を止める。記録のファイルは残る</li>
+</ul>
+<h3>通信を絞るプロキシ</h3>
+<ul>
+<li>本物の役を動かすランナー（<code>run</code>・<code>feature</code>・<code>daemon</code>・<code>fleet</code>）は、動き出すときにプロキシのコンテナを起こす（動いていればそのまま。イメージが変わったら起こし直す）。起こせなければ、本物の役を動かさずに止まる（<code>adapters/egress.py</code>）</li>
+<li>役のコンテナは <code>application-creator-agents</code>（internal）にだけ入り、<code>HTTPS_PROXY=http://egress:3128</code> で外へ出る。Web を読む道具を持つ調査役だけ <code>http://egress:3129</code>。Collector も、このネットワークにつなぐ</li>
+<li>通した・断ったことは、プロキシのコンテナのログに名前とポートだけ残る（<code>docker logs application-creator-egress</code>）。ヘッダーと中身は残さない</li>
+<li>プロダクトが別の置き場（例：<code>github.com</code>）を要るときは、fleet の環境変数 <code>APPLICATION_CREATOR_EGRESS_ALLOW</code> にカンマ区切りで足す。名前だけ（アドレス・ワイルドカード・ポートは断る）</li>
+<li>Colima の上での確かめは、受け口で <code>try_egress.py</code>（<code>runs/M14-egress/checks.json</code>）。常駐のプロキシとは別の名前で起こし、終わったら片付ける</li>
+<li>止めるときは Colima の Docker で <code>application-creator-egress</code> を止める。止めたままだと、次に動き出したランナーが起こし直す</li>
 </ul>
 <h3>戻す</h3>
 <p>main に入った変更で壊れたときは、その PR を戻す PR（<code>git revert</code>）を作り、同じ流れ（CI → squash マージ）で入れてから、上の 1〜3 をやり直す。手元だけを前のコミットに戻すことはしない。戻したら、<a href="postmortems.html">障害の振り返り</a> に書く。</p>
@@ -394,6 +409,7 @@
 <li><code>src/application_creator/jobs/</code>（受け口の見張りと launchd）、<code>src/application_creator/server/launchd.py</code>・<code>supervisor.py</code>（サーバーの常駐と fleet の起こし直し）</li>
 <li><code>tools/try_service.py</code>・<code>try_cleanup.py</code>・<code>try_colima_restart.py</code></li>
 <li><code>src/application_creator/adapters/collector.py</code>（Collector）</li>
+<li><code>src/application_creator/adapters/egress.py</code>・<code>agent/egress.py</code>・<code>core/egress.py</code>（通信を絞るプロキシ）、<code>tools/try_egress.py</code></li>
 <li><a href="https://github.com/hrt-0522/application-creator/issues/124">#124</a></li>
 </ul>
 </section>

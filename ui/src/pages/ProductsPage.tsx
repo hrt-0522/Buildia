@@ -1,24 +1,21 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { type Products, postJson } from "../lib/api";
+import { type Fleet, getAll, getJson, type Product, postJson } from "../lib/api";
+import { rootApi } from "../lib/base";
+
+export type Products = { products: Product[]; creating: Fleet["creating"]; fleet_alive: boolean };
 import { Link } from "../lib/router";
 import { Badge, Section, Title } from "./ui";
 
 // アプリの一覧と、新しいアプリ（M8）。作っている間は数秒ごとに読み直す
-export function useProducts(): { data: Products | null; missing: boolean; error: string | null; reload: () => void } {
-  const [state, setState] = useState<{ data: Products | null; missing: boolean; error: string | null }>({
-    data: null,
-    missing: false,
-    error: null,
-  });
+export function useProducts(): { data: Products | null; error: string | null; reload: () => void } {
+  const [state, setState] = useState<{ data: Products | null; error: string | null }>({ data: null, error: null });
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let alive = true;
-    fetch("/api/products")
-      .then(async (res) => {
-        if (res.status === 404) return alive && setState({ data: null, missing: true, error: null });
-        if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-        const data = (await res.json()) as Products;
-        if (alive) setState({ data, missing: false, error: null });
+    Promise.all([getAll<Product>(rootApi("/products")), getJson<Fleet>(rootApi("/fleet"))])
+      .then(([products, fleet]) => {
+        const data = { products, creating: fleet.creating, fleet_alive: fleet.alive };
+        if (alive) setState({ data, error: null });
       })
       .catch((e: unknown) => alive && setState((s) => ({ ...s, error: String(e) })));
     const timer = window.setTimeout(() => setTick((t) => t + 1), 5000);
@@ -41,7 +38,7 @@ export function ProductsPage({ data, reload }: { data: Products; reload: () => v
     e.preventDefault();
     setAdoptNote("送っています…");
     try {
-      await postJson("/api/products/adopt", { repo });
+      await postJson(rootApi("/adoptions"), { repo });
       setAdoptNote(null);
       setRepo("");
       reload();
@@ -51,7 +48,7 @@ export function ProductsPage({ data, reload }: { data: Products; reload: () => v
   }
 
   async function toggle(name: string, paused: boolean) {
-    await postJson(`/api/products/${name}/${paused ? "resume" : "pause"}`, {});
+    await postJson(rootApi(`/products/${name}/${paused ? "resume" : "pause"}`), {});
     reload();
   }
 
@@ -59,7 +56,7 @@ export function ProductsPage({ data, reload }: { data: Products; reload: () => v
     e.preventDefault();
     setNote("送っています…");
     try {
-      await postJson("/api/products", { name, title });
+      await postJson(rootApi("/products"), { name, title });
       setNote(null);
       setName("");
       setTitle("");

@@ -85,6 +85,26 @@ jobs:
       - name: JSON Schema がモデルと合っているか
         run: uv run python tools/build_schemas.py --check
 
+      - name: API の約束（api/openapi.json と画面の型）がコードと合っているか
+        run: uv run python tools/build_openapi.py --check
+
+      - name: API の書き方（Spectral。operationId・型・失敗の形・要件の番号・一覧の区切り）
+        run: npm run api-lint
+        working-directory: ui
+
+      - name: API の壊す変更（oasdiff。向け先の api/openapi.json と比べる。イメージはダイジェストで固定）
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if ! git show "origin/${BASE_REF}:api/openapi.json" > "$RUNNER_TEMP/base-openapi.json" 2>/dev/null; then
+            echo "向け先にまだ api/openapi.json が無い（最初の版）。比べない"
+            exit 0
+          fi
+          docker run --rm -v "$RUNNER_TEMP:/base:ro" -v "$PWD/api:/head:ro" \
+            tufin/oasdiff@sha256:e40b7fc48900e9d25da18a3dfe0d81b6df2ffa15f3e118b93ee75292ce3b7f6e \
+            breaking /base/base-openapi.json /head/openapi.json --fail-on ERR
+
       - name: 文書の鮮度（コードを変えたら文書も同じ PR で直す）
         if: github.event_name == 'pull_request'
         env:

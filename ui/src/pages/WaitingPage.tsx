@@ -1,9 +1,9 @@
-import { useApi, type Waiting } from "../lib/api";
+import { useList, type Waiting } from "../lib/api";
 import { Link } from "../lib/router";
 import { Badge, Loading, Title } from "./ui";
 
 export function WaitingPage() {
-  const { data, error } = useApi<Waiting[]>("/api/waiting");
+  const { data, error } = useList<Waiting>("/waiting");
   if (!data) return <Loading error={error} />;
   return (
     <>

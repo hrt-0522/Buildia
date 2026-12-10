@@ -1,4 +1,4 @@
-import { type RoleMetrics, type TaskMetrics, useApi } from "../lib/api";
+import { type RoleMetrics, type TaskMetrics, useList } from "../lib/api";
 import { seconds, tokens, usd } from "../lib/format";
 import { Loading, Section, Title } from "./ui";
 
@@ -16,10 +16,10 @@ function Bar({ value, max }: { value: number; max: number }) {
 }
 
 export function MetricsPage() {
-  const roles = useApi<Record<string, RoleMetrics>>("/api/metrics");
-  const tasks = useApi<TaskMetrics[]>("/api/metrics/tasks");
+  const roles = useList<RoleMetrics>("/metrics/roles");
+  const tasks = useList<TaskMetrics>("/metrics/tasks");
   if (!roles.data || !tasks.data) return <Loading error={roles.error ?? tasks.error} />;
-  const entries = Object.entries(roles.data).sort((a, b) => b[1].cost_usd - a[1].cost_usd);
+  const entries = roles.data.map((m): [string, RoleMetrics] => [m.role, m]).sort((a, b) => b[1].cost_usd - a[1].cost_usd);
   const maxCost = Math.max(0, ...entries.map(([, m]) => m.cost_usd));
   const maxTaskCost = Math.max(0, ...tasks.data.map((t) => t.cost_usd));
   return (

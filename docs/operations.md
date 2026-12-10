@@ -66,7 +66,7 @@ Application Creator を動かし続けるための今の手順を表す。コー
 | 置くだけで、確かめない | `{"kind": "try", "script": "try_service.py", "args": ["--no-check"]}` | 同じ |
 | 常駐を止める | `{"kind": "try", "script": "try_service.py", "args": ["--stop"]}` | サーバーを launchd から外し、fleet を止める。次に `try_service.py` を動かすまで起きない |
 | 動いている依頼を止める | `runs/jobs/stop/<ID>`（中身は空でよい） | 終わり方が `stopped` |
-| プロダクト 1 つだけを止める | 画面の止めるスイッチ（`POST /api/products/<名前>/pause`、戻すのは `resume`） | 一覧に止めていると出る。動いている実行は終わるまで待つ |
+| プロダクト 1 つだけを止める | 画面の止めるスイッチ（`POST /api/v1/products/<名前>/pause`、戻すのは `resume`） | 一覧に止めていると出る。動いている実行は終わるまで待つ |
 
 ### main にマージしたあと
 
@@ -96,7 +96,7 @@ main に入った変更で壊れたときは、その PR を戻す PR（`git rev
 | 起きていること | 見分け方 | すること |
 |---|---|---|
 | 受け口の見張りが止まっている | `runs/jobs/status.json` の `at` が古い（数分より前）。置いた依頼が `done/` に移らない | 下の「見張りが止まったとき」 |
-| 画面が開かない | `http://127.0.0.1:<ポート>/api/health` が返らない | `<root>/server.log` の最後を見る。受け口で `try_service.py` を頼んで置き直す |
+| 画面が開かない | `http://127.0.0.1:<ポート>/api/v1/health` が返らない | `<root>/server.log` の最後を見る。受け口で `try_service.py` を頼んで置き直す |
 | fleet が動いていない | 画面の一覧で fleet が動いていない。`<root>/fleet.json` の時刻が古い | サーバーが 30 秒で起こし直す。戻らなければ `<root>/fleet.log`・`runner-stdout.log` の最後を見る |
 | 利用枠の上限で待っている | ログに戻る時刻 | 何もしない。戻る時刻に続きから動く |
 | メモリかディスクの待ち | ログに待ちの理由 | 待ちが長いなら、下の「ディスクが足りない」 |

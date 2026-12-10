@@ -39,6 +39,12 @@ STUCK = ("waiting_human", "failed")
 KINDS = ("fix", "feature")
 
 
+def api_items(http: httpx.Client, path: str) -> list[dict[str, Any]]:
+    """API の一覧（/api/v1…）を 1 ページ（200 件まで）読む。"""
+    found: list[dict[str, Any]] = http.get(f"/api/v1{path}", params={"limit": 200}).json()["items"]
+    return found
+
+
 def wait_for(fn: Any, timeout_s: float, every_s: float = 10.0) -> Any:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
@@ -52,7 +58,7 @@ def wait_for(fn: Any, timeout_s: float, every_s: float = 10.0) -> Any:
 
 
 def task_of(http: httpx.Client, name: str, task_id: str) -> dict[str, Any] | None:
-    rows = http.get(f"/p/{name}/api/tasks").json()["tasks"]
+    rows = api_items(http, f"/products/{name}/tasks")
     return next((t for t in rows if t["task_id"] == task_id), None)
 
 
@@ -96,7 +102,7 @@ def follow(
     checks: dict[str, bool] = result["checks"]
 
     def picked() -> dict[str, Any] | None:
-        items = http.get(f"/p/{name}/api/improvements").json()["items"]
+        items = api_items(http, f"/products/{name}/improvements")
         return next((i for i in items if i["issue"] == issue), None)
 
     first = wait_for(lambda: settled(http, name, row["task_id"]), 2 * 60 * 60, 60)
@@ -110,7 +116,7 @@ def follow(
         checks["機能として要件定義から始まった"] = True
 
         def finished() -> str | None:
-            return feature_state(http.get(f"/p/{name}/api/tasks").json()["tasks"], feature_id)
+            return feature_state(api_items(http, f"/products/{name}/tasks"), feature_id)
 
         state = wait_for(finished, 4 * 60 * 60, 60)
         result["feature"] = {"task_id": feature_id, "status": state}
@@ -134,12 +140,12 @@ def main(argv: list[str]) -> int:
         http = httpx.Client(base_url=url, timeout=30)
         name = name_from_repo(repo)
         result["product"] = name
-        listed = {p["name"] for p in http.get("/api/products").json()["products"]}
+        listed = {p["name"] for p in api_items(http, "/products")}
         if name not in listed:
-            http.post("/api/products/adopt", json={"repo": repo}).raise_for_status()
+            http.post("/api/v1/adoptions", json={"repo": repo}).raise_for_status()
 
         def registered() -> bool | None:
-            return True if name in {p["name"] for p in http.get("/api/products").json()["products"]} else None
+            return True if name in {p["name"] for p in api_items(http, "/products")} else None
 
         wait_for(registered, 10 * 60)
         checks["取り込んで登録した"] = True
@@ -155,7 +161,7 @@ def main(argv: list[str]) -> int:
         result["issue"] = issue
 
         def picked() -> dict[str, Any] | None:
-            items = http.get(f"/p/{name}/api/improvements").json()["items"]
+            items = api_items(http, f"/products/{name}/improvements")
             return next((i for i in items if i["issue"] == issue), None)
 
         row = wait_for(picked, 20 * 60, 30)

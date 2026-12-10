@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
-import { type InterviewSummary, postJson, useApi } from "../lib/api";
+import { api } from "../lib/base";
+import { type InterviewCreated, type InterviewSummary, postJson, useList } from "../lib/api";
 import { Link, navigate } from "../lib/router";
 import { Badge, Loading, Section, Title } from "./ui";
 
@@ -18,7 +19,7 @@ export function interviewStatus(status: string) {
 }
 
 export function InterviewsPage() {
-  const { data, error } = useApi<InterviewSummary[]>("/api/interviews");
+  const { data, error } = useList<InterviewSummary>("/interviews");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [sending, setSending] = useState<string | null>(null);
@@ -27,7 +28,7 @@ export function InterviewsPage() {
     e.preventDefault();
     setSending("送っています…");
     try {
-      const made = await postJson<{ interview_id: string }>("/api/interviews", { title, text });
+      const made = await postJson<InterviewCreated>(api("/interviews"), { title, text });
       navigate(`/interviews/${made.interview_id}`);
     } catch (err) {
       setSending(`送れませんでした：${String(err)}`);

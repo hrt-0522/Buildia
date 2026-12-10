@@ -1,14 +1,10 @@
-import { type Run, useApi } from "../lib/api";
+import { type RunDetail, useApi } from "../lib/api";
 import { clock, RUN_STATUS, seconds, tokens, usd, VERDICT } from "../lib/format";
 import { Link } from "../lib/router";
 import { Badge, Loading, Section, Title, verdictTone } from "./ui";
 
-type Detail = {
-  run: Run;
-  record: { verdict: string; summary: string; changed_files: string[]; out_of_scope: string[] } | null;
-  messages: Record<string, unknown>[];
-  container_log: string;
-};
+// 役が残した記録（record.json）のうち、画面で見せるもの
+type RunRecord = { verdict: string; summary: string; changed_files: string[]; out_of_scope: string[] };
 
 function Message({ m }: { m: Record<string, unknown> }) {
   const { type, ...rest } = m;
@@ -21,9 +17,10 @@ function Message({ m }: { m: Record<string, unknown> }) {
 }
 
 export function RunPage({ runId }: { runId: string }) {
-  const { data, error } = useApi<Detail>(`/api/runs/${encodeURIComponent(runId)}`);
+  const { data, error } = useApi<RunDetail>(`/runs/${encodeURIComponent(runId)}`);
   if (!data) return <Loading error={error} />;
-  const { run, record } = data;
+  const { run } = data;
+  const record = data.record as RunRecord | null;
   return (
     <>
       <p className="mb-2 text-sm">

@@ -21,6 +21,7 @@ import threading
 import time
 import traceback
 from pathlib import Path
+from typing import Any
 
 import httpx
 import uvicorn
@@ -45,6 +46,14 @@ ANSWERS = [
 ]
 TALK_TIMEOUT_S = 20 * 60
 FEATURE_TIMEOUT_S = 90 * 60
+
+
+IV = "/api/v1/products/local/interviews"
+
+
+def tasks_of(api: httpx.Client) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = api.get("/api/v1/products/local/tasks", params={"limit": 200}).json()["items"]
+    return found
 
 
 def free_port() -> int:
@@ -77,7 +86,7 @@ def start_server(home: Path) -> httpx.Client:
 
     def up() -> bool | None:
         try:
-            return True if api.get("/api/health").status_code == 200 else None
+            return True if api.get("/api/v1/health").status_code == 200 else None
         except httpx.TransportError:
             return None  # まだ起きていない
 
@@ -87,7 +96,7 @@ def start_server(home: Path) -> httpx.Client:
 
 def my_turn(api: httpx.Client, iid: str) -> dict[str, object] | None:
     """人の番（聞き手が答え終わった）か、聞き手が止まったら、対話の中身を返す。"""
-    detail: dict[str, object] = api.get(f"/api/interviews/{iid}").json()
+    detail: dict[str, object] = api.get(IV + f"/{iid}").json()
     return detail if detail["status"] in ("waiting_input", "waiting_human") else None
 
 
@@ -112,23 +121,23 @@ def try_once() -> dict[str, object]:
     api = start_server(home)
 
     # 対話：画面と同じ API で、台本の答えを送る
-    iid = api.post("/api/interviews", json={"title": TITLE, "text": FIRST}).json()["interview_id"]
+    iid = api.post(IV, json={"title": TITLE, "text": FIRST}).json()["interview_id"]
     answers = list(ANSWERS)
     while True:
         detail = wait_for(lambda: my_turn(api, iid), TALK_TIMEOUT_S)
         if detail["status"] == "waiting_human" or detail["ready"] or not answers:
             break
-        api.post(f"/api/interviews/{iid}/messages", json={"text": answers.pop(0)}).raise_for_status()
-        wait_for(lambda: None if api.get(f"/api/interviews/{iid}").json()["pending"] else True, 120, 2)
+        api.post(IV + f"/{iid}/messages", json={"text": answers.pop(0)}).raise_for_status()
+        wait_for(lambda: None if api.get(IV + f"/{iid}").json()["pending"] else True, 120, 2)
     talk_minutes = round((time.monotonic() - started) / 60, 1)
     if detail["status"] == "waiting_human":
         raise RuntimeError(f"聞き手が答えられずに止まった：{json.dumps(detail, ensure_ascii=False)[:2000]}")
-    api.post(f"/api/interviews/{iid}/start", json={}).raise_for_status()
-    feature = wait_for(lambda: api.get(f"/api/interviews/{iid}").json()["feature_id"], 300, 3)
+    api.post(IV + f"/{iid}/start", json={}).raise_for_status()
+    feature = wait_for(lambda: api.get(IV + f"/{iid}").json()["feature_id"], 300, 3)
 
     # 機能の流れ：すべてのタスクが終わるか、止まるまで
     def settled() -> bool | None:
-        tasks = [t for t in api.get("/api/tasks").json()["tasks"] if t["task_id"].startswith(feature)]
+        tasks = [t for t in tasks_of(api) if t["task_id"].startswith(feature)]
         feature_done = any(t["task_id"] == feature and t["status"] == "done" for t in tasks)
         if any(t["status"] == "waiting_human" for t in tasks):
             return True
@@ -142,9 +151,9 @@ def try_once() -> dict[str, object]:
     gh = GitHub(owner, name, pat)
     gh.fetch(repo)
     store = StateStore(home / "state.db")
-    final = api.get(f"/api/interviews/{iid}").json()
+    final = api.get(IV + f"/{iid}").json()
     tasks = []
-    for t in api.get("/api/tasks").json()["tasks"]:
+    for t in tasks_of(api):
         pr = gh.pull(t["pr_number"]) if t["pr_number"] else {}
         tasks.append({**t, "merged": bool(pr.get("merged"))})
     on_main = (

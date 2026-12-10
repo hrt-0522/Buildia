@@ -69,11 +69,15 @@ def stop_old_fleet(root: Path) -> None:
 
 
 def health_of(port: int) -> dict[str, Any] | None:
-    try:
-        body = httpx.get(f"http://127.0.0.1:{port}/api/health", timeout=3).json()
-    except (httpx.HTTPError, ValueError):
-        return None
-    return body if isinstance(body, dict) else None
+    """そのポートのサーバーの health。今の版（/api/v1/health）、無ければ前の版（/api/health）。"""
+    for path in ("/api/v1/health", "/api/health"):
+        try:
+            body = httpx.get(f"http://127.0.0.1:{port}{path}", timeout=3).json()
+        except (httpx.HTTPError, ValueError):
+            continue
+        if isinstance(body, dict) and body.get("ok") is True:
+            return body
+    return None
 
 
 def choose_port(root: Path) -> int:
@@ -81,7 +85,7 @@ def choose_port(root: Path) -> int:
     for port in PORTS:
         if not launchd.port_in_use(port):
             return port
-        if (health_of(port) or {}).get("home") == str(root):
+        if launchd.is_application_creator_health(health_of(port), root):
             return port
     raise RuntimeError(f"{PORTS.start}〜{PORTS.stop - 1} のポートが全部ふさがっている")
 
@@ -101,12 +105,12 @@ def wait_for(fn: Any, timeout_s: float, every_s: float = 3.0) -> Any:
 
 def interview_answered(http: httpx.Client, name: str, title: str, text: str) -> dict[str, Any]:
     """そのアプリで要求定義の対話を始め、聞き手が答えるまで待つ。"""
-    made = http.post(f"/p/{name}/api/interviews", json={"title": title, "text": text})
+    made = http.post(f"/api/v1/products/{name}/interviews", json={"title": title, "text": text})
     made.raise_for_status()
     iid = made.json()["interview_id"]
 
     def answered() -> dict[str, Any] | None:
-        detail = http.get(f"/p/{name}/api/interviews/{iid}").json()
+        detail = http.get(f"/api/v1/products/{name}/interviews/{iid}").json()
         speakers = [m["speaker"] for m in detail.get("messages", [])]
         return detail if detail.get("status") in ("waiting_input", "waiting_human") and len(speakers) > 1 else None
 
@@ -115,19 +119,21 @@ def interview_answered(http: httpx.Client, name: str, title: str, text: str) -> 
 
 def check(root: Path, port: int) -> dict[str, object]:
     http = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30)
-    health = wait_for(lambda: http.get("/api/health").json(), 120)
+    health = wait_for(lambda: http.get("/api/v1/health").json(), 120)
 
     def fleet_up() -> dict[str, Any] | None:
-        body: dict[str, Any] = http.get("/api/products").json()
-        return body if body["fleet_alive"] else None
+        fleet: dict[str, Any] = http.get("/api/v1/fleet").json()
+        if not fleet["alive"]:
+            return None
+        return {"fleet_alive": True, "products": http.get("/api/v1/products", params={"limit": 200}).json()["items"]}
 
     listed = wait_for(fleet_up, 180)
     new = time.strftime("baton-trial-service-%Y%m%d-%H%M%S")
-    res = http.post("/api/products", json={"name": new, "title": "M8 の確かめ（消してよい）"})
+    res = http.post("/api/v1/products", json={"name": new, "title": "M8 の確かめ（消してよい）"})
     res.raise_for_status()
 
     def registered() -> dict[str, Any] | None:
-        rows = {p["name"]: p for p in http.get("/api/products").json()["products"]}
+        rows = {p["name"]: p for p in http.get("/api/v1/products", params={"limit": 200}).json()["items"]}
         return rows.get(new)
 
     made = wait_for(registered, 5 * 60, 5)
@@ -141,7 +147,7 @@ def check(root: Path, port: int) -> dict[str, object]:
     return {
         "new_product": new,
         "checks": {
-            "サーバーが常駐した（この root）": health.get("home") == str(root),
+            "サーバーが常駐した（この root）": launchd.is_application_creator_health(health, root),
             "ランナー（fleet）が動いている": listed["fleet_alive"] is True,
             "一覧に lightcycle-game が出る": "lightcycle-game" in names,
             "新しいアプリのリポジトリができた": bool(made.get("repo_url")),

@@ -17,7 +17,7 @@ export function LogPage() {
         return;
       }
       busy.current = true;
-      fetch(api(`/api/log?offset=${offset.current}`))
+      fetch(api(`/log?offset=${offset.current}`))
         .then((r) => r.json() as Promise<{ text: string; offset: number }>)
         .then((d) => {
           offset.current = d.offset;

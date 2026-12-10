@@ -77,7 +77,7 @@ def wait_health(home: Path, seconds: float) -> bool:
     """返事が、この home の Application Creator のものになるまで待つ（ほかのアプリの 200 を取り違えない）。"""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
-        status, body = get("/api/health")
+        status, body = get("/api/v1/health")
         if status == 200:
             try:
                 if launchd.is_application_creator_health(json.loads(body), home):
@@ -112,8 +112,8 @@ def try_once() -> dict[str, bool]:
     PORT = free_port()
     launchd.install(home.resolve(), PORT)
     up = wait_health(home.resolve(), 30)
-    overview = json.loads(get("/api/overview")[1]) if up else {}
-    traces = json.loads(get("/api/traces")[1]) if up else []
+    overview = json.loads(get("/api/v1/products/local/overview")[1]) if up else {}
+    traces = json.loads(get("/api/v1/products/local/traces?limit=200")[1])["items"] if up else []
     screen = get("/")
     pid = server_pid()
     if pid:

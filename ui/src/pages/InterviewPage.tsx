@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { api } from "../lib/base";
 import { type InterviewDetail, postJson, useApi } from "../lib/api";
 import { clock } from "../lib/format";
 import { Link } from "../lib/router";
@@ -12,7 +13,7 @@ const SPEAKER: Record<string, { name: string; style: string }> = {
 };
 
 export function InterviewPage({ interviewId }: { interviewId: string }) {
-  const { data, error } = useApi<InterviewDetail>(`/api/interviews/${encodeURIComponent(interviewId)}`);
+  const { data, error } = useApi<InterviewDetail>(`/interviews/${encodeURIComponent(interviewId)}`);
   const [text, setText] = useState("");
   const [note, setNote] = useState<string | null>(null);
   if (!data) return <Loading error={error} />;
@@ -22,7 +23,7 @@ export function InterviewPage({ interviewId }: { interviewId: string }) {
   async function say(e: FormEvent) {
     e.preventDefault();
     try {
-      await postJson(`/api/interviews/${interviewId}/messages`, { text });
+      await postJson(api(`/interviews/${interviewId}/messages`), { text });
       setText("");
       setNote(null);
     } catch (err) {
@@ -32,7 +33,7 @@ export function InterviewPage({ interviewId }: { interviewId: string }) {
 
   async function start() {
     try {
-      await postJson(`/api/interviews/${interviewId}/start`, {});
+      await postJson(api(`/interviews/${interviewId}/start`), {});
       setNote("始めました。ランナーが拾うと、機能の流れが動き出します。");
     } catch (err) {
       setNote(`始められませんでした：${String(err)}`);

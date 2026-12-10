@@ -355,7 +355,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 {.label-first}
 | 仕組み | 中身 |
 |---|---|
-| 止めるスイッチ | `<root>/products/<名前>/paused.json`（理由と時刻）。画面と API（`POST /api/products/<名前>/pause`・`resume`）で切り替える。止めている間は、Issue も PR も見ない（8.3） |
+| 止めるスイッチ | `<root>/products/<名前>/paused.json`（理由と時刻）。画面と API（`POST /api/v1/products/<名前>/pause`・`resume`）で切り替える。止めている間は、Issue も PR も見ない（8.3） |
 | 1 日の上限 | プロダクトごとに、24 時間に自動で始める改善項目・機能と、Dependabot の PR のマージを数える（既定 5。`product.json` の `daily_limit`）。上限に届いたら、Issue や PR に手を付けずに残し、空いたら拾う。届いたことは記録と画面に出す |
 | ディスクの空き | 新しいコンテナを起こす前に、Mac と Colima の VM のディスクの空きを測る（1 分に 1 回まで）。4 GB を切ったら、起こさずに待つ（メモリの待ちと同じ、8.2）。これまでは動き出すときにしか測っていなかった |
 | リポジトリが消えた | GitHub がリポジトリに 404 を返したら、ランナーはそのプロダクトを止める（止めるスイッチに理由を書く）。5 分ごとに失敗を出し続けない |
@@ -378,7 +378,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 
 ### 12.2 画面
 
-画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（`/api/quality`・`/api/evaluation`、`adapters/analysis.py`）。
+画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（`/api/v1/products/<名前>/quality`・`…/evaluation`、`adapters/analysis.py`）。画面は API（[API の設計](api.md)）だけを読む。答えの型は OpenAPI（`api/openapi.json`）から作った `ui/src/lib/schema.ts` を使う。
 
 {.label-first}
 | 画面 | 中身 |

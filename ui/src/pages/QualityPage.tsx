@@ -1,29 +1,8 @@
-import { useApi } from "../lib/api";
+import { type Quality, type SloObjective, useApi } from "../lib/api";
 import { seconds, tokens, usd } from "../lib/format";
 import { Badge, Loading, Section, Title } from "./ui";
 
 // 品質と費用（良くなっているか）：Collector のファイルを DuckDB で読んだもの（#114）
-
-type Slo = {
-  key: string;
-  title: string;
-  target: number;
-  good: number;
-  total: number;
-  ratio: number | null;
-  met: boolean | null;
-  budget_left: number | null;
-  alerts: { window_s: number; consumed: number | null; threshold: number }[];
-};
-
-type Quality = {
-  slo: { at: number; objectives: Slo[] } | null;
-  gates: { gate: string; label: string; count: number }[];
-  attempts: { merged: number; mean: number | null };
-  waits: { kind: string; count: number; seconds: number }[];
-  tokens: { type: string; model: string; count: number }[];
-  cost_usd: number;
-};
 
 const GATE: Record<string, string> = {
   run: "ノードの実行",
@@ -48,14 +27,14 @@ function pct(x: number | null): string {
   return x === null ? "—" : `${(x * 100).toFixed(1)}%`;
 }
 
-function sloTone(s: Slo): "good" | "bad" | "wait" | "plain" {
+function sloTone(s: SloObjective): "good" | "bad" | "wait" | "plain" {
   if (s.alerts.length > 0) return "bad";
   if (s.met === null) return "plain";
   return s.met ? "good" : "wait";
 }
 
 export function QualityPage() {
-  const { data, error } = useApi<Quality>("/api/quality");
+  const { data, error } = useApi<Quality>("/quality");
   if (!data) return <Loading error={error} />;
   const gates = Object.entries(
     data.gates.reduce<Record<string, Record<string, number>>>((acc, g) => {

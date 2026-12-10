@@ -1,4 +1,4 @@
-import { type TaskItem, type Tasks, useApi } from "../lib/api";
+import { type ProductDetail, type TaskItem, useApi, useList } from "../lib/api";
 import { TASK_STATUS } from "../lib/format";
 import { layout } from "../lib/graph";
 import { Badge, Loading, Title } from "./ui";
@@ -43,9 +43,11 @@ function Card({ t, repo }: { t: TaskItem; repo: string | null }) {
 }
 
 export function TasksPage() {
-  const { data, error } = useApi<Tasks>("/api/tasks");
-  if (!data) return <Loading error={error} />;
-  const placed = layout(data.tasks.map((t) => ({ id: t.task_id, deps: t.deps })));
+  const { data, error } = useList<TaskItem>("/tasks");
+  const product = useApi<ProductDetail>("");
+  if (!data || !product.data) return <Loading error={error ?? product.error} />;
+  const repo = product.data.repo_url;
+  const placed = layout(data.map((t) => ({ id: t.task_id, deps: t.deps })));
   const at = new Map(placed.map((p) => [p.id, p]));
   const cols = Math.max(0, ...placed.map((p) => p.col)) + 1;
   const rows = Math.max(0, ...placed.map((p) => p.row)) + 1;
@@ -58,13 +60,13 @@ export function TasksPage() {
       <Title note="左から右へ、依存先 → 依存するタスク。点線は、積む先（マージを待たずに、そのブランチの上で始める）。">
         タスクの図
       </Title>
-      {data.tasks.length === 0 ? (
+      {data.length === 0 ? (
         <p className="text-sm text-slate-600">タスクはまだありません。</p>
       ) : (
         <div className="overflow-x-auto pb-2">
           <div className="relative" style={{ width, height }}>
             <svg className="absolute inset-0" width={width} height={height} aria-hidden="true">
-              {data.tasks.flatMap((t) =>
+              {data.flatMap((t) =>
                 t.deps
                   .filter((d) => at.has(d))
                   .map((d) => {
@@ -91,7 +93,7 @@ export function TasksPage() {
                   }),
               )}
             </svg>
-            {data.tasks.map((t) => {
+            {data.map((t) => {
               const p = at.get(t.task_id)!;
               return (
                 <div
@@ -101,7 +103,7 @@ export function TasksPage() {
                   className="absolute"
                   style={{ left: x(p.col), top: y(p.row), width: W, height: H }}
                 >
-                  <Card t={t} repo={data.repo_url} />
+                  <Card t={t} repo={repo} />
                 </div>
               );
             })}

@@ -1,5 +1,6 @@
 """Application Creator サーバーを launchd で常駐させる（Mac にログインしている間、落ちても起こし直す）。"""
 
+import hashlib
 import os
 import plistlib
 import socket
@@ -56,9 +57,17 @@ def port_in_use(port: int) -> bool:
     return False
 
 
+def instance_of(home: Path) -> str:
+    """置き場所の印（/api/v1/health の instance）。置き場所のパスそのものは、鍵の要らない答えに出さない。"""
+    return hashlib.sha256(str(home.resolve()).encode()).hexdigest()[:16]
+
+
 def is_application_creator_health(body: Any, home: Path) -> bool:
-    """/api/health の返事が、この home のものか（同じポートにほかのアプリがいても、取り違えない）。"""
-    return isinstance(body, dict) and body.get("ok") is True and body.get("home") == str(home)
+    """/api/v1/health の返事が、この置き場所のものか（同じポートにほかのアプリがいても、取り違えない）。"""
+    if not isinstance(body, dict) or body.get("ok") is not True:
+        return False
+    # 前の版（/api/health）は置き場所のパスそのものを返していた。置き直すときに、前の版も自分と分かるように
+    return body.get("instance") == instance_of(home) or body.get("home") == str(home)
 
 
 def install(home: Path, port: int, flag: str = "--home") -> Path:

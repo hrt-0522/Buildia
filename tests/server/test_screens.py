@@ -14,8 +14,10 @@ import pytest
 import uvicorn
 from playwright.sync_api import Page
 
+from application_creator.adapters import products
 from application_creator.core import telemetry as t
-from application_creator.server.app import create_app
+from application_creator.core.products import ProductInfo
+from application_creator.server.app import create_root_app
 from tests.adapters.test_analysis import gate, metric_line, write
 
 
@@ -26,11 +28,21 @@ def free_port() -> int:
 
 
 @pytest.fixture(scope="module")
-def observe(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """観測の記録の作り物（品質と費用・評価の画面）。SLO は fleet が書く runs/slo.json の形。"""
+def observe(home: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """アプリ demo（上の home）を置いた置き場所。観測の記録の作り物（品質と費用・評価の画面）も置く。
+
+    SLO は fleet が書く runs/slo.json の形。返すのは置き場所（root）。
+    """
     root = tmp_path_factory.mktemp("observe")
+    products.register(root, ProductInfo(name="demo", title="試しのアプリ", repo_url=None, created_at=1))
+    products.home_of(root, "demo").parent.mkdir(parents=True, exist_ok=True)
+    products.home_of(root, "demo").symlink_to(home, target_is_directory=True)
     folder = root / "telemetry"
-    verdicts = [gate("ci", "pass", 3, 10), gate("ci", "fail", 1, 10), gate("merge", "pass", 2, 10, config="c2")]
+    verdicts = [
+        gate("ci", "pass", 3, 10, product="demo"),
+        gate("ci", "fail", 1, 10, product="demo"),
+        gate("merge", "pass", 2, 10, product="demo", config="c2"),
+    ]
     write(folder, "metrics.jsonl", [metric_line(t.GATE_VERDICTS, verdicts)])
     slo_rows = [
         {
@@ -42,7 +54,7 @@ def observe(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "ratio": 50 / 60,
             "met": False,
             "budget_left": -15.6,
-            "alerts": [{"window_s": 3600, "consumed": 1.2, "threshold": 0.02}],
+            "alerts": [{"key": "fleet_up", "window_s": 3600, "consumed": 1.2, "threshold": 0.02}],
         },
         {
             "key": "intake",
@@ -58,19 +70,20 @@ def observe(tmp_path_factory: pytest.TempPathFactory) -> Path:
     ]
     (root / "runs").mkdir()
     (root / "runs" / "slo.json").write_text(json.dumps({"at": 1, "objectives": slo_rows}), encoding="utf-8")
-    return folder
+    return root
 
 
 @pytest.fixture(scope="module")
-def base_url(home: Path, observe: Path) -> Iterator[str]:
+def base_url(observe: Path) -> Iterator[str]:
+    """アプリ demo の画面（/p/demo）。"""
     port = free_port()
-    app = create_app(home, product="", observe=observe)
+    app = create_root_app(observe)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     while not server.started:
         time.sleep(0.05)
-    yield f"http://127.0.0.1:{port}"
+    yield f"http://127.0.0.1:{port}/p/demo"
     server.should_exit = True
     thread.join(timeout=5)
 

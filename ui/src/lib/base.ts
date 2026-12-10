@@ -19,7 +19,17 @@ export function withBase(href: string): string {
   return currentBase() + href;
 }
 
-// API の道（"/api/…"・"/site/…"）に、今のアプリの頭を付ける
+// API（/api/v1）の道。アプリの画面の中なら、そのアプリの API（/api/v1/products/<名前>/…）にする
+export function apiPath(pathname: string, path: string): string {
+  const { name } = productOf(pathname);
+  return name === null ? `/api/v1${path}` : `/api/v1/products/${name}${path}`;
+}
+
 export function api(path: string): string {
-  return currentBase() + path;
+  return apiPath(typeof window === "undefined" ? "/" : window.location.pathname, path);
+}
+
+// アプリの外の API（アプリの一覧・fleet など）
+export function rootApi(path: string): string {
+  return `/api/v1${path}`;
 }

@@ -213,7 +213,7 @@
 </tr>
 <tr>
 <td>プロダクト 1 つだけを止める</td>
-<td>画面の止めるスイッチ（<code>POST /api/products/&lt;名前&gt;/pause</code>、戻すのは <code>resume</code>）</td>
+<td>画面の止めるスイッチ（<code>POST /api/v1/products/&lt;名前&gt;/pause</code>、戻すのは <code>resume</code>）</td>
 <td>一覧に止めていると出る。動いている実行は終わるまで待つ</td>
 </tr>
 </tbody>
@@ -255,7 +255,7 @@
 </tr>
 <tr>
 <td>画面が開かない</td>
-<td><code>http://127.0.0.1:&lt;ポート&gt;/api/health</code> が返らない</td>
+<td><code>http://127.0.0.1:&lt;ポート&gt;/api/v1/health</code> が返らない</td>
 <td><code>&lt;root&gt;/server.log</code> の最後を見る。受け口で <code>try_service.py</code> を頼んで置き直す</td>
 </tr>
 <tr>

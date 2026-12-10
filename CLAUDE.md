@@ -50,14 +50,15 @@
 ## コードの約束
 
 - `src/application_creator/` は層に分ける。`core`（ほかに依存しない）、`agent`（コンテナの中。core だけ）、`adapters`（外の世界とのつなぎ。core だけ）、`runner`、`server`（runner と server は互いを import しない）。向きは `pyproject.toml` の import-linter の約束で検査する
+- API は `/api/v1` の 1 つ（`docs/api.md`）。答えと送る中身の型は `server/schemas.py`。変えたら `uv run python tools/build_openapi.py` で `api/openapi.json` と画面の型 `ui/src/lib/schema.ts` を作り直してコミットする。画面は API の型だけで読む
 - 画面は `ui/`（React・TypeScript・Vite・Tailwind）。`npm run build` で `src/application_creator/server/static/` に書き出し、それもコミットする（Mac では Node なしで動かすため。CI で作り直して食い違いを検査する）。画面のテストは本物のブラウザ（Playwright の Chromium）で、`tests/server/test_screens.py`。無ければ飛ばす（CI では `APPLICATION_CREATOR_REQUIRE_BROWSER=1` で飛ばさない）
 - コンテナを使うテスト（`tests/integration/`）は Docker が要る。無ければ飛ばす（CI では `APPLICATION_CREATOR_REQUIRE_DOCKER=1` で飛ばさない）。TLS を検査するプロキシの内側でイメージを作るときは、`APPLICATION_CREATOR_EXTRA_CA_CERT` に証明書のパスを入れる
 - コミットの前に、CI と同じ検査を手元で通す：
 
 ```bash
 uv sync
-uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports && uv run pytest && uv run python tools/build_docs.py --check && uv run python tools/build_schemas.py --check && uv run actionlint
-(cd ui && npm ci && npm run typecheck && npm test && npm run build && git diff --exit-code -- ../src/application_creator/server/static)
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports && uv run pytest && uv run python tools/build_docs.py --check && uv run python tools/build_schemas.py --check && uv run python tools/build_openapi.py --check && uv run actionlint
+(cd ui && npm ci && npm run typecheck && npm test && npm run api-lint && npm run build && git diff --exit-code -- ../src/application_creator/server/static)
 # セキュリティ（秘密の検査 gitleaks は Docker が要るので CI だけ）
 uv run zizmor --offline .github/workflows && uv export --frozen --no-hashes --no-emit-project --all-groups > /tmp/req.txt && uv run pip-audit -r /tmp/req.txt --strict --no-deps --disable-pip && (cd ui && npm audit --omit=dev --audit-level=high)
 ```

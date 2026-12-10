@@ -4,7 +4,7 @@ kicker: APPLICATION CREATOR · API の設計
 lead: 画面・CLI・これからの MCP が通る、1 つの型付きの API（/api/v1）の決まり。バージョン・型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト。
 numbered: true
 meta:
-  - [状態, '<span class="badge draft">M13 で作っている</span> /api/v1・型・失敗の形・一覧・約束の検査は済。鍵と操作の記録は #115 で作っている']
+  - [状態, '<span class="badge ok">今</span> /api/v1・型・失敗の形・一覧・約束の検査・鍵・操作の記録は済。MCP の入口はこれから']
   - [関係する文書, '[セキュリティ](security.md)・[要件定義書：機能の要件の番号](requirements.md#fr)・[観測の設計](observability.md)']
 ---
 
@@ -43,8 +43,8 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | 型 | 送る中身と答えは、全部 Pydantic のモデル。送る中身は知らない項目を断る（`extra="forbid"`） | Spectral・テスト | 済（#115） |
 | 失敗 | Problem Details（RFC 9457、`application/problem+json`）に `code` を足す（下の表） | Spectral・テスト | 済（#115） |
 | 一覧 | `?cursor=&limit=` で区切り、答えは `{items, next_cursor}`。limit は 1〜200、既定 50。次が無ければ `next_cursor` は null | テスト・Schemathesis | 済（#115） |
-| 鍵 | `/api/v1/health` と `/api/v1/session` 以外は、すべて鍵が要る（[鍵](#keys)） | テスト | M13 で作っている |
-| 記録 | 書き換える操作は、すべて記録する（[操作の記録](#audit)） | テスト | M13 で作っている |
+| 鍵 | `/api/v1/health` と `/api/v1/session` 以外は、すべて鍵が要る（[鍵](#keys)） | テスト | 済（#115） |
+| 記録 | 書き換える操作は、すべて記録する（[操作の記録](#audit)） | テスト | 済（#115） |
 | 要件との対応 | どの操作も、満たす要件の番号を `x-requirements` に書く（[要件との対応](#requirements)） | Spectral・テスト | 済（#115） |
 
 ### 失敗の形
@@ -96,15 +96,19 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 - **CLI と道具**：`Authorization: Bearer <鍵>` を付けて送る
 - **画面**：ログインの URL（`/login#<鍵>`）を一度だけ開く。`#` の後ろ（フラグメント）はブラウザからサーバーへ送られない。ページがそれを読んで `POST /api/v1/session` に送り、サーバーは HttpOnly・SameSite=Strict のクッキーを返す。以後はクッキーで呼ぶ
 - **送り元の確認**：クッキーで来た書き込みは、Origin が自分の画面と同じかを確かめる（合わなければ 403 `forbidden`）
-- **鍵が要らない操作**：`GET /api/v1/health`（生きているか）と `POST /api/v1/session`（鍵をクッキーに替える）だけ
+- **鍵が要らない操作**：`GET /api/v1/health`（生きているか）、`POST /api/v1/session`（鍵をクッキーに替える）、`DELETE /api/v1/session`（ログアウト）だけ。`GET /api/v1/session` は今の鍵の名前と範囲を返す
+- **約束での書き方**：各操作の `x-scope`（read・operate・admin・public）と `security`（bearer か cookie）。Spectral が書き漏れを落とす
+- **範囲の足りない鍵**：401（鍵が無い・違う・取り消し）と 403（範囲が足りない）を分ける
+- **admin**：鍵を作る・取り消すのは、今は受け口の CLI だけ（API の操作はまだ作らない）
 
 {#audit}
 ## 操作の記録
 
 書き換える操作は、すべて記録する。どの鍵が（鍵の名前と入口。鍵そのものは書かない）、いつ、どの操作を（operation_id）、どのプロダクトに、どうなったか（HTTP の状態と `code`）。
 
-- 置き場：`<root>/audit.jsonl`（1 行 1 操作。消さない）
-- 同じことを、その操作のスパンの属性にも書く（[観測の設計](observability.md#contracts)）
+- 置き場：`<root>/audit.jsonl`（1 行 1 操作。0600。消さない）。鍵で断った書き込み（401・403）も残す
+- 1 行：`at`・`key_id`・`key_name`・`entry`・`operation_id`・`method`・`product`・`status`・`code`
+- 同じことを、観測の出来事 `app_creator.api.audit` にも送る（[観測の設計](observability.md#slo-events)）
 
 {#requirements}
 ## 要件との対応
@@ -133,8 +137,8 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 {.label-first}
 | 入口 | 使う人 | 鍵の既定の範囲 | 鍵の置き場 | 状態 |
 |---|---|---|---|---|
-| 画面 | 本人（ブラウザ） | read・operate | HttpOnly のクッキー | M13 で作っている |
-| CLI と道具（`tools/try_*.py` など） | 本人・受け口の台本 | 作るときに選ぶ（要るものだけ） | 環境変数か、0600 の設定ファイル | M13 で作っている |
+| 画面 | 本人（ブラウザ） | read・operate | HttpOnly のクッキー（`ac_key`、30 日。https なら Secure） | 済（#115） |
+| CLI と道具（`tools/try_*.py` など） | 本人・受け口の台本 | 作るときに選ぶ（要るものだけ） | 試しの道具は、動く間だけ鍵を作って終わりに取り消す | 済（#115） |
 | MCP | Claude などのエージェント | read・operate | つなぐ側の MCP の設定 | これから（Issue はまだない） |
 | クラウドで動かす入口 | クラウドで運用する人 | ― | ― | これから（決めていない） |
 

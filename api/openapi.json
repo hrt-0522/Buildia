@@ -68,10 +68,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-24"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -170,11 +199,40 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-24",
           "FR-25"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -250,11 +308,40 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-24",
           "FR-25"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -353,10 +440,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-25"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -455,10 +571,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-25"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -557,10 +702,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-25"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -626,10 +800,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-23"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -728,10 +931,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-24"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -830,10 +1062,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-26"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -932,10 +1193,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-26"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -1034,10 +1324,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-24"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -1136,10 +1455,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-26"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -1238,10 +1586,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-03"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       },
       "post": {
@@ -1326,8 +1703,18 @@
               }
             }
           },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "ほかのサイトからの書き込み",
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1339,6 +1726,15 @@
         },
         "x-requirements": [
           "FR-03"
+        ],
+        "x-scope": "operate",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -1416,10 +1812,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-03"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -1528,8 +1953,18 @@
               }
             }
           },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "ほかのサイトからの書き込み",
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1541,6 +1976,15 @@
         },
         "x-requirements": [
           "FR-03"
+        ],
+        "x-scope": "operate",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -1649,8 +2093,18 @@
               }
             }
           },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "ほかのサイトからの書き込み",
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1662,6 +2116,15 @@
         },
         "x-requirements": [
           "FR-03"
+        ],
+        "x-scope": "operate",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -1741,10 +2204,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-24"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -1810,10 +2302,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-24"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -1879,11 +2400,40 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-28",
           "FR-29"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -1949,10 +2499,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-28"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -1988,7 +2567,9 @@
         },
         "x-requirements": [
           "FR-30"
-        ]
+        ],
+        "x-scope": "public",
+        "security": []
       }
     },
     "/api/v1/fleet": {
@@ -2019,11 +2600,40 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-23",
           "FR-14"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -2100,10 +2710,39 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "x-requirements": [
           "FR-23"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       },
       "post": {
@@ -2174,8 +2813,18 @@
               }
             }
           },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "ほかのサイトからの書き込み",
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2188,6 +2837,15 @@
         "x-requirements": [
           "FR-01",
           "FR-23"
+        ],
+        "x-scope": "operate",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -2260,8 +2918,18 @@
               }
             }
           },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "ほかのサイトからの書き込み",
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2274,6 +2942,15 @@
         "x-requirements": [
           "FR-02",
           "FR-23"
+        ],
+        "x-scope": "operate",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -2340,8 +3017,18 @@
               }
             }
           },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "ほかのサイトからの書き込み",
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2353,6 +3040,15 @@
         },
         "x-requirements": [
           "FR-21"
+        ],
+        "x-scope": "operate",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
       }
     },
@@ -2419,8 +3115,18 @@
               }
             }
           },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "403": {
-            "description": "ほかのサイトからの書き込み",
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2432,7 +3138,190 @@
         },
         "x-requirements": [
           "FR-21"
+        ],
+        "x-scope": "operate",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
         ]
+      }
+    },
+    "/api/v1/session": {
+      "get": {
+        "tags": [
+          "service"
+        ],
+        "summary": "Get Session",
+        "description": "今の鍵の名前・入口・範囲（画面がログインしているかを知る）。",
+        "operationId": "get_session",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-30"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "service"
+        ],
+        "summary": "Create Session",
+        "description": "鍵を HttpOnly・SameSite=Strict のクッキーに替える（画面のログイン。/login#<鍵> のページが呼ぶ）。",
+        "operationId": "create_session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "送った中身が JSON として読めない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-30"
+        ],
+        "x-scope": "public",
+        "security": []
+      },
+      "delete": {
+        "tags": [
+          "service"
+        ],
+        "summary": "Delete Session",
+        "description": "ログアウト：クッキーを消す。",
+        "operationId": "delete_session",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-30"
+        ],
+        "x-scope": "public",
+        "security": []
       }
     }
   },
@@ -3183,6 +4072,23 @@
           "offset"
         ],
         "title": "LogChunk"
+      },
+      "Login": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Key",
+            "description": "入口の鍵（ログインの URL の # の後ろ）"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "Login"
       },
       "Message": {
         "properties": {
@@ -4052,6 +4958,43 @@
         ],
         "title": "Said"
       },
+      "Session": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "entry": {
+            "type": "string",
+            "enum": [
+              "screen",
+              "cli",
+              "mcp"
+            ],
+            "title": "Entry"
+          },
+          "scopes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "operate",
+                "admin"
+              ]
+            },
+            "type": "array",
+            "title": "Scopes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "entry",
+          "scopes"
+        ],
+        "title": "Session",
+        "description": "今の鍵。鍵そのものは返さない。"
+      },
       "SloAlert": {
         "properties": {
           "key": {
@@ -4812,6 +5755,19 @@
         ],
         "title": "Problem",
         "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "CLI と道具の鍵（入口ごと）"
+      },
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "ac_key",
+        "description": "画面のログインで替えたクッキー"
       }
     }
   },

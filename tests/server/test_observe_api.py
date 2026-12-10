@@ -3,13 +3,12 @@
 import json
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from application_creator.adapters import products
 from application_creator.core import telemetry as t
 from application_creator.core.products import ProductInfo
 from application_creator.server.app import create_app, create_root_app
 from tests.adapters.test_analysis import gate, metric_line, write
+from tests.server.signin import signed_in
 
 
 def test_quality_and_evaluation(tmp_path: Path) -> None:
@@ -20,7 +19,7 @@ def test_quality_and_evaluation(tmp_path: Path) -> None:
     (tmp_path / "runs").mkdir()
     (tmp_path / "runs" / "slo.json").write_text(json.dumps({"at": 1, "objectives": []}), encoding="utf-8")
     products.register(tmp_path, ProductInfo(name="todo", title="やること", repo_url=None, created_at=1))
-    client = TestClient(create_root_app(tmp_path))
+    client = signed_in(create_root_app(tmp_path))
     q = client.get("/api/v1/products/todo/quality").json()
     assert q["slo"] == {"at": 1, "objectives": []}
     assert {"gate": "ci", "label": "pass", "count": 2} in q["gates"]
@@ -30,7 +29,7 @@ def test_quality_and_evaluation(tmp_path: Path) -> None:
 
 
 def test_without_records_the_pages_are_empty(tmp_path: Path) -> None:
-    client = TestClient(create_app(tmp_path / "home"))
+    client = signed_in(create_app(tmp_path / "home"))
     q = client.get("/api/v1/products/local/quality").json()
     assert q["slo"] is None
     assert q["gates"] == []
@@ -41,6 +40,6 @@ def test_a_broken_slo_record_does_not_break_the_page(tmp_path: Path) -> None:
     (tmp_path / "runs").mkdir()
     (tmp_path / "runs" / "slo.json").write_text('{"at": 1, "objectives": [{"key": "x"}]}', encoding="utf-8")
     products.register(tmp_path, ProductInfo(name="todo", title="やること", repo_url=None, created_at=1))
-    res = TestClient(create_root_app(tmp_path)).get("/api/v1/products/todo/quality")
+    res = signed_in(create_root_app(tmp_path)).get("/api/v1/products/todo/quality")
     assert res.status_code == 200
     assert res.json()["slo"] is None

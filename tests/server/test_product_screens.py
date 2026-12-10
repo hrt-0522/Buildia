@@ -11,6 +11,7 @@ from playwright.sync_api import Page
 
 from application_creator.adapters import products
 from application_creator.server.app import create_root_app
+from tests.server.conftest import log_in
 from tests.server.test_screens import free_port, no_horizontal_scroll
 
 
@@ -25,6 +26,11 @@ def base_url(root: Path) -> Iterator[str]:
     yield f"http://127.0.0.1:{port}"
     server.should_exit = True
     thread.join(timeout=5)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def logged_in(page: Page, base_url: str, root: Path) -> None:
+    log_in(page, base_url, root)
 
 
 def test_the_top_lists_the_apps(page: Page, base_url: str) -> None:

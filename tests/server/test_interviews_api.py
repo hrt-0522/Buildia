@@ -11,6 +11,7 @@ from application_creator.core.interview import InboxItem
 from application_creator.core.models import RoleSpec
 from application_creator.core.plan import NodeSpec, Plan, TaskSpec
 from application_creator.server.app import create_app
+from tests.server.signin import signed_in, with_cookie
 
 LOCAL = {"Origin": "http://testserver"}
 
@@ -25,7 +26,7 @@ def home(tmp_path: Path) -> Path:
 @pytest.fixture
 def client(home: Path) -> TestClient:
     home.mkdir(parents=True)
-    return TestClient(create_app(home))
+    return signed_in(create_app(home))
 
 
 def test_a_new_interview_is_put_in_the_inbox(client: TestClient, home: Path) -> None:
@@ -100,10 +101,10 @@ def test_a_started_interview_takes_no_more_messages(client: TestClient, home: Pa
     ("path", "body"),
     [(IV, {"title": "t", "text": "x"}), (IV + "/I001/messages", {"text": "x"})],
 )
-def test_requests_from_other_sites_are_refused(client: TestClient, home: Path, path: str, body: dict[str, str]) -> None:
-    """ほかのサイトのページから、手元のサーバーに書かせない（利用枠を使う操作のため）。"""
+def test_requests_from_other_sites_are_refused(home: Path, path: str, body: dict[str, str]) -> None:
+    """ほかのサイトのページから、手元のサーバーに書かせない（利用枠を使う操作のため）。ブラウザはクッキーで来る。"""
     _taken(home, "# 要求書\n")
-    refused = client.post(path, json=body, headers={"Origin": "https://evil.example"})
+    refused = with_cookie(create_app(home)).post(path, json=body, headers={"Origin": "https://evil.example"})
     assert refused.status_code == 403
     assert interviews.take(home) == []
 

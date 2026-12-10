@@ -332,6 +332,18 @@ class Start(Body):
     title: str = Field(default="", max_length=200)
 
 
+class Login(Body):
+    key: str = Field(min_length=1, max_length=200, description="入口の鍵（ログインの URL の # の後ろ）")
+
+
+class Session(Out):
+    """今の鍵。鍵そのものは返さない。"""
+
+    name: str
+    entry: Literal["screen", "cli", "mcp"]
+    scopes: list[Literal["read", "operate", "admin"]]
+
+
 class Ok(Out):
     ok: bool
 

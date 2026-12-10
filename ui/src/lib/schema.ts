@@ -50,6 +50,8 @@ export type InterviewSummaryPage = { items: InterviewSummary[]; next_cursor: str
 
 export type LogChunk = { text: string; offset: number; };
 
+export type Login = { key: string; };
+
 export type Message = { speaker: string; text: string; at: number; };
 
 export type NewInterview = { title: string; text: string; };
@@ -94,6 +96,9 @@ export type RunPage = { items: Run[]; next_cursor: string | null; };
 export type RunnerState = { alive: boolean; heartbeat: number | null; pid: number | null; };
 
 export type Said = { text: string; };
+
+/** 今の鍵。鍵そのものは返さない。 */
+export type Session = { name: string; entry: "screen" | "cli" | "mcp"; scopes: ("read" | "operate" | "admin")[]; };
 
 export type SloAlert = { key: string; window_s: number; consumed: number | null; threshold: number; };
 

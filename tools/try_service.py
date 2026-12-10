@@ -10,6 +10,7 @@
    - アプリの一覧に、取り込んだプロダクトが出る
    - 新しいアプリ（baton-trial-service-<日時>）を作ると、GitHub にリポジトリができ、要求定義の対話が始まる
    - 既存のアプリで、要求定義の対話が始まる（聞き手が答える）
+画面の鍵がまだ無ければ作り、ログインの URL を runs/M8-try/login.txt（0600）に書く（docs/api.md#keys）。
 止めるときは args に "--stop"（サーバーを launchd から外し、fleet を止める）。
 結果は runs/M8-try/checks.json。新しいアプリの名前は、試しのリポジトリを消す道具で消せる形。
 """
@@ -30,6 +31,7 @@ from application_creator.adapters import git, products
 from application_creator.adapters.github import GitHub
 from application_creator.core.products import ProductInfo
 from application_creator.server import launchd
+from application_creator.server.keys import KeyStore
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M8-try"
@@ -117,8 +119,31 @@ def interview_answered(http: httpx.Client, name: str, title: str, text: str) -> 
     return dict(wait_for(answered, 15 * 60, 10))
 
 
+def screen_login(root: Path, port: int) -> str:
+    """画面の鍵が無ければ作り、ログインの URL を login.txt（本人だけが読める）に書く。"""
+    store = KeyStore(root)
+    if any(k.entry == "screen" and k.revoked_at is None for k in store.listed()):
+        return "画面の鍵はもうある（無くしたら keys revoke して、この道具をもう一度）"
+    secret, key = store.create("画面", "screen", ["read", "operate"])
+    path = OUT / "login.txt"
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(f"http://127.0.0.1:{port}/login#{secret}\n")
+    return f"{path.relative_to(ROOT)} を開く（鍵 {key.key_id}）"
+
+
 def check(root: Path, port: int) -> dict[str, object]:
-    http = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30)
+    """確かめの間だけ使う CLI の鍵で API を呼ぶ。終わったら取り消す。"""
+    store = KeyStore(root)
+    secret, key = store.create("try_service", "cli", ["read", "operate"])
+    try:
+        return checked(root, port, secret)
+    finally:
+        store.revoke(key.key_id)
+
+
+def checked(root: Path, port: int, secret: str) -> dict[str, object]:
+    http = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30, headers={"Authorization": f"Bearer {secret}"})
     health = wait_for(lambda: http.get("/api/v1/health").json(), 120)
 
     def fleet_up() -> dict[str, Any] | None:
@@ -183,7 +208,12 @@ def main(argv: list[str]) -> int:
         port = choose_port(root)
         plist = launchd.install(root, port, "--root")
         stop_old_fleet(root)
-        result: dict[str, object] = {"root": str(root), "plist": str(plist), "url": f"http://127.0.0.1:{port}"}
+        result: dict[str, object] = {
+            "root": str(root),
+            "plist": str(plist),
+            "url": f"http://127.0.0.1:{port}",
+            "login": screen_login(root, port),
+        }
         if not args.no_check:
             result.update(check(root, port))
     except BaseException:

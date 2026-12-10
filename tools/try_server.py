@@ -28,6 +28,7 @@ from application_creator.core.plan import NodeSpec, Plan, TaskSpec
 from application_creator.runner.executors import DockerExecutor
 from application_creator.runner.loop import Runner
 from application_creator.server import launchd
+from application_creator.server.keys import KeyStore
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M3-try"
@@ -65,9 +66,13 @@ def free_port() -> int:
 PORT = 0
 
 
+HEADERS: dict[str, str] = {}  # 確かめの間だけ使う鍵（try_once が作る）
+
+
 def get(path: str) -> tuple[int, str]:
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}{path}", timeout=5) as res:
+        request = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", headers=HEADERS)
+        with urllib.request.urlopen(request, timeout=5) as res:  # noqa: S310 - 手元のサーバー
             return res.status, res.read().decode("utf-8")
     except Exception as exc:
         return 0, str(exc)
@@ -108,6 +113,8 @@ def try_once() -> dict[str, bool]:
     image = ensure_agent_image(install_sdk=False, install_emulator=False)
     Runner(store=store, repo=repo, home=home, executor=DockerExecutor(image)).run()
 
+    secret, _ = KeyStore(home.resolve()).create("try_server", "cli", ["read"])
+    HEADERS["Authorization"] = f"Bearer {secret}"
     global PORT  # noqa: PLW0603 - この確かめの中だけで使うポート
     PORT = free_port()
     launchd.install(home.resolve(), PORT)

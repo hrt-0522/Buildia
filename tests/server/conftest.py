@@ -3,6 +3,7 @@
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import Page, sync_playwright
@@ -13,6 +14,7 @@ from application_creator.core.models import FakeAction, RoleSpec
 from application_creator.core.plan import NodeSpec, Plan, TaskSpec
 from application_creator.core.products import ProductInfo, ProductRequest
 from application_creator.runner.loop import Runner
+from application_creator.server.keys import KeyStore
 from tests.helpers import InlineExecutor, make_repo
 
 ROLE = RoleSpec(name="実装役", writable=["src/*"])
@@ -92,3 +94,12 @@ def page(base_url: str) -> Iterator[Page]:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         yield page
         browser.close()
+
+
+def log_in(page: Page, base_url: str, root: Path) -> None:
+    """画面と同じ手順でログインする：受け口で作った鍵の URL（/login#<鍵>）を開く。"""
+    secret, _ = KeyStore(root).create("画面のテスト", "screen", ["read", "operate"])
+    origin = "{0.scheme}://{0.netloc}".format(urlsplit(base_url))
+    page.goto(f"{origin}/login#{secret}")
+    page.wait_for_url(f"{origin}/")
+    assert secret not in page.url

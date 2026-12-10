@@ -11,7 +11,6 @@ from collections.abc import AsyncIterator, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi import Path as PathParam
@@ -27,6 +26,8 @@ from application_creator.core.schedule import blocked
 from application_creator.core.telemetry import NULL_TELEMETRY, TelemetrySink, VersionStamp, format_traceparent
 from application_creator.core.trace import Span, new_span_id, new_trace_id
 from application_creator.server import schemas as s
+from application_creator.server.auth import authorize
+from application_creator.server.keys import Scope
 from application_creator.server.problems import ApiError
 
 MAX_PARALLEL = 2
@@ -51,11 +52,16 @@ TAGS = {
 }
 
 
-def requirements(*ids: str, tag: str) -> dict[str, Any]:
-    """操作が満たす要件の番号（docs/requirements.md#fr。OpenAPI の x-requirements）と、操作のまとまり（TAGS）。"""
+def requirements(*ids: str, tag: str, scope: Scope | None = "read") -> dict[str, Any]:
+    """操作が満たす要件の番号（docs/requirements.md#fr。OpenAPI の x-requirements）、まとまり（TAGS）、鍵の範囲。
+
+    scope が None の操作は、鍵が要らない（health と session だけ）。
+    """
     if tag not in TAGS:
         raise ValueError(f"知らないまとまり：{tag}")
-    return {"openapi_extra": {"x-requirements": list(ids)}, "tags": [tag]}
+    extra: dict[str, Any] = {"x-requirements": list(ids), "x-scope": scope or "public"}
+    deps = [] if scope is None else [Depends(authorize(scope))]
+    return {"openapi_extra": extra, "tags": [tag], "dependencies": deps}
 
 
 def paged[P: s.Page[Any]](model: type[P], items: Sequence[Any], cursor: str | None, limit: int) -> P:
@@ -271,13 +277,6 @@ def app_root(request: Request) -> Path:
 def app_telemetry(request: Request) -> TelemetrySink:
     sink: TelemetrySink = getattr(request.app.state, "telemetry", NULL_TELEMETRY)
     return sink
-
-
-def same_origin(request: Request) -> None:
-    """ほかのサイトのページからの書き込みを断る（利用枠を使う操作のため）。Origin が無いもの（curl など）は通す。"""
-    origin = request.headers.get("origin")
-    if origin is not None and urlsplit(origin).netloc != request.headers.get("host"):
-        raise ApiError(403, "ほかのサイトからは書けない")
 
 
 Home = Annotated[ProductHome, Depends(product_home)]
@@ -592,8 +591,7 @@ def get_interview(p: Home, interview_id: InterviewId) -> s.InterviewDetail:
 @router.post(
     "/products/{product}/interviews",
     status_code=201,
-    dependencies=[Depends(same_origin)],
-    **requirements("FR-03", tag="interviews"),
+    **requirements("FR-03", tag="interviews", scope="operate"),
 )
 def create_interview(p: Home, body: s.NewInterview, telemetry: Telemetry) -> s.InterviewCreated:
     """新しい対話を始める（最初の発言を置く）。"""
@@ -609,9 +607,8 @@ def create_interview(p: Home, body: s.NewInterview, telemetry: Telemetry) -> s.I
 @router.post(
     "/products/{product}/interviews/{interview_id}/messages",
     status_code=202,
-    dependencies=[Depends(same_origin)],
     responses={409: {"description": "この対話は、もう機能を始めた"}},
-    **requirements("FR-03", tag="interviews"),
+    **requirements("FR-03", tag="interviews", scope="operate"),
 )
 def post_interview_message(p: Home, interview_id: InterviewId, body: s.Said, telemetry: Telemetry) -> s.Ok:
     """対話に発言する。"""
@@ -627,9 +624,8 @@ def post_interview_message(p: Home, interview_id: InterviewId, body: s.Said, tel
 @router.post(
     "/products/{product}/interviews/{interview_id}/start",
     status_code=202,
-    dependencies=[Depends(same_origin)],
     responses={409: {"description": "要求書の下書きがまだ無いか、もう始めた"}},
-    **requirements("FR-03", tag="interviews"),
+    **requirements("FR-03", tag="interviews", scope="operate"),
 )
 def start_interview(p: Home, interview_id: InterviewId, body: s.Start, telemetry: Telemetry) -> s.Ok:
     """要求書の下書きから、機能を始める。"""

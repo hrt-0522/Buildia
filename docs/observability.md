@@ -142,7 +142,7 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 {#slo-events}
 ### SLO の出来事
 
-[監視の目標（SLO）](slo.md) を数えるための出来事は、名前（`event_name`）の付いた OTLP のログで送る（`TelemetrySink.event`）。名前と属性は名前の一覧（`core/telemetry.py`、版 1.1.0）にある。
+[監視の目標（SLO）](slo.md) を数えるための出来事は、名前（`event_name`）の付いた OTLP のログで送る（`TelemetrySink.event`）。名前と属性は名前の一覧（`core/telemetry.py`、版 1.2.0）にある。
 
 {.label-first}
 | 出来事 | 出すところ | 属性 |
@@ -154,6 +154,7 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 | `app_creator.intake.triaged` | 入口の Issue を仕分けたとき | `app_creator.intake.duration`（Issue を作ってからの秒）・`app_creator.issue.number` |
 | `app_creator.task.merged` | ランナーが PR をマージしたとき | `app_creator.merge.ci_green`（マージしたコミットで CI が通っていたか） |
 | `app_creator.service.started` | 常駐の fleet が起きたとき | `app_creator.service.commit_time`（動かすコードのコミットの時刻） |
+| `app_creator.api.audit` | API の書き換える操作 1 つ（断ったものも。[操作の記録](api.md#audit)） | `app_creator.api.operation`・`app_creator.api.status`・`app_creator.api.key.name`・`app_creator.api.entry`・`app_creator.api.error_code`・`app_creator.product` |
 
 {#store}
 ## 集め方と置き場

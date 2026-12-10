@@ -327,7 +327,7 @@
 <h2><span class="num">7</span>ログ</h2>
 <p>Python のログにトレースの ID とスパンの ID を入れ、OTLP でも送る（<code>adapters/telemetry.py</code> のログの口）。ランナーは、タスクのノードを扱う間、そのタスクのスパンの中にいることにする。ログからトレースへ、トレースからログへ飛べる。サーバーのログは、サーバーの操作のスパンと一緒に入れる（これから）。</p>
 <h3 id="slo-events">SLO の出来事</h3>
-<p><a href="slo.html">監視の目標（SLO）</a> を数えるための出来事は、名前（<code>event_name</code>）の付いた OTLP のログで送る（<code>TelemetrySink.event</code>）。名前と属性は名前の一覧（<code>core/telemetry.py</code>、版 1.1.0）にある。</p>
+<p><a href="slo.html">監視の目標（SLO）</a> を数えるための出来事は、名前（<code>event_name</code>）の付いた OTLP のログで送る（<code>TelemetrySink.event</code>）。名前と属性は名前の一覧（<code>core/telemetry.py</code>、版 1.2.0）にある。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -371,6 +371,11 @@
 <td><code>app_creator.service.started</code></td>
 <td>常駐の fleet が起きたとき</td>
 <td><code>app_creator.service.commit_time</code>（動かすコードのコミットの時刻）</td>
+</tr>
+<tr>
+<td><code>app_creator.api.audit</code></td>
+<td>API の書き換える操作 1 つ（断ったものも。<a href="api.html#audit">操作の記録</a>）</td>
+<td><code>app_creator.api.operation</code>・<code>app_creator.api.status</code>・<code>app_creator.api.key.name</code>・<code>app_creator.api.entry</code>・<code>app_creator.api.error_code</code>・<code>app_creator.product</code></td>
 </tr>
 </tbody>
 </table>

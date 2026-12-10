@@ -10,6 +10,7 @@ from application_creator.adapters.state import StateStore
 from application_creator.core.models import RoleSpec
 from application_creator.core.plan import NodeSpec, Plan, TaskSpec
 from application_creator.server.app import create_app
+from tests.server.signin import signed_in
 
 ROLE = RoleSpec(name="要件定義役", writable=["docs/baton/*"])
 
@@ -56,7 +57,7 @@ def home(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def client(home: Path) -> TestClient:
-    return TestClient(create_app(home))
+    return signed_in(create_app(home))
 
 
 def test_features_show_their_phases_and_tasks(client: TestClient) -> None:

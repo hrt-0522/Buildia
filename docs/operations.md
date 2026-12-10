@@ -1,0 +1,154 @@
+---
+title: 運用の手順
+kicker: APPLICATION CREATOR · 運用の手順
+lead: Mac に常駐する Application Creator の配置と、設置・更新・止め方・起こし方、止まったときにすること、リリースとバージョンの決まり。
+numbered: true
+meta:
+  - [関係する文書, '[監視の目標（SLO）](slo.md)・[障害の振り返り](postmortems.md)・[観測の設計](observability.md)']
+---
+
+{#about}
+## この文書について
+
+Application Creator を動かし続けるための今の手順を表す。コードや動かし方を変えた PR で一緒に直す。何を見て、どうなったら知らせるかは [監視の目標（SLO）](slo.md)、起きた障害の記録は [障害の振り返り](postmortems.md) にある。お手本は Textbook Creator の運用の手順（docs/operations/runbook.md）。
+
+{#rules}
+## 決まり
+
+- Mac で動かすもの（Colima・キーチェーン・本物の役・launchd）は、**Mac の受け口**に頼む。接続済みのフォルダ（Mac の Application Creator の写し）の `runs/jobs/<ID>.json` に依頼を置くと、見張りが動かす。人にコマンドを打ってもらわない
+- 人に頼むのは、受け口の見張りが止まっているとき、または見張りの最初の設置だけ。頼むコマンドには必ず `> runs/<名前>.log 2>&1` を付け、画面の出力を写してもらわない
+- 自動の仕事は止めない（[止めない・再開する](crosscutting.md#never-stop)）。利用枠・メモリ・ディスクの待ちは設計どおりの待ち。モデルを下げて急がせない
+- 回り続けているものを見つけたら、すぐ止める（試しなら `runs/jobs/stop/<ID>`、プロダクトなら画面の止めるスイッチ）
+
+{#deployment}
+## 配置
+
+すべて 1 台の Mac（MacBook Air M3、メモリ 8GB）の中で動く。コンテナは Colima の VM（CPU 4・メモリ 4GB から始める）の中で動く。
+
+{.label-first}
+| もの | どこで動くか | 何をするか | 名前・場所 |
+|---|---|---|---|
+| 受け口の見張り | Mac（launchd） | 依頼のファイルを拾い、`update`（git pull と uv sync）と `try`（`tools/try_*.py`）を 1 つずつ動かす。2 秒ごとに見る | launchd のラベル `dev.application-creator.jobs`。`python -m application_creator.jobs watch` |
+| サーバー | Mac（launchd） | 画面と API を出す。fleet の生きている印を見張り、30 秒より古ければ起こし直す。Mac の中（127.0.0.1）にだけ開く | launchd のラベル `dev.application-creator.server`。ふつうは `http://127.0.0.1:8765`（ふさがっていれば 8775 までの次の空き） |
+| fleet（ランナー） | Mac（サーバーが別のセッションで起こす） | 登録したプロダクトのグラフをまとめて動かす。push・PR・マージ・リポジトリの作成をする。サーバーを止めても止まらない。置き場所ごとに 1 つだけ（ロック） | `python -m application_creator.runner fleet --root <root> --github`。生きている印は `<root>/fleet.json` |
+| 役のコンテナ | Colima の Docker | 1 つの役の 1 つのタスクだけをして捨てられる。同時に全体で 2 つまで。メモリの上限 1.5GB。GitHub の書き込み権限は無い | イメージ `application-creator-agent:<指紋>`。観測を送るときは Docker のネットワーク `application-creator` に入る |
+| Collector | Colima の Docker | OTLP を受け、ファイルに書く。受け口は Mac の中（`127.0.0.1:4318`）だけ。役のコンテナからは `http://collector:4318` | コンテナ `application-creator-collector`、ネットワーク `application-creator`、メモリの上限 256MB、落ちたら Docker が起こし直す |
+| 秘密 | Mac のキーチェーン | GitHub の PAT と Claude のトークン。fleet が取り出す | ファイルにも画面にも出さない |
+
+常駐の置き場所（`<root>`）は `~/Private/Tech/Dev/baton-home`。Colima がコンテナに見せるのはホームの下だけなので、マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（`/var/folders/…`）に置かない。
+
+### 記録とログの置き場
+
+{.label-first}
+| 見たいこと | 場所 |
+|---|---|
+| 受け口の依頼の出力と終わり方 | 写しの `runs/<ID>.log`・`runs/jobs/done/<ID>.json` |
+| 受け口の見張りが生きているか | 写しの `runs/jobs/status.json`（`at` が古ければ止まっている）。見張り自身の出力は `runs/jobs/watcher.log` |
+| 常駐の設置の結果と画面の URL | 写しの `runs/M8-try/checks.json`（`url`）。失敗したら `runs/M8-try/error.txt` |
+| サーバーの出力 | `<root>/server.log` |
+| fleet の出力 | `<root>/fleet.log`・`<root>/runner-stdout.log` |
+| プロダクトごとの状態と記録 | `<root>/products/<名前>/home/`（`state.db`・`runner.log`・`runs/`） |
+| 止めるスイッチ | `<root>/products/<名前>/paused.json` |
+| 観測の記録（トレース・メトリクス・ログ） | `<root>/telemetry/{traces,metrics,logs}.jsonl`（100MB で回す。消さない） |
+| 設定のバージョンの元の JSON | `<root>/telemetry/configs/<バージョン>.json` |
+| SLO の知らせ | `<root>/runs/alerts.jsonl`（これから。M12、#114） |
+
+{#service}
+## 設置・更新・止め方・起こし方
+
+どれも受け口に依頼のファイルを置いて頼む。`<ID>` は重ならない名前にする（例：`20261210-update`）。
+
+{.label-first}
+| したいこと | 依頼（`runs/jobs/<ID>.json`） | 確かめ |
+|---|---|---|
+| 写しを main の最新にする | `{"kind": "update"}` | `runs/jobs/done/<ID>.json` が `finished`。サーバーが常駐していれば起こし直される |
+| 常駐を置く・新しいコードで起こし直す | `{"kind": "try", "script": "try_service.py", "args": []}` | `runs/M8-try/checks.json` の `passed` と `url`。サーバーを置き直し、前の fleet を止める。サーバーが新しいコードで fleet を起こし直す |
+| 置くだけで、確かめない | `{"kind": "try", "script": "try_service.py", "args": ["--no-check"]}` | 同じ |
+| 常駐を止める | `{"kind": "try", "script": "try_service.py", "args": ["--stop"]}` | サーバーを launchd から外し、fleet を止める。次に `try_service.py` を動かすまで起きない |
+| 動いている依頼を止める | `runs/jobs/stop/<ID>`（中身は空でよい） | 終わり方が `stopped` |
+| プロダクト 1 つだけを止める | 画面の止めるスイッチ（`POST /api/products/<名前>/pause`、戻すのは `resume`） | 一覧に止めていると出る。動いている実行は終わるまで待つ |
+
+### main にマージしたあと
+
+1. 受け口に `update` を頼む
+2. 終わったら、`try_service.py` を頼む。サーバーと fleet が新しいコードで起き直す
+3. `checks.json` の `passed` を見る。途中だったタスクは、起き直したあとに実行の前のコミットから続きをやり直す（[8.3](basic-design.md#orchestration)）
+
+24 時間以内に新しいコードで動いているかは SLO `fresh_deploy` で測る（[監視の目標](slo.md)）。
+
+### 観測の Collector
+
+- `run`・`feature`・`daemon`・`fleet` に `--telemetry` を付けると、ランナーが Collector のコンテナを起こし（動いていればそのまま）、ランナーと役のコンテナの送り先にする（`adapters/collector.py`）
+- 今、サーバーが起こす常駐の fleet には `--telemetry` を付けていない。常駐で記録を集めるのは、Mac でのメモリを測ってから決める（#139）
+- 止めるときは Colima の Docker で `application-creator-collector` を止める。記録のファイルは残る
+
+### 戻す
+
+main に入った変更で壊れたときは、その PR を戻す PR（`git revert`）を作り、同じ流れ（CI → squash マージ）で入れてから、上の 1〜3 をやり直す。手元だけを前のコミットに戻すことはしない。戻したら、[障害の振り返り](postmortems.md) に書く。
+
+{#trouble}
+## 止まったとき・おかしいとき
+
+まず画面（プロダクトの一覧と確認待ち）を見る。画面が開かなければ、下の表の順に確かめる。
+
+{.label-first}
+| 起きていること | 見分け方 | すること |
+|---|---|---|
+| 受け口の見張りが止まっている | `runs/jobs/status.json` の `at` が古い（数分より前）。置いた依頼が `done/` に移らない | 下の「見張りが止まったとき」 |
+| 画面が開かない | `http://127.0.0.1:<ポート>/api/health` が返らない | `<root>/server.log` の最後を見る。受け口で `try_service.py` を頼んで置き直す |
+| fleet が動いていない | 画面の一覧で fleet が動いていない。`<root>/fleet.json` の時刻が古い | サーバーが 30 秒で起こし直す。戻らなければ `<root>/fleet.log`・`runner-stdout.log` の最後を見る |
+| 利用枠の上限で待っている | ログに戻る時刻 | 何もしない。戻る時刻に続きから動く |
+| メモリかディスクの待ち | ログに待ちの理由 | 待ちが長いなら、下の「ディスクが足りない」 |
+| ディスクが足りない | Mac か Colima の VM の空きが 4GB を切り、新しいコンテナを起こさずに待っている。書き込みで `No space left on device`（Errno 28） | 受け口で `try_cleanup.py` を頼む（Application Creator のイメージとビルドのキャッシュを消し、VM の空きを Mac に返す。結果は `runs/cleanup.json`）。観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる |
+| ディスクのあと Docker が I/O エラーを返し続ける | コンテナを起こせない | 受け口で `try_colima_restart.py` を頼む（同じ設定で Colima を起こし直す。中のイメージとコンテナは消さない。結果は `runs/colima-restart.json`） |
+| Colima が無い・動いていない | Docker につながらない。`try_colima_restart.py` が失敗する | Colima を入れる・起こすのは人に頼む（最初の設置と同じ扱い）。頼むコマンドには `> runs/<名前>.log 2>&1` を付ける |
+| 同じところを回り続ける | 同じ Issue・PR・CI が何度も動く | 画面の止めるスイッチで止める。試しなら `runs/jobs/stop/<ID>`。原因を Issue にする |
+| リポジトリが消えた | GitHub が 404 を返す | fleet がそのプロダクトを止める（止めるスイッチに理由が書かれる）。リポジトリを戻すか、登録を外す |
+
+{#watcher-down}
+### 見張りが止まったとき
+
+受け口が止まっていると、依頼で直すことができない。人に、Mac の Application Creator の写しで次を打ってもらう（2026-12-08 はこの手順で戻した）。
+
+```bash
+git pull --ff-only origin main > runs/watcher-reinstall.log 2>&1 && uv sync >> runs/watcher-reinstall.log 2>&1 && uv run python -m application_creator.jobs install >> runs/watcher-reinstall.log 2>&1
+```
+
+- `install` は、前の見張りを外してから置き直す。古い名前（`dev.baton.jobs`）の見張りが残っていれば外す
+- 置き直したら、`runs/jobs/status.json` の `at` が新しくなったことを確かめる
+- 止まっていた原因（ディスクなど）を先に直す。ディスクが満杯のままだと、置き直してもまた止まる
+- 止まっていた時間が長ければ、[障害の振り返り](postmortems.md) を書く
+
+{#release}
+## リリースとバージョン
+
+Application Creator は 1 人・1 台の Mac で使う道具なので、版番号を付けたリリースはしない。main のコミットがそのまま版になる。
+
+{.label-first}
+| もの | 決まり |
+|---|---|
+| main | いつも動く状態に保つ。変更はすべて Issue → ブランチ → PR → CI → squash マージ。main に直接 push しない |
+| 変更の記録 | squash マージのコミット（Conventional Commits の題と PR の番号）が、そのまま変更の記録。別の CHANGELOG は持たない |
+| Application Creator の版 | `service.version` はコミットの頭 12 桁（`git rev-parse --short=12 HEAD`）。git でなければ配布の版。環境変数 `APPLICATION_CREATOR_VERSION` で上書きできる（`adapters/telemetry.py`）。すべての記録に付く |
+| 設定のバージョン | 結果を左右する設定（役の指示・モデル・道具・書いてよい場所・上限・スキル・設計書の種類）を並べた JSON の SHA-256 の頭 12 桁（`app_creator.config.version`）。元の JSON は `<root>/telemetry/configs/` に残す（[約束 1](observability.md#contracts)） |
+| 名前の一覧のバージョン | 観測の名前の一覧の版（`core/telemetry.py` の `SCHEMA_VERSION`。今は 1.0.0）。名前を変えたら上げる。契約テストが指紋とバージョンの組を確かめる（[約束 2](observability.md#contracts)） |
+| 役のイメージ | Dockerfile とコードから作った指紋のタグ。中身が同じなら作り直さない |
+| 届け方 | マージしたら、受け口の `update` → `try_service.py`（[main にマージしたあと](#service)） |
+
+{#open}
+## 未決事項と推奨
+
+{.label-first}
+| 未決 | 推奨 | 決める時期 |
+|---|---|---|
+| 常駐の fleet で観測を集めるか | Collector のメモリを Mac で測ってから、常駐にも `--telemetry` を付ける | #139 |
+| 更新を人の手から外すか | main の更新を見つけたら、受け口が `update` と `try_service.py` を自分で動かす形にする。`fresh_deploy` の結果を見てから決める | M12 の結果を見てから |
+| 見張りの止まりに気づく | 見張りの生きている印を SLO で数え、知らせる | [監視の目標](slo.md#open) |
+
+{#sources}
+## 出典
+
+- `src/application_creator/jobs/`（受け口の見張りと launchd）、`src/application_creator/server/launchd.py`・`supervisor.py`（サーバーの常駐と fleet の起こし直し）
+- `tools/try_service.py`・`try_cleanup.py`・`try_colima_restart.py`
+- `src/application_creator/adapters/collector.py`（Collector）
+- [#124](https://github.com/hrt-0522/application-creator/issues/124)

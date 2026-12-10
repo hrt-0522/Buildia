@@ -35,6 +35,10 @@ PAGES: list[tuple[str, str]] = [
     ("documents", "文書の一覧"),
     ("crosscutting", "横断の考え方"),
     ("observability", "観測の設計"),
+    ("quality", "品質の要件"),
+    ("slo", "監視の目標"),
+    ("operations", "運用の手順"),
+    ("postmortems", "障害の振り返り"),
     ("glossary", "用語集"),
 ]
 

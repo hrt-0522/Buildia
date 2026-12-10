@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>品質の要件</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/quality.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="documents.html">文書の一覧</a></li>
+      <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li><a href="observability.html">観測の設計</a></li>
+      <li class="current"><a href="quality.html" aria-current="page">品質の要件</a>
+        <ol class="page-toc">
+          <li><a href="#about">1. この文書について</a></li>
+          <li><a href="#priority">2. 優先順位</a></li>
+          <li><a href="#characteristics">3. 品質特性ごとの目標</a></li>
+          <li><a href="#scenarios">4. 品質シナリオ</a></li>
+          <li><a href="#how">5. 確かめ方</a></li>
+          <li><a href="#sources">6. 出典</a></li>
+        </ol>
+      </li>
+      <li><a href="slo.html">監視の目標</a></li>
+      <li><a href="operations.html">運用の手順</a></li>
+      <li><a href="postmortems.html">障害の振り返り</a></li>
+      <li><a href="glossary.html">用語集</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 品質の要件</div>
+  <h1>品質の要件</h1>
+  <p class="lead">Application Creator に求める品質を、ISO/IEC 25010 の 9 つの品質特性ごとの目標と、確かめる場面（品質シナリオ）で表す。</p>
+  <dl class="meta">
+    <dt>型</dt><dd>arc42 10 節・ISO/IEC 25010:2023</dd>
+    <dt>関係する文書</dt><dd><a href="slo.html">監視の目標（SLO）</a>・<a href="crosscutting.html">横断の考え方</a>・<a href="observability.html">観測の設計</a></dd>
+  </dl>
+</header>
+
+<section id="about">
+<h2><span class="num">1</span>この文書について</h2>
+<p>Application Creator（道具そのもの）に求める品質を表す。今を表す文書なので、目標や確かめ方を変えた PR で一緒に直す。お手本は Textbook Creator の品質の要件（docs/product/quality.md）。</p>
+<p>型は ISO/IEC 25010:2023 の製品の品質モデル（品質特性 9 つ）。特性ごとに目標を書き、それを確かめる場面を品質シナリオ（きっかけ → 道具の動き → 測るもの・合格の線 → 今）で書く。</p>
+<p>数字の目標のうち、止まらないことに関わるものは <a href="slo.html">監視の目標（SLO）</a> が正本。ここでは場面として並べる。まだ測っていないものは「これから」と書き、Issue をつなぐ。</p>
+</section>
+
+<section id="priority">
+<h2><span class="num">2</span>優先順位</h2>
+<ol>
+<li><strong>作るものの品質</strong>（機能適合性）。合否はエージェントに決めさせず、CI とプログラムが決める。テストを先に書き、落ちることを確かめてから実装する。時間がかかっても待つ。モデルを勝手に下げない</li>
+<li><strong>止まらないこと</strong>（信頼性）。利用枠・メモリ・ディスクの待ちは設計どおりの待ち。落ちても続きから戻る</li>
+<li><strong>回り続けないこと・手元を壊さないこと</strong>（安全性・セキュリティ）。同じ失敗で回り続けない。エージェントに GitHub の書き込み権限と本物の AWS の認証情報を渡さない</li>
+<li><strong>作り直せること・測れること</strong>（保守性・観測）</li>
+<li>速さと費用は、上の 4 つを崩さない範囲で良くする</li>
+</ol>
+</section>
+
+<section id="characteristics">
+<h2><span class="num">3</span>品質特性ごとの目標</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>品質特性（ISO/IEC 25010:2023）</th>
+<th>この道具での意味</th>
+<th>目標</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>機能適合性（Functional suitability）</td>
+<td>人が決めた機能が、要求どおりに実装され、main に入る</td>
+<td>CI が通っていないコミットを main にマージしない。どのタスクも、テストが先に落ちたことを確かめてから実装する（<a href="basic-design.html#gates">品質ゲート</a>）</td>
+</tr>
+<tr>
+<td>性能効率性（Performance efficiency）</td>
+<td>メモリ 8GB の Mac で動き、利用枠を無駄に使わない</td>
+<td>同時に動かすコンテナは全体で 2 つまで。コンテナごとのメモリの上限は 1.5GB。同じ失敗で回り続けて利用枠を使わない（<a href="basic-design.html#orchestration">8.2</a>）</td>
+</tr>
+<tr>
+<td>互換性（Compatibility）</td>
+<td>ほかの道具と一緒に動き、標準の形でやり取りする</td>
+<td>観測は OTLP、GitHub は REST API と git、コンテナは Docker の API。Mac の上でほかのアプリと同時に動く</td>
+</tr>
+<tr>
+<td>対話性（Interaction capability）</td>
+<td>人が関わる場面がすべて画面からでき、迷わない</td>
+<td>人がターミナルを打つのは、受け口の見張りの最初の設置と、見張りが止まったときだけ。止まったタスクには理由が画面と Issue に出る</td>
+</tr>
+<tr>
+<td>信頼性（Reliability）</td>
+<td>止まらず、止まっても続きから戻る</td>
+<td>fleet が設計どおり以外で止まる時間を 1% 未満にする。落ちても 2 分以内に続きから戻る（<a href="slo.html">SLO</a>）</td>
+</tr>
+<tr>
+<td>セキュリティ（Security）</td>
+<td>秘密が漏れず、エージェントが決めた範囲の外に触れない</td>
+<td>エージェントのコンテナに GitHub の書き込み権限と本物の AWS の認証情報を渡さない。秘密はキーチェーンに置き、ファイルと画面に出さない（<a href="crosscutting.html#secrets">秘密</a>）</td>
+</tr>
+<tr>
+<td>保守性（Maintainability）</td>
+<td>直しやすく、確かめやすい</td>
+<td>層の向きを import-linter で守る。テスト・ruff・mypy・文書の鮮度が通らない変更は入れない</td>
+</tr>
+<tr>
+<td>柔軟性（Flexibility）</td>
+<td>プロダクトの言語やモデル、認証の形を替えられる</td>
+<td>プロダクトの言語と道具は devcontainer（または Dockerfile）で決める。モデル・指示・上限は役の設定で替える。認証は設定 1 か所で切り替える（<a href="crosscutting.html#config">設定とバージョン</a>）</td>
+</tr>
+<tr>
+<td>安全性（Safety）</td>
+<td>人の手元とお金に害を出さない</td>
+<td>自動の仕事が回り続けない（止めるスイッチ・1 日の上限・ディスクの待ち）。エージェントは書いてよい場所の外に書けない</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="scenarios">
+<h2><span class="num">4</span>品質シナリオ</h2>
+<p>「今」の列は、ある（テストか CI で守っている）・一部・これから（Issue）のどれか。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>#</th>
+<th>特性</th>
+<th>きっかけ</th>
+<th>道具の動き</th>
+<th>測るもの・合格の線</th>
+<th>今</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q1</td>
+<td>機能適合性</td>
+<td>タスクのテストを書き終える</td>
+<td>実装の前に、ランナーがテストを動かし、落ちることを確かめる。落ちなければ止める</td>
+<td>テストが先に落ちていないタスクが、実装に進まない</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q2</td>
+<td>機能適合性</td>
+<td>PR の CI が終わる</td>
+<td>ランナーが、PR の先端のコミットでチェックがすべて成功したことを確かめてから、そのコミットを指定してマージする</td>
+<td>CI が通っていないコミットのマージが 0 件（SLO <code>merge_on_green</code>）</td>
+<td>ある。数えるのは M12（#114）</td>
+</tr>
+<tr>
+<td>Q3</td>
+<td>機能適合性</td>
+<td>関門を通った機能ができる</td>
+<td>外から採点し、関門の甘さを測る</td>
+<td>関門の合格と外の採点の食い違いの割合</td>
+<td>これから（M15、#117）</td>
+</tr>
+<tr>
+<td>Q4</td>
+<td>性能効率性</td>
+<td>タスクが 3 つ以上、同時に動ける</td>
+<td>ランナーが、全体で 2 つまでしかコンテナを起こさない。VM の空きメモリが 2GB を切ったら待つ</td>
+<td>同時に動くコンテナが 2 を超えない</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q5</td>
+<td>性能効率性</td>
+<td>同じ失敗が続く</td>
+<td>同じフィンガープリントが 2 回続いたら、上限の前でも止めて人の確認待ちにする</td>
+<td>同じ失敗で 3 回目の実行を起こさない</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q6</td>
+<td>性能効率性</td>
+<td>画面を開いている</td>
+<td>画面が状態と記録を読む</td>
+<td>画面の API の応答の時間</td>
+<td>これから（測っていない。M12、#114）</td>
+</tr>
+<tr>
+<td>Q7</td>
+<td>互換性</td>
+<td>観測を見る道具を替える</td>
+<td>どの部品も OTLP で Collector に送るだけなので、送る側は変わらない</td>
+<td>送る側のコードを変えずに置き場や道具を替えられる</td>
+<td>一部（Collector までは M11 で済み。読む側は M12、#114）</td>
+</tr>
+<tr>
+<td>Q8</td>
+<td>対話性</td>
+<td>タスクが上限まで合格しない</td>
+<td>ランナーが止めて、理由と失敗のログをタスクの Issue に書き、画面の確認待ちに出す</td>
+<td>確認待ちの項目に、理由とログがある</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q9</td>
+<td>対話性</td>
+<td>Mac で動かすもの（Colima・本物の役）を動かしたい</td>
+<td>受け口に依頼のファイルを置くと、見張りが動かす</td>
+<td>人がコマンドを打たずに済む</td>
+<td>ある。見張りが止まると届かない（<a href="postmortems.html">障害の振り返り</a>）</td>
+</tr>
+<tr>
+<td>Q10</td>
+<td>信頼性</td>
+<td>利用枠の上限の返事が来る</td>
+<td>全体で新しい実行を止め、戻る時刻まで待って続きから動く。モデルは下げない</td>
+<td>人の操作なしで再開する。待ちは止まった時間に数えない</td>
+<td>ある。待ちの時間のメトリクスは M11 で済み</td>
+</tr>
+<tr>
+<td>Q11</td>
+<td>信頼性</td>
+<td>fleet のプロセスが落ちる</td>
+<td>サーバーが、生きている印が 30 秒より古いと起こし直す。中断したタスクは、実行の前のコミットから続きをやり直す</td>
+<td>2 分以内に続きから戻った割合が 99%（SLO <code>recovery</code>）</td>
+<td>ある。数えるのは M12（#114）</td>
+</tr>
+<tr>
+<td>Q12</td>
+<td>信頼性</td>
+<td>動かしたいのに fleet が止まっている</td>
+<td>設計どおりの待ち（利用枠・メモリ・ディスク）でない止まりを数え、予算の減り方で知らせる</td>
+<td>止まりが動かしたい時間の 1% 未満（SLO <code>fleet_up</code>）</td>
+<td>これから（M12、#114）</td>
+</tr>
+<tr>
+<td>Q13</td>
+<td>信頼性</td>
+<td>入口の Issue が立つ</td>
+<td>ランナーが 5 分ごとに Issue を見て、プログラムで仕分ける</td>
+<td>15 分以内に仕分けた割合が 99%（SLO <code>intake</code>）</td>
+<td>ある。数えるのは M12（#114）</td>
+</tr>
+<tr>
+<td>Q14</td>
+<td>信頼性</td>
+<td>Application Creator の main にマージする</td>
+<td>受け口の update と <code>try_service.py</code> で、常駐を新しいコードで起こし直す</td>
+<td>24 時間以内に新しいコードで動いた割合が 95%（SLO <code>fresh_deploy</code>）</td>
+<td>一部（手で頼んでいる。数えるのは M12、#114）</td>
+</tr>
+<tr>
+<td>Q15</td>
+<td>セキュリティ</td>
+<td>エージェントが push しようとする</td>
+<td>コンテナには GitHub の書き込み権限が無い。push・PR・マージはランナーだけがする</td>
+<td>コンテナの中から GitHub に書けない</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q16</td>
+<td>セキュリティ</td>
+<td>環境に本物の AWS の認証情報がある</td>
+<td>ランナーがコンテナを起こすとき、AWS の認証情報の環境変数を必ず消す</td>
+<td>コンテナの環境に本物の認証情報が無い</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q17</td>
+<td>セキュリティ</td>
+<td>秘密がコミットに入る</td>
+<td>CI の gitleaks が履歴のすべてで見つけて止める</td>
+<td>秘密の入った PR がマージされない</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q18</td>
+<td>セキュリティ</td>
+<td>ほかのサイトやアプリが画面の API を呼ぶ</td>
+<td>画面は Mac の中（127.0.0.1）にだけ開く。入口ごとの鍵は M13 で入れる</td>
+<td>鍵の無い操作が通らない</td>
+<td>一部（鍵は M13、#115）</td>
+</tr>
+<tr>
+<td>Q19</td>
+<td>保守性</td>
+<td>コードを直す</td>
+<td>CI でテスト・ruff・mypy・層の向き・JSON Schema・文書の鮮度を確かめ、通らなければマージしない</td>
+<td>CI が通らない PR がマージされない</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q20</td>
+<td>保守性</td>
+<td>観測の約束（名前の一覧）を変える</td>
+<td>契約テストが名前の一覧の指紋とバージョンの組を確かめる</td>
+<td>バージョンを上げずに名前を変えた PR が落ちる</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q21</td>
+<td>柔軟性</td>
+<td>新しい言語のプロダクトを作る</td>
+<td>土台役がプロダクトの devcontainer（または Dockerfile）を書き、ランナーがそのイメージで役を動かす</td>
+<td>共通の仕組みのコードを直さずに動く</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q22</td>
+<td>柔軟性</td>
+<td>Anthropic の方針が変わる</td>
+<td>設定 1 か所で「プランのトークン」と「API キー」を切り替える</td>
+<td>コードを直さずに切り替えられる</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q23</td>
+<td>安全性</td>
+<td>自動の直しやマージが続く</td>
+<td>プロダクトごとに 24 時間で自動で始める数を数え、上限（既定 5）で止めて待つ</td>
+<td>1 日の上限を超えて自動で始めない</td>
+<td>ある（<a href="basic-design.html#improvement">11.5</a>）</td>
+</tr>
+<tr>
+<td>Q24</td>
+<td>安全性</td>
+<td>Mac か Colima の VM のディスクが減る</td>
+<td>新しいコンテナを起こす前に空きを測り、4GB を切ったら起こさずに待つ</td>
+<td>ディスクを満杯にしない</td>
+<td>ある（2026-11-26 の止まりのあと）</td>
+</tr>
+<tr>
+<td>Q25</td>
+<td>安全性</td>
+<td>人が自動の仕事を止めたい</td>
+<td>画面の止めるスイッチで、そのプロダクトの自動の仕事を止める</td>
+<td>止めている間、Issue も PR も見ない</td>
+<td>ある</td>
+</tr>
+<tr>
+<td>Q26</td>
+<td>安全性</td>
+<td>エージェントが書いてよい場所の外に書く</td>
+<td>OS の側・道具の側・差分の側の 3 重で止める。最後は PR の前の差分の検査</td>
+<td>書いてよい場所の外の変更が PR に入らない</td>
+<td>ある</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="how">
+<h2><span class="num">5</span>確かめ方</h2>
+<ul>
+<li>「ある」の行は、テスト（<code>uv run pytest</code>）と CI で守る</li>
+<li>数字の行（SLO の 5 つ）は、M12 で、Collector のファイルを DuckDB で読むプログラムが計算する（<a href="slo.html">監視の目標</a>）。それまでは、受け口の試し（<code>tools/try_*.py</code>）の結果と、画面で確かめる</li>
+<li>「これから」の行は、対応する Issue がある</li>
+</ul>
+</section>
+
+<section id="sources">
+<h2><span class="num">6</span>出典</h2>
+<ul>
+<li>ISO/IEC 25010:2023 Systems and software engineering — Systems and software Quality Requirements and Evaluation (SQuaRE) — Product quality model（<a href="https://www.iso.org/standard/78176.html">ISO のページ</a>）</li>
+<li>arc42 10 節（品質の要件）</li>
+<li><a href="https://github.com/hrt-0522/application-creator/issues/120">#120</a></li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/quality.md</footer>
+
+</main>
+</div>
+</body>
+</html>

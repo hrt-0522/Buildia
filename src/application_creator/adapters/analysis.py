@@ -470,7 +470,8 @@ def evaluation(folder: Path, *, product: str | None) -> list[dict[str, Any]]:
                 "pass_rate": c["gates"]["pass"] / judged if judged else None,
                 "merged": c["merged"],
                 "attempts_mean": c["attempts"] / c["merged"] if c["merged"] else None,
-                "external": external.get(version),
+                "external": None,  # v1 の互換のために残す（いつも null）
+                "experiment": external.get(version),
             }
         )
     return out

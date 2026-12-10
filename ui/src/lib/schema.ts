@@ -9,7 +9,7 @@ export type Attempts = { merged: number; mean: number | null; };
 
 export type CiTotal = { result: string; count: number; seconds: number; };
 
-export type ConfigScore = { config_version: string; gates: GateLabels; pass_rate: number | null; merged: number; attempts_mean: number | null; external: ExternalScores | null; };
+export type ConfigScore = { config_version: string; gates: GateLabels; pass_rate: number | null; merged: number; attempts_mean: number | null; external: number | null; experiment: ExternalScores | null; };
 
 /** 作っている途中のアプリ（ランナーがまだ受け取っていない依頼）。 */
 export type Creating = { name: string; title: string; adopt: string | null; };

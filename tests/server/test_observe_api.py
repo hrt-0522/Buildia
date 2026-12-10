@@ -43,9 +43,9 @@ def test_quality_and_evaluation(tmp_path: Path) -> None:
     assert configs[0]["config_version"] == "c1"
     assert configs[0]["pass_rate"] == 2 / 3
     # 外からの採点（評価の実験、#117）は型の付いた形で返す
-    assert configs[0]["external"]["hidden_tests"] == 0.5
-    assert configs[0]["external"]["gate_leak_rate"] == 1.0
-    assert configs[0]["external"]["judge"] == {}
+    assert configs[0]["experiment"]["hidden_tests"] == 0.5
+    assert configs[0]["experiment"]["gate_leak_rate"] == 1.0
+    assert configs[0]["experiment"]["judge"] == {}
 
 
 def test_without_records_the_pages_are_empty(tmp_path: Path) -> None:

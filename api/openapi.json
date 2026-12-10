@@ -2843,13 +2843,26 @@
           "external": {
             "anyOf": [
               {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External",
+            "description": "使わない（いつも null）。外からの採点は experiment にある。v1 の中で型を変えないために残す",
+            "deprecated": true
+          },
+          "experiment": {
+            "anyOf": [
+              {
                 "$ref": "#/components/schemas/ExternalScores"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "外からの採点。この設定で評価の実験を回していなければ null"
+            "description": "外からの採点（評価の実験）。この設定で実験を回していなければ null"
           }
         },
         "type": "object",
@@ -2859,7 +2872,8 @@
           "pass_rate",
           "merged",
           "attempts_mean",
-          "external"
+          "external",
+          "experiment"
         ],
         "title": "ConfigScore"
       },

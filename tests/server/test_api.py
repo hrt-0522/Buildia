@@ -63,15 +63,19 @@ def test_run_id_cannot_escape_the_runs_folder(client: TestClient) -> None:
 
 
 def test_traces_are_trees(client: TestClient) -> None:
+    """トレースは仕事の単位（タスクの試行）ごと。機能のトレースとリンクで両方向につながる（#136）。"""
     traces = client.get("/api/traces").json()
-    assert len(traces) == 1
-    spans = traces[0]["spans"]
-    names = {s["name"] for s in spans}
-    assert {"plan F001", "task T1", "run T1-design", "run T1-impl"} <= names
-    plan = next(s for s in spans if s["name"] == "plan F001")
-    assert traces[0]["name"] == "plan F001"
-    assert all(s["parent_span_id"] in {None, *{x["span_id"] for x in spans}} for s in spans)
-    assert plan["parent_span_id"] is None
+    by_name = {t["name"]: t for t in traces}
+    assert {"plan F001", "task T1"} <= set(by_name)
+    plan = by_name["plan F001"]["spans"][0]
+    task = by_name["task T1"]
+    assert {"task T1", "run T1-design", "run T1-impl"} <= {s["name"] for s in task["spans"]}
+    for t in traces:
+        ids = {s["span_id"] for s in t["spans"]}
+        assert all(s["parent_span_id"] in {None, *ids} for s in t["spans"])
+    root = next(s for s in task["spans"] if s["name"] == "task T1")
+    assert root["links"] == [{"trace_id": plan["trace_id"], "span_id": plan["span_id"]}]
+    assert {"trace_id": root["trace_id"], "span_id": root["span_id"]} in plan["links"]
 
 
 def test_metrics_by_role(client: TestClient) -> None:

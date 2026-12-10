@@ -20,6 +20,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from string import Template
+from typing import Any
 
 from opentelemetry import context as otel_context
 from opentelemetry import trace as otel_trace
@@ -48,6 +49,7 @@ from application_creator.core.plan import NodeSpec, Plan, TaskSpec
 from application_creator.core.schedule import backoff_s, ready
 from application_creator.core.scope import out_of_scope
 from application_creator.core.telemetry import (
+    ATTEMPT,
     INTAKE_DURATION,
     INTAKE_TRIAGED,
     ISSUE_NUMBER,
@@ -62,7 +64,7 @@ from application_creator.core.telemetry import (
     VersionStamp,
     format_traceparent,
 )
-from application_creator.core.trace import Span, new_span_id
+from application_creator.core.trace import Span, SpanLink, new_span_id, new_trace_id
 from application_creator.core.validators import validate
 from application_creator.roles import (
     dependency_task,
@@ -303,32 +305,53 @@ class Runner:
                 self.store.put_span(span.model_copy(update={"end_ns": None, "status": "unset"}))
 
     def _close_spans(self) -> None:
-        """動かせるものが無くなったら、計画のスパンを閉じる。すべて終わっていれば ok、残りがあれば error。"""
+        """動かせるものが無くなったら、計画のスパンを閉じる。すべて終わっていれば ok、残りがあれば error。
+
+        計画のスパンには、その計画の仕事の単位のトレース（タスクの試行）へのリンクを付ける（#136）。
+        """
         statuses = {t.status for t in self.store.tasks()}
         status = "ok" if statuses <= {"done"} else "error"
         for plan_id, _, span_id in self.store.plans():
             span = self.store.span(span_id)
             if span is not None and span.end_ns is None:
-                self._put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}), plan_id)
+                links = [SpanLink(trace_id=s.trace_id, span_id=s.span_id) for s in self.store.linked_to(span_id)]
+                ended = span.model_copy(update={"end_ns": time.time_ns(), "status": status, "links": links})
+                self._put_span(ended, plan_id)
+
+    def _attempt_trace(self, task_id: str) -> tuple[str, str]:
+        """今の試行のトレースと、その根のスパン（仕事の単位。#136）。無ければ作る。
+
+        根のスパンは親を持たず、機能（計画）のスパンへのリンクを持つ。計画のスパンからは、閉じるときにリンクし返す。
+        """
+        progress = self.store.progress(task_id)
+        if progress.trace_id and progress.trace_span:
+            return progress.trace_id, progress.trace_span
+        plan_trace, plan_span, _ = self.store.plan_trace(task_id)
+        trace_id, span_id = new_trace_id(), new_span_id()
+        self.store.put_span(
+            Span(
+                trace_id=trace_id,
+                span_id=span_id,
+                parent_span_id=None,
+                name=f"task {task_id}",
+                start_ns=time.time_ns(),
+                attributes={ATTEMPT: progress.attempt},
+                links=[SpanLink(trace_id=plan_trace, span_id=plan_span)],
+            )
+        )
+        self.store.set_progress(task_id, replace(progress, trace_id=trace_id, trace_span=span_id))
+        return trace_id, span_id
 
     def _task_span(self, task_id: str) -> None:
-        trace_id, plan_span, task_span = self.store.plan_trace(task_id)
-        if self.store.span(task_span) is None:
-            self.store.put_span(
-                Span(
-                    trace_id=trace_id,
-                    span_id=task_span,
-                    parent_span_id=plan_span,
-                    name=f"task {task_id}",
-                    start_ns=time.time_ns(),
-                )
-            )
+        self._attempt_trace(task_id)
 
     def _end_task(self, task_id: str, status: str) -> None:
-        _, _, task_span = self.store.plan_trace(task_id)
-        span = self.store.span(task_span)
-        if span is not None:
+        """今の試行のトレースを閉じる。次に動かすときは、新しいトレースになる。"""
+        progress = self.store.progress(task_id)
+        span = self.store.span(progress.trace_span) if progress.trace_span else None
+        if span is not None and span.end_ns is None:
             self._put_span(span.model_copy(update={"end_ns": time.time_ns(), "status": status}), task_id=task_id)
+        self.store.set_progress(task_id, replace(self.store.progress(task_id), trace_id=None, trace_span=None))
 
     def _event(self, name: str, attributes: Attributes, task_id: str | None = None) -> None:
         """SLO の出来事を送る（docs/slo.md）。観測が落ちても、仕事は止めない。"""
@@ -375,7 +398,7 @@ class Runner:
     @contextlib.contextmanager
     def _in_task(self, task_id: str) -> Iterator[None]:
         """タスクのスパンの中にいることにする（ログとトレースを突き合わせるため）。"""
-        trace_id, _, task_span = self.store.plan_trace(task_id)
+        trace_id, task_span = self._attempt_trace(task_id)
         with _inside(trace_id, task_span):
             yield
 
@@ -389,7 +412,7 @@ class Runner:
         verdicts: Sequence[Verdict3] = (),
         span_id: str | None = None,
     ) -> None:
-        trace_id, _, task_span = self.store.plan_trace(task_id)
+        trace_id, task_span = self._attempt_trace(task_id)
         self._put_span(
             Span(
                 trace_id=trace_id,
@@ -442,6 +465,9 @@ class Runner:
         worktree = self.home / "work" / task.task_id
         if decision.action == "new_attempt" and decision.progress.attempt_base and worktree.exists():
             git.reset_hard(worktree, decision.progress.attempt_base)
+        if decision.action == "new_attempt":
+            self._end_task(task.task_id, "error")  # この試行のトレースを閉じる。次の試行は新しいトレース
+            decision = replace(decision, progress=replace(decision.progress, trace_id=None, trace_span=None))
         self.store.set_progress(task.task_id, decision.progress)
         if decision.action == "human":
             self.store.go_to(task.task_id, decision.node_index, "waiting_human")
@@ -489,7 +515,7 @@ class Runner:
             node=node.name,
             attempt=self.store.attempt_of(run_id),
             aws=task.aws,
-            traceparent=format_traceparent(self.store.plan_trace(task_id)[0], run_span),
+            traceparent=format_traceparent(self._attempt_trace(task_id)[0], run_span),
         )
         log.info("%s を起こす（%s）", run_id, role.name if node.kind == "agent" else node.kind)
         gate_tree = None
@@ -772,6 +798,7 @@ class Runner:
             return
         self.store.add_interview_message(iid, "human", item.text)
         self.store.update_interview(iid, research_count=0, questions=[])
+        self._end_task(iid, "ok")  # 人の発言 1 つへの答えが、1 つのトレース（仕事の単位。#136）
         self.store.go_to(iid, 0)  # 聞き手から
         log.info("%s：人の発言を受けた", iid)
 
@@ -877,7 +904,7 @@ class Runner:
             for signal in signals:
                 if not self._within_daily_limit():
                     return
-                intake(self.store, self.forge, self.repo, self._main_ref(), signal, self.make_improvement)
+                self._traced_intake(signal)
                 if created := signal.get("created_at"):  # SLO「入口の Issue を 15 分以内に仕分ける」
                     waited = time.time() - datetime.fromisoformat(str(created)).timestamp()
                     self._event(
@@ -894,6 +921,34 @@ class Runner:
             self.stop.set()
         except Exception:
             log.exception("入口の Issue を見るのに失敗した。次の回にまた見る")
+
+    def _traced_intake(self, signal: dict[str, Any]) -> None:
+        """入口の Issue の仕分け 1 回を、1 つのトレースにする（仕事の単位。#136）。"""
+        assert self.forge is not None
+        number = int(signal["number"])
+        trace_id, span_id, started = new_trace_id(), new_span_id(), time.time_ns()
+        ok = False
+        try:
+            with _inside(trace_id, span_id):
+                intake(self.store, self.forge, self.repo, self._main_ref(), signal, self.make_improvement)
+            ok = True
+        finally:
+            row = self.store.improvement(number)
+            attrs: dict[str, str | int | float | bool] = {"issue": number}
+            if row is not None:
+                attrs["verdict"] = row.verdict
+            self._put_span(
+                Span(
+                    trace_id=trace_id,
+                    span_id=span_id,
+                    parent_span_id=None,
+                    name=f"intake #{number}",
+                    start_ns=started,
+                    end_ns=time.time_ns(),
+                    status="ok" if ok else "error",
+                    attributes=attrs,
+                ),
+            )
 
     def _within_daily_limit(self) -> bool:
         """自動で始めた改善項目と Dependabot のマージが、直近の窓で上限に届いていないか（基本設計書 11.5 節）。"""

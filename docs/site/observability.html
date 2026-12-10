@@ -49,7 +49,7 @@
   <h1>観測の設計</h1>
   <p class="lead">どのエージェントが何をして、どこで時間と利用枠を使い、前より良くなったかを数字で答えるための記録の出し方と置き場。</p>
   <dl class="meta">
-    <dt>状態</dt><dd><span class="badge draft">M11 で作っている</span> 「これから」と書いたものはまだ無い</dd>
+    <dt>状態</dt><dd><span class="badge draft">M12 で作っている</span> 「これから」と書いたものはまだ無い</dd>
     <dt>決めたこと</dt><dd><a href="basic-design.html#decisions">基本設計書 D10</a></dd>
   </dl>
 </header>
@@ -70,7 +70,7 @@
 <h2><span class="num">2</span>今あるもの</h2>
 <ul>
 <li>
-<p>ランナーが、OpenTelemetry と同じ形のスパン（<code>core/trace.py</code> の <code>Span</code>）を、プロダクトごとの状態の SQLite（<code>spans</code> の表）に書く。計画 → タスク → ノードの実行（<code>validate</code>・<code>pr</code>・<code>ci</code>・<code>merge</code> など）が親子になる。1 つの計画が 1 つのトレース</p>
+<p>ランナーが、OpenTelemetry と同じ形のスパン（<code>core/trace.py</code> の <code>Span</code>）を、プロダクトごとの状態の SQLite（<code>spans</code> の表）に書く。トレースは仕事の単位で切る（<a href="#traces">トレースの単位</a>）。タスクの試行の根のスパンの下に、ノードの実行（<code>validate</code>・<code>pr</code>・<code>ci</code>・<code>merge</code> など）が子になる</p>
 </li>
 <li>
 <p>終わったスパンは、同じ ID・同じ親・同じ時刻で OTLP にも送る（<code>Runner._put_span</code>）。バージョンの印（約束 1）を付け、関門の判定（ノードの実行・設計物の形・CI・マージ）を評価の記録（約束 3）として、そのスパンの出来事にする。送り先（<code>OTEL_EXPORTER_OTLP_ENDPOINT</code>）が無ければ送らない</p>
@@ -97,7 +97,7 @@
 <p>本物の役のコンテナには、Claude Code の OTel を Collector へ送る環境変数（<code>core/telemetry.py</code> の <code>agent_env</code>）と、タスクの印（<code>OTEL_RESOURCE_ATTRIBUTES</code>）と <code>TRACEPARENT</code> を渡す。中身（プロンプトや出力）を送る設定は入れない。作り物の役には渡さない</p>
 </li>
 </ul>
-<p>足りないところ：トレースの単位が計画のまま（#136）。ファイルを読む分析と画面（M12）。</p>
+<p>足りないところ：画面はまだ SQLite を読む（DuckDB で読む画面は M12）。</p>
 </section>
 
 <section id="shape">
@@ -218,8 +218,45 @@
 <section id="traces">
 <h2><span class="num">5</span>トレース</h2>
 <h3>トレースの単位</h3>
-<p>今は 1 つの計画が 1 つのトレースで、利用枠の待ちを挟んで何日も続く（仕事の単位で切るのは M12。#136）。一般のトレースの道具は短いものを前提にしていて、開くのも探すのも重い。</p>
-<p>そこで、トレースは仕事の単位で切る。「タスクの 1 試行」「要求定義の 1 回のやり取り」「改善項目の仕分け 1 回」「プロダクトの取り込み 1 回」がそれぞれ 1 つのトレース。機能（計画）全体は短い親のトレースにし、スパンのリンクでつなぐ。機能全体の経過は、メトリクスと状態で見る。</p>
+<p>1 つの機能（計画）は、利用枠の待ちを挟んで何日も続く。一般のトレースの道具は短いトレースを前提にしていて、そのまま 1 本にすると開くのも探すのも重い。そこで、トレースは仕事の単位で切る（#136）。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>仕事の単位</th>
+<th>根のスパン</th>
+<th>いつ区切るか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>タスクの 1 試行</td>
+<td><code>task &lt;ID&gt;</code>（属性 <code>app_creator.attempt</code>）</td>
+<td>新しい試行に移るとき、人の確認待ちになったとき、タスクが終わったとき。人が動かし直すと、新しいトレースになる</td>
+</tr>
+<tr>
+<td>要求定義の 1 回のやり取り</td>
+<td><code>task &lt;対話の ID&gt;</code></td>
+<td>人の発言を受けるたび</td>
+</tr>
+<tr>
+<td>入口の Issue の仕分け 1 回</td>
+<td><code>intake #&lt;番号&gt;</code>（属性 <code>verdict</code>）</td>
+<td>仕分け 1 回ごと</td>
+</tr>
+<tr>
+<td>プロダクトの取り込み 1 回</td>
+<td>取り込みのタスクの試行と同じ</td>
+<td>―</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>機能（計画）のスパン <code>plan &lt;ID&gt;</code> は、計画のトレースに 1 つだけ置く。サーバーの操作のスパンの子になる（<a href="#traces">文脈の引き継ぎ</a>）</li>
+<li>仕事の単位の根のスパンは親を持たず、機能のスパンへのリンク（<code>links</code>）を持つ。機能のスパンは、閉じるときに、その計画の仕事の単位の根のスパンすべてへリンクし返す。どちらからでもたどれる</li>
+<li>今の試行のトレースは、タスクの進み具合（<code>Progress.trace_id</code>・<code>trace_span</code>）に持つ。ランナーが落ちても、同じトレースの続きから動く</li>
+<li>画面のトレースの一覧は、仕事の単位ごとに 1 つ並び、リンクで行き来できる</li>
+<li>機能全体の経過は、メトリクスと状態で見る</li>
+</ul>
 <h3>文脈の引き継ぎ</h3>
 <ul>
 <li>サーバーの操作（新しいプロダクト <code>product create</code>・取り込み <code>product adopt</code>・要求定義の発言 <code>interview message</code>・始める <code>interview start</code>）は、短いスパンを観測に送り、ランナーへの依頼のファイル（<code>inbox/</code>）に W3C Trace Context の <code>traceparent</code> を書く（<code>ProductRequest</code>・<code>InboxItem</code> の <code>traceparent</code>）</li>

@@ -9,6 +9,7 @@ export type SpanData = {
   end_ns: number | null;
   status: "unset" | "ok" | "error";
   attributes: Record<string, string | number | boolean>;
+  links?: { trace_id: string; span_id: string }[];
 };
 
 export type Row = { span: SpanData; depth: number; leftPct: number; widthPct: number; running: boolean };

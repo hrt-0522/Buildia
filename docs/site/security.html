@@ -136,7 +136,7 @@
 <td>127.0.0.1 だけで待ち受ける。書き換える操作は、Origin があれば自分の画面と同じ送り元かを確かめる（<code>server/app.py</code> の <code>_same_site</code>）。鍵はまだ無い（M13 で作っている、#115）</td>
 </tr>
 <tr>
-<td>Collector（<code>127.0.0.1:4318</code>、役のコンテナからは <code>http://collector:4318</code>）</td>
+<td>Collector（<code>127.0.0.1:14318</code>、役のコンテナからは <code>http://collector:4318</code>）</td>
 <td>サーバー・ランナー・役のコンテナの OTLP</td>
 <td>Mac の中と、Docker のネットワーク <code>application-creator</code> と <code>application-creator-agents</code> の中だけに開く。中身（プロンプト・ツールの入出力）を送る設定を付けない。認証情報を渡さない（<a href="observability.html#store">観測の設計</a>）</td>
 </tr>
@@ -242,8 +242,8 @@
 <td>T9</td>
 <td>T</td>
 <td>悪い依存やイメージが入る（供給網）</td>
-<td>GitHub Actions はコミットの SHA で固定。Collector のイメージはダイジェストで固定。Python の依存は uv.lock で固定し、pip-audit で調べる。画面の依存は npm audit。ワークフローは zizmor、秘密の混入は gitleaks（履歴のすべて）、コードは ruff の S 規則。Dependabot は 7 日おいてから更新の PR を出す。エージェントの土台のイメージ（<code>python:3.12-slim</code>）と AWS Emulator（<code>latest</code>）の版の固定は、これから</td>
-<td>一部（これから：M14、#146）</td>
+<td>GitHub Actions はコミットの SHA で固定。Collector のイメージはダイジェストで固定。Python の依存は uv.lock で固定し、pip-audit で調べる。画面の依存は npm audit。ワークフローは zizmor、秘密の混入は gitleaks（履歴のすべて）、コードは ruff の S 規則。Dependabot は 7 日おいてから更新の PR を出す。エージェントの土台のイメージ（<code>python:3.12-slim</code>）はダイジェストで固定し、Dependabot（docker）が更新の PR を出す。AWS Emulator は版を固定し、取ってきた .deb を SHA-256 で確かめる</td>
+<td>ある</td>
 </tr>
 <tr>
 <td>T10</td>

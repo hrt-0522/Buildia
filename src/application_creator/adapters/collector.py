@@ -28,7 +28,9 @@ ALIAS = "collector"
 MOUNT = "/telemetry"
 CONFIG_TARGET = "/etc/otelcol-contrib/config.yaml"
 MEMORY = "256m"  # 8GB の Mac のため小さく。設定の memory_limiter（200MiB）より上にする
-PORT = 4318
+PORT = 4318  # コンテナの中の受け口（役のコンテナはここに送る）
+# Mac の側の受け口。OTLP の標準の 4318 は、ほかの道具の Collector が使っていることがある（#139 で衝突した）
+HOST_PORT = 14318
 AGENT_ENDPOINT = f"http://{ALIAS}:{PORT}"
 
 
@@ -53,7 +55,17 @@ def _existing(client: docker.DockerClient, name: str) -> Container | None:
         return None
 
 
-def ensure(root: Path, *, client: docker.DockerClient | None = None, port: int = PORT, name: str = NAME) -> str:
+def _host_port(container: Container) -> int | None:
+    bindings = (container.attrs.get("HostConfig") or {}).get("PortBindings") or {}
+    for binding in bindings.get(f"{PORT}/tcp") or []:
+        try:
+            return int(binding["HostPort"])
+        except (KeyError, TypeError, ValueError):
+            return None
+    return None
+
+
+def ensure(root: Path, *, client: docker.DockerClient | None = None, port: int = HOST_PORT, name: str = NAME) -> str:
     """Collector を起こす（同じイメージで動いていれば、そのまま）。ランナーとサーバーの送り先を返す。"""
     docker_client = _client(client)
     _ensure_network(docker_client)
@@ -63,7 +75,12 @@ def ensure(root: Path, *, client: docker.DockerClient | None = None, port: int =
     config = folder / "collector.yaml"
     config.write_text(config_text(), encoding="utf-8")
     current = _existing(docker_client, name)
-    if current is not None and current.status == "running" and current.attrs["Config"]["Image"] == IMAGE:
+    if (
+        current is not None
+        and current.status == "running"
+        and current.attrs["Config"]["Image"] == IMAGE
+        and _host_port(current) == port
+    ):
         return f"http://127.0.0.1:{port}"
     if current is not None:
         current.remove(force=True)
@@ -87,7 +104,10 @@ def ensure(root: Path, *, client: docker.DockerClient | None = None, port: int =
 
 
 def wait_ready(endpoint: str, timeout_s: float = 60.0) -> None:
-    """受け口が開くまで待つ（中身の無い OTLP を送って、返事が来れば開いている）。"""
+    """受け口が開くまで待つ（中身の無い OTLP を送って、2xx が返れば開いている）。
+
+    2xx でない返事は、ほかのものがそのポートにいるということ（#139）。待たずに止める。
+    """
     if not endpoint.startswith("http://127.0.0.1:"):
         raise ValueError(f"Collector の受け口は Mac の中だけ（{endpoint}）")
     deadline = time.time() + timeout_s
@@ -98,8 +118,10 @@ def wait_ready(endpoint: str, timeout_s: float = 60.0) -> None:
             )
             with urllib.request.urlopen(request, timeout=2):  # noqa: S310 - 同じ
                 return
-        except urllib.error.HTTPError:
-            return  # 受け口は開いている（中身が空なので断られただけ）
+        except urllib.error.HTTPError as error:
+            raise RuntimeError(
+                f"{endpoint} にいるのは Application Creator の Collector ではない（/v1/traces が {error.code}）"
+            ) from error
         except OSError:
             if time.time() > deadline:
                 raise

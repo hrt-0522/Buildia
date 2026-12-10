@@ -90,8 +90,8 @@ meta:
 | `otel/opentelemetry-collector-contrib` | `0.166.0` とダイジェスト（`src/application_creator/adapters/collector.py` の `IMAGE`） | 観測の記録を受けてファイルに書く | Apache-2.0 |
 | `tufin/oasdiff` | ダイジェスト（`.github/workflows/ci.yml`） | CI で API の壊す変更を見つける | Apache-2.0 |
 | `ghcr.io/gitleaks/gitleaks` | ダイジェスト（`.github/workflows/ci.yml`） | CI で秘密が入っていないかを見る | MIT |
-| `python:3.12-slim` | タグだけ（`images/agent/Dockerfile`） | 役のコンテナの土台。中の Python の部品は `uv.lock` から書き出した版を入れる | Python（PSF）と Debian の各部品のライセンス |
-| AWS Emulator | 配布の最新の LTS（`images/agent/Dockerfile` で `.deb` を入れる） | E2E で AWS の代わり | AWS の配布の条件（まだ確かめていない） |
+| `python:3.12-slim` | ダイジェストで固定（`images/agent/Dockerfile`） | 役のコンテナの土台。中の Python の部品は `uv.lock` から書き出した版を入れる | Python（PSF）と Debian の各部品のライセンス |
+| AWS Emulator | LTS の `1.0.1172-1` に固定し、`.deb` を SHA-256 で確かめる（`images/agent/Dockerfile`） | E2E で AWS の代わり | ソースは CC0-1.0、同梱の `vendor/` は Apache-2.0（公式の文書。`.deb` の中は `THIRD_PARTY_LICENSES` だけ） |
 
 {#actions}
 ## GitHub Actions
@@ -111,7 +111,8 @@ meta:
 - **Python**：`uv.lock` が、依存の依存まで版を決める。CI は `uv sync --locked` で、ロックどおりに入れる（ロックが古ければ落ちる）
 - **画面**：`ui/package-lock.json` が版を決める。CI は `npm ci` で、ロックどおりに入れる
 - **イメージと Actions**：ダイジェストか SHA で固定する。上げるときは版とダイジェストの両方を変える
-- **更新**：Dependabot（`.github/dependabot.yml`）が PR を出す。uv と npm は毎週、GitHub Actions は毎月。出てから 7 日待つ（`cooldown`）。種類ごとに 1 つの PR にまとめる
+- **更新**：Dependabot（`.github/dependabot.yml`）が PR を出す。uv と npm と役の土台のイメージ（docker）は毎週、GitHub Actions は毎月。出てから 7 日待つ（`cooldown`）。種類ごとに 1 つの PR にまとめる
+- **AWS Emulator**：Dependabot は追えない。セキュリティの直しは最新版にしか出ないので、版の一覧（`LTS/versions.json`）を見て、`images/agent/Dockerfile` の版と 2 つの SHA-256 を一緒に上げる
 - 画面の依存を上げる PR は、書き出した画面（`src/application_creator/server/static`）の作り直しが要る。CI が食い違いで落とすので、作り直してから入れる
 
 {#audit}

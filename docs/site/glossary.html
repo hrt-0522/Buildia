@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用語集</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/glossary.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="documents.html">文書の一覧</a></li>
+      <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li><a href="observability.html">観測の設計</a></li>
+      <li class="current"><a href="glossary.html" aria-current="page">用語集</a>
+        <ol class="page-toc">
+          <li><a href="#terms">言葉</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 用語集</div>
+  <h1>用語集</h1>
+  <p class="lead">Application Creator の言葉。文書・コード・画面で同じ意味に使う。</p>
+</header>
+
+<section id="terms">
+<h2>言葉</h2>
+<table class="label-first">
+<thead>
+<tr>
+<th>言葉</th>
+<th>意味</th>
+<th>コードや記録での名前</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>プロダクト</td>
+<td>Application Creator が作る、または直すアプリ。GitHub のリポジトリ 1 つ</td>
+<td><code>app_creator.product</code></td>
+</tr>
+<tr>
+<td>取り込み</td>
+<td>手持ちのリポジトリをプロダクトとして登録すること（<a href="basic-design.html#improvement">11.3</a>）</td>
+<td><code>adopt</code></td>
+</tr>
+<tr>
+<td>要求書</td>
+<td>人との対話（要求定義）でまとめた、作りたいものの文書</td>
+<td><code>request.md</code></td>
+</tr>
+<tr>
+<td>要件定義書</td>
+<td>要求書から要件定義役が書く、番号つきの要件とタスク一覧</td>
+<td><code>requirements.md</code>・<code>tasks.json</code></td>
+</tr>
+<tr>
+<td>機能</td>
+<td>1 つの要求書から作る、まとまった変更。<code>F001</code> …</td>
+<td><code>app_creator.feature.id</code></td>
+</tr>
+<tr>
+<td>改善項目</td>
+<td>運用のシグナル（Issue）から作る直し。<code>K001</code> …</td>
+<td><code>app_creator.feature.id</code></td>
+</tr>
+<tr>
+<td>タスク</td>
+<td>機能や改善項目を分けた、1 つの PR になる仕事。<code>F001-T001</code> …</td>
+<td><code>app_creator.task.id</code></td>
+</tr>
+<tr>
+<td>計画</td>
+<td>オーケストレーターが返す、タスクの順番・積み方・並べてよい組</td>
+<td><code>plan</code></td>
+</tr>
+<tr>
+<td>役</td>
+<td>1 つのことだけをするエージェント。1 回の実行は 1 つのコンテナ（<a href="basic-design.html#roles">役</a>）</td>
+<td><code>gen_ai.agent.name</code></td>
+</tr>
+<tr>
+<td>ノード</td>
+<td>グラフの 1 段。役の実行のほか、検査・PR・CI・マージなどのプログラムの段もある</td>
+<td>スパンの名前</td>
+</tr>
+<tr>
+<td>試行</td>
+<td>タスクを詳細設計から（または実装から）やり直す 1 回。上限がある</td>
+<td><code>app_creator.attempt</code></td>
+</tr>
+<tr>
+<td>周</td>
+<td>1 つの試行の中の「実装 → CI」の 1 回</td>
+<td>―</td>
+</tr>
+<tr>
+<td>関門（品質ゲート）</td>
+<td>プログラムか CI が合否を決める検査（<a href="basic-design.html#gates">品質ゲート</a>）</td>
+<td><code>app_creator.evaluator.kind=gate</code></td>
+</tr>
+<tr>
+<td>戻り道</td>
+<td>実装役が「テストが誤り」と返したとき、テスト作成役に戻すこと</td>
+<td><code>tests_wrong</code></td>
+</tr>
+<tr>
+<td>人の確認待ち</td>
+<td>上限や同じ失敗で止まり、人を待つ状態</td>
+<td><code>human</code></td>
+</tr>
+<tr>
+<td>フィンガープリント</td>
+<td>失敗 1 つを、種類と正規化した中身のハッシュにしたもの（<a href="basic-design.html#improvement">11.2</a>）</td>
+<td>―</td>
+</tr>
+<tr>
+<td>止めるスイッチ</td>
+<td>プロダクトごとに fleet が起こさないようにする印</td>
+<td><code>paused.json</code></td>
+</tr>
+<tr>
+<td>ランナー</td>
+<td>計画どおりに役やプログラムの段を動かすプログラム。合否を決める</td>
+<td><code>runner</code></td>
+</tr>
+<tr>
+<td>fleet</td>
+<td>登録したプロダクトをまとめて動かす常駐のランナー</td>
+<td><code>fleet.json</code></td>
+</tr>
+<tr>
+<td>受け口（Mac の受け口）</td>
+<td>Mac で動かすもの（Colima・キーチェーン・本物の役）の依頼を拾う常駐</td>
+<td><code>application_creator.jobs</code></td>
+</tr>
+<tr>
+<td>設計書</td>
+<td>プロダクトに 1 組置く 12 種類の設計の文書（<a href="basic-design.html#graph">5.3</a>）</td>
+<td><code>docs/design/</code></td>
+</tr>
+<tr>
+<td>文書の表</td>
+<td>どのアプリにも置く、32 本の標準の文書の一覧（<a href="documents.html">文書の一覧</a>）</td>
+<td><code>docs/documents.md</code></td>
+</tr>
+<tr>
+<td>バージョンの印</td>
+<td>記録に付ける「何の、どのバージョンについてか」（<a href="observability.html#contracts">約束 1</a>）</td>
+<td><code>app_creator.*</code></td>
+</tr>
+<tr>
+<td>設定のバージョン</td>
+<td>結果を左右する設定の JSON の指紋（SHA-256 の頭 12 桁）</td>
+<td><code>app_creator.config.version</code></td>
+</tr>
+<tr>
+<td>外からの採点</td>
+<td>ループの外で、隠した受け入れテストなどで結果を採点すること（M15）</td>
+<td><code>app_creator.evaluator.kind=external</code></td>
+</tr>
+<tr>
+<td>利用枠</td>
+<td>Claude のプランで使える量。上限の返事が来たら待つ</td>
+<td><code>app_creator.wait.duration</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/glossary.md</footer>
+
+</main>
+</div>
+</body>
+</html>

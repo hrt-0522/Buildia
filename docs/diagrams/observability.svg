@@ -1,0 +1,42 @@
+<svg aria-label="観測の全体の形" role="img" viewbox="0 0 860 400">
+<defs>
+<marker id="ar" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10">
+<path class="d-arrow" d="M0,0 L10,5 L0,10 z"></path>
+</marker>
+</defs>
+<rect class="d-box host" height="56" rx="8" width="190" x="20" y="20"></rect>
+<text class="d-text bold" text-anchor="middle" x="115" y="44">サーバー</text>
+<text class="d-text small" text-anchor="middle" x="115" y="62">画面と API</text>
+<rect class="d-box host" height="56" rx="8" width="190" x="20" y="130"></rect>
+<text class="d-text bold" text-anchor="middle" x="115" y="154">ランナー（fleet）</text>
+<text class="d-text small" text-anchor="middle" x="115" y="172">OTel の API だけを使う</text>
+<rect class="d-box agent" height="56" rx="8" width="190" x="20" y="240"></rect>
+<text class="d-text bold" text-anchor="middle" x="115" y="264">役のコンテナ</text>
+<text class="d-text small" text-anchor="middle" x="115" y="282">Claude Code が出す OTel</text>
+<rect class="d-box" height="50" rx="8" width="190" x="20" y="330"></rect>
+<text class="d-text bold" text-anchor="middle" x="115" y="360">評価の基盤（M15）</text>
+<rect class="d-box ext" height="70" rx="8" width="180" x="330" y="150"></rect>
+<text class="d-text bold" text-anchor="middle" x="420" y="174">Collector</text>
+<text class="d-text small" text-anchor="middle" x="420" y="192">OpenTelemetry</text>
+<rect class="d-box" height="56" rx="8" width="240" x="600" y="40"></rect>
+<text class="d-text bold" text-anchor="middle" x="720" y="64">ファイル</text>
+<text class="d-text small" text-anchor="middle" x="720" y="82">OTLP の JSON Lines</text>
+<rect class="d-box" height="56" rx="8" width="240" x="600" y="160"></rect>
+<text class="d-text bold" text-anchor="middle" x="720" y="184">DuckDB で読む → 画面</text>
+<text class="d-text small" text-anchor="middle" x="720" y="202">M12</text>
+<rect class="d-box" height="56" rx="8" width="240" x="600" y="280"></rect>
+<text class="d-text bold" text-anchor="middle" x="720" y="304">トレースを探る道具</text>
+<text class="d-text small" text-anchor="middle" x="720" y="322">既製。要るときだけ（M12）</text>
+<line class="d-line" marker-end="url(#ar)" x1="210" x2="328" y1="48" y2="185"></line>
+<line class="d-line" marker-end="url(#ar)" x1="210" x2="328" y1="158" y2="185"></line>
+<line class="d-line" marker-end="url(#ar)" x1="210" x2="328" y1="268" y2="185"></line>
+<line class="d-line" marker-end="url(#ar)" x1="210" x2="328" y1="355" y2="185"></line>
+<line class="d-line" marker-end="url(#ar)" x1="115" x2="115" y1="76" y2="128" style="stroke-dasharray: 5 4"></line>
+<text class="d-text small" text-anchor="start" x="122" y="108">traceparent（依頼）</text>
+<line class="d-line" marker-end="url(#ar)" x1="115" x2="115" y1="186" y2="238" style="stroke-dasharray: 5 4"></line>
+<text class="d-text small" text-anchor="start" x="122" y="218">TRACEPARENT</text>
+<line class="d-line" marker-end="url(#ar)" x1="510" x2="598" y1="170" y2="70"></line>
+<line class="d-line" marker-end="url(#ar)" x1="720" x2="720" y1="96" y2="158"></line>
+<line class="d-line" marker-end="url(#ar)" x1="510" x2="598" y1="205" y2="305" style="stroke-dasharray: 5 4"></line>
+<text class="d-text small" text-anchor="middle" x="280" y="135">OTLP</text>
+</svg>

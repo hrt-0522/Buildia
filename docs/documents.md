@@ -44,15 +44,15 @@ numbered: false
 | アーキテクチャ | 構成要素 | 層・モジュールと、層をまたぐ約束 | arc42 5 節 | [基本設計書：全体の構成](basic-design.md#overview)・[層の約束（import-linter）](https://github.com/hrt-0522/application-creator/blob/main/pyproject.toml) |
 | アーキテクチャ | 実行時の振る舞い | 主な場面での動き | arc42 6 節 | [基本設計書：フェーズのグラフ](basic-design.md#graph)・[オーケストレーション](basic-design.md#orchestration) |
 | アーキテクチャ | 配置 | どこで何が動くか | arc42 7 節 | [基本設計書：データの置き場所](basic-design.md#data)・[サンドボックス](basic-design.md#sandbox)・まだ：#124 |
-| アーキテクチャ | 横断の考え方 | 秘密・閉じ込め・誤りの扱い・止めない・記録など | arc42 8 節 | まだ：#122 |
+| アーキテクチャ | 横断の考え方 | 秘密・閉じ込め・誤りの扱い・止めない・記録など | arc42 8 節 | [横断の考え方](crosscutting.md) |
 | アーキテクチャ | 決定の記録 | なぜそう決めたかと、どう変わってきたか | arc42 9 節 | [基本設計書：決めたこと](basic-design.md#decisions) |
 | アーキテクチャ | リスクと技術的負債 | 分かっている問題と借り。行ごとに Issue か受け入れる理由 | arc42 11 節 | [基本設計書：リスクと先に確かめること](basic-design.md#risks)・[後回しの Issue](https://github.com/hrt-0522/application-creator/issues?q=label%3A%E5%BE%8C%E5%9B%9E%E3%81%97) |
-| アーキテクチャ | 用語集 | そのアプリの言葉 | arc42 12 節 | まだ：#122 |
+| アーキテクチャ | 用語集 | そのアプリの言葉 | arc42 12 節 | [用語集](glossary.md) |
 | 詳細設計 | データの形 | 保存するものの形・バージョン・残す期間 | ― | [基本設計書：扱う単位とデータの置き場所](basic-design.md#data)・[JSON Schema](https://github.com/hrt-0522/application-creator/tree/main/schemas) |
 | 詳細設計 | API | 資源と操作、誤りの形 | OpenAPI | まだ：#115 |
 | 詳細設計 | 入口ごと | 画面・CLI・MCP など入口ごとの設計 | ― | まだ：#115 |
 | 詳細設計 | 画面 | 画面と操作 | ― | [基本設計書：可視化の画面](basic-design.md#observability) |
-| 詳細設計 | 観測の設計 | トレース・メトリクス・ログの出し方と置き場 | OpenTelemetry | [基本設計書：可視化の記録するもの](basic-design.md#observability)・まだ：#113 |
+| 詳細設計 | 観測の設計 | トレース・メトリクス・ログの出し方と置き場 | OpenTelemetry | [観測の設計](observability.md)・まだ：#113（約束の型・OTel・Collector） |
 | 詳細設計 | 評価の設計 | ループの中の関門と、外からの採点 | ― | [基本設計書：品質ゲート](basic-design.md#gates)・まだ：#117 |
 | 詳細設計 | セキュリティ | 守るもの・入口・脅威・手当て・残るリスク | 脅威モデル | [基本設計書：サンドボックス](basic-design.md#sandbox)・[GitHub の権限](basic-design.md#github)・まだ：#123 |
 | 品質の確かめ | テストの方針 | テストの種類の使い分けと、CI で回すもの | ― | [基本設計書：CI](basic-design.md#ci)・まだ：#125 |

@@ -382,7 +382,7 @@
 <section id="store">
 <h2><span class="num">8</span>集め方と置き場</h2>
 <ol>
-<li>サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（<code>application-creator-collector</code>、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（<code>127.0.0.1:4318</code>）にだけ開く。役のコンテナは、同じ Docker のネットワーク（<code>application-creator</code>）の中で <code>http://collector:4318</code> に送る。設定は <code>adapters/collector.yaml</code></li>
+<li>サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（<code>application-creator-collector</code>、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（<code>127.0.0.1:14318</code>）にだけ開く。OTLP の標準の 4318 は、ほかの道具の Collector が使っていることがあるので避ける（#139 で衝突した）。起きたかの確かめは 2xx だけを成功にし、ほかのものがポートにいれば止める。役のコンテナは、同じ Docker のネットワーク（<code>application-creator</code>）の中で <code>http://collector:4318</code> に送る。設定は <code>adapters/collector.yaml</code></li>
 <li>Collector は、OTLP の JSON Lines でファイルに書く（<code>&lt;root&gt;/telemetry/{traces,metrics,logs}.jsonl</code>。100MB を超えたら時刻の付いた名前に回し、古いものも消さない）。Application Creator の git には入れない</li>
 <li>分析と画面は、DuckDB でそのファイルを読む（<code>adapters/analysis.py</code>。回したファイルも読み、書きかけの最後の行は飛ばす）。SLO の計算は <code>core/slo.py</code></li>
 <li>メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない</li>
@@ -415,8 +415,8 @@
 <tbody>
 <tr>
 <td>Collector を 8GB の Mac で常駐させるか</td>
-<td>常駐させ、メモリを測る。合わなければ SDK からファイルに直接書く</td>
-<td>M11 の確かめ</td>
+<td><strong>決めた：常駐させる</strong>（2026-12-10、Mac で測った。#139）。作り物の役で 1 タスク流したときは約 40MiB。トレースとログを 60 秒で 550MB 送る負荷でも最大 115MiB（上限 256MiB の 45%）で、落ちも詰まりもなかった。本物の役ではまだ測っていない。そのときに上限に近づけば、SDK からファイルに直接書く形を考える</td>
+<td>決めた（M12）</td>
 </tr>
 <tr>
 <td>トレースを探る道具</td>

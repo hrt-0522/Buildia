@@ -112,7 +112,7 @@
 <tr>
 <td>Collector</td>
 <td>Colima の Docker</td>
-<td>OTLP を受け、ファイルに書く。受け口は Mac の中（<code>127.0.0.1:4318</code>）だけ。役のコンテナからは <code>http://collector:4318</code></td>
+<td>OTLP を受け、ファイルに書く。受け口は Mac の中（<code>127.0.0.1:14318</code>）だけ。役のコンテナからは <code>http://collector:4318</code></td>
 <td>コンテナ <code>application-creator-collector</code>、ネットワーク <code>application-creator</code>、メモリの上限 256MB、落ちたら Docker が起こし直す</td>
 </tr>
 <tr>
@@ -265,6 +265,11 @@
 <td>fleet が動いていない</td>
 <td>画面の一覧で fleet が動いていない。<code>&lt;root&gt;/fleet.json</code> の時刻が古い</td>
 <td>サーバーが 30 秒で起こし直す。戻らなければ <code>&lt;root&gt;/fleet.log</code>・<code>runner-stdout.log</code> の最後を見る</td>
+</tr>
+<tr>
+<td>記録が <code>&lt;root&gt;/telemetry/</code> に増えない</td>
+<td>fleet のログに「Application Creator の Collector ではない」、または <code>Failed to export</code></td>
+<td><code>lsof -iTCP:14318 -sTCP:LISTEN</code> で、そのポートにいるものを確かめる。ほかの道具なら、そちらを止めるか別のポートにする</td>
 </tr>
 <tr>
 <td>利用枠の上限で待っている</td>

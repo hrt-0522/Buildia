@@ -22,7 +22,11 @@
           <li><a href="#table">表</a></li>
         </ol>
       </li>
+      <li><a href="stakeholders.html">利用者と関係者</a></li>
+      <li><a href="constraints.html">制約</a></li>
       <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li><a href="security.html">セキュリティ</a></li>
+      <li><a href="api.html">API の設計</a></li>
       <li><a href="observability.html">観測の設計</a></li>
       <li><a href="quality.html">品質の要件</a></li>
       <li><a href="slo.html">監視の目標</a></li>
@@ -110,14 +114,14 @@
 <td>利用者と関係者</td>
 <td>誰が、どんな場面で使い、何を期待するか</td>
 <td>arc42 1 節・29148</td>
-<td><a href="requirements.html#human">要件定義書：人の関わり方</a>・まだ：#121</td>
+<td><a href="stakeholders.html">利用者と関係者</a>・<a href="requirements.html#human">要件定義書：人の関わり方</a></td>
 </tr>
 <tr>
 <td>製品と要件</td>
 <td>機能の要件</td>
 <td>できることの全部。番号を付け、API の操作と対応させる</td>
 <td>29148</td>
-<td><a href="requirements.html">要件定義書</a>・まだ：#121（番号）</td>
+<td><a href="requirements.html">要件定義書</a>・<a href="requirements.html#fr">機能の要件の番号</a></td>
 </tr>
 <tr>
 <td>製品と要件</td>
@@ -131,7 +135,7 @@
 <td>制約</td>
 <td>規約・お金・動く環境・外のサービスなど、選べないこと</td>
 <td>arc42 2 節</td>
-<td><a href="requirements.html#runtime">要件定義書：実行環境</a>・まだ：#121</td>
+<td><a href="constraints.html">制約</a>・<a href="requirements.html#runtime">要件定義書：実行環境</a></td>
 </tr>
 <tr>
 <td>製品と要件</td>
@@ -215,14 +219,14 @@
 <td>API</td>
 <td>資源と操作、誤りの形</td>
 <td>OpenAPI</td>
-<td>まだ：#115</td>
+<td><a href="api.html">API の設計</a>・まだ：#115（実装）</td>
 </tr>
 <tr>
 <td>詳細設計</td>
 <td>入口ごと</td>
 <td>画面・CLI・MCP など入口ごとの設計</td>
 <td>―</td>
-<td>まだ：#115</td>
+<td><a href="api.html#entries">API の設計：入口ごと</a>・まだ：#115（実装）</td>
 </tr>
 <tr>
 <td>詳細設計</td>
@@ -250,7 +254,7 @@
 <td>セキュリティ</td>
 <td>守るもの・入口・脅威・手当て・残るリスク</td>
 <td>脅威モデル</td>
-<td><a href="basic-design.html#sandbox">基本設計書：サンドボックス</a>・<a href="basic-design.html#github">GitHub の権限</a>・まだ：#123</td>
+<td><a href="security.html">セキュリティ</a>・<a href="basic-design.html#sandbox">基本設計書：サンドボックス</a>・<a href="basic-design.html#github">GitHub の権限</a></td>
 </tr>
 <tr>
 <td>品質の確かめ</td>

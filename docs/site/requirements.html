@@ -28,12 +28,17 @@
           <li><a href="#sandbox">10. サンドボックス</a></li>
           <li><a href="#ci">11. CI</a></li>
           <li><a href="#ui">12. 可視化（UI）</a></li>
-          <li><a href="#open">13. 未決事項</a></li>
+          <li><a href="#fr">13. 機能の要件の番号</a></li>
+          <li><a href="#open">14. 未決事項</a></li>
         </ol>
       </li>
       <li><a href="basic-design.html">基本設計書</a></li>
       <li><a href="documents.html">文書の一覧</a></li>
+      <li><a href="stakeholders.html">利用者と関係者</a></li>
+      <li><a href="constraints.html">制約</a></li>
       <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li><a href="security.html">セキュリティ</a></li>
+      <li><a href="api.html">API の設計</a></li>
       <li><a href="observability.html">観測の設計</a></li>
       <li><a href="quality.html">品質の要件</a></li>
       <li><a href="slo.html">監視の目標</a></li>
@@ -328,8 +333,216 @@
 </ul>
 </section>
 
+<section id="fr">
+<h2><span class="num">13</span>機能の要件の番号</h2>
+<p>上の節に書いた「できること」に、変わらない番号を付けた一覧。新しい要件を足したのではない（ただし、状態が「これから」の行は、後の段で作るもの）。番号は API の操作（<a href="api.html">API の設計</a>）と、テストで対応させる。</p>
+<ul>
+<li><strong>番号</strong>：<code>FR-</code> と 2 桁の数字。番号は消さず、付け替えない。やめた要件は「やめた」と書いて残す</li>
+<li><strong>状態</strong>：済（コードにある）、「M… で作っている」（開いている段の Issue）、これから（後の段の Issue）</li>
+<li>利用者と関係者は <a href="stakeholders.html">利用者と関係者</a>、選べないことは <a href="constraints.html">制約</a> にある</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>要件</th>
+<th>元の節</th>
+<th>状態</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-01</td>
+<td>画面で名前と題を入れて、新しいプロダクトを作る。GitHub に private のリポジトリを作って登録し、要求定義の対話へ進む</td>
+<td><a href="#scope">範囲</a>・<a href="#git">Git と GitHub</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-02</td>
+<td>手持ちの GitHub のリポジトリを取り込んで、プロダクトにする。取り込み役がプロダクトの約束（テストのコマンドなど）を書き、無ければ最小の CI を足す</td>
+<td><a href="#scope">範囲</a>・<a href="#git">Git と GitHub</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-03</td>
+<td>選んだプロダクトで、人と聞き手が要求定義の対話をする。聞き手は調査役に Web で調べさせ、要求書の下書きを返す。人が「この要求書で始める」を押すと機能が始まる</td>
+<td><a href="#phases">フェーズ</a>・<a href="#human">人の関わり方</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-04</td>
+<td>要件定義役が、人を入れずに、要求書から要件定義書と依存関係付きのタスク一覧（受け入れ条件付き）を作る。レビュー役が確かめる</td>
+<td><a href="#phases">フェーズ</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-05</td>
+<td>基本設計役が基本設計書を作り、土台役がリポジトリの土台・devcontainer・CI（<code>.github/</code>）を作る。<code>.github/</code> を変えてよいのはこのフェーズだけ</td>
+<td><a href="#phases">フェーズ</a>・<a href="#ci">CI</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-06</td>
+<td>オーケストレーターが実行の計画（順番・積み方・同時に動かしてよい組）を構造化したデータで出し、プログラムが依存関係と照らして検査してから使う</td>
+<td><a href="#orchestration">オーケストレーション</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-07</td>
+<td>タスクごとに詳細設計役が詳細設計書を作る</td>
+<td><a href="#phases">フェーズ</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-08</td>
+<td>テスト作成役がテストを先に書き、実装の前にそのテストが落ちることをプログラムが確かめる。テストを書く役と実装する役は別</td>
+<td><a href="#principles">エージェントの原則</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-09</td>
+<td>実装役が実装し、合否は CI が機械的に決める。落ちたら CI のログを渡して直させ、上限を超えたら人の確認待ちにする</td>
+<td><a href="#principles">エージェントの原則</a>・<a href="#phases">フェーズ</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-10</td>
+<td>タスクごとにブランチと PR を作る（Conventional Branch・Conventional Commits）。依存のあるタスクはスタックド PR にし、付け替えとコンフリクトの解消もする。タスクは Issue にし、PR に <code>Closes #番号</code> を書く</td>
+<td><a href="#git">Git と GitHub</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-11</td>
+<td>CI がすべて通ったコミットだけを、システムが main に squash マージする。main に直接 push しない</td>
+<td><a href="#git">Git と GitHub</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-12</td>
+<td>受け渡す設計物は、人と AI が読むものは md、プログラムが検査するものは JSON（JSON Schema 付き）を正本にし、HTML はコードで作る</td>
+<td><a href="#phases">受け渡すものの形</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-13</td>
+<td>同時に動かすエージェントを全体で 2 つまでにする。メモリやディスクの空きが足りなければ、新しいエージェントを起こさずに待つ</td>
+<td><a href="#orchestration">オーケストレーション</a>・<a href="#improvement">継続的改善</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-14</td>
+<td>途中で止まっても（プロセスの停止、Mac のスリープなど）、止まったところから再開する。常駐し、蓋が開いている間は眠らない</td>
+<td><a href="#orchestration">オーケストレーション</a>・<a href="#runtime">実行環境</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-15</td>
+<td>利用枠の上限に達したら、戻る時刻まで待って続きから動かす。モデルを下げない</td>
+<td><a href="#orchestration">オーケストレーション</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-16</td>
+<td>規定回数を超えて合格しないタスクと、同じ失敗の繰り返し（フィンガープリントで機械的に判定）で止まった項目を、人の確認待ちにする。それに依存しないタスクは進め続ける</td>
+<td><a href="#orchestration">オーケストレーション</a>・<a href="#improvement">継続的改善</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-17</td>
+<td>運用のシグナル（E2E の失敗・性能と品質の劣化）を、プロダクトの CI が定期的に Issue にする</td>
+<td><a href="#improvement">継続的改善</a>・<a href="#ci">CI</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-18</td>
+<td>ラベル <code>application-creator</code> の付いた Issue をプログラムが仕分ける（エミュレーター未対応・直している最中と同じ・直し終えたものと同じ・新しい）。新しいものは起票役が改善項目にして直す</td>
+<td><a href="#improvement">継続的改善</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-19</td>
+<td>人が立てた Issue を、起票役が直しか機能の追加かに分ける。機能の追加は、Issue を要求書にして要件定義から流す</td>
+<td><a href="#improvement">継続的改善</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-20</td>
+<td>Dependabot の PR を見て、CI が通ればマージし、落ちたら改善項目にする。取り込んだリポジトリでは既定で扱わない</td>
+<td><a href="#improvement">継続的改善</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-21</td>
+<td>プロダクトごとに、自動の仕事を止める・動かすスイッチを持つ</td>
+<td><a href="#improvement">継続的改善</a>・<a href="#human">人の関わり方</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-22</td>
+<td>プロダクトごとに、1 日に自動で始める直しとマージの数に上限を持つ。リポジトリが消えたら、そのプロダクトを止める</td>
+<td><a href="#improvement">継続的改善</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-23</td>
+<td>画面で、プロダクトの一覧と、作る・取り込む・止める入口を出す</td>
+<td><a href="#ui">可視化</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-24</td>
+<td>画面で、今どのエージェントがどのタスクをしているか、タスクの一覧と依存関係、PR と CI の状態、ログを見る</td>
+<td><a href="#ui">可視化</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-25</td>
+<td>画面で、トレースとメトリクス（トークン・時間・利用枠・費用）を見る</td>
+<td><a href="#ui">可視化</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-26</td>
+<td>画面で、失敗の記録（どんなエラーが出て、どう直したか、止めたフィンガープリント）と、人の確認待ちの一覧、改善項目の仕分けを見る</td>
+<td><a href="#ui">可視化</a>・<a href="#improvement">継続的改善</a></td>
+<td>済</td>
+</tr>
+<tr>
+<td>FR-27</td>
+<td>作る過程の記録（トレース・メトリクス・ログ・関門の判定）を、バージョンの印付きで OpenTelemetry で出し、消さずに残す</td>
+<td><a href="#ui">可視化</a></td>
+<td>済（トレースを仕事の単位で切るのは #142）</td>
+</tr>
+<tr>
+<td>FR-28</td>
+<td>品質と費用・評価を、問いごとに分けた画面で見る</td>
+<td><a href="#ui">可視化</a></td>
+<td>M12 で作っている（#114）</td>
+</tr>
+<tr>
+<td>FR-29</td>
+<td>5 つの SLO を計算し、誤差の予算の減り方で知らせる（記録と画面）</td>
+<td><a href="#improvement">継続的改善</a></td>
+<td>M12 で作っている（#114）</td>
+</tr>
+<tr>
+<td>FR-30</td>
+<td>画面・CLI・これからの MCP が、同じ型付きの API（<code>/api/v1</code>）を通って操作する。入口ごとの鍵と範囲で守り、書き換える操作を記録する</td>
+<td><a href="#ui">可視化</a></td>
+<td>M13 で作っている（#115）</td>
+</tr>
+<tr>
+<td>FR-31</td>
+<td>問題のセットと隠した受け入れテストで、設定を比べて採点する（評価の基盤）</td>
+<td><a href="#improvement">継続的改善</a></td>
+<td>これから（M15、#117）</td>
+</tr>
+</tbody>
+</table>
+</section>
+
 <section id="open">
-<h2><span class="num">13</span>未決事項</h2>
+<h2><span class="num">14</span>未決事項</h2>
 <p>なし（要件定義はここで確定）。</p>
 </section>
 

@@ -92,3 +92,20 @@ def test_the_login_url_follows_the_port(tmp_path: Path, monkeypatch) -> None:  #
     assert second == first.replace(":8766/", ":8767/")  # 同じ鍵のまま、ポートだけ直す
     assert (tmp_path / "out" / "login.txt").stat().st_mode & 0o777 == 0o600
     assert len([k for k in KeyStore(root).listed() if k.entry == "screen"]) == 1
+
+
+def test_our_own_server_keeps_its_port_even_if_an_earlier_port_is_free(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """2026-12-11：自分が 8767 で動いていたのに、手前の 8766 が空いていたので移り、画面の URL が変わった。"""
+    mine = {"ok": True, "instance": launchd.instance_of(Path("/r"))}
+    monkeypatch.setattr(launchd, "port_in_use", lambda port: port in {8765, 8767})
+    monkeypatch.setattr(try_service, "health_of", lambda port: mine if port == 8767 else {"ok": True})
+    assert try_service.choose_port(Path("/r")) == 8767
+
+
+def test_the_last_port_is_used_again_when_it_is_free(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """常駐を止めていても、前と同じポートが空いていれば、同じ URL のまま使う。"""
+    monkeypatch.setattr(try_service, "OUT", tmp_path)
+    (tmp_path / "checks.json").write_text('{"url": "http://127.0.0.1:8768"}', encoding="utf-8")
+    monkeypatch.setattr(launchd, "port_in_use", lambda port: port == 8765)
+    monkeypatch.setattr(try_service, "health_of", lambda port: None)
+    assert try_service.choose_port(Path("/r")) == 8768

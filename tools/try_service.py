@@ -85,13 +85,32 @@ def health_of(port: int) -> dict[str, Any] | None:
 
 
 def choose_port(root: Path) -> int:
-    """空いているポート。この root の Application Creator がもう動いていれば、そのポート。"""
-    for port in PORTS:
-        if not launchd.port_in_use(port):
-            return port
+    """画面のポート。URL がなるべく変わらないように選ぶ。
+
+    1. この root の Application Creator がもう動いていれば、そのポート（手前に空きがあっても移らない）
+    2. 前に使ったポート（checks.json の url）が空いていれば、それ
+    3. 最初に空いているポート
+    """
+    used = [port for port in PORTS if launchd.port_in_use(port)]
+    for port in used:
         if launchd.is_application_creator_health(health_of(port), root):
             return port
+    last = last_port()
+    if last is not None and last in PORTS and last not in used:
+        return last
+    for port in PORTS:
+        if port not in used:
+            return port
     raise RuntimeError(f"{PORTS.start}〜{PORTS.stop - 1} のポートが全部ふさがっている")
+
+
+def last_port() -> int | None:
+    """前の設置の checks.json の url のポート。読めなければ None。"""
+    try:
+        url = json.loads((OUT / "checks.json").read_text(encoding="utf-8"))["url"]
+        return int(str(url).rsplit(":", 1)[1].split("/")[0])
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        return None
 
 
 def wait_for(fn: Any, timeout_s: float, every_s: float = 3.0) -> Any:

@@ -36,8 +36,9 @@
           <li><a href="#screen">9. 画面</a></li>
           <li><a href="#proposals">10. 設定の直しの案と採用（M17）</a></li>
           <li><a href="#money">11. 実験の利用枠</a></li>
-          <li><a href="#products">12. プロダクトの評価（M16）</a></li>
-          <li><a href="#later">13. これから</a></li>
+          <li><a href="#first-real">12. 本物の役での最初の実験（#165）</a></li>
+          <li><a href="#products">13. プロダクトの評価（M16）</a></li>
+          <li><a href="#later">14. これから</a></li>
         </ol>
       </li>
       <li><a href="quality.html">品質の要件</a></li>
@@ -59,7 +60,7 @@
   <h1>評価の設計</h1>
   <p class="lead">Application Creator が前より上手にアプリを作れるようになったか、設定 A と B のどちらが良いかを、外から確かめる仕組み。ループの中の関門とは別に、隠した受け入れテストで採点する。</p>
   <dl class="meta">
-    <dt>状態</dt><dd><span class="badge draft">M17 で作っている</span> 問題のセット・設定・実験・機械の採点・LLM の採点と人の採点・合い方・画面（M15）、プロダクトの評価（M16）、設定の直しの案と人の採用（M17）ができた。どれも作り物の役で確かめた。本物の役での実験はこれから（#165）</dd>
+    <dt>状態</dt><dd><span class="badge ok">今</span> 問題のセット・設定・実験・機械の採点・LLM の採点と人の採点・合い方・画面（M15）、プロダクトの評価（M16）、設定の直しの案と人の採用（M17）ができた。作り物の役で確かめたあと、本物の役で最初の実験を回した（#165）。人の採点は成果物ができてから（#170）</dd>
     <dt>関係する文書</dt><dd><a href="observability.html">観測の設計</a>・<a href="quality.html">品質の要件</a>・<a href="basic-design.html#gates">基本設計書：品質ゲート</a>・<a href="testing.html">テストの方針</a></dd>
   </dl>
 </header>
@@ -385,8 +386,89 @@
 <p>2026-12-11 に人が決めた：<strong>本番と同じ Claude のプランの枠で回す</strong>。別の鍵や上限は作らない。そのぶん、実験は小さく始める。最初の実験（#165）は <code>starter@v1</code> の 3 問を <code>baseline</code> と <code>careful</code> で 1 回ずつ（6 回）、同時に動かす役は 1 つ（常駐の fleet と合わせて 2 つまで）。Mac の受け口で <code>tools/try_real_eval.py</code> を動かす。置き場所は常駐と同じ baton-home なので、結果は常駐の画面の「評価」に出て、人はそこで点を付ける。利用枠の上限に当たった回は、その回の結果（止まった・時間切れ）として残る。</p>
 </section>
 
+<section id="first-real">
+<h2><span class="num">12</span>本物の役での最初の実験（#165）</h2>
+<p>2026-12-11、Mac の受け口で <code>tools/try_real_eval.py</code> を動かした。実験 <code>20261211-012058-626f</code>、<code>starter@v1</code> の 3 問 × <code>baseline</code>・<code>careful</code> × 1 回。10:20 に始まり 14:10 に終わった。確かめ（本物の役で回した・全部の組を解かせた・設定のバージョンが分かれた・マージまで行った回がある・その回すべてに LLM の点がある）は 5 つとも通った。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>問題</th>
+<th>設定</th>
+<th>終わり方</th>
+<th>受け入れテスト</th>
+<th>LLM の点（要求・読みやすさ・設計書）</th>
+<th>額（定価換算）</th>
+<th>時間</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kv-http-api</td>
+<td>baseline</td>
+<td>時間切れ</td>
+<td>0（マージしていないので数えない）</td>
+<td>なし</td>
+<td>$6.47</td>
+<td>65 分</td>
+</tr>
+<tr>
+<td>kv-http-api</td>
+<td>careful</td>
+<td>マージ</td>
+<td>6/6</td>
+<td>4・4・3</td>
+<td>$5.78</td>
+<td>61 分</td>
+</tr>
+<tr>
+<td>slugify-issue</td>
+<td>baseline</td>
+<td>マージ</td>
+<td>6/6</td>
+<td>5・5・5</td>
+<td>$0.28</td>
+<td>4 分</td>
+</tr>
+<tr>
+<td>slugify-issue</td>
+<td>careful</td>
+<td>マージ</td>
+<td>6/6</td>
+<td>5・5・5</td>
+<td>$0.25</td>
+<td>4 分</td>
+</tr>
+<tr>
+<td>wordcount-cli</td>
+<td>baseline</td>
+<td>マージ</td>
+<td>5/5</td>
+<td>4・4・4</td>
+<td>$3.62</td>
+<td>49 分</td>
+</tr>
+<tr>
+<td>wordcount-cli</td>
+<td>careful</td>
+<td>マージ</td>
+<td>5/5</td>
+<td>4・4・4</td>
+<td>$3.23</td>
+<td>47 分</td>
+</tr>
+</tbody>
+</table>
+<p>分かったこと：</p>
+<ul>
+<li>本物の役で、問題のセット・隠した受け入れテスト・LLM の採点役・設定の直しの案が、端から端まで動いた。マージした 5 回は、どれも隠した受け入れテストに全部通った（関門の甘さは 0）</li>
+<li>機械の点で <code>careful</code> が案になった。ただし差は、<code>kv-http-api</code> の <code>baseline</code> が時間切れでマージしなかった 1 回から来ている。受け入れテストの点はマージした回だけを数える決まり（<code>core/evaluation.py</code> の <code>score</code>）なので、この回は 0 になる。くり返しが 1 回なので、偶然と見分けられない。案は採用していない。採用は、くり返しを増やした実験のあとに人が決める</li>
+<li>時間と額は問題の大きさでほぼ決まる。<code>kv-http-api</code> は 1 時間を超え、上限に近い</li>
+<li>人の採点は、人が「もっと成果物ができてから」と決めた（#170）。それまで LLM の点は「確かめていない参考」のまま</li>
+</ul>
+</section>
+
 <section id="products">
-<h2><span class="num">12</span>プロダクトの評価（M16）</h2>
+<h2><span class="num">13</span>プロダクトの評価（M16）</h2>
 <p>Application Creator が作るプロダクトが AI のモデルを使うなら、同じ考え方の評価を、土台役が最初から作る（<a href="basic-design.html#improvement">基本設計書 11.7</a>）。</p>
 <table class="label-first">
 <thead>
@@ -423,9 +505,10 @@
 </section>
 
 <section id="later">
-<h2><span class="num">13</span>これから</h2>
+<h2><span class="num">14</span>これから</h2>
 <ul>
-<li>本物の役で設定 2 つを比べる最初の実験と、設定の直しの案が出るかの確かめ（#165。利用枠はプランの枠に決まった。道具は <code>tools/try_real_eval.py</code>）</li>
+<li>くり返しを増やした本物の実験（<code>--repeat</code>）で、<code>careful</code> の案を採用するかを人が決める</li>
+<li>人の採点で LLM の採点役を確かめる（#170。成果物ができてから）</li>
 <li>落ちた問題から、新しい設定の案を書く役（読むだけの役。書いた案は実験で確かめてから案にする）。要るかは人が決める</li>
 <li>本物の AI のプロダクトで、本物のモデルの基準を足して回帰を回す（作り物の役でしか確かめていない）</li>
 </ul>

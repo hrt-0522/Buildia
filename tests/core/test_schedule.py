@@ -51,3 +51,11 @@ def test_a_stopped_partner_does_not_hold_the_other_back() -> None:
 def test_a_task_already_under_way_keeps_going() -> None:
     """再開のときなどに両方が始まっていても、止めない（始めるときだけ見る）。"""
     assert ready([x("T2", "pending", 3, "T3"), x("T3", "pending", 2, "T2")], capacity=5) == ["T2", "T3"]
+
+
+def test_a_dependency_that_is_not_listed_yet_does_not_crash() -> None:
+    """2026-12-11 の CI：タスクを書き足している途中（T4 はあるが T3 がまだ無い）に画面がタスクの図を読み、
+    KeyError で 500 になった。知らない依存先は「止まっていない・終わっていない」として扱う。"""
+    tasks = [t("T4", "pending", "T3"), t("T5")]
+    assert blocked(tasks) == []
+    assert ready(tasks, capacity=2) == ["T5"]  # 依存先が分かるまで T4 は始めない

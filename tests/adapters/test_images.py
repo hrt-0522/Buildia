@@ -87,3 +87,25 @@ def test_old_application_creator_images_are_the_ones_to_remove() -> None:
         "baton-product-repo:dddd",
         "baton-spike-01:latest",
     ]
+
+
+def test_pruning_also_drops_old_build_cache_and_returns_space_to_the_mac(monkeypatch: pytest.MonkeyPatch) -> None:
+    """2026-12-11：main を新しくして役のイメージを作り直すたびにビルドのキャッシュがたまり、Colima の VM が
+    5GB → 11GB にふくらんで Mac の空きが 9GB を切った（手で消したら 5.8GB 空いた）。
+
+    古いイメージと一緒に、しばらく使っていないビルドのキャッシュも消し、空いた分を Mac に返す（fstrim）。
+    今作ったばかりのキャッシュは残す（次の作り直しを速くするため）。
+    """
+    calls: list[list[str]] = []
+
+    def fake_run(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        calls.append(list(args))
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    images.prune_application_creator_images(keep=set())
+    builder = [c for c in calls if c[:3] == ["docker", "builder", "prune"]]
+    assert len(builder) == 1
+    assert any(a.startswith("-") and "f" in a and not a.startswith("--") for a in builder[0])  # 聞き返さない
+    assert any(a.startswith("until=") for a in builder[0])  # 今作ったキャッシュは残す
+    assert ["colima", "ssh", "--", "sudo", "fstrim", "-a"] in calls

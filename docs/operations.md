@@ -152,7 +152,7 @@ main に入った変更で壊れたときは、その PR を戻す PR（`git rev
 | 記録が `<root>/telemetry/` に増えない | fleet のログに「Application Creator の Collector ではない」、または `Failed to export` | `lsof -iTCP:14318 -sTCP:LISTEN` で、そのポートにいるものを確かめる。ほかの道具なら、そちらを止めるか別のポートにする |
 | 利用枠の上限で待っている | ログに戻る時刻 | 何もしない。戻る時刻に続きから動く |
 | メモリかディスクの待ち | ログに待ちの理由 | 待ちが長いなら、下の「ディスクが足りない」 |
-| ディスクが足りない | Mac か Colima の VM の空きが 4GB を切り、新しいコンテナを起こさずに待っている。書き込みで `No space left on device`（Errno 28） | 受け口で `try_cleanup.py` を頼む（Application Creator のイメージとビルドのキャッシュを消し、VM の空きを Mac に返す。結果は `runs/cleanup.json`）。観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる |
+| ディスクが足りない | Mac か Colima の VM の空きが 4GB を切り、新しいコンテナを起こさずに待っている。書き込みで `No space left on device`（Errno 28） | ランナーは起きるたびに、古いイメージと 24 時間使っていないビルドのキャッシュを消し、VM の空きを Mac に返す（`adapters/images.py`）。それでも足りなければ、受け口で `try_cleanup.py` を頼む（ビルドのキャッシュを全部消す。結果は `runs/cleanup.json`）。観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる |
 | ディスクのあと Docker が I/O エラーを返し続ける | コンテナを起こせない | 受け口で `try_colima_restart.py` を頼む（同じ設定で Colima を起こし直す。中のイメージとコンテナは消さない。結果は `runs/colima-restart.json`） |
 | Colima が無い・動いていない | Docker につながらない。`try_colima_restart.py` が失敗する | Colima を入れる・起こすのは人に頼む（最初の設置と同じ扱い）。頼むコマンドには `> runs/<名前>.log 2>&1` を付ける |
 | 同じところを回り続ける | 同じ Issue・PR・CI が何度も動く | 画面の止めるスイッチで止める。試しなら `runs/jobs/stop/<ID>`。原因を Issue にする |

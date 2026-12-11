@@ -7,6 +7,7 @@ import try_service
 
 from application_creator.adapters import products
 from application_creator.server import launchd
+from application_creator.server.keys import KeyStore
 from tests.helpers import make_repo
 
 
@@ -63,3 +64,31 @@ def test_the_service_can_be_stopped(tmp_path: Path, monkeypatch) -> None:  # typ
     monkeypatch.setattr(try_service, "stop_old_fleet", lambda root: calls.append(f"stop {root}"))
     assert try_service.main(["--root", str(tmp_path), "--stop"]) == 0
     assert calls == ["uninstall", f"stop {tmp_path.resolve()}"]
+
+
+def test_the_existing_app_is_one_that_is_registered() -> None:
+    """2026-12-11：lightcycle-game は登録から外していたのに、確かめがその名前を決め打ちして 404 で止まった。"""
+    listed = [{"name": "todo"}, {"name": "new-one"}]
+    assert try_service.existing_product(listed, "new-one") == "todo"
+    assert try_service.existing_product([{"name": "new-one"}], "new-one") is None
+
+
+def test_the_fleet_wait_covers_building_the_role_image() -> None:
+    """2026-12-11：役のイメージを作り直している間に、fleet を待つ 180 秒を過ぎて止まった。"""
+    assert try_service.FLEET_WAIT_S >= 15 * 60
+
+
+def test_the_login_url_follows_the_port(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """2026-12-11：2 回目の設置でポートが 8766 → 8767 に変わり、login.txt の URL が古いままだった。"""
+    monkeypatch.setattr(try_service, "OUT", tmp_path / "out")
+    monkeypatch.setattr(try_service, "ROOT", tmp_path)
+    (tmp_path / "out").mkdir()
+    root = tmp_path / "root"
+    try_service.screen_login(root, 8766)
+    first = (tmp_path / "out" / "login.txt").read_text(encoding="utf-8")
+    assert first.startswith("http://127.0.0.1:8766/login#")
+    try_service.screen_login(root, 8767)
+    second = (tmp_path / "out" / "login.txt").read_text(encoding="utf-8")
+    assert second == first.replace(":8766/", ":8767/")  # 同じ鍵のまま、ポートだけ直す
+    assert (tmp_path / "out" / "login.txt").stat().st_mode & 0o777 == 0o600
+    assert len([k for k in KeyStore(root).listed() if k.entry == "screen"]) == 1

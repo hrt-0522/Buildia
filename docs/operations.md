@@ -83,7 +83,7 @@ Application Creator を動かし続けるための今の手順を表す。コー
 
 画面と API は鍵が要る（[API の設計：鍵](api.md#keys)）。
 
-- `try_service.py` は、画面の鍵がまだ無ければ作り、ログインの URL を `runs/M8-try/login.txt`（本人だけが読める）に書く。その URL を一度開けば、ブラウザがクッキーで覚える（30 日）
+- `try_service.py` は、画面の鍵がまだ無ければ作り、ログインの URL を `runs/M8-try/login.txt`（本人だけが読める）に書く。ポートが変わったときは、同じ鍵のまま URL のポートだけを書き直す。確かめに使う既存のアプリは、登録されているものから選ぶ（無ければ飛ばす）。fleet が起きるのは最大 15 分待つ（役のイメージを作り直すため）。その URL を一度開けば、ブラウザがクッキーで覚える（30 日）
 - 鍵を無くした・漏れたときは、受け口で `python -m application_creator.server keys list --root <root>` と `keys revoke` を頼み、もう一度 `try_service.py` を頼む
 - 試しの道具（`try_*.py`）は、動く間だけ使う CLI の鍵を作り、終わったら取り消す
 - 書き換える操作は `<root>/audit.jsonl` に残る（断ったものも）

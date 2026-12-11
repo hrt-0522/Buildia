@@ -16,7 +16,7 @@ from pydantic import Field, model_validator
 from application_creator.core.models import Model
 from application_creator.core.trace import Span
 
-SCHEMA_VERSION = "1.2.0"
+SCHEMA_VERSION = "1.3.0"
 SCHEMA_URL = f"https://github.com/hrt-0522/Application-Creator/blob/main/docs/observability.md/{SCHEMA_VERSION}"
 
 # 約束 1：バージョンの印
@@ -46,11 +46,20 @@ EVALUATION_EXPLANATION = "gen_ai.evaluation.explanation"
 EVALUATOR_KIND = "app_creator.evaluator.kind"
 EVALUATOR_VERSION = "app_creator.evaluator.version"
 
-# メトリクス（M11 で入れるもの。残りは M12）
+# メトリクス（docs/observability.md の「メトリクス」。M11 と #143）
 GATE_VERDICTS = "app_creator.gate.verdicts"
 ATTEMPTS_TO_MERGE = "app_creator.task.attempts_to_merge"
 WAIT_DURATION = "app_creator.wait.duration"
 CI_DURATION = "app_creator.ci.duration"
+STOPPED_FOR_HUMAN = "app_creator.task.stopped_for_human"
+ISSUE_LEAD_TIME = "app_creator.issue.lead_time"
+CONTAINER_MEMORY_MAX = "app_creator.container.memory.max"
+DISK_FREE = "app_creator.disk.free"
+# メトリクスの属性（値の種類が少ないものだけ）
+CI_RESULT = "app_creator.ci.result"  # success・failure・missing
+FINGERPRINT_KIND = "app_creator.fingerprint.kind"  # test・lint・ci など（core/fingerprint.py）
+ISSUE_KIND = "app_creator.issue.kind"  # fix・feature
+DISK_LOCATION = "app_creator.disk.location"  # host（Mac）・vm（Colima）
 
 # SLO の出来事（docs/slo.md、M12）。OTLP のログ（event_name 付き）で送り、adapters/analysis.py が読む
 FLEET_HEARTBEAT = "app_creator.fleet.heartbeat"
@@ -66,7 +75,7 @@ TASK_MERGED = "app_creator.task.merged"
 MERGE_CI_GREEN = "app_creator.merge.ci_green"
 SERVICE_STARTED = "app_creator.service.started"
 SERVICE_COMMIT_TIME = "app_creator.service.commit_time"
-# API の操作の記録（docs/api.md#audit。1.2.0）
+# API の操作の記録（docs/api.md#audit。1.3.0）
 API_AUDIT = "app_creator.api.audit"
 API_OPERATION = "app_creator.api.operation"
 API_KEY_NAME = "app_creator.api.key.name"
@@ -100,6 +109,14 @@ NAMES: tuple[str, ...] = (
     ATTEMPTS_TO_MERGE,
     WAIT_DURATION,
     CI_DURATION,
+    STOPPED_FOR_HUMAN,
+    ISSUE_LEAD_TIME,
+    CONTAINER_MEMORY_MAX,
+    DISK_FREE,
+    CI_RESULT,
+    FINGERPRINT_KIND,
+    ISSUE_KIND,
+    DISK_LOCATION,
     FLEET_HEARTBEAT,
     FLEET_STOPPED,
     FLEET_SLEPT,
@@ -125,7 +142,8 @@ NAMES: tuple[str, ...] = (
 NAME_DIGESTS: dict[str, str] = {
     "1.0.0": "001030b583ed",
     "1.1.0": "6a25ca17c2e5",
-    "1.2.0": "0d0fee8f903e",
+    "1.2.0": "f47a8bd7e867",
+    "1.3.0": "d14bee3c5e38",
 }
 
 Attributes = dict[str, str | int | float | bool]
@@ -231,6 +249,21 @@ class TelemetrySink(Protocol):
     def event(self, name: str, attributes: Attributes, stamp: VersionStamp | None = None) -> None:
         """SLO の出来事 1 つ（名前は FLEET_HEARTBEAT など）。OTLP のログとして送る。"""
 
+    def ci_waited(self, seconds: float, result: str, stamp: VersionStamp) -> None:
+        """CI を待った時間（最初に CI を見てから、結果が出るまで）。result は success・failure・missing。"""
+
+    def stopped_for_human(self, kind: str, stamp: VersionStamp) -> None:
+        """タスクが人の確認待ちで止まった。kind はフィンガープリントの種類（止めた理由の種類）。"""
+
+    def issue_lead_time(self, seconds: float, kind: str, stamp: VersionStamp) -> None:
+        """入口の Issue を作ってから、直しがマージされる（fix）か、機能のタスクがすべてマージされる（feature）まで。"""
+
+    def container_memory(self, peak_mb: float, role: str, stamp: VersionStamp) -> None:
+        """役のコンテナ 1 回のメモリの最大（エージェントがコンテナの cgroup から読んだもの）。"""
+
+    def disk_free(self, location: str, free_mb: float, stamp: VersionStamp) -> None:
+        """ディスクの空き。location は host（Mac）か vm（Colima）。"""
+
 
 class _NullTelemetry:
     """送り先が無いときの口。何もしない。"""
@@ -245,6 +278,21 @@ class _NullTelemetry:
         return None
 
     def event(self, name: str, attributes: Attributes, stamp: VersionStamp | None = None) -> None:
+        return None
+
+    def ci_waited(self, seconds: float, result: str, stamp: VersionStamp) -> None:
+        return None
+
+    def stopped_for_human(self, kind: str, stamp: VersionStamp) -> None:
+        return None
+
+    def issue_lead_time(self, seconds: float, kind: str, stamp: VersionStamp) -> None:
+        return None
+
+    def container_memory(self, peak_mb: float, role: str, stamp: VersionStamp) -> None:
+        return None
+
+    def disk_free(self, location: str, free_mb: float, stamp: VersionStamp) -> None:
         return None
 
 

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使い方</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/manual.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="documents.html">文書の一覧</a></li>
+      <li><a href="stakeholders.html">利用者と関係者</a></li>
+      <li><a href="constraints.html">制約</a></li>
+      <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li><a href="security.html">セキュリティ</a></li>
+      <li><a href="api.html">API の設計</a></li>
+      <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="evaluation.html">評価の設計</a></li>
+      <li><a href="quality.html">品質の要件</a></li>
+      <li><a href="testing.html">テストの方針</a></li>
+      <li><a href="slo.html">監視の目標</a></li>
+      <li><a href="operations.html">運用の手順</a></li>
+      <li><a href="postmortems.html">障害の振り返り</a></li>
+      <li class="current"><a href="manual.html" aria-current="page">使い方</a>
+        <ol class="page-toc">
+          <li><a href="#about">1. Application Creator とは</a></li>
+          <li><a href="#open">2. 画面を開く</a></li>
+          <li><a href="#screens">3. 画面の見方</a></li>
+          <li><a href="#products">4. アプリを作る・取り込む</a></li>
+          <li><a href="#interview">5. 要求定義の対話</a></li>
+          <li><a href="#pause">6. 止める・動かす</a></li>
+          <li><a href="#waiting">7. 確認待ち</a></li>
+          <li><a href="#stuck">8. 困ったとき</a></li>
+        </ol>
+      </li>
+      <li><a href="dependencies.html">依存とライセンス</a></li>
+      <li><a href="glossary.html">用語集</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 使い方</div>
+  <h1>使い方</h1>
+  <p class="lead">Application Creator を使う人（本人 1 人）のための手引き。画面の開き方、アプリの作り方・取り込み方、要求定義の対話、止め方、困ったときに見るところ。</p>
+  <dl class="meta">
+    <dt>関係する文書</dt><dd><a href="operations.html">運用の手順</a>・<a href="api.html">API の設計</a>・<a href="stakeholders.html">利用者と関係者</a></dd>
+  </dl>
+</header>
+
+<section id="about">
+<h2><span class="num">1</span>Application Creator とは</h2>
+<p>あなたが決めた新しい機能を、AI エージェントが要求定義から main へのマージまで、自分で進める道具。Mac に常駐して動く。</p>
+<p>あなたがすることは少ない。</p>
+<ul>
+<li>新しいアプリを作るか、手持ちのリポジトリを取り込む</li>
+<li>作りたい機能を、聞き手（エージェント）と対話して決める</li>
+<li>止まったタスクを確かめる</li>
+<li>記録を見る</li>
+</ul>
+<p>合否はエージェントではなく、CI とプログラムが決める。</p>
+</section>
+
+<section id="open">
+<h2><span class="num">2</span>画面を開く</h2>
+<p>画面は Mac の中（<code>127.0.0.1</code>）にだけ開く。</p>
+<ol>
+<li>画面の URL は <code>runs/M8-try/checks.json</code> の <code>url</code> にある。ふつうは <code>http://127.0.0.1:8765</code>（ふさがっていれば次の空き）</li>
+<li>初めての時は、ログインの URL を開く。<code>runs/M8-try/login.txt</code> に <code>http://127.0.0.1:&lt;ポート&gt;/login#&lt;鍵&gt;</code> の形で書いてある</li>
+<li>ブラウザがこの鍵をクッキーに替える。以後 30 日は、ふつうの URL で開ける</li>
+</ol>
+<ul>
+<li><code>login.txt</code> は、常駐を設置する道具（<code>try_service.py</code>）が、画面の鍵がまだ無いときに一度だけ書く。本人だけが読める</li>
+<li>ログインの URL は人に見せない。鍵そのものだから</li>
+<li>鍵を無くしたら、その鍵を取り消し、<code>try_service.py</code> をもう一度動かす（受け口に頼む。<a href="api.html">API の設計：入口ごとの鍵</a>）</li>
+</ul>
+</section>
+
+<section id="screens">
+<h2><span class="num">3</span>画面の見方</h2>
+<p>左のメニューは、問いごとに 4 つに分かれている。先にアプリの一覧からアプリを選ぶ。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>まとまり</th>
+<th>答える問い</th>
+<th>中のページ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>状態</td>
+<td>今だれが何を待っているか</td>
+<td>いま動いているもの・確認待ち・タスクの図・機能・要求定義・改善項目</td>
+</tr>
+<tr>
+<td>トレース</td>
+<td>このタスクはなぜ落ちたか</td>
+<td>失敗・トレース・実行の一覧・ランナーのログ</td>
+</tr>
+<tr>
+<td>品質と費用</td>
+<td>良くなっているか</td>
+<td>品質と費用・役ごとの数</td>
+</tr>
+<tr>
+<td>評価</td>
+<td>どの設定が良いか</td>
+<td>評価</td>
+</tr>
+</tbody>
+</table>
+<p>アプリの一覧には、ランナー（fleet）が動いているかも出る。「ランナーは止まっている」と出たら、<a href="#stuck">困ったとき</a> を見る。</p>
+</section>
+
+<section id="products">
+<h2><span class="num">4</span>アプリを作る・取り込む</h2>
+<p>アプリの一覧のページで行う。</p>
+<ul>
+<li><strong>新しいアプリ</strong>：名前（英小文字・数字・ハイフン）と題を入れる。名前が GitHub のリポジトリの名前になる（private で作る）。できたら要求定義から始められる</li>
+<li><strong>既存のリポジトリを取り込む</strong>：<code>owner/名前</code> を入れる。取り込み役がリポジトリを読み、テストのコマンドなどの約束を書く。CI が無ければ最小の CI を足す。取り込みが main に入ると、Issue を見始める</li>
+<li>取り込んだリポジトリで直してほしいこと・足してほしい機能は、Issue を立ててラベル <code>application-creator</code> を付ける。ラベルの無い Issue は見ない。直しか機能の追加かは、エージェントが決める</li>
+</ul>
+</section>
+
+<section id="interview">
+<h2><span class="num">5</span>要求定義の対話</h2>
+<p>作りたい機能は、聞き手と対話して詰める。アプリを選んで「要求定義」のページを開く。</p>
+<ol>
+<li>「新しい対話」に名前と最初の発言を入れて始める</li>
+<li>聞き手が返事をし、要求書の下書きを作る。調べたことは調査役が出す</li>
+<li>足りないことを答える。聞き手がまだ詰めたいことがあれば、そう出る</li>
+<li>下書きでよければ「この要求書で始める」を押す。あとは要件定義から main へのマージまで自動で進む</li>
+</ol>
+<p>進み具合は「機能」と「タスクの図」で見る。</p>
+</section>
+
+<section id="pause">
+<h2><span class="num">6</span>止める・動かす</h2>
+<p>アプリごとに「自動の仕事を止める」スイッチがある（アプリの一覧）。</p>
+<ul>
+<li>止めると、そのアプリの Issue も PR も見ない。動いている実行は、終わるまで待ってから止まる</li>
+<li>止めている間は「止めている」と出る。「自動の仕事を動かす」で戻す</li>
+<li>同じところを回り続けているのを見たら、すぐ止める</li>
+<li>GitHub のリポジトリが消えたときは、ランナーが自分で止める。止めた理由はスイッチに書かれる</li>
+</ul>
+</section>
+
+<section id="waiting">
+<h2><span class="num">7</span>確認待ち</h2>
+<p>決まった回数を超えても合格しなかったタスクと、同じ失敗の繰り返しで止まったタスクは、「確認待ち」に出る。ここだけは、あなたが中身を見て決める。</p>
+</section>
+
+<section id="stuck">
+<h2><span class="num">8</span>困ったとき</h2>
+<ul>
+<li>画面が開かない、ランナーが止まっている、ディスクが足りないなどは、<a href="operations.html#trouble">運用の手順：止まったとき・おかしいとき</a> を表の順に見る</li>
+<li>利用枠の上限で待っているときは、何もしなくてよい。戻る時刻に続きから動く</li>
+<li>Mac で何かを動かすときは、受け口（<code>runs/jobs/</code>）に依頼を置く。手でコマンドを打つのは、見張りが止まっているときだけ（<a href="operations.html#rules">運用の手順：決まり</a>）</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/manual.md</footer>
+
+</main>
+</div>
+</body>
+</html>

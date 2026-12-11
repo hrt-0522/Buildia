@@ -10,9 +10,12 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from application_creator.core.api_changes import AcceptedBreaks
+from application_creator.core.evaluation import EvalConfig, ExperimentResults, Problem, Ratings
 from application_creator.core.feature import ExecPlan, Findings, ImplementationReport, ProjectInfo, TaskList
 from application_creator.core.interview import ListenerTurn, ResearchNotes
 from application_creator.core.plan import Plan
+from application_creator.core.proposals import ActiveConfig, Proposal
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS: dict[str, type[BaseModel]] = {
@@ -24,6 +27,13 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "implementation.schema.json": ImplementationReport,
     "listener.schema.json": ListenerTurn,
     "research.schema.json": ResearchNotes,
+    "eval-problem.schema.json": Problem,
+    "eval-config.schema.json": EvalConfig,
+    "eval-results.schema.json": ExperimentResults,
+    "config-proposal.schema.json": Proposal,
+    "config-active.schema.json": ActiveConfig,
+    "eval-ratings.schema.json": Ratings,
+    "api-breaking-changes.schema.json": AcceptedBreaks,
 }
 
 

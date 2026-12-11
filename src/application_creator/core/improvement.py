@@ -32,6 +32,36 @@ def run_id_of(body: str) -> int | None:
     return int(found.group(1)) if found else None
 
 
+SLO_MARKER = re.compile(r"<!--\s*application-creator-slo:\s*(\S+?)\s*-->")
+SLO_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+
+
+def slo_of(body: str) -> str | None:
+    """SLO の予算の知らせ（ひな形の baton-slo.yml が立てる Issue）の、SLO の名前。読めない名前は None。"""
+    found = SLO_MARKER.search(body or "")
+    if not found or not SLO_NAME.fullmatch(found.group(1)) or ".." in found.group(1):
+        return None
+    return found.group(1)
+
+
+EVAL_MARKER = re.compile(r"<!--\s*application-creator-eval:\s*(\S+?)\s*-->")
+EVAL_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
+
+
+def eval_of(body: str) -> list[str] | None:
+    """評価の回帰（ひな形の baton-evals.yml が立てる Issue）の、悪くなった項目の名前（並べ替えたもの）。
+
+    読めなければ None。
+    """
+    found = EVAL_MARKER.search(body or "")
+    if not found:
+        return None
+    names = found.group(1).split(",")
+    if not all(EVAL_NAME.fullmatch(n) for n in names):
+        return None
+    return sorted(set(names))
+
+
 @dataclass(frozen=True)
 class KnownItem:
     issue: int

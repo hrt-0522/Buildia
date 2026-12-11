@@ -34,6 +34,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | ランナー | 登録したプロダクトごとに、フェーズのグラフを動かす（1 つのプロセスでまとめて動かす。8.3）。同時に動かすエージェントを全体で 2 つまでに保つ。新しいプロダクトの依頼を受けて、リポジトリを作る。コンテナの起動と破棄、チェックポイント、利用枠の待ち、push・PR・CI の結果の取得・マージ | 推論しない。判断が要るところは、その役のエージェントを起こす |
 | エージェントのコンテナ | 1 つの役の 1 つのタスクだけをする。終わったら結果のファイルを残して破棄される | GitHub に書き込まない。ほかのコンテナの作業を見ない |
 | 状態と記録 | 今の状態（SQLite）と、設計物・ログ・トレース（ファイル） | ― |
+| 評価の実験 | 問題のセットを、比べる設定ごとにランナーで解かせ、役から隠した受け入れテストで採点する（`python -m application_creator.evaluation`。12.3 と [評価の設計](evaluation.md)）。基準より良い設定を、設定の直しの案として置く（12.4） | 本番の状態・記録・GitHub に触れない。手元の git と別の置き場（`<root>/experiments/<ID>/`）だけを使う。本番の設定を変えない |
 
 {#stack}
 ## 技術の選定
@@ -77,6 +78,8 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 記録 | `<root>/products/<名前>/home/runs/` | エージェントのメッセージ（JSONL）、トレース、コンテナのログ、CI のログの写し |
 | 作業ツリー | `<root>/products/<名前>/repo/` と `home/work/` | プロダクトのリポジトリの clone と、タスクごとの git worktree |
 | 秘密 | Mac のキーチェーン | GitHub の PAT と Claude のトークン。ファイルにも画面にも出さない |
+| 設定の直しの案 | `<root>/proposals/<ID>.json` | 評価が出した案と、人が決めたこと（12.4） |
+| 本番の設定の差分 | `<root>/config/active.json`・`<root>/config/audit.jsonl` | 人が採用した差分と、変えた記録。無ければコードの設定のまま。書くのは人の採用と巻き戻しだけ（12.4） |
 
 `<root>` は Application Creator の置き場所（既定は `~/Library/Application Support/baton`。変えられる）。Colima がマウントできるよう、ホームの下に置く。
 
@@ -131,7 +134,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 - 1 種類に 1 つのスキル（`src/application_creator/skills/<種類>/` の `SKILL.md` とひな形 `template.md`）がある。1 回の実行で書く設計書は 1 つだけにする
 - 種類・見出し・検査は `src/application_creator/core/design_docs.py`。役の流れへの組み込みは #97
 - 設計書は、もっと大きな「32 本の標準の文書の表」（Textbook Creator と同じ型。arc42・ISO/IEC 25010・ISO/IEC/IEEE 29148・運用の文書）の一部にあたる。表と検査は `src/application_creator/core/doc_catalog.py`。Application Creator 自身の表は [文書の一覧](documents.md)
-- プロダクトも `docs/documents.md` に同じ 32 本の表を持つ（スキル `documents` にひな形）。設計書が受け持つ行（構成要素 → 基本設計書とクラス図、実行時の振る舞い → シーケンス図、観測・SLO・運用の手順 → 運用・監視設計書 など）には設計書へのリンクを書く。対応は `core/design_docs.py` の `COVERED_BY`、検査は `validate_documents`（設計書の 1 組の検査に含む）
+- プロダクトも `docs/documents.md` に同じ 32 本の表を持つ（スキル `documents` にひな形）。設計書が受け持つ行（構成要素 → 基本設計書とクラス図、実行時の振る舞い → シーケンス図、観測・SLO・運用の手順 → 運用・監視設計書 など）には設計書へのリンクを書く。対応は `core/design_docs.py` の `COVERED_BY`。表の検査は `validate_documents`（どのプロダクトにも同じ。取り込んだリポジトリの `docs/README.md` の表も読む。11.8）、設計書へのリンクの検査は設計書の 1 組の検査（`validate_design_set`）
 
 {#roles}
 ## 役（エージェント）
@@ -148,7 +151,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 要件レビュー役 | 要件定義 | 要件定義書・タスク一覧 → 指摘 | なし（読むだけ） | Opus |
 | 基本設計役 | 基本設計 | 要件定義書 → 基本設計書（言語・構成・道具、モジュールの分け方とその間の約束、共通のデータモデル） | `docs/baton/` | Opus |
 | 基本設計レビュー役 | 基本設計 | 基本設計書 → 指摘 | なし | Opus |
-| 土台役 | 基本設計 | 基本設計書 → リポジトリの土台、devcontainer、`.github/` の CI | リポジトリ全体（`.github/` を書けるのはこの役だけ） | Opus |
+| 土台役 | 基本設計 | 基本設計書 → リポジトリの土台、devcontainer、`.github/` の CI、観測と API の約束の土台（11.6） | リポジトリ全体（`.github/` を書けるのはこの役だけ） | Opus |
 | オーケストレーター | 計画 | タスク一覧・基本設計書・今の状態 → 実行の計画（順番、スタック、割り当て） | なし（構造化した出力だけ） | Opus |
 | 詳細設計役 | タスク | タスク・基本設計書 → 詳細設計書（クラス、シーケンス図、データモデルの詳細、変えるファイル、受け入れ条件、テストの観点） | `docs/baton/` のそのタスクのフォルダ | Opus |
 | テスト作成役 | タスク | 詳細設計書 → テストコード | テストのフォルダだけ | Opus |
@@ -179,6 +182,8 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 
 {.callout}
 「必須」の判定はレビュー役（モデル）が付けるので、厳密には合否の一部をモデルが決めている。そこで、レビューで止まるのは 2 周までにして、最後は CI（プログラム）だけが合否を決める形にした。
+
+関門が甘くないかは、ループの外の「外からの採点」で確かめる（[評価の設計](evaluation.md)）。関門をすべて通って main に入ったのに、役に見せない受け入れテストが落ちたら、関門の甘さ（`gate_leak`）として数える。
 
 {#orchestration}
 ## オーケストレーション
@@ -245,6 +250,18 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 出力（結果の JSON、メッセージの記録） | 書き込み専用のフォルダをマウント |
 | Claude のトークン | 環境変数 `CLAUDE_CODE_OAUTH_TOKEN`（キーチェーンからランナーが取り出す） |
 | GitHub の権限 | 渡さない |
+| ネットワーク | 作り物の役は使わない。本物の役は、外へ直接出られない Docker のネットワーク `application-creator-agents`（internal）にだけ入る。外へは同じネットワークのプロキシ（名前 `egress`）を `HTTPS_PROXY` で通る。Collector もこのネットワークにつなぐ |
+
+{.label-first}
+| プロキシの口 | 使う役 | 通すもの |
+|---|---|---|
+| `egress:3128`（絞った口） | 調査役のほか全部 | HTTPS の CONNECT で、`api.anthropic.com`・`pypi.org`・`files.pythonhosted.org`・`registry.npmjs.org` の 443 番だけ。足す名前は `APPLICATION_CREATOR_EGRESS_ALLOW` |
+| `egress:3129`（Web の口） | Web を読む道具（WebFetch・WebSearch）を持つ役（調査役） | 公開の名前の 443 番ならどこでも |
+
+- どちらの口も、アドレスの直書き・点の無い名前・`localhost` や `.internal` などの内側の名前を断る。名前を引いた結果が内側のアドレス（手元・私設・リンクローカル）なら断る。CONNECT のほかの要求は 403
+- プロキシは、エージェントの土台のイメージで `application_creator.agent.egress` を動かすコンテナ（`application-creator-egress`）。外へ出られるネットワーク `application-creator` と内側の両方に入る。ふつうのユーザーで動き、`cap_drop=ALL`・`no-new-privileges`・読み取り専用の / 。記録は名前とポートだけ
+- 決まりは `core/egress.py`、プロキシは `agent/egress.py`、コンテナとネットワークの起こし方は `adapters/egress.py`。ランナーは本物の役を動かすとき、動き出す前にプロキシを起こす。起こせなければ本物の役を動かさない（`run_once` も、内側のネットワークが無ければ本物の役を断る）
+- 役のコンテナには `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` も渡す（自動の更新や利用状況の送信を止める）
 
 ### 9.3 認証を差し替えられるようにする
 
@@ -300,12 +317,15 @@ fine-grained PAT にする。Application Creator が新しいリポジトリを�
 | E2E の失敗 | main で定期的に動く CI（土台役が書く） |
 | 依存の更新 | Dependabot が PR を作る。CI が通ればランナーがマージし、落ちたら改善項目にする |
 | 性能・品質の劣化 | CI のベンチマークが基準より悪くなったら、CI が立てる |
+| AI の出来の劣化 | AI を使うプロダクトの評価の CI が、基準より悪くなったら立てる（11.7） |
 | 本番のエラー | あなたの側の監視（デプロイは Application Creator の外なので）。Issue を立てる口だけ用意する |
 | 直してほしいこと、足してほしい機能 | あなた。Issue を立てて、ラベル `application-creator` を付ける（v1.9）。ラベルの無い Issue は見ない |
 
 E2E とベンチマークの Issue を立てるワークフロー（`.github/workflows/baton-signals.yml`）は、Application Creator がひな形を持ち、土台役に渡す。土台役は、プロダクトの道具を入れる手順（`BATON_FILL`）だけを埋める。main への push と毎日動き、`project.json` の `e2e_command` と `bench_command` を動かす。落ちたら、別の job（`report`）が Issue を立てる（同じ題の Issue が開いていればコメントを足す）。`report` は、落ちた job のログが出そろってから動く。土台役は `.github/dependabot.yml` も書く。形の検査（project-check）が、2 つのコマンド、ひな形の埋め残しと `report` がひな形のままであること、Dependabot の設定をプログラムで確かめる。
 
 入口での仕分けは、プログラムが決める。ランナーは 5 分ごとに Issue を見る。CI が立てた Issue には、落ちたワークフローの実行の印（`<!-- baton-run: ID -->`）があるので、そのログを取ってフィンガープリント（11.2）を作る。人が立てた Issue は、題と本文から作る。
+
+**SLO の予算の知らせ**（M14）：プロダクトの見張り（アラート）は、予算を使い切りそうになると、プロダクトのリポジトリに `repository_dispatch`（`slo-burn`、`client_payload` に SLO の名前・減る速さ・見た期間・残りの予算）を送る。ひな形のワークフロー（`.github/workflows/baton-slo.yml`、土台役がそのまま写す）が、ラベル `application-creator` と印 `<!-- application-creator-slo: <名前> -->` の付いた Issue を立てる（同じ題が開いていればコメントを足す）。外から来た値は env で渡し、名前は形を確かめ、数値でないものは書かない。ランナーは印があれば、SLO の名前だけでフィンガープリントを作る。数値が違っても同じ SLO の知らせは 1 つの改善項目にまとめ、直したあとにまた来れば人の確認待ちにする。
 
 {.label-first}
 | 仕分け | すること |
@@ -361,12 +381,61 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | リポジトリが消えた | GitHub がリポジトリに 404 を返したら、ランナーはそのプロダクトを止める（止めるスイッチに理由を書く）。5 分ごとに失敗を出し続けない |
 | Dependabot | 取り込んだリポジトリでは既定で扱わない（11.3） |
 
+### 11.6 プロダクトの観測と API の約束（M14）
+
+新しいプロダクトは、どれも同じ観測と API の約束の土台を持つ。Application Creator 自身と同じ決まり（[観測の設計](observability.md#products)・[API の設計](api.md#products)）を、言語を問わない形で渡す。
+
+{.label-first}
+| もの | 中身 | 誰が書くか |
+|---|---|---|
+| 観測の初期化 | 言語の公式の OpenTelemetry の SDK。設定は標準の `OTEL_*`。リソースは `service.name`・`service.version`・`deployment.environment.name`。`OTEL_EXPORTER_OTLP_ENDPOINT` があるときだけ OTLP/HTTP で送る。仕事 1 つに根のスパン 1 つ。評価は `gen_ai.evaluation.result` | 土台役 |
+| 約束のテスト | `project.json` の `contract_command`。メモリへの書き出しで、リソース・スパン・出来事の形を確かめる。HTTP の API があれば、`api/openapi.json` と Problem Details に答えが合うかも確かめる | 土台役 |
+| 約束の検査のワークフロー | `.github/workflows/baton-contracts.yml`。ひな形は `core/baton-contracts.yml`。`contracts` の job が `contract_command` を動かす（PR と main）。`api` の job が、HTTP の API（`api/openapi.json`）があるときだけ、書き方を Spectral で、壊す変更を oasdiff で確かめる（#156）。`freshness` の job が、コードを変えた PR に docs/ の変更か「文書の変更なし：<理由>」を求める（Dependabot の PR は見ない） | ひな形を写し、`BATON_FILL` だけ埋める |
+| Collector の設定 | `.baton/collector.yaml`。Application Creator 自身と同じもの（`core/collector.yaml`） | ひな形のまま写す |
+
+- 土台役に渡す決まりは、1 つの文書（`roles/_product_baseline.md`）にまとめ、指示に差し込む。言語ごとの書き方は役に任せる
+- 形の検査（project-check）が、`contract_command` が空でないこと、ワークフローに `BATON_FILL` が残っていないこと、`api` と `freshness` の job と Collector の設定がひな形のままであることを確かめる
+- `api` の job（#156）：道具は Docker のイメージ（`stoplight/spectral`・`tufin/oasdiff`）をダイジェストで固定し、ネットワークを切って動かす。言語を問わない。ルールは `api/spectral.yaml` があればそれ、無ければ Spectral の標準（`spectral:oas` の recommended）で、error だけで落とす。oasdiff は PR の向け先の `api/openapi.json` と比べる（向け先に無ければ比べない）。API が無いプロダクトでは何もしない
+- 取り込んだリポジトリ（`project_adopted`）では求めない。アプリのコードに観測を足すかは、持ち主が決める（Dependabot と同じ、11.3）。足したときは、同じ形で確かめる
+- 鮮度の検査では、`docs/` の下（`docs/baton/` を除く）のどれかが変わっていれば「文書も直した」とみなす。`docs/baton/` はタスクごとの設計物なので数えない（#158）。役の PR も、コードだけを変えれば止まる
+- 役の PR で文書を直さなくてよいとき：実装役が、構造化した出力の `docs_unchanged` に理由を 1 行で返す。ランナーは、PR の差分にコードがあり、プロダクトの文書が無いときだけ（freshness の job と同じ決まり。`core/feature.py` の `needs_docs_note`）、PR の本文に「文書の変更なし：<理由>」を入れる。理由が無ければ入れず、CI が落ちて実装役に戻る。前の試行の PR があれば、push の前に本文を直す（CI が新しい本文を読むように）。機能の PR（要件・基本設計と土台）は、決まった理由（設計は `docs/baton/<機能>/` にある）を持つ
+- 作り物の役で確かめる：作り物の土台役が小さな Python のひな形（`tests/fixtures/product_sample`）を置くと、約束のテストと鮮度の検査が作り物の CI で通り、OTLP で記録が届く（`tests/runner/test_product_baseline.py`。本物の Collector は `tests/integration/test_collector.py`）
+
+### 11.7 AI を使うプロダクトの評価（M16）
+
+プロダクトが AI のモデル（LLM など）を使うなら、評価の問題のセットと回帰の CI を、土台役が最初から作る。Application Creator 自身の評価（[評価の設計](evaluation.md)）と同じ考え方を、言語を問わない形で渡す。
+
+- **決め方**：基本設計役が、基本設計書の「言語・フレームワーク・道具」に「AI のモデル：使う／使わない」を書く。土台役は、使うなら `project.json` に `uses_ai: true` と `eval_command` を書く。プログラムは `uses_ai` だけを見る。AI を使わないプロダクトは何も変わらない
+
+{.label-first}
+| もの | 中身 | 誰が書くか |
+|---|---|---|
+| 問題のセット | `evals/suite.json`。名前・版・問題（`input` と、`expected` か `criteria`）。一度使った版は書き換えない | 土台役（プロダクトのもの） |
+| 採点 | `eval_command`。問題を解かせて採点し、`evals/results.jsonl` に 1 行 1 つ、`gen_ai.evaluation.result` の形で書く。モデルは `gen_ai.request.model`、採点役の種類は `app_creator.evaluator.kind`（`machine`・`llm_judge`・`human`） | 土台役 |
+| 基準 | `evals/baseline.json`。問題のセットの版と SHA-256、ゆとり、モデルごとの項目の平均 | 比べる台本の `baseline` で作る |
+| 比べる台本 | `.baton/evals_compare.py`（ひな形は `core/evals_compare.py`。標準ライブラリだけ） | そのまま写す |
+| 回帰のワークフロー | `.github/workflows/baton-evals.yml`（ひな形は `core/baton-evals.yml`）。PR・main・毎日、評価 → 比べる。main と毎日の回で落ちたら、`report` の job がラベル `application-creator` の Issue を立てる | ひな形を写し、`BATON_FILL` だけ埋める |
+
+- **合否はプログラム**：比べる台本が、機械の採点（`machine`）の項目の平均を、そのモデルの基準と比べる。「基準 − ゆとり」を下回れば悪くなった（終わり方 1）。採点が足りない・問題のセットが基準と違う・形が違うときは比べられない（終わり方 2）。LLM の採点役と人の点は「参考」として出すだけで、基準にも合否にも使わない
+- **モデルと鍵**：役のコンテナには鍵もネットワークも無い。だから `eval_command` は、鍵が無いと作り物のモデル（決まった答え）で動くように作り、土台役は作り物のモデルの基準を作る。本物のモデルの基準が無い回は比べない（警告だけ）。人が確かめて `baseline` で足すと、そこから比べる。鍵は人がリポジトリの secrets に入れ、`evals` の job の env で渡す
+- **入口**：Issue の本文に、実行の印（`<!-- baton-run: ID -->`）と、悪くなった項目の印（`<!-- application-creator-eval: 名前,名前 -->`）を付ける。名前は英小文字・数字・`_` だけ（ワークフローでも確かめる）。ランナーは、項目の名前だけでフィンガープリントを作る（`core/fingerprint.py` の `eval_fingerprint`）。点が違っても同じ項目なら 1 つの改善項目にまとめ、直したあとにまた来れば人の確認待ち（11.1 の SLO と同じ）。起票役は、実行の印から取った CI のログ（どの問題で何点か）を読む。評価が動かなかったとき（終わり方 2・`eval_command` の失敗）は「評価が動かなかった」の Issue で、ふつうの CI の失敗と同じに仕分ける
+- **形の検査**（project-check）：`uses_ai` が true なら、`eval_command`、問題のセットと基準の形、基準が問題のセットの版と SHA-256 に合うこと、比べる台本がひな形のままであること、ワークフローに `BATON_FILL` が無く「評価」の step から下がひな形のままであることを確かめる（`core/validators.py` の `_evals`。形は `core/product_evals.py`）。取り込んだリポジトリでは求めない（置いたら同じように検査する）
+- **作り物の役で確かめる**：作り物の土台役が、作り物のモデルを使う小さなアプリ（`tests/fixtures/ai_product_sample`）と評価の土台を置くと、作り物の CI で評価と比べる step が通って main に入る。モデルを変えて悪くすると、比べる step が落ち、`report` の job の run（作り物の gh）が印の付いた Issue を立て、ランナーが改善項目にする。2 回目は同じ改善項目にまとめる（`tests/runner/test_product_evals.py`）
+
+### 11.8 取り込んだリポジトリの文書の表（M16）
+
+32 本の文書の表は、新しいプロダクトは `docs/documents.md` に置く。取り込んだリポジトリには、Textbook Creator（型の元）のように `docs/README.md` に同じ表を持つものもある。表の見出しの行（`| 区分 | 文書 | 書くこと | 型 | 場所 |`）がある方を読む（`core/design_docs.py` の `documents_table`）。
+
+- 取り込みの形の検査（`adopted_project`）は、表があれば新しいプロダクトと同じ検査（32 行・リンク先がある・「まだ：#番号」・「要らない：理由」）をかける。表が無いリポジトリには求めない
+- 設計書の組（11 種類）へのリンクを求めるのは、Application Creator の設計書の組を持つプロダクト（`validate_design_set`）だけ
+- 本物の Textbook Creator で確かめる：受け口で `try_documents.py <clone の場所>`（`runs/M16-documents/checks.json`）。テストは表の写し（`tests/fixtures/textbook_creator_docs/README.md`）で確かめる
+
 {#observability}
 ## 可視化
 
 ### 12.1 記録するもの
 
-記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は [観測の設計](observability.md)。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は `src/application_creator/core/telemetry.py`（OpenTelemetry に依存しない）、設定のバージョンに入れるものは `roles.config_snapshot()`。OpenTelemetry の SDK と送り先は `src/application_creator/adapters/telemetry.py` だけが使い、ランナーは送る口（`TelemetrySink`）を入口で受け取る。SLO の計算は `src/application_creator/core/slo.py`、Collector のファイルを DuckDB で読むのは `src/application_creator/adapters/analysis.py`（[監視の目標](slo.md)）。Collector のコンテナの起こし方は `src/application_creator/adapters/collector.py`、設定は同じ場所の `collector.yaml`。役のコンテナに渡す OTel の環境変数は `core/telemetry.py` の `agent_env`。
+記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は [観測の設計](observability.md)。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は `src/application_creator/core/telemetry.py`（OpenTelemetry に依存しない）、設定のバージョンに入れるものは `roles.config_snapshot()`。OpenTelemetry の SDK と送り先は `src/application_creator/adapters/telemetry.py` だけが使い、ランナーは送る口（`TelemetrySink`）を入口で受け取る。SLO の計算は `src/application_creator/core/slo.py`、Collector のファイルを DuckDB で読むのは `src/application_creator/adapters/analysis.py`（[監視の目標](slo.md)）。Collector のコンテナの起こし方は `src/application_creator/adapters/collector.py`、設定は `src/application_creator/core/collector.yaml`（プロダクトの土台と同じもの、11.6）。役のコンテナに渡す OTel の環境変数は `core/telemetry.py` の `agent_env`。
 
 {.label-first}
 | もの | 取り方 |
@@ -389,12 +458,55 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | タスクの図 | 依存関係の図。タスクごとの状態、ブランチ、PR、CI |
 | トレース | 仕事の単位（タスクの 1 試行・仕分け 1 回）ごとの時間軸。機能のトレースとリンクで行き来できる |
 | 品質と費用 | SLO の今の値と残りの予算・知らせ、関門の判定の数、マージまでの試行の数、待ち、役のコンテナの Claude Code のトークンと額 |
-| 評価 | 設定のバージョンごとの関門の合格率とマージまでの試行の数。外からの採点は M15（#117）で入る |
+| 設定の直しの案 | 評価が出した案の一覧と根拠（問題ごとの点の差）、今の本番の設定。人が確かめてから採用・見送り・1 つ前に戻す（12.4） |
+| 評価 | 設定のバージョンごとの関門の合格率とマージまでの試行の数（このプロダクト）に、評価の実験の外からの採点（受け入れテストの合格の割合・マージまで行った割合・試行・人の確認待ち・関門の甘さ・額・時間・LLM の点）を並べる。外からの採点はプロダクトを問わず、設定のバージョンで合わせる（12.3）。LLM の点と人の点の合い方と、実験の問題の一覧と人の採点の場所も出す |
 | 役ごとの数 | 12.1 の数字（SQLite の実行の記録から） |
 | 失敗 | フィンガープリントごとの一覧。何が起きて、どう直したか |
 | 確認待ち | 上限に達したタスク、同じ失敗で止まった項目、戻り道 |
 | 改善項目 | 入口の Issue と Dependabot の PR を、どう仕分けたか（11.1）。改善項目にしたものは、そのタスクと状態 |
 | 要求定義 | 聞き手との対話と、要求書の下書き |
+
+{#evaluation}
+### 12.3 評価の実験（M15）
+
+設定 A と B のどちらが良いかを、ループの外から採点する（[評価の設計](evaluation.md)）。置き場と部品は次のとおり。
+
+{.label-first}
+| 部品 | 場所 | すること |
+|---|---|---|
+| 問題のセットと設定 | `evals/suites/<名前>/v<版>/`・`evals/configs/<名前>.json`・台帳 `evals/suites.lock.json` | 問題と、本番からの設定の差分。台帳にない版と、中身が台帳と違う版は使わない（`tools/lock_suite.py` で足す） |
+| 形と決まった手順 | `core/evaluation.py` | problem.json と設定と results.json と ratings.json の型（JSON Schema は `schemas/eval-*.schema.json`）。差分を当てた設定のバージョン、テストの数の読み方、点の付け方。LLM の採点役の答えの形と、人の点との合い方（±1 の割合・2 次の重み付きのカッパ） |
+| API の壊す変更の例外 | `core/api_changes.py` | oasdiff が見つけた壊す変更と、人が決めた例外の表（`api/breaking-changes.json`）を照らす。行は規則・方法・パスでぴったり合い、書いた PR の中でだけ効く（[API の設計](api.md#rules)） |
+| 設定の差分 | `core/config_diff.py` | 本番の設定からの差分（モデル・上限・指示の足し書き）と、それを当てる手順。評価の実験と、人が採用した本番の差分の両方が使う。採点の点とは分けて置き、ランナーはこちらだけを使う |
+| 採点役 | `roles/judge.md`・`roles.judge()` | 読むだけの役。マージした main を読み、観点ごとに 1〜5 の点と理由を返す。点は参考 |
+| 実験の記録と人の採点 | `adapters/experiments.py` | results.json を読み、人の点を ratings.json に書く。サーバーが API（`/api/v1/experiments`）で使う |
+| 手元の Forge | `adapters/local_forge.py` | GitHub の代わり。origin は手元の裸のリポジトリ、PR はブランチ、CI は渡されたもので動かし、マージは squash して push |
+| 実験 | `evaluation/`（`harness.py`・`suites.py`・`fakes.py`・`inline.py`） | 問題 × 設定 × くり返しごとに、手元の origin とランナーを作って解かせ、main に受け入れテストを写して採点する |
+
+- 層：`evaluation` はランナーの上に乗る（runner・adapters・core・roles を使う）。runner と server は `evaluation` を import しない。画面は観測の記録（`gen_ai.evaluation.result`、`app_creator.evaluator.kind=external`）と、実験の置き場の記録（`adapters/experiments.py`）だけを読む。LLM の点と人の点は参考なので、ランナーは `core/evaluation.py` を直に import しない（import-linter とテストで確かめる）。本番の差分を当てるのに要る型と手順は `core/config_diff.py` に分けてある。作り物の回で役をこのプロセスで動かすため、`evaluation` だけは agent（作り物の役の動かし方）も使う。向きは import-linter で検査する
+- 流れ：ランナーはふだんどおり動く。違うのは Forge（手元の git）と、設定の差分を当てたタスク（役のモデル・指示の足し書き・試行と周の上限）と、設定のバージョンだけ
+- 作り物の回（`--fake`）：役・CI・受け入れテストを、このプロセスの中で動かす（`evaluation/inline.py`）。台本は問題のフォルダの `fake/<correct か sloppy>/`
+- 本物の回：常駐と同じ DockerExecutor を使う。役は通信を絞るネットワーク（9 節）、CI と受け入れテストはネットワークを切ったコンテナ（`run_check`）で動かす。受け入れテストは役のコンテナに入らない
+- 採点役：マージまで行った回だけ、受け入れテストのあとで、hidden/ を入れない main の clone を読ませる。本物の回は役と同じ backend（DockerExecutor）、作り物の回は作り物の答え
+- 結果：`<root>/experiments/<ID>/results.json` と、問題 1 つの根のスパンの中の評価の記録。画面は、設定のバージョンごとに平均して並べる（`adapters/analysis.py` の `evaluation`）。人の点は `<root>/experiments/<ID>/ratings.json`
+
+{#proposals}
+### 12.4 設定の直しの案と採用（M17）
+
+評価の結果から、本番の設定の直しを案として出す。本番の設定が変わるのは、人が案を採用したときだけ（[評価の設計](evaluation.md#proposals)）。
+
+{.label-first}
+| 部品 | 場所 | すること |
+|---|---|---|
+| 決まり | `core/proposals.py` | 案にするかを、機械の採点だけで決める（`judge`。しきい値は `ProposalPolicy`）。案・本番の設定・記録の型（JSON Schema は `schemas/config-*.schema.json`） |
+| 案を出す | `evaluation/proposals.py` | 実験の結果を、基準の設定と比べる。決まりを満たす設定を案として置く。本番の設定には触れない |
+| 置き場 | `adapters/proposals.py` | 案と本番の設定のファイル。一時ファイルに書いてから置き換え、ロックで 1 つずつ書く。`active.json` を書くのは `adopt` と `rollback` だけ |
+| 人が決める | `server/config_api.py`・画面「設定の直しの案」 | 案を読む・採用する・見送る、本番の設定を 1 つ前に戻す（`/api/v1/proposals`・`/api/v1/config`） |
+| 当てる | `runner/__main__.py`・`roles.apply_config` | ランナー（fleet）が起きるときに `active.json` を読み、差分を当てた設定からバージョンを計算する。どのタスクも、読み出すときに差分を当てる（`StateStore.spec_transform`）。どの差分を当てたかを記録に書く |
+
+- 自動で採用する道は無い。ランナーと評価は `active.json` を読むか、案を置くだけ。テスト（`tests/test_no_automatic_adoption.py`）が、書く場所と呼ぶ場所を確かめる
+- 採用は、ランナー（fleet）が次に起きたときに効く。動いている間は前の設定のまま
+- 根拠が古い案は採用できない：案の基準のバージョンが今の本番と違えば断る（409）。コードが変わったときも同じ
 
 {#ci}
 ## CI
@@ -403,7 +515,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | 対象 | 中身 |
 |---|---|
 | Application Creator 自身 | pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査、文書の鮮度の検査（PR だけ。コードを変えたら文書も直す。`tools/check_docs_freshness.py`）。セキュリティの検査（オープンソースの道具。版を固定する）：ruff の S 規則（bandit の規則）、zizmor（ワークフロー）、pip-audit と npm audit（依存の脆弱性）、gitleaks（履歴のすべての秘密）。セキュリティの検査は週に 1 回も動かす |
-| プロダクト | 土台役が基本設計に合わせて書く。単体テスト、lint、型、E2E（AWS Emulator）、依存の脆弱性検査、定期の E2E とベンチマーク（Issue を立てる） |
+| プロダクト | 土台役が基本設計に合わせて書く。単体テスト、lint、型、E2E（AWS Emulator）、依存の脆弱性検査、定期の E2E とベンチマーク（Issue を立てる）。観測と API の約束のテストと、文書の鮮度の検査（`baton-contracts`、11.6） |
 
 {#risks}
 ## リスクと先に確かめること
@@ -436,3 +548,4 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | D8 | 設計書の種類をそろえるか（2026-12-08） | そろえる。全プロダクトで同じ 12 種類、1 種類に 1 スキル（5.3 節）。中身の深さはそろえない |
 | D9 | 手持ちのリポジトリの、どの Issue を実装するか（2026-12-08） | あなたがラベル `application-creator` を付けたものだけ。手持ちのリポジトリには、メモや相談など、実装してほしくない Issue も混ざるため |
 | D10 | 観測の記録をどう出すか（2026-12-10） | 約束（バージョンの印・記録の形・評価の記録）を先に型で固め、契約テストで守る。送り方は OpenTelemetry の OTLP にし、Collector でファイルに集める。ランナーとサーバーは OTel の API だけを使い、SDK はプロセスの入口で組み立てる。移るあいだは SQLite のスパンと両方書く（[観測の設計](observability.md)）。Textbook Creator と同じ形にし、置き場や見る道具を替えても送る側を変えずに済ませるため |
+| D11 | 評価の結果で本番の設定をどう変えるか（2026-12-10） | 案はプログラムが機械の採点だけで出す。本番を変えるのは人の採用だけで、1 つ前に戻せる。案の基準が今の本番と違えば採用できない（12.4）。合否をエージェントに判断させないため。採用は、ランナーが次に起きたときに効く |

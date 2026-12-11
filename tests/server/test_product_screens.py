@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 import uvicorn
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 from application_creator.adapters import products
 from application_creator.server.app import create_root_app
@@ -57,7 +57,7 @@ def test_choosing_an_app_shows_its_own_screens(page: Page, base_url: str) -> Non
     page.get_by_test_id("product-demo").get_by_role("link", name="試しのアプリ").click()
     page.get_by_role("heading", name="いま動いているもの").wait_for()
     assert page.url.endswith("/p/demo/")
-    assert "試しのアプリ" in page.get_by_test_id("current-product").inner_text()
+    expect(page.get_by_test_id("current-product")).to_contain_text("試しのアプリ")
     page.get_by_role("link", name="タスクの図").click()
     page.get_by_role("heading", name="タスクの図").wait_for()
     assert page.url.endswith("/p/demo/tasks")
@@ -68,7 +68,7 @@ def test_choosing_an_app_shows_its_own_screens(page: Page, base_url: str) -> Non
 def test_an_interview_starts_inside_the_chosen_app(page: Page, base_url: str) -> None:
     page.goto(base_url + "/p/empty-app/interviews")
     page.get_by_role("heading", name="要求定義").wait_for()
-    assert "空のアプリ" in page.get_by_test_id("current-product").inner_text()
+    expect(page.get_by_test_id("current-product")).to_contain_text("空のアプリ")
 
 
 def test_an_existing_repository_can_be_adopted_from_the_screen(page: Page, base_url: str, root: Path) -> None:

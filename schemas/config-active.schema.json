@@ -1,0 +1,133 @@
+{
+  "$defs": {
+    "ActiveConfig": {
+      "additionalProperties": false,
+      "description": "本番の設定の差分（<root>/config/active.json）。無ければコードの設定のまま。書くのは人の採用だけ。",
+      "properties": {
+        "name": {
+          "description": "当てている設定の名前",
+          "title": "Name",
+          "type": "string"
+        },
+        "diff": {
+          "$ref": "#/$defs/ConfigDiff"
+        },
+        "proposal_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "採用した案。巻き戻しで戻したときもその案",
+          "title": "Proposal Id"
+        },
+        "adopted_at": {
+          "title": "Adopted At",
+          "type": "number"
+        },
+        "decided_by": {
+          "title": "Decided By",
+          "type": "string"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActiveConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1 つ前の本番の設定（巻き戻すときに使う）"
+        },
+        "rolled_back": {
+          "default": false,
+          "description": "巻き戻しで戻した設定か（もう 1 段は戻せない）",
+          "title": "Rolled Back",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "diff",
+        "proposal_id",
+        "adopted_at",
+        "decided_by"
+      ],
+      "title": "ActiveConfig",
+      "type": "object"
+    },
+    "ConfigDiff": {
+      "additionalProperties": false,
+      "description": "本番の設定からの差分。空なら本番と同じ（baseline）。",
+      "properties": {
+        "models": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "モデルの差し替え（default：ふつうの役、research：調査役と起票役）",
+          "propertyNames": {
+            "enum": [
+              "default",
+              "research"
+            ]
+          },
+          "title": "Models",
+          "type": "object"
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits",
+          "description": "試行と周の上限"
+        },
+        "prompt_additions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "役の名前（実装役など）ごとに、指示の最後に足す文",
+          "title": "Prompt Additions",
+          "type": "object"
+        }
+      },
+      "title": "ConfigDiff",
+      "type": "object"
+    },
+    "Limits": {
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Attempts"
+        },
+        "max_rounds": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Rounds"
+        }
+      },
+      "title": "Limits",
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/ActiveConfig"
+}

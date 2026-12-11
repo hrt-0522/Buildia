@@ -1,0 +1,256 @@
+{
+  "accepted": [
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "POST",
+      "path": "/api/v1/adoptions",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/config",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "POST",
+      "path": "/api/v1/config/rollback",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/experiments",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/experiments/{experiment_id}/ratings",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "POST",
+      "path": "/api/v1/experiments/{experiment_id}/ratings",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/fleet",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "POST",
+      "path": "/api/v1/products",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/evaluation",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/events",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/failures",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/features",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/improvements",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/interviews",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "POST",
+      "path": "/api/v1/products/{product}/interviews",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/interviews/{interview_id}",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "POST",
+      "path": "/api/v1/products/{product}/interviews/{interview_id}/messages",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "POST",
+      "path": "/api/v1/products/{product}/interviews/{interview_id}/start",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/log",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/metrics/roles",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/metrics/tasks",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/overview",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "POST",
+      "path": "/api/v1/products/{product}/pause",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/quality",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "POST",
+      "path": "/api/v1/products/{product}/resume",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/runs",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/runs/{run_id}",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/tasks",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/traces",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/products/{product}/waiting",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/proposals",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "GET",
+      "path": "/api/v1/proposals/{proposal_id}",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "POST",
+      "path": "/api/v1/proposals/{proposal_id}/adopt",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    },
+    {
+      "id": "api-security-anonymous-access-removed",
+      "method": "POST",
+      "path": "/api/v1/proposals/{proposal_id}/reject",
+      "reason": "鍵を必須にする（M13、#115）。health とログイン以外は read・operate・admin の鍵が要る。画面はログインでクッキー、CLI と MCP は Bearer で呼ぶ（docs/api.md#keys）。v1 を呼ぶのは同じリポジトリの画面と道具だけで、同じ PR で直した",
+      "pr": 149
+    }
+  ]
+}

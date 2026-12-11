@@ -57,7 +57,7 @@ default-groups = ["dev"]
 [tool.ruff]
 line-length = 120
 target-version = "py312"
-extend-exclude = ["spikes"]
+extend-exclude = ["spikes", "evals/suites"]  # 問題のセットは評価で作らせるプロダクトのコード（版を固めて書き換えない）
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "PT", "S"]
@@ -80,6 +80,8 @@ strict = true
 python_version = "3.12"
 files = ["src", "tools", "tests"]
 mypy_path = "src"
+# 作り物のプロダクトのひな形は、別のプロダクトとして tests/runner/test_product_baseline.py が型を検査する
+exclude = ["^tests/fixtures/(product_sample|ai_product_sample)/"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -95,33 +97,46 @@ root_package = "application_creator"
 name = "core はほかの層に依存しない"
 type = "forbidden"
 source_modules = ["application_creator.core"]
-forbidden_modules = ["application_creator.agent", "application_creator.adapters", "application_creator.runner", "application_creator.server"]
+forbidden_modules = ["application_creator.agent", "application_creator.adapters", "application_creator.runner", "application_creator.server", "application_creator.evaluation"]
 
 [[tool.importlinter.contracts]]
 name = "エージェント（コンテナの中）は core だけを使う。GitHub やコンテナを扱う層に触れない"
 type = "forbidden"
 source_modules = ["application_creator.agent"]
-forbidden_modules = ["application_creator.adapters", "application_creator.runner", "application_creator.server"]
+forbidden_modules = ["application_creator.adapters", "application_creator.runner", "application_creator.server", "application_creator.evaluation"]
 
 [[tool.importlinter.contracts]]
 name = "adapters は core だけを使う"
 type = "forbidden"
 source_modules = ["application_creator.adapters"]
-forbidden_modules = ["application_creator.agent", "application_creator.runner", "application_creator.server"]
+forbidden_modules = ["application_creator.agent", "application_creator.runner", "application_creator.server", "application_creator.evaluation"]
 
 [[tool.importlinter.contracts]]
 name = "役の定義は core だけを使う"
 type = "forbidden"
 source_modules = ["application_creator.roles"]
-forbidden_modules = ["application_creator.agent", "application_creator.adapters", "application_creator.runner", "application_creator.server"]
+forbidden_modules = ["application_creator.agent", "application_creator.adapters", "application_creator.runner", "application_creator.server", "application_creator.evaluation"]
 
 [[tool.importlinter.contracts]]
 name = "Mac の受け口（jobs）は、決まったコマンドを起こすだけ。Application Creator のほかの層を使わない"
 type = "forbidden"
 source_modules = ["application_creator.jobs"]
-forbidden_modules = ["application_creator.core", "application_creator.agent", "application_creator.adapters", "application_creator.runner", "application_creator.server", "application_creator.roles"]
+forbidden_modules = ["application_creator.core", "application_creator.agent", "application_creator.adapters", "application_creator.runner", "application_creator.server", "application_creator.roles", "application_creator.evaluation"]
 
 [[tool.importlinter.contracts]]
 name = "サーバーとランナーは互いを import しない（サーバーはグラフを動かさない）"
 type = "independence"
 modules = ["application_creator.runner", "application_creator.server"]
+
+[[tool.importlinter.contracts]]
+name = "ランナーは評価の点（LLM の採点・人の採点を含む core.evaluation）を読まない。点は参考で、関門と自動の判断に使わない"
+type = "forbidden"
+source_modules = ["application_creator.runner"]
+forbidden_modules = ["application_creator.core.evaluation"]
+allow_indirect_imports = true  # 役の定義（roles）が採点役の答えの形を使うため。ランナーが直に読むことは断る
+
+[[tool.importlinter.contracts]]
+name = "評価（evaluation）はランナーの上に乗る。ランナーとサーバーは評価を import しない（画面は観測の記録だけを読む）"
+type = "forbidden"
+source_modules = ["application_creator.runner", "application_creator.server"]
+forbidden_modules = ["application_creator.evaluation"]

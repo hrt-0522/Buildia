@@ -6,14 +6,15 @@
 import logging
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from application_creator.adapters import git
 from application_creator.adapters.state import StateStore
 from application_creator.core.feature import PROJECT_FILE, ProjectInfo
-from application_creator.core.fingerprint import Fingerprint, fingerprint
-from application_creator.core.improvement import EMULATOR_LABEL, improvement_ids, run_id_of, triage
+from application_creator.core.fingerprint import Fingerprint, eval_fingerprint, fingerprint, slo_fingerprint
+from application_creator.core.improvement import EMULATOR_LABEL, eval_of, improvement_ids, run_id_of, slo_of, triage
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.runner.forge import Forge
 
@@ -36,6 +37,17 @@ def signal_markdown(signal: dict[str, Any], ci_log: str) -> str:
     return "\n".join(parts) + "\n"
 
 
+def opened_at(signal: dict[str, Any]) -> float | None:
+    """入口の Issue を作った時刻（GitHub の created_at）。無ければ None。"""
+    created = signal.get("created_at")
+    if not created:
+        return None
+    try:
+        return datetime.fromisoformat(str(created)).timestamp()
+    except ValueError:
+        return None
+
+
 def intake(
     store: StateStore,
     forge: Forge,
@@ -48,7 +60,14 @@ def intake(
     title = str(signal["title"])
     run_id = run_id_of(str(signal.get("body") or ""))
     ci_log = forge.run_log(run_id) if run_id is not None else ""
-    fp = fingerprint("e2e" if run_id is not None else "issue", ci_log or f"{title}\n{signal.get('body') or ''}")
+    slo = slo_of(str(signal.get("body") or ""))
+    regressed = eval_of(str(signal.get("body") or ""))
+    if slo is not None:
+        fp = slo_fingerprint(slo)
+    elif regressed is not None:
+        fp = eval_fingerprint(regressed)  # 評価の回帰（M16）。ログは起票役が読むので、上で取っておく
+    else:
+        fp = fingerprint("e2e" if run_id is not None else "issue", ci_log or f"{title}\n{signal.get('body') or ''}")
     verdict, related = triage(fp, store.known_items())
     if verdict == "emulator_unsupported":
         forge.add_label(number, EMULATOR_LABEL)
@@ -141,7 +160,9 @@ def _file(
     item_id = next(improvement_ids({t.task_id for t in store.tasks()}))
     spec = make_improvement(item_id, title, signal_markdown(signal, ci_log), test_command)
     store.load_plan(Plan(plan_id=item_id, tasks=[spec]))
-    store.set_progress(item_id, replace(store.progress(item_id), issue_number=number))
+    store.set_progress(
+        item_id, replace(store.progress(item_id), issue_number=number, issue_opened_at=opened_at(signal))
+    )
     store.add_improvement(number, title, "new", fp.kind, fp.id, task_id=item_id)
     forge.comment(
         number,

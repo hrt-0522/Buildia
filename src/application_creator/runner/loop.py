@@ -12,12 +12,14 @@ import contextlib
 import functools
 import logging
 import shutil
+import subprocess
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from string import Template
 from typing import Any
@@ -28,8 +30,10 @@ from opentelemetry.trace import NonRecordingSpan, SpanContext, TraceFlags
 from pydantic import ValidationError
 
 from application_creator.adapters import docsite, git, interviews
+from application_creator.adapters.containers import DiskReading
 from application_creator.adapters.power import keep_awake
 from application_creator.adapters.state import StateStore
+from application_creator.core.config_diff import ConfigDiff
 from application_creator.core.errors import MergeRefusedError, RepoGoneError
 from application_creator.core.feature import (
     PROJECT_FILE,
@@ -39,6 +43,7 @@ from application_creator.core.feature import (
     ProjectInfo,
     TaskList,
     check_exec_plan,
+    needs_docs_note,
 )
 from application_creator.core.fingerprint import fingerprint
 from application_creator.core.flow import Decision, Progress, on_blame, on_failure, on_review, on_success
@@ -67,6 +72,7 @@ from application_creator.core.telemetry import (
 from application_creator.core.trace import Span, SpanLink, new_span_id, new_trace_id
 from application_creator.core.validators import validate
 from application_creator.roles import (
+    apply_config,
     dependency_task,
     feature_flow,
     feature_tasks,
@@ -134,6 +140,16 @@ def _tests_passed(task: TaskSpec) -> str:
     return "テストが、実装の前に通ってしまった。何も検査していないテストかもしれない。\n\n"
 
 
+DOCS_NOTE_LIMIT = 300
+
+
+def pr_body(task_id: str, title: str, issue: int, docs_note: str) -> str:
+    """PR の本文。docs_note があれば「文書の変更なし：<理由>」を 1 行で足す（CI の文書の鮮度の検査が読む。#158）。"""
+    body = f"Application Creator のタスク {task_id}：{title}\n\nCloses #{issue}"
+    note = " ".join(docs_note.split())[:DOCS_NOTE_LIMIT]
+    return f"{body}\n\n文書の変更なし：{note}" if note else body
+
+
 def _with_feedback(prompt: str, feedback: str) -> str:
     if not feedback:
         return prompt
@@ -178,14 +194,18 @@ class Runner:
         daily_window_s: float = DAY_S,
         take_dependabot: bool = True,
         on_repo_gone: Callable[[str], None] | None = None,
-        disk_probe: Callable[[], str | None] | None = None,
+        disk_probe: Callable[[], DiskReading] | None = None,
         disk_check_s: float = 60.0,
         disk_wait_s: float = 60.0,
         telemetry: TelemetrySink = NULL_TELEMETRY,
         config_version: str | None = None,
         product: str | None = None,
+        config_diff: ConfigDiff | None = None,
     ) -> None:
         self.store = store
+        if config_diff is not None and config_diff != ConfigDiff():
+            # 人が採用した本番の設定の差分（docs/evaluation.md）。どのタスクも、読み出すときに当てる
+            store.spec_transform = partial(apply_config, diff=config_diff)
         self.repo = repo
         self.home = home
         self.executor = executor
@@ -454,6 +474,10 @@ class Runner:
                     row.issue, f"Application Creator：機能 {row.task_id} のタスクがすべて main に入った。"
                 )
                 self.store.set_improvement(row.issue, "feature_done", row.task_id)
+                opened = self.store.progress(row.task_id).issue_opened_at
+                if opened is not None:
+                    seconds = max(0.0, time.time() - opened)
+                    self.telemetry.issue_lead_time(seconds, "feature", self._stamp(plan_id=row.task_id))
                 log.info("機能 %s が終わったので、入口の Issue #%d を閉じた", row.task_id, row.issue)
 
     def _failed(self, task: TaskSpec, node_index: int, kind: str, detail: str, infra: bool = False) -> Decision:
@@ -470,8 +494,7 @@ class Runner:
             decision = replace(decision, progress=replace(decision.progress, trace_id=None, trace_span=None))
         self.store.set_progress(task.task_id, decision.progress)
         if decision.action == "human":
-            self.store.go_to(task.task_id, decision.node_index, "waiting_human")
-            self._end_task(task.task_id, "error")
+            self._to_human(task.task_id, decision.node_index, fp.kind)
             if self.forge and decision.progress.issue_number:
                 self.forge.comment(
                     decision.progress.issue_number, f"人の確認待ち：{decision.reason}\n\n```\n{detail[-3000:]}\n```"
@@ -479,6 +502,12 @@ class Runner:
         else:
             self.store.go_to(task.task_id, decision.node_index)
         return decision
+
+    def _to_human(self, task_id: str, node_index: int, kind: str) -> None:
+        """人の確認待ちにして、この試行のトレースを閉じ、止まった数を送る（kind はフィンガープリントの種類）。"""
+        self.store.go_to(task_id, node_index, "waiting_human")
+        self._end_task(task_id, "error")
+        self.telemetry.stopped_for_human(kind, self._stamp(task_id=task_id))
 
     # コンテナを使うノード
 
@@ -604,6 +633,8 @@ class Runner:
             log.exception("%s の実行でランナーの側が失敗した", launched.run_id)
             record = self._crashed(launched, exc)
         self.store.finish_run(launched.run_id, record)
+        if record.memory_peak_mb is not None:
+            self.telemetry.container_memory(record.memory_peak_mb, record.role, self._stamp(task_id=launched.task_id))
         if launched.gate_tree is not None:
             git.remove_worktree(self.repo, launched.gate_tree)
         attrs: dict[str, str | int | float | bool] = {
@@ -665,6 +696,7 @@ class Runner:
         """役が合格した：戻り道か確かめ、書式を整え、設計物の HTML を作って、コミットする。"""
         if launched.node.blame_to and self._blamed(task, index, launched, record):
             return
+        self._remember_docs_note(launched.task_id, record)
         if problem := self._format(launched, record.changed_files):
             git.discard_changes(launched.worktree)
             self._failed(task, index, "format", problem)
@@ -673,6 +705,25 @@ class Runner:
         docsite.render_changed(launched.worktree, record.changed_files)
         git.commit_all(launched.worktree, f"chore(application-creator): {launched.task_id} {launched.spec.node}")
         self._passed(launched.task_id, self.store.progress(launched.task_id))
+
+    def _remember_docs_note(self, task_id: str, record: RunRecord) -> None:
+        """実装役の答えの docs_unchanged を覚える（次の PR の本文に入れる。#158）。答えるたびに置き換える。"""
+        try:
+            report = ImplementationReport.model_validate(record.structured)
+        except ValidationError:
+            return
+        progress = self.store.progress(task_id)
+        self.store.set_progress(task_id, replace(progress, docs_note=report.docs_unchanged))
+
+    def _docs_note(self, task: TaskSpec, node: NodeSpec, worktree: Path, base: str) -> str:
+        """PR の本文に入れる、文書を直さない理由。差分にコードがあり、プロダクトの文書が無いときだけ（#158）。"""
+        try:
+            changed = git.changed_since(worktree, f"origin/{base}")
+        except subprocess.CalledProcessError:
+            changed = git.changed_since(worktree, self._main_ref())
+        if not needs_docs_note(changed):
+            return ""
+        return self.store.progress(task.task_id).docs_note or node.docs_note
 
     def _blamed(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> bool:
         """役が「テストが誤り」と返したら、変更を捨てて、実装の前に戻し、テスト作成役に戻す（戻り道）。"""
@@ -690,8 +741,7 @@ class Runner:
             git.reset_hard(launched.worktree, progress.attempt_base)
         self.store.set_progress(task.task_id, decision.progress)
         if decision.action == "human":
-            self.store.go_to(task.task_id, decision.node_index, "waiting_human")
-            self._end_task(task.task_id, "error")
+            self._to_human(task.task_id, decision.node_index, "tests_wrong")
             if self.forge and progress.issue_number:
                 self.forge.comment(progress.issue_number, f"人の確認待ち：{decision.reason}\n\n{report.explanation}")
         else:
@@ -974,8 +1024,7 @@ class Runner:
             if self.forge is not None and progress.issue_number:
                 self.forge.comment(progress.issue_number, f"Application Creator：{reason}\n\n人の確認を待つ。")
             self.store.set_progress(task.task_id, replace(progress, reason=reason))
-            self.store.go_to(task.task_id, index, "waiting_human")
-            self._end_task(task.task_id, "error")
+            self._to_human(task.task_id, index, "not_actionable")
             return
         signal = (launched.worktree / improvement_folder(task.task_id) / "signal.md").read_text(encoding="utf-8")
         if item.kind == "feature" and run_id_of(signal) is None and progress.issue_number:
@@ -993,6 +1042,8 @@ class Runner:
         title = row.title if row is not None else task.title
         feature_id = self._next_feature_id()
         self.store.load_plan(Plan(plan_id=feature_id, tasks=[self.start_feature(feature_id, title, signal)]))
+        opened = self.store.progress(task.task_id).issue_opened_at  # リードタイムは、機能が終わるまで数える
+        self.store.set_progress(feature_id, replace(self.store.progress(feature_id), issue_opened_at=opened))
         self.store.set_improvement(issue, "feature", feature_id)
         reason = f"機能の追加なので、機能 {feature_id} として要件定義から作る"
         self.store.set_progress(task.task_id, replace(self.store.progress(task.task_id), reason=reason))
@@ -1021,8 +1072,7 @@ class Runner:
             reason = f"タスク一覧かプロダクトの約束が読めない：{exc}"[:2000]
             log.error("%s：%s", task.task_id, reason)
             self.store.set_progress(task.task_id, replace(self.store.progress(task.task_id), reason=reason))
-            self.store.go_to(task.task_id, index, "waiting_human")
-            self._end_task(task.task_id, "error")
+            self._to_human(task.task_id, index, "plan_unreadable")
             return
         problems = check_exec_plan(task_list, plan)
         if task_list.feature_id != task.task_id:
@@ -1121,9 +1171,12 @@ class Runner:
         issue = progress.issue_number or self.forge.ensure_issue(
             title, f"Application Creator のタスク {task.task_id}。"
         )
-        sha = self.forge.push(worktree, task.branch())
-        body = f"Application Creator のタスク {task.task_id}：{task.title}\n\nCloses #{issue}"
         base = self._stack_branch(task) or self.base
+        body = pr_body(task.task_id, task.title, issue, self._docs_note(task, task.nodes[node_index], worktree, base))
+        if progress.pr_number:
+            # 前の試行の PR がある：push の前に本文を直す（CI の pull_request の出来事が、新しい本文を持つように）
+            self.forge.set_pr_body(progress.pr_number, body)
+        sha = self.forge.push(worktree, task.branch())
         pr = self.forge.ensure_pr(task.branch(), f"{task.branch_type}: {title}", body, base=base)
         updated = replace(progress, issue_number=issue, pr_number=pr, head_sha=sha, poll_at=None, pr_base=base)
         self.store.set_progress(task.task_id, updated)
@@ -1133,6 +1186,8 @@ class Runner:
     def _ci(self, task: TaskSpec, node_index: int, started: int) -> None:
         assert self.forge is not None
         progress = self.store.progress(task.task_id)
+        # CI を待った時間は、このコミットで最初に CI を見たときから数える（結果が出たら消す）
+        progress = replace(progress, ci_since=progress.ci_since or started / 1e9)
         assert progress.head_sha
         state, ci_log = self.forge.ci_status(progress.head_sha)
         now = time.time()
@@ -1144,7 +1199,8 @@ class Runner:
                 )
                 return
             # 待ち続けない。中身は変えない（フィンガープリントを同じにして、2 回続けば人の確認待ちにする）
-            self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=None))
+            self._ci_done(task.task_id, progress, "missing", now)
+            self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=None, ci_since=None))
             self._run_span(
                 task.task_id,
                 f"ci {task.task_id}",
@@ -1159,8 +1215,9 @@ class Runner:
             self.store.set_progress(task.task_id, replace(progress, ci_missing_since=None, poll_at=now + self.poll_s))
             return
         green = progress.head_sha if state == "success" else progress.ci_green_sha
+        self._ci_done(task.task_id, progress, state, now)
         self.store.set_progress(
-            task.task_id, replace(progress, ci_missing_since=None, poll_at=None, ci_green_sha=green)
+            task.task_id, replace(progress, ci_missing_since=None, poll_at=None, ci_green_sha=green, ci_since=None)
         )
         self._run_span(
             task.task_id,
@@ -1174,6 +1231,10 @@ class Runner:
             self._passed(task.task_id, self.store.progress(task.task_id))
         else:
             self._failed(task, node_index, "ci", ci_log)
+
+    def _ci_done(self, task_id: str, progress: Progress, result: str, now: float) -> None:
+        assert progress.ci_since is not None
+        self.telemetry.ci_waited(max(0.0, now - progress.ci_since), result, self._stamp(task_id=task_id))
 
     def _sync(self, task: TaskSpec, node_index: int, started: int) -> None:
         """積む先がマージされるのを待ち、main を取り込む（基本設計書 10.2 節、#17）。"""
@@ -1215,9 +1276,20 @@ class Runner:
             task.task_id, f"merge {task.task_id}", started, True, {"pr": progress.pr_number}, [("merge", "pass", None)]
         )
         self.telemetry.merged_after(progress.attempt, self._stamp(task_id=task.task_id))
+        self._fix_lead_time(task, progress)
         # SLO「CI が通っていないコミットをマージしない」。マージしたコミットで CI が通っていたか
         self._event(TASK_MERGED, {MERGE_CI_GREEN: progress.ci_green_sha == progress.head_sha}, task.task_id)
         self._passed(task.task_id, self.store.progress(task.task_id))
+
+    def _fix_lead_time(self, task: TaskSpec, progress: Progress) -> None:
+        """直し（改善項目）をマージした：入口の Issue を作ってからの時間を送る。入口の Issue が無いタスクは送らない。"""
+        if progress.issue_opened_at is None or progress.issue_number is None:
+            return
+        row = self.store.improvement(progress.issue_number)
+        if row is None or row.verdict != "new" or row.task_id != task.task_id:
+            return
+        seconds = max(0.0, time.time() - progress.issue_opened_at)
+        self.telemetry.issue_lead_time(seconds, "fix", self._stamp(task_id=task.task_id))
 
     def _memory_ok(self) -> bool:
         """VM の空きメモリが、次のコンテナに足りるか（基本設計書 8.2 節）。測れなければ、足りるとみなす。"""
@@ -1235,7 +1307,10 @@ class Runner:
             return True
         now = time.time()
         if self._disk is None or now - self._disk[0] >= self.disk_check_s:
-            self._disk = (now, self.disk_probe())
+            reading = self.disk_probe()
+            for location, free in reading.free_mb().items():
+                self.telemetry.disk_free(location, free, self._stamp())
+            self._disk = (now, reading.problem())
             if self._disk[1]:
                 log.warning("%s。次のコンテナを待たせる", self._disk[1])
         return self._disk[1] is None

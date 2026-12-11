@@ -40,10 +40,14 @@
       <li><a href="security.html">セキュリティ</a></li>
       <li><a href="api.html">API の設計</a></li>
       <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="evaluation.html">評価の設計</a></li>
       <li><a href="quality.html">品質の要件</a></li>
+      <li><a href="testing.html">テストの方針</a></li>
       <li><a href="slo.html">監視の目標</a></li>
       <li><a href="operations.html">運用の手順</a></li>
       <li><a href="postmortems.html">障害の振り返り</a></li>
+      <li><a href="manual.html">使い方</a></li>
+      <li><a href="dependencies.html">依存とライセンス</a></li>
       <li><a href="glossary.html">用語集</a></li>
     </ol>
   </nav>
@@ -535,7 +539,13 @@
 <td>FR-31</td>
 <td>問題のセットと隠した受け入れテストで、設定を比べて採点する（評価の基盤）</td>
 <td><a href="#improvement">継続的改善</a></td>
-<td>これから（M15、#117）</td>
+<td>M15 で作っている（#117。機械の採点・LLM の採点と人の採点・画面まで。本物の役での実験はこれから）</td>
+</tr>
+<tr>
+<td>FR-32</td>
+<td>評価の結果から、プログラムが機械の採点だけで設定の直しの案を出す。本番の設定は、人が案を採用したときだけ変わる。人は 1 つ前に戻せる</td>
+<td><a href="#improvement">継続的改善</a></td>
+<td>M17 で作っている（#119。作り物の役で確かめた。本物の役での実験は #165）</td>
 </tr>
 </tbody>
 </table>

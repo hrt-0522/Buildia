@@ -19,6 +19,7 @@ import duckdb
 
 from application_creator.core import slo
 from application_creator.core import telemetry as t
+from application_creator.core.evaluation import JUDGE_PREFIX
 
 Value = str | int | float | bool
 
@@ -228,14 +229,15 @@ SELECT
     CAST(coalesce(p ->> 'timeUnixNano', '0') AS UBIGINT),
     coalesce(TRY_CAST(p ->> 'asInt' AS DOUBLE), TRY_CAST(p ->> 'asDouble' AS DOUBLE)),
     TRY_CAST(p ->> 'count' AS BIGINT),
-    TRY_CAST(p ->> 'sum' AS DOUBLE)
+    TRY_CAST(p ->> 'sum' AS DOUBLE),
+    TRY_CAST(p ->> 'max' AS DOUBLE)
 FROM points
 """
 
 
 @dataclass(frozen=True)
 class Point:
-    """メトリクスの点 1 つ。sum と gauge は value、histogram は count と total。"""
+    """メトリクスの点 1 つ。sum と gauge は value、histogram は count と total と peak（その系列の最大）。"""
 
     name: str
     attributes: dict[str, Value]
@@ -245,6 +247,7 @@ class Point:
     value: float | None = None
     count: int | None = None
     total: float | None = None
+    peak: float | None = None
 
 
 def points(folder: Path) -> list[Point]:
@@ -254,8 +257,8 @@ def points(folder: Path) -> list[Point]:
     with duckdb.connect() as db:
         rows = db.execute(_POINTS_SQL, {"files": paths}).fetchall()
     return [
-        Point(name, _attributes(attrs), _attributes(res), start / 1e9, at / 1e9, value, count, total)
-        for name, attrs, res, start, at, value, count, total in rows
+        Point(name, _attributes(attrs), _attributes(res), start / 1e9, at / 1e9, value, count, total, peak)
+        for name, attrs, res, start, at, value, count, total, peak in rows
     ]
 
 
@@ -310,15 +313,131 @@ def quality(folder: Path, *, product: str | None, task_ids: set[str]) -> dict[st
         "waits": [{"kind": k, "count": c, "seconds": s} for k, (c, s) in sorted(waits.items())],
         "tokens": [{"type": ty, "model": m, "count": int(n)} for (ty, m), n in sorted(tokens.items())],
         "cost_usd": sum(p.value or 0.0 for p in agent if p.name == "claude_code.cost.usage"),
+        **_quality_more(mine),
     }
 
 
-def evaluation(folder: Path, *, product: str | None) -> list[dict[str, Any]]:
-    """評価の枠（どの設定が良いか）：設定のバージョンごとの、関門の判定とマージまでの試行の数。
+MB = 1024 * 1024  # メモリとディスクはバイト（By）で送られる
 
-    外からの採点（隠した受け入れテストなど）は M15（#117）で external に入る。今は None。
+
+def _histograms(found: Sequence[Point], name: str, key: str) -> dict[str, tuple[int, float, float | None]]:
+    """histogram の系列を属性 key の値ごとに足す：(数, 合計, 最大)。"""
+    out: dict[str, tuple[int, float, float | None]] = {}
+    for p in found:
+        if p.name != name:
+            continue
+        k = str(p.attributes.get(key, ""))
+        count, total, peak = out.get(k, (0, 0.0, None))
+        if p.peak is not None:
+            peak = p.peak if peak is None else max(peak, p.peak)
+        out[k] = (count + (p.count or 0), total + (p.total or 0.0), peak)
+    return out
+
+
+def _quality_more(mine: Sequence[Point]) -> dict[str, Any]:
+    """#143：CI を待った時間・人の確認待ち・入口の Issue からマージまで・コンテナのメモリ・ディスクの空き。"""
+    ci = _histograms(mine, t.CI_DURATION, t.CI_RESULT)
+    lead = _histograms(mine, t.ISSUE_LEAD_TIME, t.ISSUE_KIND)
+    memory = _histograms(mine, t.CONTAINER_MEMORY_MAX, t.AGENT_NAME)
+    stops: dict[str, int] = {}
+    for p in mine:
+        if p.name == t.STOPPED_FOR_HUMAN:
+            kind = str(p.attributes.get(t.FINGERPRINT_KIND, ""))
+            stops[kind] = stops.get(kind, 0) + int(p.value or 0)
+    disk: dict[str, Point] = {}  # gauge は、場所ごとに一番新しい値だけ
+    for p in mine:
+        if p.name == t.DISK_FREE and p.value is not None:
+            where = str(p.attributes.get(t.DISK_LOCATION, ""))
+            if where not in disk or p.at >= disk[where].at:
+                disk[where] = p
+    return {
+        "ci": [{"result": r, "count": c, "seconds": s} for r, (c, s, _) in sorted(ci.items())],
+        "human_stops": [{"kind": k, "count": n} for k, n in sorted(stops.items())],
+        "lead_times": [
+            {"kind": k, "count": c, "mean_s": s / c if c else None} for k, (c, s, _) in sorted(lead.items())
+        ],
+        "memory": [
+            {"role": r, "count": c, "max_mb": peak / MB if peak is not None else None}
+            for r, (c, _, peak) in sorted(memory.items())
+        ],
+        "disk": [
+            {"location": where, "free_mb": (p.value or 0.0) / MB, "at": p.at} for where, p in sorted(disk.items())
+        ],
+    }
+
+
+_EVALUATIONS_SQL = """
+WITH lines AS (SELECT json AS j FROM read_ndjson_objects($files, ignore_errors = true)),
+resource_spans AS (SELECT unnest(CAST(j -> 'resourceSpans' AS JSON[])) AS r FROM lines),
+scope_spans AS (SELECT unnest(CAST(r -> 'scopeSpans' AS JSON[])) AS s FROM resource_spans),
+spans AS (SELECT unnest(CAST(s -> 'spans' AS JSON[])) AS sp FROM scope_spans),
+events AS (SELECT sp ->> 'spanId' AS span_id, unnest(CAST(sp -> 'events' AS JSON[])) AS e FROM spans)
+SELECT span_id, CAST(e -> 'attributes' AS VARCHAR)
+FROM events
+WHERE e ->> 'name' = $event
+"""
+
+
+def external_results(folder: Path) -> list[tuple[str, dict[str, Value]]]:
+    """スパンの中の評価の記録（約束 3）のうち、外からの採点（evaluator.kind=external）。(スパンの ID, 属性)。"""
+    paths = files(folder, "traces") if folder.is_dir() else []
+    if not paths:
+        return []
+    with duckdb.connect() as db:
+        rows = db.execute(_EVALUATIONS_SQL, {"files": paths, "event": t.EVALUATION_EVENT}).fetchall()
+    found = [(str(span), _attributes(attrs)) for span, attrs in rows]
+    return [(span, a) for span, a in found if a.get(t.EVALUATOR_KIND) == "external"]
+
+
+def _mean(values: Sequence[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+# 外からの採点の名前（core.evaluation.SCORE_NAMES）→ 画面の列。平均を出す
+_EXTERNAL_COLUMNS = {
+    "hidden_tests": "hidden_tests",
+    "merged": "merged_rate",
+    "attempts": "attempts_mean",
+    "stopped_for_human": "stopped_for_human_rate",
+    "gate_leak": "gate_leak_rate",
+    "cost_usd": "cost_usd_mean",
+    "duration_s": "duration_s_mean",
+}
+
+
+def _external(found: list[tuple[str, dict[str, Value]]]) -> dict[str, dict[str, Any]]:
+    """設定のバージョンごとの、外からの採点の平均（評価の実験。docs/evaluation.md、#117）。
+
+    実験は Application Creator の設定を比べるもので、プロダクトを問わない。そこでプロダクトでは絞らない。
+    judge.* は LLM の採点役の点（参考。後の PR で入る）で、観点ごとに平均する。
+    """
+    scores: dict[str, dict[str, list[float]]] = {}
+    for _, attrs in found:
+        version = str(attrs.get(t.CONFIG_VERSION, ""))
+        name = str(attrs.get(t.EVALUATION_NAME, ""))
+        value = attrs.get(t.EVALUATION_SCORE)
+        if not version or not isinstance(value, int | float) or isinstance(value, bool):
+            continue
+        scores.setdefault(version, {}).setdefault(name, []).append(float(value))
+    out = {}
+    for version, by_name in scores.items():
+        row: dict[str, Any] = {"runs": len(by_name.get("hidden_tests", []))}
+        row |= {column: _mean(by_name.get(name, [])) for name, column in _EXTERNAL_COLUMNS.items()}
+        row["judge"] = {
+            name.removeprefix(JUDGE_PREFIX): _mean(values)
+            for name, values in sorted(by_name.items())
+            if name.startswith(JUDGE_PREFIX)
+        }
+        out[version] = row
+    return out
+
+
+def evaluation(folder: Path, *, product: str | None) -> list[dict[str, Any]]:
+    """評価の枠（どの設定が良いか）：設定のバージョンごとの、関門の判定とマージまでの試行の数（そのプロダクトの
+    もの）と、外からの採点（評価の実験のもの。無ければ None）。
     """
     found = [p for p in _latest(points(folder)) if _of(p, product)]
+    external = _external(external_results(folder))
     configs: dict[str, dict[str, Any]] = {}
 
     def row(version: str) -> dict[str, Any]:
@@ -338,6 +457,8 @@ def evaluation(folder: Path, *, product: str | None) -> list[dict[str, Any]]:
         elif p.name == t.ATTEMPTS_TO_MERGE:
             row(version)["merged"] += p.count or 0
             row(version)["attempts"] += p.total or 0.0
+    for version in external:
+        row(version)
     out = []
     for version in sorted(configs):
         c = configs[version]
@@ -349,7 +470,8 @@ def evaluation(folder: Path, *, product: str | None) -> list[dict[str, Any]]:
                 "pass_rate": c["gates"]["pass"] / judged if judged else None,
                 "merged": c["merged"],
                 "attempts_mean": c["attempts"] / c["merged"] if c["merged"] else None,
-                "external": None,
+                "external": None,  # v1 の互換のために残す（いつも null）
+                "experiment": external.get(version),
             }
         )
     return out

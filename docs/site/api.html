@@ -30,14 +30,19 @@
           <li><a href="#requirements">5. 要件との対応</a></li>
           <li><a href="#tests">6. テストと見張り</a></li>
           <li><a href="#entries">7. 入口ごと</a></li>
-          <li><a href="#future">8. これから</a></li>
+          <li><a href="#products">8. プロダクトが持つもの</a></li>
+          <li><a href="#future">9. これから</a></li>
         </ol>
       </li>
       <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="evaluation.html">評価の設計</a></li>
       <li><a href="quality.html">品質の要件</a></li>
+      <li><a href="testing.html">テストの方針</a></li>
       <li><a href="slo.html">監視の目標</a></li>
       <li><a href="operations.html">運用の手順</a></li>
       <li><a href="postmortems.html">障害の振り返り</a></li>
+      <li><a href="manual.html">使い方</a></li>
+      <li><a href="dependencies.html">依存とライセンス</a></li>
       <li><a href="glossary.html">用語集</a></li>
     </ol>
   </nav>
@@ -94,9 +99,9 @@
 </tr>
 <tr>
 <td>バージョン</td>
-<td>v1 の中では足す変更だけ。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る</td>
-<td>oasdiff（CI で main の <code>api/openapi.json</code> と比べる）</td>
-<td>済（#115）</td>
+<td>v1 の中では足す変更だけ。型を変えたいときは新しい項目を足し、古い項目は deprecated で残す。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る。例外は、人が決めた壊す変更だけ：<code>api/breaking-changes.json</code> に、規則（oasdiff の id）・方法・パス・理由・PR 番号の行を書く。行はその PR の中でだけ効き、マージの後は記録として残す（消さない）。* や前方一致は書けない（JSON Schema は <code>schemas/api-breaking-changes.schema.json</code>）</td>
+<td>oasdiff（CI で向け先の <code>api/openapi.json</code> と比べ、<code>tools/check_api_breaking.py</code> が表と照らす）</td>
+<td>済（#115。最初の例外は #149 の鍵の必須化 36 件）</td>
 </tr>
 <tr>
 <td>約束の正本</td>
@@ -193,7 +198,7 @@
 <tr>
 <td><code>conflict</code></td>
 <td>409</td>
-<td>同じ名前のプロダクトがもうある、など</td>
+<td>同じ名前のプロダクトがもうある。もう決まった案を決めようとした。案の基準が今の本番の設定と違う。作り物の実験の案を確かめずに採用しようとした。戻すものが無い</td>
 </tr>
 <tr>
 <td><code>internal</code></td>
@@ -239,12 +244,45 @@
 </tr>
 <tr>
 <td>observe</td>
-<td><code>…/traces</code>・<code>metrics/roles</code>・<code>metrics/tasks</code>・<code>quality</code>・<code>evaluation</code></td>
-<td>トレース・メトリクス・品質と費用・評価</td>
+<td><code>…/traces</code>・<code>metrics/roles</code>・<code>metrics/tasks</code>・<code>quality</code>・<code>evaluation</code>、<code>/api/v1/experiments</code>・<code>/api/v1/experiments/{experiment_id}/ratings</code></td>
+<td>トレース・メトリクス・品質と費用・評価。評価の実験の一覧と、人の採点（下の表）</td>
+</tr>
+<tr>
+<td>config</td>
+<td><code>GET /api/v1/proposals</code>・<code>GET /api/v1/proposals/{id}</code>・<code>POST …/{id}/adopt</code>・<code>POST …/{id}/reject</code>・<code>GET /api/v1/config</code>・<code>POST /api/v1/config/rollback</code></td>
+<td>設定の直しの案を読む・採用する・見送る、今の本番の設定を読む・1 つ前に戻す（<a href="evaluation.html#proposals">評価の設計</a>）。プロダクトを問わない</td>
+</tr>
+</tbody>
+</table>
+<p>評価の実験はプロダクトを問わないので、プロダクトの下に置かない（<a href="evaluation.html#judge">評価の設計</a>）。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>操作</th>
+<th>道</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>list_experiments</code></td>
+<td><code>GET /api/v1/experiments</code></td>
+<td>終わった実験（新しい順）と、回ごとの機械の点・LLM の点・人の点</td>
+</tr>
+<tr>
+<td><code>list_experiment_ratings</code></td>
+<td><code>GET /api/v1/experiments/{experiment_id}/ratings</code></td>
+<td>人が付けた点。実験が無ければ 404</td>
+</tr>
+<tr>
+<td><code>rate_experiment_run</code></td>
+<td><code>POST /api/v1/experiments/{experiment_id}/ratings</code></td>
+<td>回 1 つに人が点を付ける（1〜5 の外は 422）。同じ回は置き換える。実験か回が無ければ 404</td>
 </tr>
 </tbody>
 </table>
 <ul>
+<li>評価（<code>…/evaluation</code>）の答えには、LLM の点と人の点の合い方（<code>judge_agreement</code>）も入る</li>
 <li>約束は <code>GET /api/v1/openapi.json</code>、読める説明は <code>/api/v1/docs</code></li>
 <li>画面は <code>/</code>（アプリの一覧）と <code>/p/&lt;名前&gt;/…</code>。API に当たらない GET には画面（index.html）を返す。設計物の HTML は <code>/p/&lt;名前&gt;/site/…</code></li>
 <li>1 つだけ見る形（<code>serve --home</code>）でも API は同じ形で、その置き場所を名前 <code>local</code> のアプリとして見せる</li>
@@ -272,16 +310,17 @@
 </tr>
 <tr>
 <td><code>admin</code></td>
-<td>鍵を作る・取り消す</td>
+<td>鍵を作る・取り消す。本番の設定を変える（案の採用・見送り・巻き戻し）</td>
 </tr>
 </tbody>
 </table>
 <ul>
 <li><strong>置き場</strong>：サーバーは鍵の SHA-256 のハッシュだけを <code>&lt;root&gt;/keys.json</code> に持つ。1 つの鍵ごとに、名前・入口（<code>screen</code>・<code>cli</code>・<code>mcp</code>）・範囲・作った時刻（<code>created_at</code>）・最後に使った時刻（<code>last_used_at</code>）</li>
-<li><strong>作り方</strong>：<code>python -m application_creator.server keys create --entry screen --scope read --scope operate</code>。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（<code>runs/jobs/</code>）に頼む。人にコマンドを打ってもらわない（<a href="operations.html#rules">運用の手順</a>）</li>
+<li><strong>作り方</strong>：<code>python -m application_creator.server keys create --entry screen --scope read --scope operate --scope admin</code>（画面は本人なので、設定の案の採用に要る admin も持つ。<code>try_service.py</code> も同じ範囲で作る）。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（<code>runs/jobs/</code>）に頼む。人にコマンドを打ってもらわない（<a href="operations.html#rules">運用の手順</a>）</li>
 <li><strong>CLI と道具</strong>：<code>Authorization: Bearer &lt;鍵&gt;</code> を付けて送る</li>
 <li><strong>画面</strong>：ログインの URL（<code>/login#&lt;鍵&gt;</code>）を一度だけ開く。<code>#</code> の後ろ（フラグメント）はブラウザからサーバーへ送られない。ページがそれを読んで <code>POST /api/v1/session</code> に送り、サーバーは HttpOnly・SameSite=Strict のクッキーを返す。以後はクッキーで呼ぶ</li>
 <li><strong>送り元の確認</strong>：クッキーで来た書き込みは、Origin が自分の画面と同じかを確かめる（合わなければ 403 <code>forbidden</code>）</li>
+<li><strong>本番の設定を変える操作</strong>：案の採用・見送りと巻き戻しは <code>admin</code> の範囲を求める（<code>server/config_api.py</code> の <code>ADMIN_ONLY</code>）</li>
 <li><strong>鍵が要らない操作</strong>：<code>GET /api/v1/health</code>（生きているか）、<code>POST /api/v1/session</code>（鍵をクッキーに替える）、<code>DELETE /api/v1/session</code>（ログアウト）だけ。<code>GET /api/v1/session</code> は今の鍵の名前と範囲を返す</li>
 <li><strong>約束での書き方</strong>：各操作の <code>x-scope</code>（read・operate・admin・public）と <code>security</code>（bearer か cookie）。Spectral が書き漏れを落とす</li>
 <li><strong>範囲の足りない鍵</strong>：401（鍵が無い・違う・取り消し）と 403（範囲が足りない）を分ける</li>
@@ -332,7 +371,7 @@
 </tr>
 <tr>
 <td>前のバージョンの呼び出し側を壊す変更</td>
-<td>oasdiff で main の <code>api/openapi.json</code> と比べる</td>
+<td>oasdiff で main の <code>api/openapi.json</code> と比べる。表（<code>api/breaking-changes.json</code>）にその PR の行が無い壊す変更は落とす</td>
 <td>CI</td>
 </tr>
 <tr>
@@ -399,8 +438,48 @@
 </table>
 </section>
 
+<section id="products">
+<h2><span class="num">8</span>プロダクトが持つもの</h2>
+<p>Application Creator が作る新しいプロダクトに HTTP の API があれば、同じ考え方の約束を持たせる（M14、<a href="basic-design.html#improvement">基本設計書 11.6</a>）。言語を問わないので、道具は土台役が選ぶ。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>決まり</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>約束の正本</td>
+<td>OpenAPI 3.1 を <code>api/openapi.json</code> に置く。コードから書き出せる道具なら、コードから書き出して食い違いを落とす</td>
+</tr>
+<tr>
+<td>失敗の形</td>
+<td>Problem Details（RFC 9457、<code>application/problem+json</code>）に <code>code</code> を足す</td>
+</tr>
+<tr>
+<td>テスト</td>
+<td>約束のテスト（<code>project.json</code> の <code>contract_command</code>）で、実装の答え（失敗も）が <code>api/openapi.json</code> に合うかを確かめる。PR と main で、ワークフロー <code>baton-contracts</code> が動かす</td>
+</tr>
+<tr>
+<td>API が無いとき</td>
+<td>API の約束のテストは要らない。基本設計書にそう書く。<code>api</code> の job も何もしない</td>
+</tr>
+<tr>
+<td>書き方と壊す変更</td>
+<td>ひな形のワークフロー <code>baton-contracts</code> の <code>api</code> の job（土台役は変えない）。<code>api/openapi.json</code> があるときだけ、Spectral で書き方を、oasdiff で壊す変更（PR の向け先と比べる）を確かめる。道具は Docker のイメージをダイジェストで固定し、ネットワークを切って動かす。言語を問わない（#156）</td>
+</tr>
+<tr>
+<td>書き方のルール</td>
+<td><code>api/spectral.yaml</code> があればそれ。無ければ Spectral の標準（<code>spectral:oas</code> の recommended）で、error だけで落とす。Application Creator 自身のルール（operationId・要件の番号・一覧の区切り）は、プロダクトに押し付けない</td>
+</tr>
+</tbody>
+</table>
+<p>設計書のスキル <code>api</code>（API 設計書）も、置き場所を <code>api/openapi.json</code> にそろえた。</p>
+</section>
+
 <section id="future">
-<h2><span class="num">8</span>これから</h2>
+<h2><span class="num">9</span>これから</h2>
 <ul>
 <li>鍵をたくさん出すようになったら、鍵を出す役を OpenID Connect に替える。範囲の名前（read・operate・admin）はそのまま使う</li>
 <li>ネットワーク越しの MCP は OAuth 2.1 にする</li>

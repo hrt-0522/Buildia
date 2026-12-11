@@ -124,7 +124,7 @@ def screen_login(root: Path, port: int) -> str:
     store = KeyStore(root)
     if any(k.entry == "screen" and k.revoked_at is None for k in store.listed()):
         return "画面の鍵はもうある（無くしたら keys revoke して、この道具をもう一度）"
-    secret, key = store.create("画面", "screen", ["read", "operate"])
+    secret, key = store.create("画面", "screen", ["read", "operate", "admin"])
     path = OUT / "login.txt"
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:

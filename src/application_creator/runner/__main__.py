@@ -30,8 +30,8 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-from application_creator.adapters import analysis, collector, git, products
-from application_creator.adapters.containers import disk_problem, vm_available_mb, vm_free_disk_mb
+from application_creator.adapters import analysis, collector, egress, git, products, proposals
+from application_creator.adapters.containers import DiskReading, disk_problem, vm_available_mb, vm_free_disk_mb
 from application_creator.adapters.github import GitHub
 from application_creator.adapters.images import (
     build_product_image,
@@ -41,6 +41,8 @@ from application_creator.adapters.images import (
 from application_creator.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from application_creator.adapters.state import StateStore
 from application_creator.adapters.telemetry import OtelTelemetry, from_env, save_config, service_commit_time
+from application_creator.core.config_diff import ConfigDiff, apply_diff
+from application_creator.core.egress import ALLOW_ENV, parse_allow
 from application_creator.core.liveness import HEARTBEAT_S
 from application_creator.core.plan import Plan, TaskSpec
 from application_creator.core.products import ProductInfo, ProductRequest
@@ -65,18 +67,46 @@ def feature_starter(info: ProductInfo) -> Callable[[str, str, str], TaskSpec]:
     return partial(feature_flow, adopted=info.adopted)
 
 
-def start_telemetry(root: Path) -> tuple[TelemetrySink, str]:
-    """観測の口と設定のバージョン（docs/observability.md）。送り先は OTEL_EXPORTER_OTLP_ENDPOINT。
+def production_config(root: Path) -> tuple[str, ConfigDiff | None]:
+    """本番の設定のバージョンと、人が採用した差分（<root>/config/active.json。docs/evaluation.md）。
 
-    設定のバージョンの元の JSON は root/telemetry/configs/ に版ごとに一度だけ残す。送り先があれば、
-    ログも OTLP で送り、終わるときに残りを送ってから閉じる。
+    差分が無ければコードの設定のまま。設定のバージョンは差分を当てたものから計算し、その元の JSON を
+    root/telemetry/configs/ に残す。どの差分を当てたかを記録に書く。ここは読むだけで、active.json は書かない。
     """
-    version, text = config_version(config_snapshot())
+    active = proposals.active(root)
+    diff = active.diff if active else None
+    version, text = config_version(apply_diff(config_snapshot(), diff or ConfigDiff()))
     save_config(root, version, text)
+    log = logging.getLogger("application_creator.runner")
+    if active is None:
+        log.info("本番の設定：差分なし（コードの設定のまま）。設定のバージョン %s", version)
+    else:
+        log.info(
+            "本番の設定：差分 %s（採用した案 %s）を当てる。設定のバージョン %s",
+            active.name,
+            active.proposal_id,
+            version,
+        )
+    return version, diff
+
+
+def start_runtime(root: Path) -> tuple[TelemetrySink, str, ConfigDiff | None]:
+    """観測の口と、本番の設定（バージョンと差分）。"""
+    version, diff = production_config(root)
     sink = from_env(os.environ, service_name="application-creator-runner")
     if isinstance(sink, OtelTelemetry):
         logging.getLogger("application_creator").addHandler(sink.log_handler())
         atexit.register(sink.shutdown)
+    return sink, version, diff
+
+
+def start_telemetry(root: Path) -> tuple[TelemetrySink, str]:
+    """観測の口と設定のバージョン（docs/observability.md）。送り先は OTEL_EXPORTER_OTLP_ENDPOINT。
+
+    設定のバージョンの元の JSON は root/telemetry/configs/ に版ごとに一度だけ残す。送り先があれば、
+    ログも OTLP で送り、終わるときに残りを送ってから閉じる。人が採用した本番の設定の差分があれば当てる。
+    """
+    sink, version, _ = start_runtime(root)
     return sink, version
 
 
@@ -105,10 +135,21 @@ def _maybe_collector(args: argparse.Namespace, root: Path) -> None:
         )
 
 
-def _agent_telemetry() -> dict[str, object]:
-    """役のコンテナに渡す観測の設定と、入れるネットワーク。Collector が無ければ渡さない。"""
+def _agent_telemetry() -> dict[str, str] | None:
+    """役のコンテナに渡す観測の設定。Collector が無ければ渡さない。"""
     endpoint = os.environ.get(AGENT_OTLP)
-    return {"telemetry_env": agent_env(endpoint), "network_name": collector.NETWORK} if endpoint else {}
+    return agent_env(endpoint) if endpoint else None
+
+
+def start_egress(image: str) -> str:
+    """通信を絞るプロキシを起こし（動いていればそのまま）、本物の役が入るネットワークを返す（#145）。
+
+    足す名前は APPLICATION_CREATOR_EGRESS_ALLOW（カンマ区切り）。起こせなければ例外にする（本物の役を、
+    通信を絞らずに動かさない）。Collector より後に呼ぶ（動いている Collector を内側のネットワークにつなぐため）。
+    """
+    network = egress.ensure(image, extra_hosts=parse_allow(os.environ.get(ALLOW_ENV)))
+    logging.getLogger("application_creator.runner").info("本物の役は通信を絞るネットワーク（%s）で動かす", network)
+    return network
 
 
 class DiskSpaceError(RuntimeError):
@@ -140,15 +181,20 @@ def make_executor(name: str, plan: Plan | None, repo: Path, feature: bool = Fals
         real = plan is None or any(n.kind == "agent" and n.fake_script is None for t in tasks for n in t.nodes)
         aws = feature or any(task.aws for task in tasks)
         base = ensure_agent_image(install_sdk=real, install_emulator=aws)
+        # 古いイメージを消す前に、プロキシを今のイメージで起こし直す（古いプロキシがイメージをつかんだままにしない）
+        network = start_egress(base) if real else None
         removed = prune_application_creator_images(keep={base})  # 動き出すときは、ほかに使っているものは無い
         if removed:
             logging.getLogger("application_creator.runner").info("古いイメージを消した：%s", ", ".join(removed))
         _check_disk(base)
         token = read_secret(CLAUDE_TOKEN_SERVICE) if real else None
         if feature:
-            return DockerExecutor(base, token, image_for=build_product_image, **_agent_telemetry()), base  # type: ignore[arg-type]
+            docker_executor = DockerExecutor(
+                base, token, image_for=build_product_image, telemetry_env=_agent_telemetry(), egress_network=network
+            )
+            return docker_executor, base
         image = build_product_image(repo, base=base)
-        return DockerExecutor(image, token, **_agent_telemetry()), image  # type: ignore[arg-type]
+        return DockerExecutor(image, token, telemetry_env=_agent_telemetry(), egress_network=network), image
     module, _, attr = name.partition(":")
     factory = getattr(importlib.import_module(module), attr)
     executor: Executor = factory()
@@ -194,7 +240,7 @@ def build_fleet(
     run_executor, image = make_executor(executor, None, root, feature=True)
     pat = read_secret(GITHUB_PAT_SERVICE) if github else None
     handlers: dict[str, logging.Handler] = {}
-    telemetry, config = start_telemetry(root)
+    telemetry, config, diff = start_runtime(root)
 
     def make_runner(info: ProductInfo, slots: threading.BoundedSemaphore) -> _ProductRunner:
         home = products.home_of(root, info.name).resolve()  # 取り込んだプロダクトは、元の場所へのリンク
@@ -234,9 +280,10 @@ def build_fleet(
             on_repo_gone=lambda reason: products.pause(
                 root, info.name, f"GitHub のリポジトリが見つからない：{reason}", time.time()
             ),
-            disk_probe=lambda: disk_problem(_host_free_mb(), vm_free_disk_mb(image) if image else None),
+            disk_probe=lambda: DiskReading(_host_free_mb(), vm_free_disk_mb(image) if image else None),
             telemetry=telemetry,
             config_version=config,
+            config_diff=diff,
             product=info.name,
         )
         return _ProductRunner(runner, heartbeat_s)
@@ -402,7 +449,7 @@ def main(argv: list[str]) -> int:
     store = StateStore(args.home / "state.db")
     if plan is not None:
         store.load_plan(plan)
-    telemetry, config = start_telemetry(args.home)
+    telemetry, config, diff = start_runtime(args.home)
     executor, image = make_executor(args.executor, plan, args.repo.resolve(), feature=feature)
     forge = None
     if args.github:
@@ -419,6 +466,7 @@ def main(argv: list[str]) -> int:
         signal_poll_s=getattr(args, "signal_poll_s", 300.0),
         telemetry=telemetry,
         config_version=config,
+        config_diff=diff,
         product=args.repo.resolve().name,
     )
     if args.command == "daemon":

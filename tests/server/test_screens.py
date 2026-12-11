@@ -18,7 +18,8 @@ from application_creator.adapters import products
 from application_creator.core import telemetry as t
 from application_creator.core.products import ProductInfo
 from application_creator.server.app import create_root_app
-from tests.adapters.test_analysis import gate, metric_line, write
+from tests.adapters.test_analysis import external, gate, metric_line, run_scores, trace_line, write
+from tests.adapters.test_experiments import judged, result, save
 from tests.server.conftest import log_in
 
 
@@ -44,7 +45,50 @@ def observe(home: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
         gate("ci", "fail", 1, 10, product="demo"),
         gate("merge", "pass", 2, 10, product="demo", config="c2"),
     ]
-    write(folder, "metrics.jsonl", [metric_line(t.GATE_VERDICTS, verdicts)])
+    stamp = {t.PRODUCT: "demo", t.CONFIG_VERSION: "c1"}
+    mb = 1024 * 1024
+    write(
+        folder,
+        "metrics.jsonl",
+        [
+            metric_line(t.GATE_VERDICTS, verdicts),
+            metric_line(
+                t.CI_DURATION,
+                [{"at": 5, "count": 2, "sum": 240.0, "attrs": stamp | {t.CI_RESULT: "success"}}],
+                kind="histogram",
+            ),
+            metric_line(t.STOPPED_FOR_HUMAN, [{"at": 5, "value": 1, "attrs": stamp | {t.FINGERPRINT_KIND: "test"}}]),
+            metric_line(
+                t.ISSUE_LEAD_TIME,
+                [{"at": 5, "count": 1, "sum": 5400.0, "attrs": stamp | {t.ISSUE_KIND: "fix"}}],
+                kind="histogram",
+            ),
+            metric_line(
+                t.CONTAINER_MEMORY_MAX,
+                [
+                    {
+                        "at": 5,
+                        "count": 2,
+                        "sum": 700.0 * mb,
+                        "max": 512.0 * mb,
+                        "attrs": stamp | {t.AGENT_NAME: "実装役"},
+                    }
+                ],
+                kind="histogram",
+            ),
+            metric_line(
+                t.DISK_FREE, [{"at": 5, "value": 6144.0 * mb, "attrs": stamp | {t.DISK_LOCATION: "vm"}}], kind="gauge"
+            ),
+        ],
+    )
+    judge = [
+        external("judge.requirements_fit", 4.0, "c2"),
+        external("judge.readability", 3.0, "c2"),
+        external("judge.design_consistency", 5.0, "c2"),
+    ]
+    write(folder, "traces.jsonl", [trace_line([run_scores("c2", 1.0) + judge, run_scores("c2", 0.5, leak=1)])])
+    # 評価の実験の記録（問題の一覧と、人が点を付ける場所）
+    save(root, "e1", [result("p1", "good", judged(4, 3, 5)), result("p2", "good", None)])
     slo_rows = [
         {
             "key": "fleet_up",
@@ -242,11 +286,57 @@ def test_quality_page_shows_slo_gates_and_cost(page: Page, base_url: str) -> Non
     assert no_horizontal_scroll(page)
 
 
+def test_quality_page_shows_ci_human_stops_lead_times_memory_and_disk(page: Page, base_url: str) -> None:
+    """#143 の残りのメトリクス。"""
+    page.goto(base_url + "/quality")
+    page.get_by_role("heading", name="品質と費用").wait_for()
+    assert "2 回・平均 2 分 0 秒" in page.get_by_test_id("ci-success").inner_text()
+    assert "テスト：1 回" in page.get_by_test_id("human-test").inner_text()
+    assert "1 件・平均 1 時間 30 分" in page.get_by_test_id("lead-fix").inner_text()
+    assert "512 MB" in page.get_by_test_id("memory-実装役").inner_text()
+    assert "6,144 MB" in page.get_by_test_id("disk-vm").inner_text()
+    assert no_horizontal_scroll(page)
+
+
 def test_evaluation_page_lists_config_versions(page: Page, base_url: str) -> None:
     page.goto(base_url + "/evaluation")
     page.get_by_role("heading", name="評価").wait_for()
     assert "75.0%" in page.get_by_test_id("config-c1").inner_text()
-    assert "M15 で入る" in page.get_by_test_id("config-c2").inner_text()
+    assert "実験なし" in page.get_by_test_id("config-c1").inner_text()
+    c2 = page.get_by_test_id("config-c2").inner_text()
+    assert "75.0%" in c2  # 受け入れテストの合格の割合（2 回の平均）
+    assert "50.0%" in c2  # 関門の甘さ
+    assert "$0.50" in c2
+    assert "60 秒" in c2
+    # LLM の点（参考）：人の点と合うか確かめていないので、その旨を出す
+    assert "要求 4.0" in c2
+    assert "設計書 5.0" in c2
+    assert "確かめていない" in c2
+    assert no_horizontal_scroll(page)
+
+
+def test_evaluation_page_shows_the_judge_agreement(page: Page, base_url: str) -> None:
+    page.goto(base_url + "/evaluation")
+    agreement = page.get_by_test_id("judge-agreement")
+    agreement.wait_for()
+    text = agreement.inner_text()
+    assert "確かめていない" in text
+    assert "/ 5" in text
+
+
+def test_a_human_rates_an_experiment_run_from_the_screen(page: Page, base_url: str, observe: Path) -> None:
+    page.goto(base_url + "/evaluation")
+    row = page.get_by_test_id("run-e1-p1-good-1")
+    row.wait_for()
+    assert "要求 4" in row.inner_text()  # LLM の点と理由
+    assert page.get_by_test_id("run-e1-p2-good-1").get_by_role("button").count() == 0  # マージまで行かなかった回
+    row.get_by_label("要求との合い方").select_option("2")
+    row.get_by_label("読みやすさ").select_option("3")
+    row.get_by_label("設計書との食い違い").select_option("4")
+    row.get_by_role("button", name="人の点を残す").click()
+    page.get_by_test_id("human-e1-p1-good-1").get_by_text("2・3・4").wait_for()
+    saved = json.loads((observe / "experiments" / "e1" / "ratings.json").read_text(encoding="utf-8"))
+    assert saved["ratings"][0]["scores"] == {"requirements_fit": 2, "readability": 3, "design_consistency": 4}
     assert no_horizontal_scroll(page)
 
 

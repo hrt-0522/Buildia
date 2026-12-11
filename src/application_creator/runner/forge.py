@@ -25,6 +25,10 @@ class Forge(Protocol):
 
     def set_pr_base(self, pr: int, base: str) -> None: ...
 
+    def set_pr_body(self, pr: int, body: str) -> None:
+        """PR の本文を直す。push の前に呼ぶ（CI の pull_request の出来事が、新しい本文を持つように）。"""
+        ...
+
     def ci_status(self, sha: str) -> tuple[CiState, str]:
         """そのコミットの CI の状態と、落ちたときのログ。"""
         ...

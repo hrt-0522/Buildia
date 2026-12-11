@@ -4,11 +4,15 @@
 モデルは版を固定した名前で書く。利用枠が足りないときも、下のモデルに落とさない（要件 6 節）。
 """
 
+import hashlib
+import json
 from importlib.resources import files
 from string import Template
 from typing import Any
 
+from application_creator.core.config_diff import ConfigDiff
 from application_creator.core.design_docs import DESIGN_DOCS
+from application_creator.core.evaluation import JUDGE_SCHEMA
 from application_creator.core.feature import (
     DEPENDABOT_FILE,
     EXEC_PLAN_SCHEMA,
@@ -18,12 +22,23 @@ from application_creator.core.feature import (
     ExecPlan,
     ProjectInfo,
     TaskList,
+    collector_template,
+    contracts_template,
     signals_template,
+    slo_workflow,
 )
 from application_creator.core.improvement import IMPROVEMENT_SCHEMA
 from application_creator.core.interview import LISTENER_SCHEMA, MAX_RESEARCH_PER_MESSAGE, RESEARCH_SCHEMA
 from application_creator.core.models import RoleSpec
 from application_creator.core.plan import NodeSpec, TaskSpec
+from application_creator.core.product_evals import (
+    EVAL_BASELINE,
+    EVAL_SUITE,
+    EVALS_COMPARE,
+    EVALS_WORKFLOW,
+    evals_compare_script,
+    evals_template,
+)
 
 MODEL = "claude-opus-5-5"
 RESEARCH_MODEL = "claude-sonnet-5-5"
@@ -34,8 +49,12 @@ def _read(role: str) -> str:
     return (files("application_creator.roles") / f"{role}.md").read_text(encoding="utf-8")
 
 
+# どの役の指示にも最後に足す約束（セキュリティ設計書 T4、#145）。入口の文に混ざった指示で役を操られないように
+UNTRUSTED_INPUT_RULE = _read("_untrusted")
+
+
 def instructions(role: str, **values: str) -> str:
-    return Template(_read(role)).substitute(values)
+    return Template(_read(role)).substitute(values).rstrip() + "\n\n" + UNTRUSTED_INPUT_RULE
 
 
 def detail_designer(task_id: str) -> RoleSpec:
@@ -160,10 +179,43 @@ DEPENDABOT_STEP_ADOPTED = (
 )
 
 
+# 観測と API の約束の土台（M14、#116）。プロダクトに向けた決まりは 1 つの文書（_product_baseline.md）にまとめる
+PRODUCT_BASELINE = _read("_product_baseline")
+CONTRACTS_STEP = (
+    f"観測と API の約束の土台を置く（下の 4 つ。プログラムが検査する）。`{PROJECT_FILE}` に `contract_command` も書く"
+)
+CONTRACTS_STEP_ADOPTED = (
+    "観測と API の約束の土台（下の 4 つ）は、取り込んだリポジトリなので求めない。アプリに観測を足すかは持ち主が決める。"
+    "基本設計書で足すと決めたときだけ、新しいプロダクトと同じ形で置く（置いたら同じように検査する）。"
+    f"`{PROJECT_FILE}` の `contract_command` は、足さないなら空にする"
+)
+
+
+# AI を使うプロダクトの評価の土台（M16、#118）
+EVALS_STEP = (
+    f"基本設計書でプロダクトが AI のモデルを使うと決めていたら、評価の土台を置く（下の「AI を使うプロダクトの評価」。"
+    f"プログラムが検査する）。`{PROJECT_FILE}` に `uses_ai: true` と `eval_command` を書く。"
+    "AI を使わないなら、`uses_ai` は書かないか false にし、何も置かない"
+)
+EVALS_STEP_ADOPTED = (
+    "評価の土台（下の「AI を使うプロダクトの評価」）は、取り込んだリポジトリなので求めない。"
+    f"基本設計書で足すと決めたときだけ、新しいプロダクトと同じ形で置く（`{EVAL_SUITE}`・`{EVAL_BASELINE}`・"
+    f"`{EVALS_COMPARE}`・`{EVALS_WORKFLOW}`。置いたら同じように検査する）"
+)
+
+
 def foundation_prompt_values(adopted: bool = False) -> dict[str, str]:
     return {
         "signals_workflow": signals_template(),
         "dependabot_step": DEPENDABOT_STEP_ADOPTED if adopted else DEPENDABOT_STEP,
+        "contracts_step": CONTRACTS_STEP_ADOPTED if adopted else CONTRACTS_STEP,
+        "contracts_workflow": contracts_template(),
+        "collector_config": collector_template(),
+        "slo_workflow": slo_workflow(),
+        "product_baseline": PRODUCT_BASELINE,
+        "evals_step": EVALS_STEP_ADOPTED if adopted else EVALS_STEP,
+        "evals_workflow": evals_template(),
+        "evals_compare": evals_compare_script(),
     }
 
 
@@ -241,7 +293,11 @@ def feature_flow(feature_id: str, title: str, request: str, adopted: bool = Fals
                 path=PROJECT_FILE,
                 back_to="foundation",
             ),
-            NodeSpec(name="pr", kind="pull_request"),
+            NodeSpec(
+                name="pr",
+                kind="pull_request",
+                docs_note=f"機能の要件と基本設計の PR。設計は {folder}/ に置いた（土台のコードはそれに合わせたもの）",
+            ),
             NodeSpec(name="ci", kind="ci", back_to="foundation"),
             NodeSpec(
                 name="sync",
@@ -443,6 +499,35 @@ def dependency_task(item_id: str, title: str, signal: str, test_command: str, br
     )
 
 
+# 評価の採点役（docs/evaluation.md の「LLM の採点と人の採点」）。作る側の役ではないので、設定のバージョン
+# （config_snapshot）には入れない。代わりに、モデル・指示・答えの形から自分の版（JUDGE_VERSION）を作る
+
+JUDGE_MODEL = MODEL
+JUDGE_FILE = "judge.md"
+
+
+def judge() -> RoleSpec:
+    """読むだけ。点は構造化した出力（core.evaluation.JudgeReport）で返す。"""
+    return RoleSpec(name="採点役", writable=[], tools=TOOLS_READ, model=JUDGE_MODEL, output_schema=JUDGE_SCHEMA)
+
+
+def judge_prompt(title: str, request: str) -> str:
+    return instructions("judge", title=title, request=request)
+
+
+def _judge_version() -> str:
+    """採点のしかたの版（約束 3 の app_creator.evaluator.version）。モデル・指示・答えの形のどれかが変われば変わる。"""
+    text = json.dumps(
+        {"model": JUDGE_MODEL, "prompt": _read("judge"), "rule": UNTRUSTED_INPUT_RULE, "schema": JUDGE_SCHEMA},
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return f"judge-{hashlib.sha256(text.encode()).hexdigest()[:12]}"
+
+
+JUDGE_VERSION = _judge_version()
+
+
 def config_snapshot() -> dict[str, Any]:
     """設定のバージョン（観測の約束 1）に入れるもの：結果を左右する設定のすべて。
 
@@ -456,7 +541,7 @@ def config_snapshot() -> dict[str, Any]:
         "roles": {
             entry.name: entry.read_text(encoding="utf-8")
             for entry in sorted(roles.iterdir(), key=lambda e: e.name)
-            if entry.name.endswith((".md", ".py"))
+            if entry.name.endswith((".md", ".py")) and entry.name != JUDGE_FILE
         },
         "skills": {
             f"{kind.name}/{entry.name}": entry.read_text(encoding="utf-8")
@@ -472,3 +557,24 @@ def config_snapshot() -> dict[str, Any]:
             "max_research_per_message": MAX_RESEARCH_PER_MESSAGE,
         },
     }
+
+
+def apply_config(task: TaskSpec, diff: ConfigDiff) -> TaskSpec:
+    """設定の差分をタスクに当てる：役のモデル・指示の足し書き・試行と周の上限。
+
+    評価の実験（設定を比べる）と、本番のランナー（人が採用した差分。docs/evaluation.md）の両方が使う。
+    """
+    models = {MODEL: diff.models.get("default"), RESEARCH_MODEL: diff.models.get("research")}
+    nodes = []
+    for node in task.nodes:
+        if node.role is None:
+            nodes.append(node)
+            continue
+        role = node.role
+        if (model := models.get(role.model or "")) is not None:
+            role = role.model_copy(update={"model": model})
+        prompt = node.prompt
+        if extra := diff.prompt_additions.get(role.name):
+            prompt = f"{prompt}\n\n## この設定で足す指示\n\n{extra}"
+        nodes.append(node.model_copy(update={"role": role, "prompt": prompt}))
+    return task.model_copy(update={"nodes": nodes, **diff.limits.model_dump(exclude_none=True)})

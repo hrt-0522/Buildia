@@ -1,7 +1,7 @@
 """Application Creator サーバー：画面と、型付きの API（/api/v1、docs/api.md）。
 
 API は 1 つ。アプリ（プロダクト）の一覧・作る・取り込む・止めるはこのファイル、
-アプリの中（/api/v1/products/{product}/…）は product_api.py にある。
+アプリの中（/api/v1/products/{product}/…）は product_api.py、設定の直しの案と本番の設定は config_api.py にある。
 サーバーは状態と記録を読むだけで、グラフは動かさない。書き換える操作は依頼を inbox に置き、
 ランナー（fleet）が拾う。ランナーを見張って起こし直すのは supervisor（serve のときに別のスレッドで動かす）。
 
@@ -24,7 +24,7 @@ from application_creator.core import telemetry as t
 from application_creator.core.liveness import alive
 from application_creator.core.products import ProductRequest, name_from_repo
 from application_creator.core.telemetry import NULL_TELEMETRY, TelemetrySink
-from application_creator.server import launchd, problems
+from application_creator.server import config_api, launchd, problems
 from application_creator.server import schemas as s
 from application_creator.server.auth import COOKIE, COOKIE_MAX_AGE_S, authorize, check_origin, key_store
 from application_creator.server.keys import Key, KeyStore, audit
@@ -332,4 +332,4 @@ def _cache(app: FastAPI) -> dict[str, Any]:
     return app.openapi_schema
 
 
-__all__ = ["ProductName", "create_app", "create_root_app", "openapi"]
+__all__ = ["ProductName", "config_api", "create_app", "create_root_app", "openapi"]

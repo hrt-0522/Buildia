@@ -18,7 +18,13 @@ from tests.helpers import RecordingTelemetry
 from tests.server.signin import key_for, signed_in, with_cookie
 
 PUBLIC = {"health", "create_session", "delete_session"}
-VALUES = {"product": "demo", "run_id": "T1-impl", "interview_id": "I001"}
+VALUES = {
+    "product": "demo",
+    "run_id": "T1-impl",
+    "interview_id": "I001",
+    "experiment_id": "e1",
+    "proposal_id": "e1-careful",
+}
 
 
 @pytest.fixture

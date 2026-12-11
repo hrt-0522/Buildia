@@ -36,7 +36,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | 決まり | 中身 | 見張り | 状態 |
 |---|---|---|---|
 | 置き場所 | 画面と API の操作は、すべて `/api/v1` の下に移す | テスト | 済（#115） |
-| バージョン | v1 の中では足す変更だけ。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る | oasdiff（CI で main の `api/openapi.json` と比べる） | 済（#115） |
+| バージョン | v1 の中では足す変更だけ。型を変えたいときは新しい項目を足し、古い項目は deprecated で残す。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る。例外は、人が決めた壊す変更だけ：`api/breaking-changes.json` に、規則（oasdiff の id）・方法・パス・理由・PR 番号の行を書く。行はその PR の中でだけ効き、マージの後は記録として残す（消さない）。* や前方一致は書けない（JSON Schema は `schemas/api-breaking-changes.schema.json`） | oasdiff（CI で向け先の `api/openapi.json` と比べ、`tools/check_api_breaking.py` が表と照らす） | 済（#115。最初の例外は #149 の鍵の必須化 36 件） |
 | 約束の正本 | コード（FastAPI と Pydantic、`server/schemas.py`）が正本。`uv run python tools/build_openapi.py` で `api/openapi.json` と画面の型（`ui/src/lib/schema.ts`）に書き出してコミットする。CI は `--check` で食い違いを落とす | CI | 済（#115） |
 | 書き方の検査 | Spectral（`api/spectral.yaml`、ui/ で `npm run api-lint`）：すべての操作に operationId とまとまり（tags）、名前は snake_case、送る中身と答えに型、失敗は problem+json、`x-requirements` に FR の番号、`list_` の操作は cursor と limit を持つ | CI | 済（#115） |
 | operation_id | Python の関数の名前（snake_case）。重ねない。CLI のコマンドとこれからの MCP の道具の名前の元 | Spectral・テスト | 済（#115） |
@@ -59,7 +59,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | `forbidden` | 403 | 鍵の範囲が足りない。書き込みで Origin が合わない |
 | `not_found` | 404 | プロダクトや対話などが無い |
 | `method_not_allowed` | 405 | その道に、そのメソッドは無い（`Allow` に使えるメソッドを書く） |
-| `conflict` | 409 | 同じ名前のプロダクトがもうある、など |
+| `conflict` | 409 | 同じ名前のプロダクトがもうある。もう決まった案を決めようとした。案の基準が今の本番の設定と違う。作り物の実験の案を確かめずに採用しようとした。戻すものが無い |
 | `internal` | 500 | サーバーの失敗。中身（例外の文）は返さず、記録に残す |
 
 {#paths}
@@ -73,8 +73,19 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | state | `/api/v1/products/{product}/overview`・`runs`・`log`・`events` | いま動いているもの・実行・ランナーのログ・変わったことの知らせ（Server-Sent Events） |
 | work | `…/tasks`・`waiting`・`failures`・`features`・`improvements` | タスク・確認待ち・失敗・機能・改善項目 |
 | interviews | `…/interviews` | 要求定義の対話 |
-| observe | `…/traces`・`metrics/roles`・`metrics/tasks`・`quality`・`evaluation` | トレース・メトリクス・品質と費用・評価 |
+| observe | `…/traces`・`metrics/roles`・`metrics/tasks`・`quality`・`evaluation`、`/api/v1/experiments`・`/api/v1/experiments/{experiment_id}/ratings` | トレース・メトリクス・品質と費用・評価。評価の実験の一覧と、人の採点（下の表） |
+| config | `GET /api/v1/proposals`・`GET /api/v1/proposals/{id}`・`POST …/{id}/adopt`・`POST …/{id}/reject`・`GET /api/v1/config`・`POST /api/v1/config/rollback` | 設定の直しの案を読む・採用する・見送る、今の本番の設定を読む・1 つ前に戻す（[評価の設計](evaluation.md#proposals)）。プロダクトを問わない |
 
+評価の実験はプロダクトを問わないので、プロダクトの下に置かない（[評価の設計](evaluation.md#judge)）。
+
+{.label-first}
+| 操作 | 道 | 中身 |
+|---|---|---|
+| `list_experiments` | `GET /api/v1/experiments` | 終わった実験（新しい順）と、回ごとの機械の点・LLM の点・人の点 |
+| `list_experiment_ratings` | `GET /api/v1/experiments/{experiment_id}/ratings` | 人が付けた点。実験が無ければ 404 |
+| `rate_experiment_run` | `POST /api/v1/experiments/{experiment_id}/ratings` | 回 1 つに人が点を付ける（1〜5 の外は 422）。同じ回は置き換える。実験か回が無ければ 404 |
+
+- 評価（`…/evaluation`）の答えには、LLM の点と人の点の合い方（`judge_agreement`）も入る
 - 約束は `GET /api/v1/openapi.json`、読める説明は `/api/v1/docs`
 - 画面は `/`（アプリの一覧）と `/p/<名前>/…`。API に当たらない GET には画面（index.html）を返す。設計物の HTML は `/p/<名前>/site/…`
 - 1 つだけ見る形（`serve --home`）でも API は同じ形で、その置き場所を名前 `local` のアプリとして見せる
@@ -89,13 +100,14 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 |---|---|
 | `read` | 読むだけ（一覧・状態・トレース・メトリクス・失敗・確認待ち） |
 | `operate` | 仕事を動かす操作。プロダクトを作る・取り込む、要求定義の対話に発言する・始める、止めるスイッチ |
-| `admin` | 鍵を作る・取り消す |
+| `admin` | 鍵を作る・取り消す。本番の設定を変える（案の採用・見送り・巻き戻し） |
 
 - **置き場**：サーバーは鍵の SHA-256 のハッシュだけを `<root>/keys.json` に持つ。1 つの鍵ごとに、名前・入口（`screen`・`cli`・`mcp`）・範囲・作った時刻（`created_at`）・最後に使った時刻（`last_used_at`）
-- **作り方**：`python -m application_creator.server keys create --entry screen --scope read --scope operate`。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（`runs/jobs/`）に頼む。人にコマンドを打ってもらわない（[運用の手順](operations.md#rules)）
+- **作り方**：`python -m application_creator.server keys create --entry screen --scope read --scope operate --scope admin`（画面は本人なので、設定の案の採用に要る admin も持つ。`try_service.py` も同じ範囲で作る）。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（`runs/jobs/`）に頼む。人にコマンドを打ってもらわない（[運用の手順](operations.md#rules)）
 - **CLI と道具**：`Authorization: Bearer <鍵>` を付けて送る
 - **画面**：ログインの URL（`/login#<鍵>`）を一度だけ開く。`#` の後ろ（フラグメント）はブラウザからサーバーへ送られない。ページがそれを読んで `POST /api/v1/session` に送り、サーバーは HttpOnly・SameSite=Strict のクッキーを返す。以後はクッキーで呼ぶ
 - **送り元の確認**：クッキーで来た書き込みは、Origin が自分の画面と同じかを確かめる（合わなければ 403 `forbidden`）
+- **本番の設定を変える操作**：案の採用・見送りと巻き戻しは `admin` の範囲を求める（`server/config_api.py` の `ADMIN_ONLY`）
 - **鍵が要らない操作**：`GET /api/v1/health`（生きているか）、`POST /api/v1/session`（鍵をクッキーに替える）、`DELETE /api/v1/session`（ログアウト）だけ。`GET /api/v1/session` は今の鍵の名前と範囲を返す
 - **約束での書き方**：各操作の `x-scope`（read・operate・admin・public）と `security`（bearer か cookie）。Spectral が書き漏れを落とす
 - **範囲の足りない鍵**：401（鍵が無い・違う・取り消し）と 403（範囲が足りない）を分ける
@@ -126,7 +138,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 |---|---|---|
 | 型・失敗の形・operation_id・`x-requirements` の書き漏れ | Spectral（`api/spectral.yaml`） | CI |
 | `api/openapi.json` がコードとずれている | `tools/build_openapi.py --check` | CI |
-| 前のバージョンの呼び出し側を壊す変更 | oasdiff で main の `api/openapi.json` と比べる | CI |
+| 前のバージョンの呼び出し側を壊す変更 | oasdiff で main の `api/openapi.json` と比べる。表（`api/breaking-changes.json`）にその PR の行が無い壊す変更は落とす | CI |
 | 実装が約束どおりの答えを返さない | Schemathesis が OpenAPI から入力を作り、作り物の置き場所（fake home）に向けて動かす（`tests/server/test_contract.py`。終わらない知らせの流れ `stream_events` は外す） | CI |
 | 鍵の無い操作が通る | 全部の操作を鍵なしで呼び、401 になることを確かめるテスト | CI |
 | 要件と操作の対応がずれる | `x-requirements` と要件定義書の番号を照らすテスト | CI |
@@ -141,6 +153,23 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | CLI と道具（`tools/try_*.py` など） | 本人・受け口の台本 | 作るときに選ぶ（要るものだけ） | 試しの道具は、動く間だけ鍵を作って終わりに取り消す | 済（#115） |
 | MCP | Claude などのエージェント | read・operate | つなぐ側の MCP の設定 | これから（Issue はまだない） |
 | クラウドで動かす入口 | クラウドで運用する人 | ― | ― | これから（決めていない） |
+
+{#products}
+## プロダクトが持つもの
+
+Application Creator が作る新しいプロダクトに HTTP の API があれば、同じ考え方の約束を持たせる（M14、[基本設計書 11.6](basic-design.md#improvement)）。言語を問わないので、道具は土台役が選ぶ。
+
+{.label-first}
+| 決まり | 中身 |
+|---|---|
+| 約束の正本 | OpenAPI 3.1 を `api/openapi.json` に置く。コードから書き出せる道具なら、コードから書き出して食い違いを落とす |
+| 失敗の形 | Problem Details（RFC 9457、`application/problem+json`）に `code` を足す |
+| テスト | 約束のテスト（`project.json` の `contract_command`）で、実装の答え（失敗も）が `api/openapi.json` に合うかを確かめる。PR と main で、ワークフロー `baton-contracts` が動かす |
+| API が無いとき | API の約束のテストは要らない。基本設計書にそう書く。`api` の job も何もしない |
+| 書き方と壊す変更 | ひな形のワークフロー `baton-contracts` の `api` の job（土台役は変えない）。`api/openapi.json` があるときだけ、Spectral で書き方を、oasdiff で壊す変更（PR の向け先と比べる）を確かめる。道具は Docker のイメージをダイジェストで固定し、ネットワークを切って動かす。言語を問わない（#156） |
+| 書き方のルール | `api/spectral.yaml` があればそれ。無ければ Spectral の標準（`spectral:oas` の recommended）で、error だけで落とす。Application Creator 自身のルール（operationId・要件の番号・一覧の区切り）は、プロダクトに押し付けない |
+
+設計書のスキル `api`（API 設計書）も、置き場所を `api/openapi.json` にそろえた。
 
 {#future}
 ## これから

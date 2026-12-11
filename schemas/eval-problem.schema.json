@@ -1,0 +1,68 @@
+{
+  "additionalProperties": false,
+  "description": "問題 1 つ（<問題>/problem.json）。",
+  "properties": {
+    "name": {
+      "description": "問題の名前。フォルダの名前と同じ",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Name",
+      "type": "string"
+    },
+    "kind": {
+      "description": "request：要求書から新しく作る／issue：既知の不具合の Issue を直す",
+      "enum": [
+        "request",
+        "issue"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "title": {
+      "description": "題。機能か Issue の名前になる",
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "test_command": {
+      "description": "プロダクトの（見える）テストのコマンド。request は要求書に書いたもの、issue は seed の project.json と同じもの。作り物の役の土台に使う",
+      "minLength": 1,
+      "title": "Test Command",
+      "type": "string"
+    },
+    "accept_command": {
+      "description": "受け入れテストを動かすコマンド。main の作業ツリーの根に hidden/ を写して動かす",
+      "minLength": 1,
+      "title": "Accept Command",
+      "type": "string"
+    },
+    "junit": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "受け入れテストが書く JUnit XML（作業ツリーからの相対パス）。無ければ出力から数える",
+      "title": "Junit"
+    },
+    "timeout_s": {
+      "default": 3600,
+      "description": "役が解く時間の上限（秒）",
+      "exclusiveMinimum": 0,
+      "title": "Timeout S",
+      "type": "number"
+    }
+  },
+  "required": [
+    "name",
+    "kind",
+    "title",
+    "test_command",
+    "accept_command"
+  ],
+  "title": "Problem",
+  "type": "object"
+}

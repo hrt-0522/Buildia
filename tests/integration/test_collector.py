@@ -4,6 +4,8 @@ import json
 import logging
 import os
 import socket
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -119,3 +121,23 @@ def test_a_fake_task_reaches_the_collector_files(tmp_path: Path, running: str) -
     while time.time() < deadline and not analysis.events(folder):
         time.sleep(0.5)
     assert [e.name for e in analysis.events(folder)] == [t.FLEET_HEARTBEAT]
+
+
+def test_a_product_scaffold_reaches_the_collector(tmp_path: Path, running: str) -> None:
+    """M14（#116）：作り物の土台役が置くひな形（tests/fixtures/product_sample）が、土台の Collector の設定
+    （.baton/collector.yaml と同じもの）で動く Collector に、OTLP で記録を届ける。"""
+    sample = Path(__file__).resolve().parent.parent / "fixtures" / "product_sample"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("OTEL_")}
+    env |= {"PYTHONPATH": str(sample / "src"), "PYTHONDONTWRITEBYTECODE": "1", "OTEL_EXPORTER_OTLP_ENDPOINT": running}
+    subprocess.run([sys.executable, "-m", "sample_product", "a", "b", "c"], env=env, check=True)
+
+    path = tmp_path / "telemetry" / "traces.jsonl"
+    deadline = time.time() + 30
+    while time.time() < deadline and not read(path):
+        time.sleep(0.5)
+    (resource_spans,) = [rs for line in read(path) for rs in line["resourceSpans"]]
+    resource = {a["key"]: next(iter(a["value"].values())) for a in resource_spans["resource"]["attributes"]}
+    assert resource["service.name"] == "sample-product"
+    (span,) = [span for ss in resource_spans["scopeSpans"] for span in ss["spans"]]
+    assert span["name"] == "job count_words"
+    assert [e["name"] for e in span["events"]] == ["gen_ai.evaluation.result"]

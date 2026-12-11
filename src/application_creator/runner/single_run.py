@@ -14,7 +14,7 @@ from typing import Protocol
 
 from application_creator.adapters import git
 from application_creator.adapters.containers import ContainerOutcome, ContainerSpec, DockerContainers, Mount
-from application_creator.core import layout
+from application_creator.core import egress, layout
 from application_creator.core.env import container_env, forbidden_keys
 from application_creator.core.models import AgentResult, RunRecord, RunSpec, Verdict
 from application_creator.core.scope import ALWAYS_PROTECTED, out_of_scope
@@ -132,14 +132,23 @@ def run_once(  # noqa: PLR0913 - 差し替えられる部品と観測の設定�
     containers: Containers | None = None,
     timeout_s: float = DEFAULT_TIMEOUT_S,
     telemetry_env: dict[str, str] | None = None,
-    network_name: str | None = None,
+    egress_network: str | None = None,
 ) -> RunRecord:
+    """役を 1 回動かす。
+
+    本物の役は、外へ直接出られないネットワーク（egress_network）にだけ入れ、外へはプロキシを通す（#145）。
+    Web を読む道具を持つ役（調査役）だけ、プロキシの Web の口を使う。egress_network が無ければ本物の役は動かさない。
+    """
     started = time.monotonic()
     run_dir.mkdir(parents=True, exist_ok=True)
     run_dir.chmod(0o777)  # コンテナのふつうのユーザーが結果を書けるように
 
     env = container_env(spec.run_id, claude_token)
     real = spec.fake_script is None  # 作り物の役はネットワークを使わないので、観測の設定も渡さない
+    if real and egress_network is None:
+        raise RuntimeError("本物の役は、通信を絞るネットワークの中でだけ動かす（egress_network が無い）")
+    if real:
+        env |= egress.proxy_env(web=egress.needs_web(spec.role.tools))
     if real and telemetry_env:
         env |= telemetry_env
     if leaked := forbidden_keys(env):
@@ -156,7 +165,7 @@ def run_once(  # noqa: PLR0913 - 差し替えられる部品と観測の設定�
                 mounts=_mounts(spec, worktree, input_dir, run_dir),
                 env=env,
                 network=real,  # 作り物の役はネットワークを使わない
-                network_name=network_name if real else None,
+                network_name=egress_network if real else None,
                 labels={"application_creator.run_id": spec.run_id, "application_creator.task_id": spec.task_id},
             ),
             timeout_s,

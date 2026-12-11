@@ -25,6 +25,24 @@
       "title": "Bench Command",
       "type": "string"
     },
+    "contract_command": {
+      "default": "",
+      "description": "観測（OpenTelemetry）と API の約束のテストだけを動かすコマンド。約束の検査のワークフロー（baton-contracts）が PR と main で動かす（新しいプロダクトの土台役の検査で必須。M14）",
+      "title": "Contract Command",
+      "type": "string"
+    },
+    "uses_ai": {
+      "default": false,
+      "description": "プロダクトが AI のモデル（LLM など）を使うか。基本設計書で決める。true なら評価の土台（evals/ と回帰のワークフロー baton-evals）が要る（新しいプロダクトの土台役の検査で必須。M16）",
+      "title": "Uses Ai",
+      "type": "boolean"
+    },
+    "eval_command": {
+      "default": "",
+      "description": "評価の問題のセット（evals/suite.json）を解かせて採点し、evals/results.jsonl に gen_ai.evaluation.result の形で書くコマンド。uses_ai が true なら必須（M16）",
+      "title": "Eval Command",
+      "type": "string"
+    },
     "format_command": {
       "anyOf": [
         {

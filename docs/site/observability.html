@@ -29,18 +29,23 @@
           <li><a href="#shape">3. 全体の形（これから）</a></li>
           <li><a href="#contracts">4. 約束</a></li>
           <li><a href="#traces">5. トレース</a></li>
-          <li><a href="#metrics">6. メトリクス（これから）</a></li>
+          <li><a href="#metrics">6. メトリクス</a></li>
           <li><a href="#logs">7. ログ</a></li>
           <li><a href="#store">8. 集め方と置き場</a></li>
           <li><a href="#migration">9. 移り方</a></li>
-          <li><a href="#open">10. 未決事項と推奨</a></li>
-          <li><a href="#sources">11. 出典</a></li>
+          <li><a href="#products">10. プロダクトが持つもの</a></li>
+          <li><a href="#open">11. 未決事項と推奨</a></li>
+          <li><a href="#sources">12. 出典</a></li>
         </ol>
       </li>
+      <li><a href="evaluation.html">評価の設計</a></li>
       <li><a href="quality.html">品質の要件</a></li>
+      <li><a href="testing.html">テストの方針</a></li>
       <li><a href="slo.html">監視の目標</a></li>
       <li><a href="operations.html">運用の手順</a></li>
       <li><a href="postmortems.html">障害の振り返り</a></li>
+      <li><a href="manual.html">使い方</a></li>
+      <li><a href="dependencies.html">依存とライセンス</a></li>
       <li><a href="glossary.html">用語集</a></li>
     </ol>
   </nav>
@@ -214,8 +219,9 @@
 <p>関門の判定も外からの採点も、同じ形で出す。OpenTelemetry の出来事 <code>gen_ai.evaluation.result</code>（<code>gen_ai.evaluation.name</code>・<code>gen_ai.evaluation.score.value</code>・<code>gen_ai.evaluation.score.label</code>・<code>gen_ai.evaluation.explanation</code>）に、バージョンの印（約束 1）と次の 2 つを足す。採点したスパンの中で出す。</p>
 <ul>
 <li><code>app_creator.evaluator.kind</code>：<code>gate</code>（ループの中の関門）か <code>external</code>（外からの採点。M15）</li>
-<li><code>app_creator.evaluator.version</code>：採点のしかたのバージョン</li>
+<li><code>app_creator.evaluator.version</code>：採点のしかたのバージョン。機械の採点は <code>harness-1</code>、LLM の採点役は <code>judge-&lt;指紋&gt;</code>（モデル・指示・答えの形から作る。<a href="evaluation.html#judge">評価の設計</a>）</li>
 </ul>
+<p>LLM の採点役の点は、名前 <code>judge.&lt;観点&gt;</code>・点 1〜5・理由（<code>gen_ai.evaluation.explanation</code>）で、<code>external</code> として出す。参考なので、関門にも自動の判断にも使わない。</p>
 <p>関門は <a href="basic-design.html#gates">品質ゲート</a> のもの（設計物の形・レビュー・テストが先に落ちる・差分の範囲・CI）。ラベルは <code>pass</code>・<code>fail</code>・<code>human</code>（人の確認待ち）。</p>
 </section>
 
@@ -272,62 +278,83 @@
 </section>
 
 <section id="metrics">
-<h2><span class="num">6</span>メトリクス（これから）</h2>
-<p>記録して読む形にする。すべてにバージョンの印のうち <code>app_creator.product</code>・<code>app_creator.config.version</code>・<code>service.version</code> を付ける。タスクの ID のように値の種類が多いものはメトリクスに付けず、トレースで見る。</p>
+<h2><span class="num">6</span>メトリクス</h2>
+<p>すべてにバージョンの印のうち <code>app_creator.product</code>・<code>app_creator.config.version</code>・<code>service.version</code> を付ける。タスクの ID・機能の ID・Issue の番号のように値の種類が多いものはメトリクスに付けず、トレースで見る。名前と属性は名前の一覧（<code>core/telemetry.py</code>、版 1.3.0）にある。送る口は <code>TelemetrySink</code>（OpenTelemetry で送るのは <code>adapters/telemetry.py</code>）。</p>
 <table class="label-first">
 <thead>
 <tr>
 <th>名前</th>
+<th>種類・単位</th>
 <th>中身</th>
+<th>どこで測るか</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>gen_ai.client.token.usage</code>・<code>gen_ai.client.operation.duration</code></td>
-<td>役・モデルごとのトークンと時間（規約。Claude Code が出すものも使う）</td>
-</tr>
-<tr>
-<td><code>app_creator.cost</code></td>
-<td>API の定価に直した額</td>
-</tr>
-<tr>
-<td><code>app_creator.wait.duration</code></td>
-<td>利用枠・メモリ・ディスクで待った時間（待ちの種類つき）</td>
-</tr>
-<tr>
 <td><code>app_creator.gate.verdicts</code></td>
+<td>counter</td>
 <td>関門の判定の数（関門・ラベルつき）</td>
+<td>関門のスパンを閉じるとき</td>
 </tr>
 <tr>
 <td><code>app_creator.task.attempts_to_merge</code></td>
+<td>histogram</td>
 <td>タスクがマージまでに使った試行の数。1 なら 1 周目で合格</td>
+<td>マージしたとき</td>
 </tr>
 <tr>
-<td><code>app_creator.task.stopped_for_human</code></td>
-<td>人の確認待ちで止まった数（フィンガープリントの種類つき）</td>
-</tr>
-<tr>
-<td><code>app_creator.issue.lead_time</code></td>
-<td>入口の Issue からマージまでの時間</td>
+<td><code>app_creator.wait.duration</code></td>
+<td>histogram・秒</td>
+<td>利用枠で待った時間（待ちの種類 <code>app_creator.wait.kind</code> つき）</td>
+<td>利用枠の上限の返事が来たとき</td>
 </tr>
 <tr>
 <td><code>app_creator.ci.duration</code></td>
-<td>CI を待った時間</td>
+<td>histogram・秒</td>
+<td>CI を待った時間。そのコミットで最初に CI の状態を見てから、結果が出るまで（結果 <code>app_creator.ci.result</code>：success・failure・missing）</td>
+<td>CI のノードで結果が出たとき</td>
 </tr>
 <tr>
-<td><code>app_creator.container.memory.max</code>・<code>app_creator.disk.free</code></td>
-<td>コンテナの最大メモリとディスクの空き</td>
+<td><code>app_creator.task.stopped_for_human</code></td>
+<td>counter</td>
+<td>人の確認待ちで止まったタスクの数（フィンガープリントの種類 <code>app_creator.fingerprint.kind</code> つき。言い合いの上限は <code>tests_wrong</code>、起票役が「直せない」と答えたら <code>not_actionable</code>、タスク一覧が読めなければ <code>plan_unreadable</code>）</td>
+<td>人の確認待ちにしたとき</td>
+</tr>
+<tr>
+<td><code>app_creator.issue.lead_time</code></td>
+<td>histogram・秒</td>
+<td>入口の Issue を作ってから（GitHub の <code>created_at</code>）、直しがマージされるまで（<code>fix</code>）か、機能のタスクがすべて終わるまで（<code>feature</code>）。種類は <code>app_creator.issue.kind</code></td>
+<td>直しをマージしたとき・機能の Issue を閉じたとき</td>
+</tr>
+<tr>
+<td><code>app_creator.container.memory.max</code></td>
+<td>histogram・バイト</td>
+<td>役のコンテナ 1 回のメモリの最大（役 <code>gen_ai.agent.name</code> つき）</td>
+<td>役の実行が終わったとき</td>
+</tr>
+<tr>
+<td><code>app_creator.disk.free</code></td>
+<td>gauge・バイト</td>
+<td>ディスクの空き（場所 <code>app_creator.disk.location</code>：host は Mac のホーム、vm は Colima）</td>
+<td>ディスクを測るとき（1 分に 1 回まで）</td>
 </tr>
 </tbody>
 </table>
-<p>M11 で入れたのは、関門の判定・試行の数・待ち時間（利用枠）。トークンと額は、役のコンテナの Claude Code のメトリクス（<code>claude_code.token.usage</code>・<code>claude_code.cost.usage</code>）を読む。残り（CI の時間・人の確認待ち・リードタイム・メモリとディスク）は、評価の基盤の機械の採点と一緒に入れる（M15、#143）。止まっていた時間は、メトリクスではなく下の SLO の出来事から数える。</p>
+<ul>
+<li><strong>コンテナのメモリ</strong>：コンテナの中の起動プログラムが、終わるときに cgroup の <code>memory.peak</code>（v1 は <code>memory.max_usage_in_bytes</code>）を読み、実行の結果（<code>RunRecord.memory_peak_mb</code>）に書く。Docker の統計はコンテナが終わると読めないので、使わない。読めなかった実行は送らない</li>
+<li><strong>ディスク</strong>：コンテナを起こす前に空きを確かめるのと同じ 1 回の測りで送る（<code>DiskReading</code>）。Colima の空きは、小さなコンテナで <code>df</code> を動かして測る。測れなければ vm は送らない</li>
+<li><strong>リードタイム</strong>：Dependabot の PR と、ランナーが自分で立てた Issue は入口の Issue ではないので数えない</li>
+<li>トークンと額は、役のコンテナの Claude Code のメトリクス（<code>claude_code.token.usage</code>・<code>claude_code.cost.usage</code>）を読む</li>
+<li>止まっていた時間は、メトリクスではなく下の SLO の出来事から数える</li>
+<li>画面の「品質と費用」で、すべて見られる（<code>/api/v1/products/&lt;名前&gt;/quality</code>）。メモリは役ごとのいちばん大きい値、ディスクは場所ごとに最後に測った値を出す</li>
+</ul>
 </section>
 
 <section id="logs">
 <h2><span class="num">7</span>ログ</h2>
 <p>Python のログにトレースの ID とスパンの ID を入れ、OTLP でも送る（<code>adapters/telemetry.py</code> のログの口）。ランナーは、タスクのノードを扱う間、そのタスクのスパンの中にいることにする。ログからトレースへ、トレースからログへ飛べる。サーバーのログは、サーバーの操作のスパンと一緒に入れる（これから）。</p>
 <h3 id="slo-events">SLO の出来事</h3>
-<p><a href="slo.html">監視の目標（SLO）</a> を数えるための出来事は、名前（<code>event_name</code>）の付いた OTLP のログで送る（<code>TelemetrySink.event</code>）。名前と属性は名前の一覧（<code>core/telemetry.py</code>、版 1.2.0）にある。</p>
+<p><a href="slo.html">監視の目標（SLO）</a> を数えるための出来事は、名前（<code>event_name</code>）の付いた OTLP のログで送る（<code>TelemetrySink.event</code>）。名前と属性は名前の一覧（<code>core/telemetry.py</code>、版 1.3.0）にある。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -384,7 +411,7 @@
 <section id="store">
 <h2><span class="num">8</span>集め方と置き場</h2>
 <ol>
-<li>サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（<code>application-creator-collector</code>、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（<code>127.0.0.1:4318</code>）にだけ開く。役のコンテナは、同じ Docker のネットワーク（<code>application-creator</code>）の中で <code>http://collector:4318</code> に送る。設定は <code>adapters/collector.yaml</code></li>
+<li>サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（<code>application-creator-collector</code>、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（<code>127.0.0.1:14318</code>）にだけ開く。OTLP の標準の 4318 は、ほかの道具の Collector が使っていることがあるので避ける（#139 で衝突した）。起きたかの確かめは 2xx だけを成功にし、ほかのものがポートにいれば止める。役のコンテナは、通信を絞る内側のネットワーク（<code>application-creator-agents</code>、<a href="basic-design.html#sandbox">9.2</a>）の中で <code>http://collector:4318</code> に送る（プロキシを通さない）。設定は <code>core/collector.yaml</code>（プロダクトの土台と同じもの）</li>
 <li>Collector は、OTLP の JSON Lines でファイルに書く（<code>&lt;root&gt;/telemetry/{traces,metrics,logs}.jsonl</code>。100MB を超えたら時刻の付いた名前に回し、古いものも消さない）。Application Creator の git には入れない</li>
 <li>分析と画面は、DuckDB でそのファイルを読む（<code>adapters/analysis.py</code>。回したファイルも読み、書きかけの最後の行は飛ばす）。SLO の計算は <code>core/slo.py</code></li>
 <li>メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない</li>
@@ -404,8 +431,61 @@
 </ol>
 </section>
 
+<section id="products">
+<h2><span class="num">10</span>プロダクトが持つもの</h2>
+<p>Application Creator が作る新しいプロダクトも、同じ形で記録を出す（M14、<a href="basic-design.html#improvement">基本設計書 11.6</a>）。土台役が、言語の公式の SDK で次のものを置く。決まりは <code>roles/_product_baseline.md</code> に 1 つにまとめ、土台役の指示に差し込む。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>決まり</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>設定</td>
+<td>標準の環境変数（<code>OTEL_*</code>）だけで読む</td>
+</tr>
+<tr>
+<td>リソース</td>
+<td><code>service.name</code>（プロダクトの名前）・<code>service.version</code>（コミットか版）・<code>deployment.environment.name</code>（既定 <code>development</code>）。<code>OTEL_SERVICE_NAME</code> と <code>OTEL_RESOURCE_ATTRIBUTES</code> が勝つ</td>
+</tr>
+<tr>
+<td>送り先</td>
+<td><code>OTEL_EXPORTER_OTLP_ENDPOINT</code> があるときだけ OTLP/HTTP。無ければ送らない</td>
+</tr>
+<tr>
+<td>スパン</td>
+<td>依頼 1 つか仕事 1 つに、根のスパン 1 つ。名前に値を入れない。失敗は ERROR と <code>error.type</code></td>
+</tr>
+<tr>
+<td>評価</td>
+<td>約束 3 と同じ出来事 <code>gen_ai.evaluation.result</code></td>
+</tr>
+<tr>
+<td>入れないもの</td>
+<td>プロンプトと AI の出力の本文、秘密、個人の情報</td>
+</tr>
+<tr>
+<td>Collector</td>
+<td><code>.baton/collector.yaml</code>。Application Creator 自身と同じ設定（<code>core/collector.yaml</code>）を、そのまま写す</td>
+</tr>
+<tr>
+<td>SLO の予算の知らせ</td>
+<td>プロダクトの見張りが <code>repository_dispatch</code>（<code>slo-burn</code>）を送ると、<code>.github/workflows/baton-slo.yml</code>（ひな形のまま）が印つきの Issue を立てる。Application Creator が SLO の名前でまとめて改善項目にする（<a href="basic-design.html#improvement">基本設計書 11 節</a>）</td>
+</tr>
+</tbody>
+</table>
+<p>約束のテスト（<code>project.json</code> の <code>contract_command</code>）が、メモリへの書き出しで、リソース・スパン・出来事の形を確かめる。PR と main で、ワークフロー <code>baton-contracts</code> が動かす。</p>
+<ul>
+<li><code>deployment.environment</code> ではなく <code>deployment.environment.name</code> にする。今の規約の名前で、前の名前は非推奨になったため</li>
+<li>プロダクトの記録には、Application Creator のバージョンの印（約束 1 の <code>app_creator.*</code>）を付けない。プロダクトは Application Creator の外でも動くため。つなぐのは <code>service.version</code>（プロダクトのコミット）</li>
+<li>作り物の役で確かめる：<code>tests/runner/test_product_baseline.py</code>（OTLP が届く・約束のテストと鮮度の検査が作り物の CI で通る）。本物の Collector に届くことは <code>tests/integration/test_collector.py</code></li>
+</ul>
+</section>
+
 <section id="open">
-<h2><span class="num">10</span>未決事項と推奨</h2>
+<h2><span class="num">11</span>未決事項と推奨</h2>
 <table class="label-first">
 <thead>
 <tr>
@@ -417,8 +497,8 @@
 <tbody>
 <tr>
 <td>Collector を 8GB の Mac で常駐させるか</td>
-<td>常駐させ、メモリを測る。合わなければ SDK からファイルに直接書く</td>
-<td>M11 の確かめ</td>
+<td><strong>決めた：常駐させる</strong>（2026-12-10、Mac で測った。#139）。作り物の役で 1 タスク流したときは約 40MiB。トレースとログを 60 秒で 550MB 送る負荷でも最大 115MiB（上限 256MiB の 45%）で、落ちも詰まりもなかった。本物の役ではまだ測っていない。そのときに上限に近づけば、SDK からファイルに直接書く形を考える</td>
+<td>決めた（M12）</td>
 </tr>
 <tr>
 <td>トレースを探る道具</td>
@@ -435,7 +515,7 @@
 </section>
 
 <section id="sources">
-<h2><span class="num">11</span>出典</h2>
+<h2><span class="num">12</span>出典</h2>
 <ul>
 <li><a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-events.md">OpenTelemetry の生成 AI の出来事（gen_ai.evaluation.result）</a>（状態は「開発中」）</li>
 <li><a href="https://opentelemetry.io/docs/specs/otel/protocol/file-exporter/">OTLP File Exporter</a></li>

@@ -30,3 +30,10 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # 役のコンテナの土台のイメージ（images/agent/Dockerfile の FROM。ダイジェストで固定してある）
+  - package-ecosystem: docker
+    directory: /images/agent
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly

@@ -4,7 +4,8 @@ python -m application_creator.server serve --root <置き場所> [--port 8765]  
 python -m application_creator.server serve [--home <状態の置き場所>] [--port 8765]  # プロダクト 1 つ
 python -m application_creator.server install-launchd [--root ... | --home ...] [--port 8765]  # launchd で常駐させる
 python -m application_creator.server uninstall-launchd
-python -m application_creator.server keys create --root <場所> --name 画面 --entry screen --scope read --scope operate
+python -m application_creator.server keys create --root <場所> --name 画面 --entry screen \
+    --scope read --scope operate --scope admin
 python -m application_creator.server keys list --root <置き場所>
 python -m application_creator.server keys revoke --root <置き場所> <鍵の番号>
 """

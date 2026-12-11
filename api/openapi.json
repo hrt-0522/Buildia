@@ -2443,7 +2443,7 @@
           "observe"
         ],
         "summary": "Get Evaluation",
-        "description": "評価の枠（どの設定が良いか）：設定のバージョンごとの関門の判定とマージまでの試行の数。",
+        "description": "評価の枠（どの設定が良いか）：設定のバージョンごとの関門の判定とマージまでの試行の数と、外からの採点\n（評価の実験の、隠した受け入れテストなど。docs/evaluation.md）。",
         "operationId": "get_evaluation",
         "parameters": [
           {
@@ -2525,6 +2525,994 @@
           "FR-28"
         ],
         "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/experiments": {
+      "get": {
+        "tags": [
+          "observe"
+        ],
+        "summary": "List Experiments",
+        "description": "終わった評価の実験（新しい順）と、その回ごとの機械の点・LLM の点・人の点。",
+        "operationId": "list_experiments",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,9}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "前の答えの next_cursor。最初のページでは付けない",
+              "title": "Cursor"
+            },
+            "description": "前の答えの next_cursor。最初のページでは付けない"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "1 ページの数（1〜200）",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "1 ページの数（1〜200）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-28",
+          "FR-31"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/experiments/{experiment_id}/ratings": {
+      "get": {
+        "tags": [
+          "observe"
+        ],
+        "summary": "List Experiment Ratings",
+        "description": "人が付けた点（付けた順）。",
+        "operationId": "list_experiment_ratings",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "実験の ID",
+              "title": "Experiment Id"
+            },
+            "description": "実験の ID"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,9}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "前の答えの next_cursor。最初のページでは付けない",
+              "title": "Cursor"
+            },
+            "description": "前の答えの next_cursor。最初のページでは付けない"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "1 ページの数（1〜200）",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "1 ページの数（1〜200）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatingPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "その実験は無い",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-31"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "observe"
+        ],
+        "summary": "Rate Experiment Run",
+        "description": "実験の回 1 つに、人が点を付ける（LLM の採点役と同じ観点、1〜5）。同じ回の点は置き換える。",
+        "operationId": "rate_experiment_run",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "description": "実験の ID",
+              "title": "Experiment Id"
+            },
+            "description": "実験の ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRating"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rating"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "その実験か、その回（問題・設定・くり返し）が無い",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "送った中身が JSON として読めない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-31"
+        ],
+        "x-scope": "operate",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/proposals": {
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "summary": "List Proposals",
+        "description": "設定の直しの案の一覧（新しい順）。",
+        "operationId": "list_proposals",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,9}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "前の答えの next_cursor。最初のページでは付けない",
+              "title": "Cursor"
+            },
+            "description": "前の答えの next_cursor。最初のページでは付けない"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "1 ページの数（1〜200）",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "1 ページの数（1〜200）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigProposalPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-32"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/proposals/{proposal_id}": {
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Get Proposal",
+        "description": "案 1 つと、その根拠（問題ごとの点の差）。",
+        "operationId": "get_proposal",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "description": "案の ID",
+              "title": "Proposal Id"
+            },
+            "description": "案の ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigProposal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "無い",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-32"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/proposals/{proposal_id}/adopt": {
+      "post": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Adopt Proposal",
+        "description": "案を採用する：本番の設定の差分を案の差分にする。ランナー（fleet）が次に起きたときに効く。",
+        "operationId": "adopt_proposal",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "description": "案の ID",
+              "title": "Proposal Id"
+            },
+            "description": "案の ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdoptProposal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigProposal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "もう決まっている案、基準が今の本番と違う案、作り物の実験の案（確かめなし）",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "送った中身が JSON として読めない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "無い",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-32"
+        ],
+        "x-scope": "admin",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/proposals/{proposal_id}/reject": {
+      "post": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Reject Proposal",
+        "description": "案を見送る。本番の設定は変えない。",
+        "operationId": "reject_proposal",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
+              "description": "案の ID",
+              "title": "Proposal Id"
+            },
+            "description": "案の ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionNote"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigProposal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "もう決まっている案",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "送った中身が JSON として読めない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "無い",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-32"
+        ],
+        "x-scope": "admin",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/config": {
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Get Production Config",
+        "description": "今の本番の設定（差分とバージョン）。",
+        "operationId": "get_production_config",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionConfig"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-32"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/config/rollback": {
+      "post": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Rollback Production Config",
+        "description": "本番の設定を 1 つ前に戻す（採用を取り消す）。ランナー（fleet）が次に起きたときに効く。",
+        "operationId": "rollback_production_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionConfig"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "戻すものが無い",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "送った中身が JSON として読めない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-32"
+        ],
+        "x-scope": "admin",
         "security": [
           {
             "bearer": []
@@ -3341,6 +4329,32 @@
         "title": "Accepted",
         "description": "受け付けた（ランナーが後で拾う）。"
       },
+      "AdoptProposal": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "決めた理由の短いメモ"
+          },
+          "accept_fake_evidence": {
+            "type": "boolean",
+            "title": "Accept Fake Evidence",
+            "description": "作り物の役の実験から出た案だと分かったうえで採用する（作り物の案では必須）",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AdoptProposal"
+      },
       "Adoption": {
         "properties": {
           "repo": {
@@ -3389,6 +4403,256 @@
         ],
         "title": "Attempts"
       },
+      "CiTotal": {
+        "properties": {
+          "result": {
+            "type": "string",
+            "title": "Result",
+            "description": "CI の結果（success・failure・missing）"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds",
+            "description": "CI を待った時間の合計（最初に CI を見てから結果が出るまで）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "count",
+          "seconds"
+        ],
+        "title": "CiTotal"
+      },
+      "ConfigChange": {
+        "properties": {
+          "models": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Models",
+            "description": "モデルの差し替え（default・research）"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/ConfigLimits"
+          },
+          "prompt_additions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Prompt Additions",
+            "description": "役の名前ごとに、指示の最後に足す文"
+          }
+        },
+        "type": "object",
+        "required": [
+          "models",
+          "limits",
+          "prompt_additions"
+        ],
+        "title": "ConfigChange",
+        "description": "コードの設定からの差分。"
+      },
+      "ConfigLimits": {
+        "properties": {
+          "max_attempts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Attempts"
+          },
+          "max_rounds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Rounds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_attempts",
+          "max_rounds"
+        ],
+        "title": "ConfigLimits"
+      },
+      "ConfigProposal": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "experiment_id": {
+            "type": "string",
+            "title": "Experiment Id"
+          },
+          "suite": {
+            "type": "string",
+            "title": "Suite",
+            "description": "問題のセットと版（<名前>@v<版>）"
+          },
+          "fake": {
+            "type": "boolean",
+            "title": "Fake",
+            "description": "作り物の役の実験から出た案か"
+          },
+          "created_at": {
+            "type": "number",
+            "title": "Created At"
+          },
+          "policy_version": {
+            "type": "string",
+            "title": "Policy Version",
+            "description": "案にする決まりの版"
+          },
+          "baseline": {
+            "type": "string",
+            "title": "Baseline",
+            "description": "基準にした設定の名前"
+          },
+          "baseline_version": {
+            "type": "string",
+            "title": "Baseline Version",
+            "description": "基準を本番に当てたときの設定のバージョン"
+          },
+          "candidate": {
+            "type": "string",
+            "title": "Candidate"
+          },
+          "candidate_description": {
+            "type": "string",
+            "title": "Candidate Description"
+          },
+          "diff": {
+            "$ref": "#/components/schemas/ConfigChange"
+          },
+          "candidate_version": {
+            "type": "string",
+            "title": "Candidate Version",
+            "description": "採用したあとの本番の設定のバージョン"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/ProposalEvidence"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "adopted",
+              "rejected",
+              "superseded",
+              "rolled_back"
+            ],
+            "title": "Status"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "description": "基準が今の本番の設定と違う（採用できない。実験をやり直す）"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By",
+            "description": "決めた入口：鍵の名前（#149 より前は api）"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "experiment_id",
+          "suite",
+          "fake",
+          "created_at",
+          "policy_version",
+          "baseline",
+          "baseline_version",
+          "candidate",
+          "candidate_description",
+          "diff",
+          "candidate_version",
+          "evidence",
+          "status",
+          "stale",
+          "decided_at",
+          "decided_by",
+          "note"
+        ],
+        "title": "ConfigProposal",
+        "description": "設定の直しの案。評価の実験の結果から、プログラムが機械の採点だけで出す。採用するのは人。"
+      },
+      "ConfigProposalPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigProposal"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "次のページを読むときに cursor に渡す。無ければ null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ConfigProposalPage"
+      },
       "ConfigScore": {
         "properties": {
           "config_version": {
@@ -3434,7 +4698,19 @@
               }
             ],
             "title": "External",
-            "description": "外からの採点（M15 で入る）。今は null"
+            "description": "使わない（いつも null）。外からの採点は experiment にある。v1 の中で型を変えないために残す",
+            "deprecated": true
+          },
+          "experiment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalScores"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "外からの採点（評価の実験）。この設定で実験を回していなければ null"
           }
         },
         "type": "object",
@@ -3444,7 +4720,8 @@
           "pass_rate",
           "merged",
           "attempts_mean",
-          "external"
+          "external",
+          "experiment"
         ],
         "title": "ConfigScore"
       },
@@ -3479,6 +4756,51 @@
         "title": "Creating",
         "description": "作っている途中のアプリ（ランナーがまだ受け取っていない依頼）。"
       },
+      "DecisionNote": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "決めた理由の短いメモ"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DecisionNote"
+      },
+      "DiskFree": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "title": "Location",
+            "description": "host（Mac）か vm（Colima）"
+          },
+          "free_mb": {
+            "type": "number",
+            "title": "Free Mb"
+          },
+          "at": {
+            "type": "number",
+            "title": "At",
+            "description": "測った時刻"
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "free_mb",
+          "at"
+        ],
+        "title": "DiskFree"
+      },
       "Evaluation": {
         "properties": {
           "configs": {
@@ -3487,13 +4809,298 @@
             },
             "type": "array",
             "title": "Configs"
+          },
+          "judge_agreement": {
+            "$ref": "#/components/schemas/JudgeAgreement"
           }
         },
         "type": "object",
         "required": [
-          "configs"
+          "configs",
+          "judge_agreement"
         ],
         "title": "Evaluation"
+      },
+      "Experiment": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "title": "Experiment Id"
+          },
+          "suite": {
+            "type": "string",
+            "title": "Suite"
+          },
+          "fake": {
+            "type": "boolean",
+            "title": "Fake",
+            "description": "作り物の役で回した"
+          },
+          "started_at": {
+            "type": "number",
+            "title": "Started At"
+          },
+          "ended_at": {
+            "type": "number",
+            "title": "Ended At"
+          },
+          "configs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Configs",
+            "description": "設定の名前 → 設定のバージョン"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentRun"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "suite",
+          "fake",
+          "started_at",
+          "ended_at",
+          "configs",
+          "runs"
+        ],
+        "title": "Experiment"
+      },
+      "ExperimentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Experiment"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "次のページを読むときに cursor に渡す。無ければ null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ExperimentPage"
+      },
+      "ExperimentRun": {
+        "properties": {
+          "problem": {
+            "type": "string",
+            "title": "Problem"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "request",
+              "issue"
+            ],
+            "title": "Kind"
+          },
+          "config": {
+            "type": "string",
+            "title": "Config"
+          },
+          "config_version": {
+            "type": "string",
+            "title": "Config Version"
+          },
+          "repeat": {
+            "type": "integer",
+            "title": "Repeat"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "merged",
+              "waiting_human",
+              "timeout",
+              "stuck"
+            ],
+            "title": "Outcome"
+          },
+          "hidden_tests": {
+            "type": "number",
+            "title": "Hidden Tests",
+            "description": "受け入れテストの合格の割合"
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JudgeScores"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LLM の採点役の点。マージまで行かなかった回などは null"
+          },
+          "human": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HumanScores"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "人が付けた点。まだなら null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "problem",
+          "kind",
+          "config",
+          "config_version",
+          "repeat",
+          "outcome",
+          "hidden_tests",
+          "judge",
+          "human"
+        ],
+        "title": "ExperimentRun",
+        "description": "実験の回 1 つ（問題 × 設定 × くり返し）。"
+      },
+      "ExternalScores": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "title": "Runs",
+            "description": "採点した回の数（問題 × くり返し）"
+          },
+          "hidden_tests": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Tests",
+            "description": "受け入れテストの合格の割合の平均（0〜1）"
+          },
+          "merged_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged Rate",
+            "description": "人の手を借りずにマージまで行った割合"
+          },
+          "attempts_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempts Mean",
+            "description": "試行の数の平均"
+          },
+          "stopped_for_human_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped For Human Rate",
+            "description": "人の確認待ちで止まった割合"
+          },
+          "gate_leak_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate Leak Rate",
+            "description": "関門を通ったのに受け入れテストが落ちた割合（関門の甘さ）"
+          },
+          "cost_usd_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd Mean",
+            "description": "定価に直した額の平均（ドル）"
+          },
+          "duration_s_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S Mean",
+            "description": "かかった時間の平均（秒）"
+          },
+          "judge": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Judge",
+            "description": "LLM の採点役の点の平均（観点ごと、1〜5。参考）。まだ無い"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "hidden_tests",
+          "merged_rate",
+          "attempts_mean",
+          "stopped_for_human_rate",
+          "gate_leak_rate",
+          "cost_usd_mean",
+          "duration_s_mean",
+          "judge"
+        ],
+        "title": "ExternalScores",
+        "description": "外からの採点（評価の実験。docs/evaluation.md）の、設定のバージョンごとの平均。"
       },
       "Failure": {
         "properties": {
@@ -3796,6 +5403,48 @@
         ],
         "title": "Health"
       },
+      "HumanScores": {
+        "properties": {
+          "requirements_fit": {
+            "type": "integer",
+            "title": "Requirements Fit"
+          },
+          "readability": {
+            "type": "integer",
+            "title": "Readability"
+          },
+          "design_consistency": {
+            "type": "integer",
+            "title": "Design Consistency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requirements_fit",
+          "readability",
+          "design_consistency"
+        ],
+        "title": "HumanScores"
+      },
+      "HumanStop": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "フィンガープリントの種類（止めた理由の種類）"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "count"
+        ],
+        "title": "HumanStop"
+      },
       "Improvement": {
         "properties": {
           "issue": {
@@ -4055,6 +5704,145 @@
         ],
         "title": "InterviewSummaryPage"
       },
+      "JudgeAgreement": {
+        "properties": {
+          "rated": {
+            "type": "integer",
+            "title": "Rated",
+            "description": "LLM と人の両方の点がある回の数"
+          },
+          "pairs": {
+            "type": "integer",
+            "title": "Pairs",
+            "description": "比べた点の組の数（回 × 観点）"
+          },
+          "within_one": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within One",
+            "description": "差が 1 以内の割合"
+          },
+          "kappa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kappa",
+            "description": "2 次の重み付きのカッパ"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ],
+            "title": "Status",
+            "description": "verified：回が min_rated 以上で、カッパが min_kappa 以上。unverified なら LLM の点は「確かめていない」"
+          },
+          "min_rated": {
+            "type": "integer",
+            "title": "Min Rated"
+          },
+          "min_kappa": {
+            "type": "number",
+            "title": "Min Kappa"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rated",
+          "pairs",
+          "within_one",
+          "kappa",
+          "status",
+          "min_rated",
+          "min_kappa"
+        ],
+        "title": "JudgeAgreement",
+        "description": "LLM の採点役と人の点の合い方（docs/evaluation.md の「LLM の採点と人の採点」）。"
+      },
+      "JudgeItem": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score",
+            "description": "1〜5"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "reason"
+        ],
+        "title": "JudgeItem"
+      },
+      "JudgeScores": {
+        "properties": {
+          "requirements_fit": {
+            "$ref": "#/components/schemas/JudgeItem"
+          },
+          "readability": {
+            "$ref": "#/components/schemas/JudgeItem"
+          },
+          "design_consistency": {
+            "$ref": "#/components/schemas/JudgeItem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requirements_fit",
+          "readability",
+          "design_consistency"
+        ],
+        "title": "JudgeScores",
+        "description": "LLM の採点役の点（参考）。"
+      },
+      "LeadTime": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "fix（直し）か feature（機能の追加）"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "mean_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean S",
+            "description": "入口の Issue を作ってからマージまでの平均の秒"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "count",
+          "mean_s"
+        ],
+        "title": "LeadTime"
+      },
       "LogChunk": {
         "properties": {
           "text": {
@@ -4089,6 +5877,38 @@
           "key"
         ],
         "title": "Login"
+      },
+      "MemoryPeak": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "測ったコンテナの実行の数"
+          },
+          "max_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Mb",
+            "description": "コンテナ 1 回のメモリの最大の、いちばん大きいもの"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "count",
+          "max_mb"
+        ],
+        "title": "MemoryPeak"
       },
       "Message": {
         "properties": {
@@ -4160,6 +5980,61 @@
           "title"
         ],
         "title": "NewProduct"
+      },
+      "NewRating": {
+        "properties": {
+          "problem": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Problem"
+          },
+          "config": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Config"
+          },
+          "repeat": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Repeat"
+          },
+          "requirements_fit": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Requirements Fit",
+            "description": "要求との合い方（1〜5）"
+          },
+          "readability": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Readability",
+            "description": "読みやすさ（1〜5）"
+          },
+          "design_consistency": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Design Consistency",
+            "description": "設計書との食い違い（1〜5。5 は食い違いが無い）"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problem",
+          "config",
+          "repeat",
+          "requirements_fit",
+          "readability",
+          "design_consistency"
+        ],
+        "title": "NewRating",
+        "description": "人の点。同じ回にもう点があれば置き換える。"
       },
       "Ok": {
         "properties": {
@@ -4333,6 +6208,37 @@
           "state"
         ],
         "title": "Phase"
+      },
+      "ProblemEvidence": {
+        "properties": {
+          "problem": {
+            "type": "string",
+            "title": "Problem"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs",
+            "description": "設定ごとに解いた回の数"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/ScoreSet"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/ScoreSet"
+          },
+          "delta": {
+            "$ref": "#/components/schemas/ScoreSet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "problem",
+          "runs",
+          "baseline",
+          "candidate",
+          "delta"
+        ],
+        "title": "ProblemEvidence"
       },
       "Product": {
         "properties": {
@@ -4509,6 +6415,117 @@
         ],
         "title": "ProductPage"
       },
+      "ProductionConfig": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "コードの設定に差分を当てた、今の本番の設定のバージョン"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "当てている設定の名前。差分が無ければ null"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          },
+          "adopted_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adopted At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "diff": {
+            "$ref": "#/components/schemas/ConfigChange"
+          },
+          "can_roll_back": {
+            "type": "boolean",
+            "title": "Can Roll Back",
+            "description": "1 つ前に戻せるか"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "name",
+          "proposal_id",
+          "adopted_at",
+          "decided_by",
+          "diff",
+          "can_roll_back"
+        ],
+        "title": "ProductionConfig",
+        "description": "今の本番の設定。ランナー（fleet）は起きるときにこれを読む。"
+      },
+      "ProposalEvidence": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ProblemEvidence"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/ScoreSet"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/ScoreSet"
+          },
+          "delta": {
+            "$ref": "#/components/schemas/ScoreSet"
+          },
+          "improved": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Improved",
+            "description": "決まった差を超えて良くなった主な点の名前"
+          }
+        },
+        "type": "object",
+        "required": [
+          "problems",
+          "baseline",
+          "candidate",
+          "delta",
+          "improved"
+        ],
+        "title": "ProposalEvidence"
+      },
       "Quality": {
         "properties": {
           "slo": {
@@ -4549,6 +6566,41 @@
           "cost_usd": {
             "type": "number",
             "title": "Cost Usd"
+          },
+          "ci": {
+            "items": {
+              "$ref": "#/components/schemas/CiTotal"
+            },
+            "type": "array",
+            "title": "Ci"
+          },
+          "human_stops": {
+            "items": {
+              "$ref": "#/components/schemas/HumanStop"
+            },
+            "type": "array",
+            "title": "Human Stops"
+          },
+          "lead_times": {
+            "items": {
+              "$ref": "#/components/schemas/LeadTime"
+            },
+            "type": "array",
+            "title": "Lead Times"
+          },
+          "memory": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryPeak"
+            },
+            "type": "array",
+            "title": "Memory"
+          },
+          "disk": {
+            "items": {
+              "$ref": "#/components/schemas/DiskFree"
+            },
+            "type": "array",
+            "title": "Disk"
           }
         },
         "type": "object",
@@ -4558,9 +6610,75 @@
           "attempts",
           "waits",
           "tokens",
-          "cost_usd"
+          "cost_usd",
+          "ci",
+          "human_stops",
+          "lead_times",
+          "memory",
+          "disk"
         ],
         "title": "Quality"
+      },
+      "Rating": {
+        "properties": {
+          "problem": {
+            "type": "string",
+            "title": "Problem"
+          },
+          "config": {
+            "type": "string",
+            "title": "Config"
+          },
+          "repeat": {
+            "type": "integer",
+            "title": "Repeat"
+          },
+          "scores": {
+            "$ref": "#/components/schemas/HumanScores"
+          },
+          "rated_at": {
+            "type": "number",
+            "title": "Rated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "problem",
+          "config",
+          "repeat",
+          "scores",
+          "rated_at"
+        ],
+        "title": "Rating"
+      },
+      "RatingPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Rating"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "次のページを読むときに cursor に渡す。無ければ null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "RatingPage"
       },
       "RoleMetrics": {
         "properties": {
@@ -4957,6 +7075,57 @@
           "text"
         ],
         "title": "Said"
+      },
+      "ScoreSet": {
+        "properties": {
+          "hidden_tests": {
+            "type": "number",
+            "title": "Hidden Tests",
+            "description": "受け入れテストの合格の割合"
+          },
+          "merged": {
+            "type": "number",
+            "title": "Merged",
+            "description": "マージまで行った割合"
+          },
+          "attempts": {
+            "type": "number",
+            "title": "Attempts",
+            "description": "試行の数"
+          },
+          "stopped_for_human": {
+            "type": "number",
+            "title": "Stopped For Human",
+            "description": "人の確認待ちで止まった割合"
+          },
+          "gate_leak": {
+            "type": "number",
+            "title": "Gate Leak",
+            "description": "関門の甘さ"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd",
+            "description": "額（ドル）"
+          },
+          "duration_s": {
+            "type": "number",
+            "title": "Duration S",
+            "description": "時間（秒）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hidden_tests",
+          "merged",
+          "attempts",
+          "stopped_for_human",
+          "gate_leak",
+          "cost_usd",
+          "duration_s"
+        ],
+        "title": "ScoreSet",
+        "description": "機械の採点の平均（差のときは、案 − 基準）。"
       },
       "Session": {
         "properties": {
@@ -5801,6 +7970,10 @@
     {
       "name": "observe",
       "description": "トレース・メトリクス・品質と費用・評価"
+    },
+    {
+      "name": "config",
+      "description": "設定の直しの案・採用・本番の設定"
     }
   ]
 }

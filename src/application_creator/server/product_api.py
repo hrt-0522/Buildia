@@ -17,8 +17,9 @@ from fastapi import Path as PathParam
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 
-from application_creator.adapters import analysis, git, interviews, products
+from application_creator.adapters import analysis, experiments, git, interviews, products
 from application_creator.adapters.state import StateStore
+from application_creator.core.evaluation import MIN_KAPPA, MIN_RATED, ExperimentResults, HumanRating, HumanScores
 from application_creator.core.interview import INTERVIEW_ID, InboxItem
 from application_creator.core.liveness import alive
 from application_creator.core.products import PRODUCT_NAME, ProductInfo
@@ -49,6 +50,7 @@ TAGS = {
     "work": "タスク・確認待ち・失敗・機能・改善項目",
     "interviews": "要求定義の対話",
     "observe": "トレース・メトリクス・品質と費用・評価",
+    "config": "設定の直しの案・採用・本番の設定",
 }
 
 
@@ -713,5 +715,88 @@ def get_quality(p: Home, root: Root) -> s.Quality:
 
 @router.get("/products/{product}/evaluation", **requirements("FR-28", tag="observe"))
 def get_evaluation(p: Home, root: Root) -> s.Evaluation:
-    """評価の枠（どの設定が良いか）：設定のバージョンごとの関門の判定とマージまでの試行の数。"""
-    return s.Evaluation.model_validate({"configs": analysis.evaluation(root / "telemetry", product=p.observed)})
+    """評価の枠（どの設定が良いか）：設定のバージョンごとの関門の判定とマージまでの試行の数と、外からの採点
+    （評価の実験の、隠した受け入れテストなど。docs/evaluation.md）。"""
+    agreement = experiments.agreement(root).model_dump() | {"min_rated": MIN_RATED, "min_kappa": MIN_KAPPA}
+    return s.Evaluation.model_validate(
+        {"configs": analysis.evaluation(root / "telemetry", product=p.observed), "judge_agreement": agreement}
+    )
+
+
+# 評価の実験と人の採点（docs/evaluation.md の「LLM の採点と人の採点」）。実験はプロダクトを問わないので、
+# 置き場所（<root>/experiments/）ごとに 1 つの一覧にする。点は参考で、関門にも自動の判断にも使わない。
+
+ExperimentId = Annotated[str, PathParam(pattern=experiments.EXPERIMENT_ID, description="実験の ID")]
+
+
+def _experiment(root: Path, experiment_id: str) -> ExperimentResults:
+    found = experiments.load(root, experiment_id)
+    if found is None:
+        raise ApiError(404, f"{experiment_id} という実験は無い")
+    return found
+
+
+@router.get("/experiments", **requirements("FR-28", "FR-31", tag="observe"))
+def list_experiments(root: Root, cursor: Cursor = None, limit: Limit = 50) -> s.ExperimentPage:
+    """終わった評価の実験（新しい順）と、その回ごとの機械の点・LLM の点・人の点。"""
+    rows = []
+    for e in experiments.listed(root):
+        human = {(r.problem, r.config, r.repeat): r.scores for r in experiments.ratings(root, e.experiment_id)}
+        runs = [
+            {
+                "problem": r.problem,
+                "kind": r.kind,
+                "config": r.config,
+                "config_version": r.config_version,
+                "repeat": r.repeat,
+                "outcome": r.outcome,
+                "hidden_tests": r.scores.hidden_tests,
+                "judge": r.judge.model_dump() if r.judge else None,
+                "human": h.model_dump() if (h := human.get((r.problem, r.config, r.repeat))) else None,
+            }
+            for r in e.results
+        ]
+        rows.append(e.model_dump(include={"experiment_id", "suite", "fake", "started_at", "ended_at", "configs"}))
+        rows[-1]["runs"] = runs
+    return paged(s.ExperimentPage, rows, cursor, limit)
+
+
+@router.get(
+    "/experiments/{experiment_id}/ratings",
+    responses={404: {"description": "その実験は無い"}},
+    **requirements("FR-31", tag="observe"),
+)
+def list_experiment_ratings(
+    experiment_id: ExperimentId, root: Root, cursor: Cursor = None, limit: Limit = 50
+) -> s.RatingPage:
+    """人が付けた点（付けた順）。"""
+    _experiment(root, experiment_id)
+    rows = [r.model_dump() for r in experiments.ratings(root, experiment_id)]
+    return paged(s.RatingPage, rows, cursor, limit)
+
+
+@router.post(
+    "/experiments/{experiment_id}/ratings",
+    status_code=201,
+    responses={404: {"description": "その実験か、その回（問題・設定・くり返し）が無い"}},
+    **requirements("FR-31", tag="observe", scope="operate"),
+)
+def rate_experiment_run(experiment_id: ExperimentId, body: s.NewRating, root: Root) -> s.Rating:
+    """実験の回 1 つに、人が点を付ける（LLM の採点役と同じ観点、1〜5）。同じ回の点は置き換える。"""
+    _experiment(root, experiment_id)
+    rating = HumanRating(
+        problem=body.problem,
+        config=body.config,
+        repeat=body.repeat,
+        scores=HumanScores(
+            requirements_fit=body.requirements_fit,
+            readability=body.readability,
+            design_consistency=body.design_consistency,
+        ),
+        rated_at=time.time(),
+    )
+    try:
+        saved = experiments.rate(root, experiment_id, rating)
+    except experiments.UnknownRun as exc:
+        raise ApiError(404, str(exc)) from exc
+    return s.Rating.model_validate(saved.model_dump())

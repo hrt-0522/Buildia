@@ -4,7 +4,7 @@
 ここから作る。送る中身は知らない項目を断る（extra="forbid"）。
 """
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -403,6 +403,35 @@ class TokenTotal(Out):
     count: int
 
 
+class CiTotal(Out):
+    result: str = Field(description="CI の結果（success・failure・missing）")
+    count: int
+    seconds: float = Field(description="CI を待った時間の合計（最初に CI を見てから結果が出るまで）")
+
+
+class HumanStop(Out):
+    kind: str = Field(description="フィンガープリントの種類（止めた理由の種類）")
+    count: int
+
+
+class LeadTime(Out):
+    kind: str = Field(description="fix（直し）か feature（機能の追加）")
+    count: int
+    mean_s: float | None = Field(description="入口の Issue を作ってからマージまでの平均の秒")
+
+
+class MemoryPeak(Out):
+    role: str
+    count: int = Field(description="測ったコンテナの実行の数")
+    max_mb: float | None = Field(description="コンテナ 1 回のメモリの最大の、いちばん大きいもの")
+
+
+class DiskFree(Out):
+    location: str = Field(description="host（Mac）か vm（Colima）")
+    free_mb: float
+    at: float = Field(description="測った時刻")
+
+
 class Quality(Out):
     slo: SloReport | None = Field(description="Application Creator 全体の SLO（fleet が 5 分ごとに計算する）")
     gates: list[GateCount]
@@ -410,6 +439,11 @@ class Quality(Out):
     waits: list[WaitTotal]
     tokens: list[TokenTotal]
     cost_usd: float
+    ci: list[CiTotal]
+    human_stops: list[HumanStop]
+    lead_times: list[LeadTime]
+    memory: list[MemoryPeak]
+    disk: list[DiskFree]
 
 
 class GateLabels(Out):
@@ -420,20 +454,225 @@ class GateLabels(Out):
     human: int
 
 
+class ExternalScores(Out):
+    """外からの採点（評価の実験。docs/evaluation.md）の、設定のバージョンごとの平均。"""
+
+    runs: int = Field(description="採点した回の数（問題 × くり返し）")
+    hidden_tests: float | None = Field(description="受け入れテストの合格の割合の平均（0〜1）")
+    merged_rate: float | None = Field(description="人の手を借りずにマージまで行った割合")
+    attempts_mean: float | None = Field(description="試行の数の平均")
+    stopped_for_human_rate: float | None = Field(description="人の確認待ちで止まった割合")
+    gate_leak_rate: float | None = Field(description="関門を通ったのに受け入れテストが落ちた割合（関門の甘さ）")
+    cost_usd_mean: float | None = Field(description="定価に直した額の平均（ドル）")
+    duration_s_mean: float | None = Field(description="かかった時間の平均（秒）")
+    judge: dict[str, float | None] = Field(description="LLM の採点役の点の平均（観点ごと、1〜5。参考）。まだ無い")
+
+
 class ConfigScore(Out):
     config_version: str
     gates: GateLabels
     pass_rate: float | None
     merged: int
     attempts_mean: float | None
-    external: float | None = Field(description="外からの採点（M15 で入る）。今は null")
+    external: float | None = Field(
+        default=None,
+        deprecated=True,
+        description="使わない（いつも null）。外からの採点は experiment にある。v1 の中で型を変えないために残す",
+    )
+    experiment: ExternalScores | None = Field(
+        description="外からの採点（評価の実験）。この設定で実験を回していなければ null"
+    )
+
+
+class JudgeAgreement(Out):
+    """LLM の採点役と人の点の合い方（docs/evaluation.md の「LLM の採点と人の採点」）。"""
+
+    rated: int = Field(description="LLM と人の両方の点がある回の数")
+    pairs: int = Field(description="比べた点の組の数（回 × 観点）")
+    within_one: float | None = Field(description="差が 1 以内の割合")
+    kappa: float | None = Field(description="2 次の重み付きのカッパ")
+    status: Literal["verified", "unverified"] = Field(
+        description="verified：回が min_rated 以上で、カッパが min_kappa 以上。"
+        "unverified なら LLM の点は「確かめていない」"
+    )
+    min_rated: int
+    min_kappa: float
 
 
 class Evaluation(Out):
     configs: list[ConfigScore]
+    judge_agreement: JudgeAgreement
+
+
+# 評価の実験と人の採点（docs/evaluation.md、#117）
+
+Score = Annotated[int, Field(ge=1, le=5)]
+
+
+class JudgeItem(Out):
+    score: int = Field(description="1〜5")
+    reason: str
+
+
+class JudgeScores(Out):
+    """LLM の採点役の点（参考）。"""
+
+    requirements_fit: JudgeItem
+    readability: JudgeItem
+    design_consistency: JudgeItem
+
+
+class HumanScores(Out):
+    requirements_fit: int
+    readability: int
+    design_consistency: int
+
+
+class ExperimentRun(Out):
+    """実験の回 1 つ（問題 × 設定 × くり返し）。"""
+
+    problem: str
+    kind: Literal["request", "issue"]
+    config: str
+    config_version: str
+    repeat: int
+    outcome: Literal["merged", "waiting_human", "timeout", "stuck"]
+    hidden_tests: float = Field(description="受け入れテストの合格の割合")
+    judge: JudgeScores | None = Field(description="LLM の採点役の点。マージまで行かなかった回などは null")
+    human: HumanScores | None = Field(description="人が付けた点。まだなら null")
+
+
+class Experiment(Out):
+    experiment_id: str
+    suite: str
+    fake: bool = Field(description="作り物の役で回した")
+    started_at: float
+    ended_at: float
+    configs: dict[str, str] = Field(description="設定の名前 → 設定のバージョン")
+    runs: list[ExperimentRun]
+
+
+class NewRating(Body):
+    """人の点。同じ回にもう点があれば置き換える。"""
+
+    problem: str = Field(min_length=1, max_length=100)
+    config: str = Field(min_length=1, max_length=100)
+    repeat: int = Field(ge=1, le=1000)
+    requirements_fit: Score = Field(description="要求との合い方（1〜5）")
+    readability: Score = Field(description="読みやすさ（1〜5）")
+    design_consistency: Score = Field(description="設計書との食い違い（1〜5。5 は食い違いが無い）")
+
+
+class Rating(Out):
+    problem: str
+    config: str
+    repeat: int
+    scores: HumanScores
+    rated_at: float
+
+
+# 設定の直しの案と本番の設定（docs/evaluation.md の「設定の直しの案と採用」、M17）
+
+
+class ScoreSet(Out):
+    """機械の採点の平均（差のときは、案 − 基準）。"""
+
+    hidden_tests: float = Field(description="受け入れテストの合格の割合")
+    merged: float = Field(description="マージまで行った割合")
+    attempts: float = Field(description="試行の数")
+    stopped_for_human: float = Field(description="人の確認待ちで止まった割合")
+    gate_leak: float = Field(description="関門の甘さ")
+    cost_usd: float = Field(description="額（ドル）")
+    duration_s: float = Field(description="時間（秒）")
+
+
+class ProblemEvidence(Out):
+    problem: str
+    runs: int = Field(description="設定ごとに解いた回の数")
+    baseline: ScoreSet
+    candidate: ScoreSet
+    delta: ScoreSet
+
+
+class ProposalEvidence(Out):
+    problems: list[ProblemEvidence]
+    baseline: ScoreSet
+    candidate: ScoreSet
+    delta: ScoreSet
+    improved: list[str] = Field(description="決まった差を超えて良くなった主な点の名前")
+
+
+class ConfigLimits(Out):
+    max_attempts: int | None
+    max_rounds: int | None
+
+
+class ConfigChange(Out):
+    """コードの設定からの差分。"""
+
+    models: dict[str, str] = Field(description="モデルの差し替え（default・research）")
+    limits: ConfigLimits
+    prompt_additions: dict[str, str] = Field(description="役の名前ごとに、指示の最後に足す文")
+
+
+ProposalStatus = Literal["proposed", "adopted", "rejected", "superseded", "rolled_back"]
+
+
+class ConfigProposal(Out):
+    """設定の直しの案。評価の実験の結果から、プログラムが機械の採点だけで出す。採用するのは人。"""
+
+    id: str
+    experiment_id: str
+    suite: str = Field(description="問題のセットと版（<名前>@v<版>）")
+    fake: bool = Field(description="作り物の役の実験から出た案か")
+    created_at: float
+    policy_version: str = Field(description="案にする決まりの版")
+    baseline: str = Field(description="基準にした設定の名前")
+    baseline_version: str = Field(description="基準を本番に当てたときの設定のバージョン")
+    candidate: str
+    candidate_description: str
+    diff: ConfigChange
+    candidate_version: str = Field(description="採用したあとの本番の設定のバージョン")
+    evidence: ProposalEvidence
+    status: ProposalStatus
+    stale: bool = Field(description="基準が今の本番の設定と違う（採用できない。実験をやり直す）")
+    decided_at: float | None
+    decided_by: str | None = Field(description="決めた入口：鍵の名前（#149 より前は api）")
+    note: str | None
+
+
+class AdoptProposal(Body):
+    note: str | None = Field(default=None, max_length=500, description="決めた理由の短いメモ")
+    accept_fake_evidence: bool = Field(
+        default=False, description="作り物の役の実験から出た案だと分かったうえで採用する（作り物の案では必須）"
+    )
+
+
+class DecisionNote(Body):
+    note: str | None = Field(default=None, max_length=500, description="決めた理由の短いメモ")
+
+
+class ProductionConfig(Out):
+    """今の本番の設定。ランナー（fleet）は起きるときにこれを読む。"""
+
+    version: str = Field(description="コードの設定に差分を当てた、今の本番の設定のバージョン")
+    name: str | None = Field(description="当てている設定の名前。差分が無ければ null")
+    proposal_id: str | None
+    adopted_at: float | None
+    decided_by: str | None
+    diff: ConfigChange
+    can_roll_back: bool = Field(description="1 つ前に戻せるか")
 
 
 # 一覧の型（名前を付けて、OpenAPI と画面の型で読みやすくする）
+
+
+class ExperimentPage(Page[Experiment]):
+    pass
+
+
+class RatingPage(Page[Rating]):
+    pass
 
 
 class FailurePage(Page[Failure]):
@@ -473,6 +712,10 @@ class TaskMetricsPage(Page[TaskMetrics]):
 
 
 class TracePage(Page[Trace]):
+    pass
+
+
+class ConfigProposalPage(Page[ConfigProposal]):
     pass
 
 

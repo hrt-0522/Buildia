@@ -1,0 +1,263 @@
+{
+  "$defs": {
+    "JudgeReport": {
+      "additionalProperties": false,
+      "description": "LLM の採点役の答え（構造化した出力）。観点ごとに 1〜5 の点と理由。",
+      "properties": {
+        "requirements_fit": {
+          "$ref": "#/$defs/JudgeScore",
+          "description": "要求（要求書か Issue）を満たしているか"
+        },
+        "readability": {
+          "$ref": "#/$defs/JudgeScore",
+          "description": "コードと文書が読みやすいか"
+        },
+        "design_consistency": {
+          "$ref": "#/$defs/JudgeScore",
+          "description": "設計書とコードが食い違っていないか。5 は食い違いが無い"
+        }
+      },
+      "required": [
+        "requirements_fit",
+        "readability",
+        "design_consistency"
+      ],
+      "title": "JudgeReport",
+      "type": "object"
+    },
+    "JudgeScore": {
+      "additionalProperties": false,
+      "properties": {
+        "score": {
+          "description": "1（悪い）〜 5（良い）",
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Score",
+          "type": "integer"
+        },
+        "reason": {
+          "description": "点の理由。短く、どのファイルのどこかを添える",
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "score",
+        "reason"
+      ],
+      "title": "JudgeScore",
+      "type": "object"
+    },
+    "ProblemResult": {
+      "additionalProperties": false,
+      "properties": {
+        "problem": {
+          "title": "Problem",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "request",
+            "issue"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "config": {
+          "title": "Config",
+          "type": "string"
+        },
+        "config_version": {
+          "title": "Config Version",
+          "type": "string"
+        },
+        "repeat": {
+          "minimum": 1,
+          "title": "Repeat",
+          "type": "integer"
+        },
+        "outcome": {
+          "enum": [
+            "merged",
+            "waiting_human",
+            "timeout",
+            "stuck"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "hidden": {
+          "$ref": "#/$defs/TestCounts"
+        },
+        "scores": {
+          "$ref": "#/$defs/Scores"
+        },
+        "trace_id": {
+          "title": "Trace Id",
+          "type": "string"
+        },
+        "folder": {
+          "description": "この回の置き場（実験の置き場からの相対パス）",
+          "title": "Folder",
+          "type": "string"
+        },
+        "judge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JudgeReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "LLM の採点役の点（参考）。マージまで行かなかったか、答えが形に合わなければ null"
+        }
+      },
+      "required": [
+        "problem",
+        "kind",
+        "config",
+        "config_version",
+        "repeat",
+        "outcome",
+        "hidden",
+        "scores",
+        "trace_id",
+        "folder"
+      ],
+      "title": "ProblemResult",
+      "type": "object"
+    },
+    "Scores": {
+      "additionalProperties": false,
+      "properties": {
+        "hidden_tests": {
+          "description": "受け入れテストの合格の割合。マージまで行かなければ 0",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Hidden Tests",
+          "type": "number"
+        },
+        "merged": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Merged",
+          "type": "integer"
+        },
+        "attempts": {
+          "description": "いちばん多く試行したタスクの試行の数",
+          "minimum": 0,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "stopped_for_human": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Stopped For Human",
+          "type": "integer"
+        },
+        "gate_leak": {
+          "description": "関門をすべて通って main に入ったのに、受け入れテストが落ちた",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Gate Leak",
+          "type": "integer"
+        },
+        "cost_usd": {
+          "minimum": 0,
+          "title": "Cost Usd",
+          "type": "number"
+        },
+        "duration_s": {
+          "minimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "hidden_tests",
+        "merged",
+        "attempts",
+        "stopped_for_human",
+        "gate_leak",
+        "cost_usd",
+        "duration_s"
+      ],
+      "title": "Scores",
+      "type": "object"
+    },
+    "TestCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "passed": {
+          "minimum": 0,
+          "title": "Passed",
+          "type": "integer"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "passed",
+        "total"
+      ],
+      "title": "TestCounts",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "experiment_id": {
+      "title": "Experiment Id",
+      "type": "string"
+    },
+    "suite": {
+      "title": "Suite",
+      "type": "string"
+    },
+    "fake": {
+      "title": "Fake",
+      "type": "boolean"
+    },
+    "started_at": {
+      "title": "Started At",
+      "type": "number"
+    },
+    "ended_at": {
+      "title": "Ended At",
+      "type": "number"
+    },
+    "configs": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "設定の名前 → 設定のバージョン",
+      "title": "Configs",
+      "type": "object"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/ProblemResult"
+      },
+      "title": "Results",
+      "type": "array"
+    }
+  },
+  "required": [
+    "experiment_id",
+    "suite",
+    "fake",
+    "started_at",
+    "ended_at",
+    "configs",
+    "results"
+  ],
+  "title": "ExperimentResults",
+  "type": "object"
+}

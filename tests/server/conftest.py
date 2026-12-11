@@ -98,7 +98,7 @@ def page(base_url: str) -> Iterator[Page]:
 
 def log_in(page: Page, base_url: str, root: Path) -> None:
     """画面と同じ手順でログインする：受け口で作った鍵の URL（/login#<鍵>）を開く。"""
-    secret, _ = KeyStore(root).create("画面のテスト", "screen", ["read", "operate"])
+    secret, _ = KeyStore(root).create("画面のテスト", "screen", ["read", "operate", "admin"])
     origin = "{0.scheme}://{0.netloc}".format(urlsplit(base_url))
     page.goto(f"{origin}/login#{secret}")
     page.wait_for_url(f"{origin}/")

@@ -1,0 +1,13 @@
+[project]
+name = "sample-product"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "opentelemetry-api>=1.46",
+    "opentelemetry-sdk>=1.46",
+    "opentelemetry-exporter-otlp-proto-http>=1.46",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["contract_tests"]

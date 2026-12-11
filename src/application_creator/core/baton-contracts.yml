@@ -1,0 +1,94 @@
+# baton の約束の検査（基本設計書 11.6 節）。PR と main への push で動く。
+# contracts：観測（OpenTelemetry）と API の約束のテスト（project.json の contract_command）を動かす。
+# api：HTTP の API があれば（api/openapi.json）、書き方を Spectral で、壊す変更を oasdiff（PR の向け先と比べる）で
+# 確かめる。ルールは api/spectral.yaml があればそれ、無ければ Spectral の標準（spectral:oas recommended）。
+# API が無いプロダクトでは何もしない。道具はイメージのダイジェストで固定し、ネットワークを切って動かす。
+# freshness：コードを変えた PR は、docs/ の文書（docs/baton/ の設計物は数えない）も同じ PR で直す。
+# 直さなくてよいときは、PR の本文に「文書の変更なし：<理由>」を 1 行書く。
+# api と freshness の job は変えない（Application Creator が検査する）。
+name: baton-contracts
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baton-contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # BATON_FILL：ここに、CI と同じ手順で、このプロダクトの言語と道具を入れる step を書く
+      - name: 観測と API の約束のテスト
+        run: bash -c "$(jq -r .contract_command docs/baton/project.json)"
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: API の書き方と壊す変更（Spectral と oasdiff。api/openapi.json があるときだけ）
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ ! -f api/openapi.json ]; then echo "api/openapi.json が無い（HTTP の API が無い）。見ない"; exit 0; fi
+          rules=/work/api/spectral.yaml
+          if [ ! -f api/spectral.yaml ]; then
+            printf '%s\n' 'extends: [["spectral:oas", recommended]]' > "$RUNNER_TEMP/spectral.yaml"
+            rules=/temp/spectral.yaml
+          fi
+          docker run --rm --network none -v "$PWD:/work:ro" -v "$RUNNER_TEMP:/temp:ro" \
+            stoplight/spectral@sha256:3b05e6cd9d43375c454cc0c022e91b3285851043b05c3e738342ea3f84cde76d \
+            lint /work/api/openapi.json --ruleset "$rules" --fail-severity=error
+          if [ "$EVENT" != "pull_request" ]; then exit 0; fi
+          if ! git show "$BASE_SHA:api/openapi.json" > "$RUNNER_TEMP/base-openapi.json" 2>/dev/null; then
+            echo "向け先にまだ api/openapi.json が無い（最初の版）。比べない"; exit 0
+          fi
+          docker run --rm --network none -v "$RUNNER_TEMP:/base:ro" -v "$PWD/api:/head:ro" \
+            tufin/oasdiff@sha256:e40b7fc48900e9d25da18a3dfe0d81b6df2ffa15f3e118b93ee75292ce3b7f6e \
+            breaking /base/base-openapi.json /head/openapi.json --fail-on ERR
+
+  freshness:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: 文書の鮮度（コードを変えたら docs/ も直す。docs/baton/ は数えない）
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          case "$HEAD_REF" in
+            dependabot/*) echo "Dependabot の依存の更新なので見ない"; exit 0 ;;
+          esac
+          changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
+          code="$(printf '%s\n' "$changed" | grep -Ev '^(docs/|tests?/|\.github/|\.baton/)|\.md$|^$' || true)"
+          if [ -z "$code" ]; then echo "コードの変更なし"; exit 0; fi
+          if printf '%s\n' "$changed" | grep -v '^docs/baton/' | grep -q '^docs/'; then echo "文書も直している"; exit 0; fi
+          if printf '%s\n' "$PR_BODY" | grep -Eq '^文書の変更なし：[[:space:]]*[^[:space:]]'; then
+            echo "PR の本文に、文書を直さない理由がある"; exit 0
+          fi
+          echo "::error::コードを変えたのに、docs/ の文書（docs/baton/ を除く）を直していない。直す必要がないときは、PR の本文に「文書の変更なし：<理由>」を 1 行書く"
+          printf '%s\n' "$code"
+          exit 1

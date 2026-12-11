@@ -23,6 +23,7 @@
       <li><a href="security.html">セキュリティ</a></li>
       <li><a href="api.html">API の設計</a></li>
       <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="evaluation.html">評価の設計</a></li>
       <li class="current"><a href="quality.html" aria-current="page">品質の要件</a>
         <ol class="page-toc">
           <li><a href="#about">1. この文書について</a></li>
@@ -33,9 +34,12 @@
           <li><a href="#sources">6. 出典</a></li>
         </ol>
       </li>
+      <li><a href="testing.html">テストの方針</a></li>
       <li><a href="slo.html">監視の目標</a></li>
       <li><a href="operations.html">運用の手順</a></li>
       <li><a href="postmortems.html">障害の振り返り</a></li>
+      <li><a href="manual.html">使い方</a></li>
+      <li><a href="dependencies.html">依存とライセンス</a></li>
       <li><a href="glossary.html">用語集</a></li>
     </ol>
   </nav>
@@ -167,8 +171,8 @@
 <td>機能適合性</td>
 <td>関門を通った機能ができる</td>
 <td>外から採点し、関門の甘さを測る</td>
-<td>関門の合格と外の採点の食い違いの割合</td>
-<td>これから（M15、#117）</td>
+<td>関門の合格と外の採点の食い違いの割合（<code>gate_leak</code>、<a href="evaluation.html#scores">評価の設計</a>）</td>
+<td>測る器がある（M15、#117）。本物の役での実験はこれから</td>
 </tr>
 <tr>
 <td>Q4</td>

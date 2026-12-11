@@ -31,7 +31,8 @@ def blocked(tasks: Sequence[TaskState]) -> list[str]:
     def stuck(task_id: str) -> bool:
         if task_id not in memo:
             memo[task_id] = False
-            memo[task_id] = any(by_id[d].status in STOPPED or stuck(d) for d in by_id[task_id].deps)
+            # 知らない依存先（書き足している途中など）は、止まっていないとみなす
+            memo[task_id] = any(d in by_id and (by_id[d].status in STOPPED or stuck(d)) for d in by_id[task_id].deps)
         return memo[task_id]
 
     return [t.task_id for t in tasks if t.status == "pending" and stuck(t.task_id)]
@@ -48,7 +49,9 @@ def ready(tasks: Sequence[TaskState], capacity: int) -> list[str]:
     by_id = {t.task_id: t for t in tasks}
 
     def satisfied(task: TaskState, dep: str) -> bool:
-        d = by_id[dep]
+        d = by_id.get(dep)
+        if d is None:
+            return False  # 知らない依存先は終わっていない（分かるまで始めない）
         if d.status == "done":
             return True
         return dep == task.stack_on and d.pushed and d.status not in STOPPED

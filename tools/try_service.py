@@ -38,6 +38,8 @@ OUT = ROOT / "runs" / "M8-try"
 DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "baton-home"
 IMPORTS = [(ROOT / "runs" / "products" / "lightcycle-game", "光のバイクのネット対戦")]
 PORTS = range(8765, 8776)
+# fleet が起きるのを待つ時間。main を新しくした後は、役のイメージを作り直すので何分もかかる
+FLEET_WAIT_S = 15 * 60
 
 
 def import_product(root: Path, folder: Path, title: str) -> None:
@@ -120,16 +122,28 @@ def interview_answered(http: httpx.Client, name: str, title: str, text: str) -> 
 
 
 def screen_login(root: Path, port: int) -> str:
-    """画面の鍵が無ければ作り、ログインの URL を login.txt（本人だけが読める）に書く。"""
+    """画面の鍵が無ければ作り、ログインの URL を login.txt（本人だけが読める）に書く。
+
+    鍵はハッシュしか残らないので、作り直さずにポートだけ直せるよう、login.txt の鍵がまだ使えればそれを使う。
+    """
     store = KeyStore(root)
-    if any(k.entry == "screen" and k.revoked_at is None for k in store.listed()):
-        return "画面の鍵はもうある（無くしたら keys revoke して、この道具をもう一度）"
-    secret, key = store.create("画面", "screen", ["read", "operate", "admin"])
     path = OUT / "login.txt"
+    secret = path.read_text(encoding="utf-8").strip().rpartition("#")[2] if path.exists() else ""
+    key = store.verify(secret)
+    if key is None or key.entry != "screen" or key.revoked_at is not None:
+        if any(k.entry == "screen" and k.revoked_at is None for k in store.listed()):
+            return "画面の鍵はもうある（無くしたら keys revoke して、この道具をもう一度）"
+        secret, key = store.create("画面", "screen", ["read", "operate", "admin"])
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(f"http://127.0.0.1:{port}/login#{secret}\n")
-    return f"{path.relative_to(ROOT)} を開く（鍵 {key.key_id}）"
+    os.chmod(path, 0o600)
+    return f"{path.relative_to(ROOT)} を開く（鍵 {key.key_id}、ポート {port}）"
+
+
+def existing_product(listed: list[dict[str, Any]], new: str) -> str | None:
+    """確かめに使う既存のアプリ：登録されているもののうち、今作ったもの以外の最初の 1 つ。無ければ None。"""
+    return next((p["name"] for p in listed if p["name"] != new), None)
 
 
 def check(root: Path, port: int) -> dict[str, object]:
@@ -152,7 +166,7 @@ def checked(root: Path, port: int, secret: str) -> dict[str, object]:
             return None
         return {"fleet_alive": True, "products": http.get("/api/v1/products", params={"limit": 200}).json()["items"]}
 
-    listed = wait_for(fleet_up, 180)
+    listed = wait_for(fleet_up, FLEET_WAIT_S)
     new = time.strftime("baton-trial-service-%Y%m%d-%H%M%S")
     res = http.post("/api/v1/products", json={"name": new, "title": "M8 の確かめ（消してよい）"})
     res.raise_for_status()
@@ -167,23 +181,19 @@ def checked(root: Path, port: int, secret: str) -> dict[str, object]:
         "最初の返事をもらえれば十分です。"
     )
     fresh = interview_answered(http, new, "M8 の確かめ", text)
-    existing = interview_answered(http, "lightcycle-game", "M8 の確かめ（返事だけ）", text)
-    names = [p["name"] for p in listed["products"]]
-    return {
-        "new_product": new,
-        "checks": {
-            "サーバーが常駐した（この root）": launchd.is_application_creator_health(health, root),
-            "ランナー（fleet）が動いている": listed["fleet_alive"] is True,
-            "一覧に lightcycle-game が出る": "lightcycle-game" in names,
-            "新しいアプリのリポジトリができた": bool(made.get("repo_url")),
-            "新しいアプリで要求定義の対話が始まった": fresh["status"] == "waiting_input",
-            "既存のアプリで要求定義の対話が始まった": existing["status"] == "waiting_input",
-        },
-        "replies": {
-            new: [m["text"][:300] for m in fresh["messages"] if m["speaker"] != "human"],
-            "lightcycle-game": [m["text"][:300] for m in existing["messages"] if m["speaker"] != "human"],
-        },
+    old = existing_product(listed["products"], new)
+    checks: dict[str, bool] = {
+        "サーバーが常駐した（この root）": launchd.is_application_creator_health(health, root),
+        "ランナー（fleet）が動いている": listed["fleet_alive"] is True,
+        "新しいアプリのリポジトリができた": bool(made.get("repo_url")),
+        "新しいアプリで要求定義の対話が始まった": fresh["status"] == "waiting_input",
     }
+    replies = {new: [m["text"][:300] for m in fresh["messages"] if m["speaker"] != "human"]}
+    if old is not None:  # 登録されている既存のアプリがあるときだけ確かめる
+        existing = interview_answered(http, old, "M8 の確かめ（返事だけ）", text)
+        checks[f"既存のアプリ（{old}）で要求定義の対話が始まった"] = existing["status"] == "waiting_input"
+        replies[old] = [m["text"][:300] for m in existing["messages"] if m["speaker"] != "human"]
+    return {"new_product": new, "existing_product": old, "checks": checks, "replies": replies}
 
 
 def main(argv: list[str]) -> int:

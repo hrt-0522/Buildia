@@ -8,9 +8,11 @@ API は 1 つ。アプリ（プロダクト）の一覧・作る・取り込む�
 画面は /（アプリの一覧）と /p/<名前>/…（アプリごとの画面）。どちらも同じ index.html を返し、画面が /api/v1 を読む。
 """
 
+import logging
 import time
+from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.openapi.utils import get_openapi
@@ -18,11 +20,14 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from application_creator.adapters import products
+from application_creator.core import telemetry as t
 from application_creator.core.liveness import alive
 from application_creator.core.products import ProductRequest, name_from_repo
 from application_creator.core.telemetry import NULL_TELEMETRY, TelemetrySink
 from application_creator.server import config_api, launchd, problems
 from application_creator.server import schemas as s
+from application_creator.server.auth import COOKIE, COOKIE_MAX_AGE_S, authorize, check_origin, key_store
+from application_creator.server.keys import Key, KeyStore, audit
 from application_creator.server.problems import PROBLEM_JSON, ApiError, problem
 from application_creator.server.product_api import (
     TAGS,
@@ -40,11 +45,11 @@ from application_creator.server.product_api import (
     product_row,
     requirements,
     router,
-    same_origin,
     site_page,
 )
 
 STATIC = Path(__file__).resolve().parent / "static"
+log = logging.getLogger("application_creator.server")
 API_VERSION = "1.0.0"
 API_DESCRIPTION = (
     "Application Creator の API。画面・CLI・これからの MCP は、どれもこの API だけを使う。"
@@ -52,7 +57,7 @@ API_DESCRIPTION = (
 )
 
 
-@router.get("/health", **requirements("FR-30", tag="service"))
+@router.get("/health", **requirements("FR-30", tag="service", scope=None))
 def health(root: Root) -> s.Health:
     """サーバーが生きているか。"""
     return s.Health(ok=True, instance=launchd.instance_of(root))
@@ -84,9 +89,8 @@ def list_products(registry: Products, cursor: Cursor = None, limit: Limit = 50) 
 @router.post(
     "/products",
     status_code=202,
-    dependencies=[Depends(same_origin)],
     responses={409: {"description": "同じ名前のアプリがもうある"}},
-    **requirements("FR-01", "FR-23", tag="products"),
+    **requirements("FR-01", "FR-23", tag="products", scope="operate"),
 )
 def create_product(body: s.NewProduct, root: Root, telemetry: Telemetry) -> s.Accepted:
     """新しいアプリを作る依頼を置く。GitHub のリポジトリはランナーが作る（サーバーは GitHub に触らない）。"""
@@ -103,9 +107,8 @@ def create_product(body: s.NewProduct, root: Root, telemetry: Telemetry) -> s.Ac
 @router.post(
     "/adoptions",
     status_code=202,
-    dependencies=[Depends(same_origin)],
     responses={409: {"description": "同じ名前のアプリがもうある"}},
-    **requirements("FR-02", "FR-23", tag="products"),
+    **requirements("FR-02", "FR-23", tag="products", scope="operate"),
 )
 def adopt_product(body: s.Adoption, root: Root, telemetry: Telemetry) -> s.Accepted:
     """手持ちのリポジトリを取り込む依頼を置く（基本設計書 11.3 節）。clone と登録はランナーが行う。"""
@@ -125,18 +128,60 @@ def adopt_product(body: s.Adoption, root: Root, telemetry: Telemetry) -> s.Accep
     return s.Accepted(name=name)
 
 
-@router.post("/products/{product}/pause", dependencies=[Depends(same_origin)], **requirements("FR-21", tag="products"))
+@router.post("/products/{product}/pause", **requirements("FR-21", tag="products", scope="operate"))
 def pause_product(p: Home, root: Root) -> s.PauseState:
     """止めるスイッチ（基本設計書 11.5 節）。fleet が次の周でランナーを止める。"""
     products.pause(root, p.info.name, "画面から止めた", time.time())
     return s.PauseState(paused=True)
 
 
-@router.post("/products/{product}/resume", dependencies=[Depends(same_origin)], **requirements("FR-21", tag="products"))
+@router.post("/products/{product}/resume", **requirements("FR-21", tag="products", scope="operate"))
 def resume_product(p: Home, root: Root) -> s.PauseState:
     """止めるスイッチを戻す。"""
     products.resume(root, p.info.name)
     return s.PauseState(paused=False)
+
+
+# ログイン（画面）：鍵をクッキーに替える。docs/api.md#keys
+
+
+@router.post(
+    "/session",
+    responses={401: {"description": "鍵が違う"}},
+    **requirements("FR-30", tag="service", scope=None),
+)
+def create_session(body: s.Login, request: Request, response: Response) -> s.Session:
+    """鍵を HttpOnly・SameSite=Strict のクッキーに替える（画面のログイン。/login#<鍵> のページが呼ぶ）。"""
+    if request.headers.get("origin") is not None:
+        check_origin(request)
+    key = key_store(request).verify(body.key)
+    if key is None or not key.allows("read"):
+        raise ApiError(401, "鍵が違うか、取り消されている")
+    response.set_cookie(
+        COOKIE,
+        body.key,
+        max_age=COOKIE_MAX_AGE_S,
+        httponly=True,
+        samesite="strict",
+        secure=request.url.scheme == "https",
+        path="/",
+    )
+    return s.Session(name=key.name, entry=key.entry, scopes=list(key.scopes))
+
+
+@router.get("/session", **requirements("FR-30", tag="service"))
+def get_session(key: Annotated[Key, Depends(authorize("read"))]) -> s.Session:
+    """今の鍵の名前・入口・範囲（画面がログインしているかを知る）。"""
+    return s.Session(name=key.name, entry=key.entry, scopes=list(key.scopes))
+
+
+@router.delete("/session", **requirements("FR-30", tag="service", scope=None))
+def delete_session(request: Request, response: Response) -> s.Ok:
+    """ログアウト：クッキーを消す。"""
+    if request.headers.get("origin") is not None:
+        check_origin(request)
+    response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
+    return s.Ok(ok=True)
 
 
 def openapi(app: FastAPI) -> dict[str, Any]:
@@ -154,9 +199,13 @@ def openapi(app: FastAPI) -> dict[str, Any]:
     schemas.pop("HTTPValidationError", None)
     schemas.pop("ValidationError", None)
     schemas["Problem"] = s.Problem.model_json_schema(ref_template="#/components/schemas/{model}")
+    spec["components"]["securitySchemes"] = {
+        "bearer": {"type": "http", "scheme": "bearer", "description": "CLI と道具の鍵（入口ごと）"},
+        "cookie": {"type": "apiKey", "in": "cookie", "name": COOKIE, "description": "画面のログインで替えたクッキー"},
+    }
     ref = {"$ref": "#/components/schemas/Problem"}
     for path, item in spec.get("paths", {}).items():
-        for method, op in item.items():
+        for _method, op in item.items():
             responses = op.setdefault("responses", {})
             wanted: dict[str, str] = {"500": "サーバーで失敗した"}
             if op.get("parameters") or op.get("requestBody"):
@@ -165,8 +214,12 @@ def openapi(app: FastAPI) -> dict[str, Any]:
                 wanted["400"] = "送った中身が JSON として読めない"
             if "{" in path:
                 wanted["404"] = "無い"
-            if method != "get":
-                wanted["403"] = "ほかのサイトからの書き込み"
+            if op.get("x-scope") == "public":
+                op["security"] = []
+            else:
+                op["security"] = [{"bearer": []}, {"cookie": []}]
+                wanted["401"] = "鍵が無いか、違う"
+                wanted["403"] = "鍵の範囲が足りないか、ほかのサイトからの書き込み"
             for code, text in wanted.items():
                 responses.setdefault(code, {"description": text})
             for code, response in responses.items():
@@ -207,14 +260,27 @@ def _create(registry: Registry, telemetry: TelemetrySink) -> FastAPI:
     )
     app.state.registry = registry
     app.state.telemetry = telemetry
+    app.state.keys = KeyStore(registry.root)
     problems.install(app, page=_screen)
+
+    @app.middleware("http")
+    async def record(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        """書き換える操作を、操作の記録（<root>/audit.jsonl）と観測（出来事）に残す。断ったものも残す。"""
+        try:
+            response = await call_next(request)
+        except Exception:
+            _audit(request, registry.root, telemetry, 500)
+            raise
+        _audit(request, registry.root, telemetry, response.status_code)
+        return response
+
     app.include_router(router)
     app.openapi = lambda: app.openapi_schema or _cache(app)  # type: ignore[method-assign]
 
     if (STATIC / "assets").exists():
         app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
 
-    @app.get("/p/{product}/site/{path:path}", include_in_schema=False)
+    @app.get("/p/{product}/site/{path:path}", include_in_schema=False, dependencies=[Depends(authorize("read"))])
     def site(p: Home, path: str) -> Response:
         """設計物の HTML（画面から開く）。"""
         data = site_page(p.home, path)
@@ -223,6 +289,42 @@ def _create(registry: Registry, telemetry: TelemetrySink) -> FastAPI:
         return Response(data, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
 
     return app
+
+
+def _audit(request: Request, root: Path, telemetry: TelemetrySink, status: int) -> None:
+    if not getattr(request.state, "audit", False):
+        return
+    key: Key | None = getattr(request.state, "key", None)
+    route = request.scope.get("route")
+    operation = str(getattr(route, "name", "") or request.url.path)
+    product = request.scope.get("path_params", {}).get("product")
+    code = None if status < 400 else problems.CODE_OF.get(status, "internal")
+    row: dict[str, object] = {
+        "at": time.time(),
+        "key_id": key.key_id if key else None,
+        "key_name": key.name if key else None,
+        "entry": key.entry if key else None,
+        "operation_id": operation,
+        "method": request.method,
+        "product": product,
+        "status": status,
+        "code": code,
+    }
+    try:
+        audit(root, row)
+    except OSError:
+        log.exception("操作の記録を書けなかった（%s）", operation)
+    attrs: dict[str, str | int | float | bool] = {t.API_OPERATION: operation, t.API_STATUS: status}
+    if key is not None:
+        attrs |= {t.API_KEY_NAME: key.name, t.API_ENTRY: key.entry}
+    if code is not None:
+        attrs[t.API_ERROR_CODE] = code
+    if product:
+        attrs[t.PRODUCT] = str(product)
+    try:
+        telemetry.event(t.API_AUDIT, attrs)
+    except Exception:  # 観測が落ちても、操作は止めない
+        log.exception("操作の記録を観測に送れなかった（%s）", operation)
 
 
 def _cache(app: FastAPI) -> dict[str, Any]:

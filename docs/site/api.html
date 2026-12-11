@@ -55,7 +55,7 @@
   <h1>API の設計</h1>
   <p class="lead">画面・CLI・これからの MCP が通る、1 つの型付きの API（/api/v1）の決まり。バージョン・型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト。</p>
   <dl class="meta">
-    <dt>状態</dt><dd><span class="badge draft">M13 で作っている</span> /api/v1・型・失敗の形・一覧・約束の検査は済。鍵と操作の記録は #115 で作っている</dd>
+    <dt>状態</dt><dd><span class="badge ok">今</span> /api/v1・型・失敗の形・一覧・約束の検査・鍵・操作の記録は済。MCP の入口はこれから</dd>
     <dt>関係する文書</dt><dd><a href="security.html">セキュリティ</a>・<a href="requirements.html#fr">要件定義書：機能の要件の番号</a>・<a href="observability.html">観測の設計</a></dd>
   </dl>
 </header>
@@ -99,9 +99,9 @@
 </tr>
 <tr>
 <td>バージョン</td>
-<td>v1 の中では足す変更だけ。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る</td>
-<td>oasdiff（CI で main の <code>api/openapi.json</code> と比べる）</td>
-<td>済（#115）</td>
+<td>v1 の中では足す変更だけ。型を変えたいときは新しい項目を足し、古い項目は deprecated で残す。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る。例外は、人が決めた壊す変更だけ：<code>api/breaking-changes.json</code> に、規則（oasdiff の id）・方法・パス・理由・PR 番号の行を書く。行はその PR の中でだけ効き、マージの後は記録として残す（消さない）。* や前方一致は書けない（JSON Schema は <code>schemas/api-breaking-changes.schema.json</code>）</td>
+<td>oasdiff（CI で向け先の <code>api/openapi.json</code> と比べ、<code>tools/check_api_breaking.py</code> が表と照らす）</td>
+<td>済（#115。最初の例外は #149 の鍵の必須化 36 件）</td>
 </tr>
 <tr>
 <td>約束の正本</td>
@@ -143,13 +143,13 @@
 <td>鍵</td>
 <td><code>/api/v1/health</code> と <code>/api/v1/session</code> 以外は、すべて鍵が要る（<a href="#keys">鍵</a>）</td>
 <td>テスト</td>
-<td>M13 で作っている</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>記録</td>
 <td>書き換える操作は、すべて記録する（<a href="#audit">操作の記録</a>）</td>
 <td>テスト</td>
-<td>M13 で作っている</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>要件との対応</td>
@@ -316,12 +316,15 @@
 </table>
 <ul>
 <li><strong>置き場</strong>：サーバーは鍵の SHA-256 のハッシュだけを <code>&lt;root&gt;/keys.json</code> に持つ。1 つの鍵ごとに、名前・入口（<code>screen</code>・<code>cli</code>・<code>mcp</code>）・範囲・作った時刻（<code>created_at</code>）・最後に使った時刻（<code>last_used_at</code>）</li>
-<li><strong>作り方</strong>：<code>python -m application_creator.server keys create --entry screen --scope read --scope operate</code>。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（<code>runs/jobs/</code>）に頼む。人にコマンドを打ってもらわない（<a href="operations.html#rules">運用の手順</a>）</li>
+<li><strong>作り方</strong>：<code>python -m application_creator.server keys create --entry screen --scope read --scope operate --scope admin</code>（画面は本人なので、設定の案の採用に要る admin も持つ。<code>try_service.py</code> も同じ範囲で作る）。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（<code>runs/jobs/</code>）に頼む。人にコマンドを打ってもらわない（<a href="operations.html#rules">運用の手順</a>）</li>
 <li><strong>CLI と道具</strong>：<code>Authorization: Bearer &lt;鍵&gt;</code> を付けて送る</li>
 <li><strong>画面</strong>：ログインの URL（<code>/login#&lt;鍵&gt;</code>）を一度だけ開く。<code>#</code> の後ろ（フラグメント）はブラウザからサーバーへ送られない。ページがそれを読んで <code>POST /api/v1/session</code> に送り、サーバーは HttpOnly・SameSite=Strict のクッキーを返す。以後はクッキーで呼ぶ</li>
 <li><strong>送り元の確認</strong>：クッキーで来た書き込みは、Origin が自分の画面と同じかを確かめる（合わなければ 403 <code>forbidden</code>）</li>
-<li><strong>本番の設定を変える操作</strong>：案の採用・見送りと巻き戻しは <code>admin</code> の範囲を求める。鍵が入るまでは、書き込みの送り元の確認（Origin）だけ。足す場所は <code>server/config_api.py</code> の <code>ADMIN_ONLY</code> の 1 つ</li>
-<li><strong>鍵が要らない操作</strong>：<code>GET /api/v1/health</code>（生きているか）と <code>POST /api/v1/session</code>（鍵をクッキーに替える）だけ</li>
+<li><strong>本番の設定を変える操作</strong>：案の採用・見送りと巻き戻しは <code>admin</code> の範囲を求める（<code>server/config_api.py</code> の <code>ADMIN_ONLY</code>）</li>
+<li><strong>鍵が要らない操作</strong>：<code>GET /api/v1/health</code>（生きているか）、<code>POST /api/v1/session</code>（鍵をクッキーに替える）、<code>DELETE /api/v1/session</code>（ログアウト）だけ。<code>GET /api/v1/session</code> は今の鍵の名前と範囲を返す</li>
+<li><strong>約束での書き方</strong>：各操作の <code>x-scope</code>（read・operate・admin・public）と <code>security</code>（bearer か cookie）。Spectral が書き漏れを落とす</li>
+<li><strong>範囲の足りない鍵</strong>：401（鍵が無い・違う・取り消し）と 403（範囲が足りない）を分ける</li>
+<li><strong>admin</strong>：鍵を作る・取り消すのは、今は受け口の CLI だけ（API の操作はまだ作らない）</li>
 </ul>
 </section>
 
@@ -329,8 +332,9 @@
 <h2><span class="num">4</span>操作の記録</h2>
 <p>書き換える操作は、すべて記録する。どの鍵が（鍵の名前と入口。鍵そのものは書かない）、いつ、どの操作を（operation_id）、どのプロダクトに、どうなったか（HTTP の状態と <code>code</code>）。</p>
 <ul>
-<li>置き場：<code>&lt;root&gt;/audit.jsonl</code>（1 行 1 操作。消さない）</li>
-<li>同じことを、その操作のスパンの属性にも書く（<a href="observability.html#contracts">観測の設計</a>）</li>
+<li>置き場：<code>&lt;root&gt;/audit.jsonl</code>（1 行 1 操作。0600。消さない）。鍵で断った書き込み（401・403）も残す</li>
+<li>1 行：<code>at</code>・<code>key_id</code>・<code>key_name</code>・<code>entry</code>・<code>operation_id</code>・<code>method</code>・<code>product</code>・<code>status</code>・<code>code</code></li>
+<li>同じことを、観測の出来事 <code>app_creator.api.audit</code> にも送る（<a href="observability.html#slo-events">観測の設計</a>）</li>
 </ul>
 </section>
 
@@ -367,7 +371,7 @@
 </tr>
 <tr>
 <td>前のバージョンの呼び出し側を壊す変更</td>
-<td>oasdiff で main の <code>api/openapi.json</code> と比べる</td>
+<td>oasdiff で main の <code>api/openapi.json</code> と比べる。表（<code>api/breaking-changes.json</code>）にその PR の行が無い壊す変更は落とす</td>
 <td>CI</td>
 </tr>
 <tr>
@@ -406,15 +410,15 @@
 <td>画面</td>
 <td>本人（ブラウザ）</td>
 <td>read・operate</td>
-<td>HttpOnly のクッキー</td>
-<td>M13 で作っている</td>
+<td>HttpOnly のクッキー（<code>ac_key</code>、30 日。https なら Secure）</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>CLI と道具（<code>tools/try_*.py</code> など）</td>
 <td>本人・受け口の台本</td>
 <td>作るときに選ぶ（要るものだけ）</td>
-<td>環境変数か、0600 の設定ファイル</td>
-<td>M13 で作っている</td>
+<td>試しの道具は、動く間だけ鍵を作って終わりに取り消す</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>MCP</td>

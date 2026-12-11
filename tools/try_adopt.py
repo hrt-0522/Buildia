@@ -17,6 +17,7 @@
 取り込みは消さない（人のリポジトリなので）。止めるときは、画面の「自動の仕事を止める」か、受け口の stop。
 """
 
+import atexit
 import json
 import sys
 import time
@@ -30,6 +31,7 @@ from application_creator.adapters.github import GitHub
 from application_creator.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
 from application_creator.core.improvement import SIGNAL_LABEL
 from application_creator.core.products import name_from_repo
+from application_creator.server.keys import KeyStore
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M9-try"
@@ -136,8 +138,11 @@ def main(argv: list[str]) -> int:
     result: dict[str, Any] = {"repo": repo, "checks": {}}
     checks: dict[str, bool] = result["checks"]
     try:
-        url = json.loads(SERVICE.read_text(encoding="utf-8"))["url"]
-        http = httpx.Client(base_url=url, timeout=30)
+        service = json.loads(SERVICE.read_text(encoding="utf-8"))
+        store = KeyStore(Path(service["root"]))
+        secret, key = store.create("try_adopt", "cli", ["read", "operate"])
+        atexit.register(store.revoke, key.key_id)  # 確かめの間だけ使う鍵
+        http = httpx.Client(base_url=service["url"], timeout=30, headers={"Authorization": f"Bearer {secret}"})
         name = name_from_repo(repo)
         result["product"] = name
         listed = {p["name"] for p in api_items(http, "/products")}

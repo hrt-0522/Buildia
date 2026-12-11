@@ -119,7 +119,7 @@ LLM の採点役の点は、名前 `judge.<観点>`・点 1〜5・理由（`gen_
 {#metrics}
 ## メトリクス
 
-すべてにバージョンの印のうち `app_creator.product`・`app_creator.config.version`・`service.version` を付ける。タスクの ID・機能の ID・Issue の番号のように値の種類が多いものはメトリクスに付けず、トレースで見る。名前と属性は名前の一覧（`core/telemetry.py`、版 1.2.0）にある。送る口は `TelemetrySink`（OpenTelemetry で送るのは `adapters/telemetry.py`）。
+すべてにバージョンの印のうち `app_creator.product`・`app_creator.config.version`・`service.version` を付ける。タスクの ID・機能の ID・Issue の番号のように値の種類が多いものはメトリクスに付けず、トレースで見る。名前と属性は名前の一覧（`core/telemetry.py`、版 1.3.0）にある。送る口は `TelemetrySink`（OpenTelemetry で送るのは `adapters/telemetry.py`）。
 
 {.label-first}
 | 名前 | 種類・単位 | 中身 | どこで測るか |
@@ -148,7 +148,7 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 {#slo-events}
 ### SLO の出来事
 
-[監視の目標（SLO）](slo.md) を数えるための出来事は、名前（`event_name`）の付いた OTLP のログで送る（`TelemetrySink.event`）。名前と属性は名前の一覧（`core/telemetry.py`、版 1.2.0）にある。
+[監視の目標（SLO）](slo.md) を数えるための出来事は、名前（`event_name`）の付いた OTLP のログで送る（`TelemetrySink.event`）。名前と属性は名前の一覧（`core/telemetry.py`、版 1.3.0）にある。
 
 {.label-first}
 | 出来事 | 出すところ | 属性 |
@@ -160,6 +160,7 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 | `app_creator.intake.triaged` | 入口の Issue を仕分けたとき | `app_creator.intake.duration`（Issue を作ってからの秒）・`app_creator.issue.number` |
 | `app_creator.task.merged` | ランナーが PR をマージしたとき | `app_creator.merge.ci_green`（マージしたコミットで CI が通っていたか） |
 | `app_creator.service.started` | 常駐の fleet が起きたとき | `app_creator.service.commit_time`（動かすコードのコミットの時刻） |
+| `app_creator.api.audit` | API の書き換える操作 1 つ（断ったものも。[操作の記録](api.md#audit)） | `app_creator.api.operation`・`app_creator.api.status`・`app_creator.api.key.name`・`app_creator.api.entry`・`app_creator.api.error_code`・`app_creator.product` |
 
 {#store}
 ## 集め方と置き場

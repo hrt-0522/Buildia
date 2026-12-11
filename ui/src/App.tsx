@@ -7,6 +7,7 @@ import { FeaturesPage } from "./pages/FeaturesPage";
 import { ImprovementsPage } from "./pages/ImprovementsPage";
 import { InterviewPage } from "./pages/InterviewPage";
 import { InterviewsPage } from "./pages/InterviewsPage";
+import { LoginPage } from "./pages/LoginPage";
 import { LogPage } from "./pages/LogPage";
 import { MetricsPage } from "./pages/MetricsPage";
 import { NowPage } from "./pages/NowPage";
@@ -91,7 +92,14 @@ function page(path: string) {
 export function App() {
   const full = usePath();
   const { name, inner } = productOf(full);
-  const products = useProducts();
+  const products = useProducts(full !== "/login");
+  if (full === "/login") {
+    return (
+      <Layout>
+        <LoginPage />
+      </Layout>
+    );
+  }
   // トップはアプリの一覧（1 つだけ見る形でも、そのアプリが 1 つ並ぶ）
   if (name === null && full === "/") {
     return (

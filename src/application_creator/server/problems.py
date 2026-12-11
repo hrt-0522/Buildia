@@ -30,11 +30,14 @@ log = logging.getLogger("application_creator.server")
 class ApiError(Exception):
     """API の失敗。status と code と、人に見せる detail。"""
 
-    def __init__(self, status: int, detail: str, code: ErrorCode | None = None) -> None:
+    def __init__(
+        self, status: int, detail: str, code: ErrorCode | None = None, headers: Mapping[str, str] | None = None
+    ) -> None:
         super().__init__(detail)
         self.status = status
         self.detail = detail
         self.code: ErrorCode = code or CODE_OF.get(status, "internal")
+        self.headers = headers
 
 
 def problem(
@@ -70,7 +73,7 @@ def install(app: FastAPI, page: Callable[[Request], Response | None] | None = No
 
     @app.exception_handler(ApiError)
     async def api_error(request: Request, exc: ApiError) -> JSONResponse:
-        return problem(request, exc.status, exc.detail, exc.code)
+        return problem(request, exc.status, exc.detail, exc.code, headers=exc.headers)
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:

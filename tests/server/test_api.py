@@ -7,11 +7,12 @@ from fastapi.testclient import TestClient
 
 from application_creator.server import launchd
 from application_creator.server.app import create_app
+from tests.server.signin import signed_in
 
 
 @pytest.fixture
 def client(home: Path) -> TestClient:
-    return TestClient(create_app(home))
+    return signed_in(create_app(home))
 
 
 def test_health(client: TestClient, home: Path) -> None:

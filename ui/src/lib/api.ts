@@ -7,6 +7,7 @@ export type * from "./schema";
 
 // 失敗は Problem Details（docs/api.md）。人には detail を見せる
 async function failure(res: Response): Promise<Error> {
+  if (res.status === 401) return new Error("ログインが要ります。受け口で画面の鍵を作り、ログインの URL（/login#…）を開いてください");
   try {
     const body = (await res.json()) as Partial<Problem>;
     if (typeof body.detail === "string") return new Error(`${res.status} ${body.detail}`);
@@ -23,6 +24,7 @@ export async function getJson<T>(url: string): Promise<T> {
 }
 
 export async function postJson<T>(url: string, body: unknown): Promise<T> {
+  // 鍵は HttpOnly のクッキー（ログインで替えたもの）。ブラウザが Origin を付けるので、サーバーは送り元を確かめられる
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) throw await failure(res);
   return (await res.json()) as T;

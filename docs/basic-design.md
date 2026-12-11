@@ -447,7 +447,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 
 ### 12.2 画面
 
-画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（`/api/v1/products/<名前>/quality`・`…/evaluation`、`adapters/analysis.py`）。画面は API（[API の設計](api.md)）だけを読む。答えの型は OpenAPI（`api/openapi.json`）から作った `ui/src/lib/schema.ts` を使う。
+画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（`/api/v1/products/<名前>/quality`・`…/evaluation`、`adapters/analysis.py`）。画面は API（[API の設計](api.md)）だけを読む。API は入口ごとの鍵で守る（`server/keys.py`・`server/auth.py`。画面はログインでクッキーに替える）。書き換える操作は `<root>/audit.jsonl` に残す。答えの型は OpenAPI（`api/openapi.json`）から作った `ui/src/lib/schema.ts` を使う。
 
 {.label-first}
 | 画面 | 中身 |
@@ -476,6 +476,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 |---|---|---|
 | 問題のセットと設定 | `evals/suites/<名前>/v<版>/`・`evals/configs/<名前>.json`・台帳 `evals/suites.lock.json` | 問題と、本番からの設定の差分。台帳にない版と、中身が台帳と違う版は使わない（`tools/lock_suite.py` で足す） |
 | 形と決まった手順 | `core/evaluation.py` | problem.json と設定と results.json と ratings.json の型（JSON Schema は `schemas/eval-*.schema.json`）。差分を当てた設定のバージョン、テストの数の読み方、点の付け方。LLM の採点役の答えの形と、人の点との合い方（±1 の割合・2 次の重み付きのカッパ） |
+| API の壊す変更の例外 | `core/api_changes.py` | oasdiff が見つけた壊す変更と、人が決めた例外の表（`api/breaking-changes.json`）を照らす。行は規則・方法・パスでぴったり合い、書いた PR の中でだけ効く（[API の設計](api.md#rules)） |
 | 設定の差分 | `core/config_diff.py` | 本番の設定からの差分（モデル・上限・指示の足し書き）と、それを当てる手順。評価の実験と、人が採用した本番の差分の両方が使う。採点の点とは分けて置き、ランナーはこちらだけを使う |
 | 採点役 | `roles/judge.md`・`roles.judge()` | 読むだけの役。マージした main を読み、観点ごとに 1〜5 の点と理由を返す。点は参考 |
 | 実験の記録と人の採点 | `adapters/experiments.py` | results.json を読み、人の点を ratings.json に書く。サーバーが API（`/api/v1/experiments`）で使う |

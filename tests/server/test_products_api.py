@@ -10,11 +10,12 @@ from fastapi.testclient import TestClient
 from application_creator.adapters import products
 from application_creator.server import launchd
 from application_creator.server.app import create_root_app
+from tests.server.signin import signed_in, with_cookie
 
 
 @pytest.fixture
 def client(root: Path) -> TestClient:
-    return TestClient(create_root_app(root))
+    return signed_in(create_root_app(root))
 
 
 def test_products_are_listed_with_their_work(client: TestClient) -> None:
@@ -29,7 +30,7 @@ def test_products_are_listed_with_their_work(client: TestClient) -> None:
 
 
 def test_a_new_product_is_requested_not_created_by_the_server(tmp_path: Path) -> None:
-    client = TestClient(create_root_app(tmp_path))
+    client = signed_in(create_root_app(tmp_path))
     res = client.post("/api/v1/products", json={"name": "my-app", "title": "わたしのアプリ"})
     assert res.status_code == 202
     [(_, request)] = products.pending(tmp_path)
@@ -40,7 +41,7 @@ def test_a_new_product_is_requested_not_created_by_the_server(tmp_path: Path) ->
 
 
 def test_a_new_product_cannot_be_requested_from_another_site(tmp_path: Path) -> None:
-    client = TestClient(create_root_app(tmp_path))
+    client = with_cookie(create_root_app(tmp_path))
     res = client.post(
         "/api/v1/products", json={"name": "my-app", "title": "t"}, headers={"origin": "https://evil.example"}
     )
@@ -70,7 +71,7 @@ def test_health_marks_the_root_without_its_path(client: TestClient, root: Path) 
 
 def test_the_fleet_is_alive_when_its_heartbeat_is_fresh(tmp_path: Path) -> None:
     products.set_fleet_heartbeat(tmp_path, time.time(), 1)
-    assert TestClient(create_root_app(tmp_path)).get("/api/v1/fleet").json()["alive"] is True
+    assert signed_in(create_root_app(tmp_path)).get("/api/v1/fleet").json()["alive"] is True
     assert json.loads((tmp_path / "fleet.json").read_text())["pid"] == 1
 
 
@@ -84,13 +85,14 @@ def test_a_product_can_be_paused_and_resumed_from_the_screen(client: TestClient,
     assert client.post("/api/v1/products/demo/resume", json={}).status_code == 200
     assert products.paused(root, "demo") is None
     assert client.post("/api/v1/products/nope/pause", json={}).status_code == 404
-    res = client.post("/api/v1/products/demo/pause", json={}, headers={"origin": "https://evil.example"})
+    browser = with_cookie(create_root_app(root))
+    res = browser.post("/api/v1/products/demo/pause", json={}, headers={"origin": "https://evil.example"})
     assert res.status_code == 403
 
 
 def test_an_existing_repository_is_adopted_by_the_runner_not_the_server(tmp_path: Path) -> None:
     """既存のリポジトリを取り込む（M9、基本設計書 11.3 節）。"""
-    client = TestClient(create_root_app(tmp_path))
+    client = signed_in(create_root_app(tmp_path))
     res = client.post("/api/v1/adoptions", json={"repo": "Owner/My_App"})
     assert res.status_code == 202
     assert res.json()["name"] == "my-app"
@@ -98,5 +100,6 @@ def test_an_existing_repository_is_adopted_by_the_runner_not_the_server(tmp_path
     assert (request.name, request.adopt, request.title) == ("my-app", "Owner/My_App", "My_App")
     assert client.post("/api/v1/adoptions", json={"repo": "Owner/My_App"}).status_code == 409
     assert client.post("/api/v1/adoptions", json={"repo": "not a repo"}).status_code == 422
-    other = client.post("/api/v1/adoptions", json={"repo": "o/x-y"}, headers={"origin": "https://evil.example"})
+    browser = with_cookie(create_root_app(tmp_path))
+    other = browser.post("/api/v1/adoptions", json={"repo": "o/x-y"}, headers={"origin": "https://evil.example"})
     assert other.status_code == 403

@@ -4,7 +4,7 @@ kicker: APPLICATION CREATOR · API の設計
 lead: 画面・CLI・これからの MCP が通る、1 つの型付きの API（/api/v1）の決まり。バージョン・型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト。
 numbered: true
 meta:
-  - [状態, '<span class="badge draft">M13 で作っている</span> /api/v1・型・失敗の形・一覧・約束の検査は済。鍵と操作の記録は #115 で作っている']
+  - [状態, '<span class="badge ok">今</span> /api/v1・型・失敗の形・一覧・約束の検査・鍵・操作の記録は済。MCP の入口はこれから']
   - [関係する文書, '[セキュリティ](security.md)・[要件定義書：機能の要件の番号](requirements.md#fr)・[観測の設計](observability.md)']
 ---
 
@@ -36,15 +36,15 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | 決まり | 中身 | 見張り | 状態 |
 |---|---|---|---|
 | 置き場所 | 画面と API の操作は、すべて `/api/v1` の下に移す | テスト | 済（#115） |
-| バージョン | v1 の中では足す変更だけ。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る | oasdiff（CI で main の `api/openapi.json` と比べる） | 済（#115） |
+| バージョン | v1 の中では足す変更だけ。型を変えたいときは新しい項目を足し、古い項目は deprecated で残す。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る。例外は、人が決めた壊す変更だけ：`api/breaking-changes.json` に、規則（oasdiff の id）・方法・パス・理由・PR 番号の行を書く。行はその PR の中でだけ効き、マージの後は記録として残す（消さない）。* や前方一致は書けない（JSON Schema は `schemas/api-breaking-changes.schema.json`） | oasdiff（CI で向け先の `api/openapi.json` と比べ、`tools/check_api_breaking.py` が表と照らす） | 済（#115。最初の例外は #149 の鍵の必須化 36 件） |
 | 約束の正本 | コード（FastAPI と Pydantic、`server/schemas.py`）が正本。`uv run python tools/build_openapi.py` で `api/openapi.json` と画面の型（`ui/src/lib/schema.ts`）に書き出してコミットする。CI は `--check` で食い違いを落とす | CI | 済（#115） |
 | 書き方の検査 | Spectral（`api/spectral.yaml`、ui/ で `npm run api-lint`）：すべての操作に operationId とまとまり（tags）、名前は snake_case、送る中身と答えに型、失敗は problem+json、`x-requirements` に FR の番号、`list_` の操作は cursor と limit を持つ | CI | 済（#115） |
 | operation_id | Python の関数の名前（snake_case）。重ねない。CLI のコマンドとこれからの MCP の道具の名前の元 | Spectral・テスト | 済（#115） |
 | 型 | 送る中身と答えは、全部 Pydantic のモデル。送る中身は知らない項目を断る（`extra="forbid"`） | Spectral・テスト | 済（#115） |
 | 失敗 | Problem Details（RFC 9457、`application/problem+json`）に `code` を足す（下の表） | Spectral・テスト | 済（#115） |
 | 一覧 | `?cursor=&limit=` で区切り、答えは `{items, next_cursor}`。limit は 1〜200、既定 50。次が無ければ `next_cursor` は null | テスト・Schemathesis | 済（#115） |
-| 鍵 | `/api/v1/health` と `/api/v1/session` 以外は、すべて鍵が要る（[鍵](#keys)） | テスト | M13 で作っている |
-| 記録 | 書き換える操作は、すべて記録する（[操作の記録](#audit)） | テスト | M13 で作っている |
+| 鍵 | `/api/v1/health` と `/api/v1/session` 以外は、すべて鍵が要る（[鍵](#keys)） | テスト | 済（#115） |
+| 記録 | 書き換える操作は、すべて記録する（[操作の記録](#audit)） | テスト | 済（#115） |
 | 要件との対応 | どの操作も、満たす要件の番号を `x-requirements` に書く（[要件との対応](#requirements)） | Spectral・テスト | 済（#115） |
 
 ### 失敗の形
@@ -103,20 +103,24 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | `admin` | 鍵を作る・取り消す。本番の設定を変える（案の採用・見送り・巻き戻し） |
 
 - **置き場**：サーバーは鍵の SHA-256 のハッシュだけを `<root>/keys.json` に持つ。1 つの鍵ごとに、名前・入口（`screen`・`cli`・`mcp`）・範囲・作った時刻（`created_at`）・最後に使った時刻（`last_used_at`）
-- **作り方**：`python -m application_creator.server keys create --entry screen --scope read --scope operate`。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（`runs/jobs/`）に頼む。人にコマンドを打ってもらわない（[運用の手順](operations.md#rules)）
+- **作り方**：`python -m application_creator.server keys create --entry screen --scope read --scope operate --scope admin`（画面は本人なので、設定の案の採用に要る admin も持つ。`try_service.py` も同じ範囲で作る）。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（`runs/jobs/`）に頼む。人にコマンドを打ってもらわない（[運用の手順](operations.md#rules)）
 - **CLI と道具**：`Authorization: Bearer <鍵>` を付けて送る
 - **画面**：ログインの URL（`/login#<鍵>`）を一度だけ開く。`#` の後ろ（フラグメント）はブラウザからサーバーへ送られない。ページがそれを読んで `POST /api/v1/session` に送り、サーバーは HttpOnly・SameSite=Strict のクッキーを返す。以後はクッキーで呼ぶ
 - **送り元の確認**：クッキーで来た書き込みは、Origin が自分の画面と同じかを確かめる（合わなければ 403 `forbidden`）
-- **本番の設定を変える操作**：案の採用・見送りと巻き戻しは `admin` の範囲を求める。鍵が入るまでは、書き込みの送り元の確認（Origin）だけ。足す場所は `server/config_api.py` の `ADMIN_ONLY` の 1 つ
-- **鍵が要らない操作**：`GET /api/v1/health`（生きているか）と `POST /api/v1/session`（鍵をクッキーに替える）だけ
+- **本番の設定を変える操作**：案の採用・見送りと巻き戻しは `admin` の範囲を求める（`server/config_api.py` の `ADMIN_ONLY`）
+- **鍵が要らない操作**：`GET /api/v1/health`（生きているか）、`POST /api/v1/session`（鍵をクッキーに替える）、`DELETE /api/v1/session`（ログアウト）だけ。`GET /api/v1/session` は今の鍵の名前と範囲を返す
+- **約束での書き方**：各操作の `x-scope`（read・operate・admin・public）と `security`（bearer か cookie）。Spectral が書き漏れを落とす
+- **範囲の足りない鍵**：401（鍵が無い・違う・取り消し）と 403（範囲が足りない）を分ける
+- **admin**：鍵を作る・取り消すのは、今は受け口の CLI だけ（API の操作はまだ作らない）
 
 {#audit}
 ## 操作の記録
 
 書き換える操作は、すべて記録する。どの鍵が（鍵の名前と入口。鍵そのものは書かない）、いつ、どの操作を（operation_id）、どのプロダクトに、どうなったか（HTTP の状態と `code`）。
 
-- 置き場：`<root>/audit.jsonl`（1 行 1 操作。消さない）
-- 同じことを、その操作のスパンの属性にも書く（[観測の設計](observability.md#contracts)）
+- 置き場：`<root>/audit.jsonl`（1 行 1 操作。0600。消さない）。鍵で断った書き込み（401・403）も残す
+- 1 行：`at`・`key_id`・`key_name`・`entry`・`operation_id`・`method`・`product`・`status`・`code`
+- 同じことを、観測の出来事 `app_creator.api.audit` にも送る（[観測の設計](observability.md#slo-events)）
 
 {#requirements}
 ## 要件との対応
@@ -134,7 +138,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 |---|---|---|
 | 型・失敗の形・operation_id・`x-requirements` の書き漏れ | Spectral（`api/spectral.yaml`） | CI |
 | `api/openapi.json` がコードとずれている | `tools/build_openapi.py --check` | CI |
-| 前のバージョンの呼び出し側を壊す変更 | oasdiff で main の `api/openapi.json` と比べる | CI |
+| 前のバージョンの呼び出し側を壊す変更 | oasdiff で main の `api/openapi.json` と比べる。表（`api/breaking-changes.json`）にその PR の行が無い壊す変更は落とす | CI |
 | 実装が約束どおりの答えを返さない | Schemathesis が OpenAPI から入力を作り、作り物の置き場所（fake home）に向けて動かす（`tests/server/test_contract.py`。終わらない知らせの流れ `stream_events` は外す） | CI |
 | 鍵の無い操作が通る | 全部の操作を鍵なしで呼び、401 になることを確かめるテスト | CI |
 | 要件と操作の対応がずれる | `x-requirements` と要件定義書の番号を照らすテスト | CI |
@@ -145,8 +149,8 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 {.label-first}
 | 入口 | 使う人 | 鍵の既定の範囲 | 鍵の置き場 | 状態 |
 |---|---|---|---|---|
-| 画面 | 本人（ブラウザ） | read・operate | HttpOnly のクッキー | M13 で作っている |
-| CLI と道具（`tools/try_*.py` など） | 本人・受け口の台本 | 作るときに選ぶ（要るものだけ） | 環境変数か、0600 の設定ファイル | M13 で作っている |
+| 画面 | 本人（ブラウザ） | read・operate | HttpOnly のクッキー（`ac_key`、30 日。https なら Secure） | 済（#115） |
+| CLI と道具（`tools/try_*.py` など） | 本人・受け口の台本 | 作るときに選ぶ（要るものだけ） | 試しの道具は、動く間だけ鍵を作って終わりに取り消す | 済（#115） |
 | MCP | Claude などのエージェント | read・operate | つなぐ側の MCP の設定 | これから（Issue はまだない） |
 | クラウドで動かす入口 | クラウドで運用する人 | ― | ― | これから（決めていない） |
 

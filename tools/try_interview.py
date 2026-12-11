@@ -32,6 +32,7 @@ from application_creator.adapters.state import StateStore
 from application_creator.runner.__main__ import main as runner_main
 from application_creator.runner.product import init_product_repo
 from application_creator.server.app import create_app
+from application_creator.server.keys import KeyStore
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M6-try"
@@ -82,7 +83,8 @@ def start_server(home: Path) -> httpx.Client:
     home.mkdir(parents=True, exist_ok=True)
     server = uvicorn.Server(uvicorn.Config(create_app(home), host="127.0.0.1", port=port, log_level="warning"))
     threading.Thread(target=server.run, daemon=True, name="server").start()
-    api = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30)
+    secret, _ = KeyStore(home).create("try_interview", "cli", ["read", "operate"])
+    api = httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30, headers={"Authorization": f"Bearer {secret}"})
 
     def up() -> bool | None:
         try:

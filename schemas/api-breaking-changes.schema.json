@@ -1,0 +1,73 @@
+{
+  "$defs": {
+    "AcceptedBreak": {
+      "additionalProperties": false,
+      "description": "壊すと決めた変更 1 つ。",
+      "properties": {
+        "id": {
+          "description": "oasdiff の規則の id",
+          "minLength": 1,
+          "pattern": "^[a-z0-9-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "method": {
+          "description": "操作の方法（大文字）",
+          "enum": [
+            "GET",
+            "PUT",
+            "POST",
+            "DELETE",
+            "OPTIONS",
+            "HEAD",
+            "PATCH",
+            "TRACE"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "path": {
+          "description": "操作のパス（OpenAPI のとおり。* は書けない）",
+          "pattern": "^/[^*\\s]*$",
+          "title": "Path",
+          "type": "string"
+        },
+        "reason": {
+          "description": "なぜ壊すのか（使う側への影響と、代わりの手）",
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        },
+        "pr": {
+          "description": "壊すと決めた PR の番号。その PR の中でだけ効く",
+          "exclusiveMinimum": 0,
+          "title": "Pr",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "method",
+        "path",
+        "reason",
+        "pr"
+      ],
+      "title": "AcceptedBreak",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "api/breaking-changes.json の中身。行は消さない（記録として残す）。",
+  "properties": {
+    "accepted": {
+      "items": {
+        "$ref": "#/$defs/AcceptedBreak"
+      },
+      "title": "Accepted",
+      "type": "array"
+    }
+  },
+  "title": "AcceptedBreaks",
+  "type": "object"
+}

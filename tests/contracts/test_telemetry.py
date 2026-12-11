@@ -25,7 +25,7 @@ def test_the_name_list_matches_its_version() -> None:
 
 def test_the_metrics_of_m15_are_in_the_name_list() -> None:
     """#143：CI を待った時間・人の確認待ち・リードタイム・コンテナのメモリ・ディスクの空き（版 1.2.0）。"""
-    assert t.SCHEMA_VERSION == "1.2.0"
+    assert "1.2.0" in t.NAME_DIGESTS
     for name in (
         "app_creator.ci.duration",
         "app_creator.task.stopped_for_human",

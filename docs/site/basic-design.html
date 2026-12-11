@@ -1172,7 +1172,7 @@
 </tbody>
 </table>
 <h3>12.2 画面</h3>
-<p>画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（<code>/api/v1/products/&lt;名前&gt;/quality</code>・<code>…/evaluation</code>、<code>adapters/analysis.py</code>）。画面は API（<a href="api.html">API の設計</a>）だけを読む。答えの型は OpenAPI（<code>api/openapi.json</code>）から作った <code>ui/src/lib/schema.ts</code> を使う。</p>
+<p>画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（<code>/api/v1/products/&lt;名前&gt;/quality</code>・<code>…/evaluation</code>、<code>adapters/analysis.py</code>）。画面は API（<a href="api.html">API の設計</a>）だけを読む。API は入口ごとの鍵で守る（<code>server/keys.py</code>・<code>server/auth.py</code>。画面はログインでクッキーに替える）。書き換える操作は <code>&lt;root&gt;/audit.jsonl</code> に残す。答えの型は OpenAPI（<code>api/openapi.json</code>）から作った <code>ui/src/lib/schema.ts</code> を使う。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -1255,6 +1255,11 @@
 <td>形と決まった手順</td>
 <td><code>core/evaluation.py</code></td>
 <td>problem.json と設定と results.json と ratings.json の型（JSON Schema は <code>schemas/eval-*.schema.json</code>）。差分を当てた設定のバージョン、テストの数の読み方、点の付け方。LLM の採点役の答えの形と、人の点との合い方（±1 の割合・2 次の重み付きのカッパ）</td>
+</tr>
+<tr>
+<td>API の壊す変更の例外</td>
+<td><code>core/api_changes.py</code></td>
+<td>oasdiff が見つけた壊す変更と、人が決めた例外の表（<code>api/breaking-changes.json</code>）を照らす。行は規則・方法・パスでぴったり合い、書いた PR の中でだけ効く（<a href="api.html#rules">API の設計</a>）</td>
 </tr>
 <tr>
 <td>設定の差分</td>

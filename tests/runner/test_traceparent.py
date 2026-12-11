@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from application_creator.adapters import interviews, products
 from application_creator.adapters.state import StateStore
@@ -23,6 +22,7 @@ from application_creator.runner.fleet import Fleet
 from application_creator.runner.loop import Runner
 from application_creator.server.app import create_root_app
 from tests.helpers import InlineExecutor, RecordingTelemetry, make_repo
+from tests.server.signin import signed_in
 
 ROLE = RoleSpec(name="実装役", writable=["src/*"])
 TRACE, SPAN = new_trace_id(), new_span_id()
@@ -100,7 +100,7 @@ def test_an_interview_message_starts_the_interview_in_the_servers_trace(tmp_path
 
 def test_the_server_records_the_operation_and_hands_its_context_to_the_runner(tmp_path: Path) -> None:
     sink = RecordingTelemetry()
-    client = TestClient(create_root_app(tmp_path, telemetry=sink))
+    client = signed_in(create_root_app(tmp_path, telemetry=sink))
     assert client.post("/api/v1/products", json={"name": "todo", "title": "やること"}).status_code == 202
     ((span, stamp, _),) = sink.spans
     assert span.name == "product create"
@@ -115,7 +115,7 @@ def test_the_server_hands_its_context_with_an_interview_message(tmp_path: Path) 
         tmp_path,
         ProductInfo(name="todo", title="t", repo_url="https://github.com/o/todo", created_at=1.0),
     )
-    client = TestClient(create_root_app(tmp_path, telemetry=sink))
+    client = signed_in(create_root_app(tmp_path, telemetry=sink))
     response = client.post("/api/v1/products/todo/interviews", json={"text": "作りたい", "title": "t"})
     assert response.status_code == 201
     ((span, stamp, _),) = sink.spans

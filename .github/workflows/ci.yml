@@ -92,10 +92,13 @@ jobs:
         run: npm run api-lint
         working-directory: ui
 
+      # 壊す変更（ERR）は落とす。例外は api/breaking-changes.json に理由と PR 番号つきで書いた行だけで、
+      # その PR の中でだけ効く（docs/api.md#version、tools/check_api_breaking.py）
       - name: API の壊す変更（oasdiff。向け先の api/openapi.json と比べる。イメージはダイジェストで固定）
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if ! git show "origin/${BASE_REF}:api/openapi.json" > "$RUNNER_TEMP/base-openapi.json" 2>/dev/null; then
             echo "向け先にまだ api/openapi.json が無い（最初の版）。比べない"
@@ -103,7 +106,8 @@ jobs:
           fi
           docker run --rm -v "$RUNNER_TEMP:/base:ro" -v "$PWD/api:/head:ro" \
             tufin/oasdiff@sha256:e40b7fc48900e9d25da18a3dfe0d81b6df2ffa15f3e118b93ee75292ce3b7f6e \
-            breaking /base/base-openapi.json /head/openapi.json --fail-on ERR
+            breaking /base/base-openapi.json /head/openapi.json --format json > "$RUNNER_TEMP/api-changes.json"
+          uv run python tools/check_api_breaking.py "$RUNNER_TEMP/api-changes.json" --pr "$PR_NUMBER"
 
       - name: 文書の鮮度（コードを変えたら文書も同じ PR で直す）
         if: github.event_name == 'pull_request'

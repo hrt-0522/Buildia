@@ -92,6 +92,8 @@ export type LeadTime = { kind: string; count: number; mean_s: number | null; };
 
 export type LogChunk = { text: string; offset: number; };
 
+export type Login = { key: string; };
+
 export type MemoryPeak = { role: string; count: number; max_mb: number | null; };
 
 export type Message = { speaker: string; text: string; at: number; };
@@ -155,6 +157,9 @@ export type Said = { text: string; };
 
 /** 機械の採点の平均（差のときは、案 − 基準）。 */
 export type ScoreSet = { hidden_tests: number; merged: number; attempts: number; stopped_for_human: number; gate_leak: number; cost_usd: number; duration_s: number; };
+
+/** 今の鍵。鍵そのものは返さない。 */
+export type Session = { name: string; entry: "screen" | "cli" | "mcp"; scopes: ("read" | "operate" | "admin")[]; };
 
 export type SloAlert = { key: string; window_s: number; consumed: number | null; threshold: number; };
 

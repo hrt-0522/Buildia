@@ -10,7 +10,6 @@ import logging
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from application_creator.adapters import proposals as store
 from application_creator.core.models import FakeAction, RoleSpec, RunRecord, RunSpec
@@ -25,6 +24,7 @@ from application_creator.roles import config_snapshot
 from application_creator.runner import __main__ as runner_main
 from application_creator.server.app import create_root_app
 from tests.helpers import RecordingTelemetry, make_repo
+from tests.server.signin import signed_in
 
 PROMPTS: list[str] = []
 
@@ -143,7 +143,7 @@ def test_a_better_config_becomes_a_proposal_and_production_changes_only_on_adopt
     assert stamped(start_runner(root, tmp_path, monkeypatch)) == {old_version}
 
     # 人が API で採用する（作り物の実験なので、分かったうえでの確かめを付ける）
-    client = TestClient(create_root_app(root))
+    client = signed_in(create_root_app(root), scopes=("read", "operate", "admin"))
     res = client.post(f"/api/v1/proposals/{c.proposal.id}/adopt", json={"accept_fake_evidence": True})
     assert res.status_code == 200, res.text
     assert client.get("/api/v1/config").json()["version"] == new_version

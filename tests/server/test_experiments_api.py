@@ -8,6 +8,7 @@ from application_creator.adapters import products
 from application_creator.core.products import ProductInfo
 from application_creator.server.app import create_app, create_root_app
 from tests.adapters.test_experiments import judged, result, save
+from tests.server.signin import signed_in, with_cookie
 
 PROBLEM = "application/problem+json"
 GOOD = {"problem": "p1", "config": "a", "repeat": 1, "requirements_fit": 4, "readability": 3, "design_consistency": 5}
@@ -15,7 +16,7 @@ GOOD = {"problem": "p1", "config": "a", "repeat": 1, "requirements_fit": 4, "rea
 
 def client(root: Path) -> TestClient:
     products.register(root, ProductInfo(name="todo", title="やること", repo_url=None, created_at=1))
-    return TestClient(create_root_app(root))
+    return signed_in(create_root_app(root))
 
 
 def test_experiments_list_their_runs_with_judge_and_human_scores(tmp_path: Path) -> None:
@@ -62,7 +63,9 @@ def test_a_bad_rating_is_a_problem_details_error(tmp_path: Path) -> None:
     assert c.get("/api/v1/experiments/missing/ratings").status_code == 404
     # 置き場の外を指す ID は、形で断る
     assert c.get("/api/v1/experiments/..%2Fx/ratings").status_code in (404, 422)
-    res = c.post("/api/v1/experiments/e1/ratings", json=GOOD, headers={"origin": "http://evil.example"})
+    # 画面（クッキー）からの書き込みは、ほかのサイトからなら断る
+    screen = with_cookie(c.app)  # type: ignore[arg-type]
+    res = screen.post("/api/v1/experiments/e1/ratings", json=GOOD, headers={"origin": "http://evil.example"})
     assert res.status_code == 403
 
 
@@ -83,5 +86,5 @@ def test_the_evaluation_says_whether_the_judge_agrees_with_humans(tmp_path: Path
 
 
 def test_single_home_has_no_experiments(tmp_path: Path) -> None:
-    c = TestClient(create_app(tmp_path / "home"))
+    c = signed_in(create_app(tmp_path / "home"))
     assert c.get("/api/v1/experiments").json() == {"items": [], "next_cursor": None}

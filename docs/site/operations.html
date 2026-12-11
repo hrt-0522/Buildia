@@ -243,6 +243,14 @@
 <li><code>checks.json</code> の <code>passed</code> を見る。途中だったタスクは、起き直したあとに実行の前のコミットから続きをやり直す（<a href="basic-design.html#orchestration">8.3</a>）</li>
 </ol>
 <p>24 時間以内に新しいコードで動いているかは SLO <code>fresh_deploy</code> で測る（<a href="slo.html">監視の目標</a>）。</p>
+<h3>画面のログインと鍵</h3>
+<p>画面と API は鍵が要る（<a href="api.html#keys">API の設計：鍵</a>）。</p>
+<ul>
+<li><code>try_service.py</code> は、画面の鍵がまだ無ければ作り、ログインの URL を <code>runs/M8-try/login.txt</code>（本人だけが読める）に書く。その URL を一度開けば、ブラウザがクッキーで覚える（30 日）</li>
+<li>鍵を無くした・漏れたときは、受け口で <code>python -m application_creator.server keys list --root &lt;root&gt;</code> と <code>keys revoke</code> を頼み、もう一度 <code>try_service.py</code> を頼む</li>
+<li>試しの道具（<code>try_*.py</code>）は、動く間だけ使う CLI の鍵を作り、終わったら取り消す</li>
+<li>書き換える操作は <code>&lt;root&gt;/audit.jsonl</code> に残る（断ったものも）</li>
+</ul>
 <h3>観測の Collector</h3>
 <ul>
 <li><code>run</code>・<code>feature</code>・<code>daemon</code>・<code>fleet</code> に <code>--telemetry</code> を付けると、ランナーが Collector のコンテナを起こし（動いていればそのまま）、ランナーと役のコンテナの送り先にする（<code>adapters/collector.py</code>）</li>
@@ -305,6 +313,11 @@
 <td>受け口の見張りが止まっている</td>
 <td><code>runs/jobs/status.json</code> の <code>at</code> が古い（数分より前）。置いた依頼が <code>done/</code> に移らない</td>
 <td>下の「見張りが止まったとき」</td>
+</tr>
+<tr>
+<td>画面に「ログインが要ります」と出る</td>
+<td>クッキーが無いか、鍵を取り消した</td>
+<td>上の「画面のログインと鍵」</td>
 </tr>
 <tr>
 <td>画面が開かない</td>
@@ -399,7 +412,7 @@
 </tr>
 <tr>
 <td>名前の一覧のバージョン</td>
-<td>観測の名前の一覧の版（<code>core/telemetry.py</code> の <code>SCHEMA_VERSION</code>。今は 1.2.0）。名前を変えたら上げる。契約テストが指紋とバージョンの組を確かめる（<a href="observability.html#contracts">約束 2</a>）</td>
+<td>観測の名前の一覧の版（<code>core/telemetry.py</code> の <code>SCHEMA_VERSION</code>。今は 1.3.0）。名前を変えたら上げる。契約テストが指紋とバージョンの組を確かめる（<a href="observability.html#contracts">約束 2</a>）</td>
 </tr>
 <tr>
 <td>役のイメージ</td>

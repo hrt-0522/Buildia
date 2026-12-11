@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from application_creator.adapters.state import StateStore
 from application_creator.server.app import create_app, create_root_app
+from tests.server.signin import signed_in
 
 ROOT = Path(__file__).resolve().parents[2]
 PROBLEM = "application/problem+json"
@@ -31,7 +32,7 @@ API_REQUIREMENTS = {
 
 @pytest.fixture
 def client(home: Path) -> TestClient:
-    return TestClient(create_app(home))
+    return signed_in(create_app(home))
 
 
 def test_lists_are_paged_with_a_cursor(client: TestClient) -> None:
@@ -71,7 +72,7 @@ def test_not_found_is_a_problem(client: TestClient) -> None:
 
 def test_unknown_fields_are_refused(tmp_path: Path) -> None:
     """送る中身は知らない項目を断る。サーバーが決める項目（traceparent）を、呼ぶ側は送れない。"""
-    client = TestClient(create_root_app(tmp_path))
+    client = signed_in(create_root_app(tmp_path))
     res = client.post("/api/v1/products", json={"name": "my-app", "title": "t", "traceparent": "00-x"})
     assert res.status_code == 422
     assert res.json()["code"] == "validation_failed"
@@ -82,7 +83,7 @@ def test_a_server_failure_hides_the_exception(home: Path, monkeypatch: pytest.Mo
         raise RuntimeError("秘密の中身")
 
     monkeypatch.setattr(StateStore, "tasks", broken)
-    res = TestClient(create_app(home), raise_server_exceptions=False).get("/api/v1/products/local/overview")
+    res = signed_in(create_app(home), raise_server_exceptions=False).get("/api/v1/products/local/overview")
     assert res.status_code == 500
     assert res.json()["code"] == "internal"
     assert "秘密の中身" not in res.text

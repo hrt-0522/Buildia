@@ -332,6 +332,18 @@ class Start(Body):
     title: str = Field(default="", max_length=200)
 
 
+class Login(Body):
+    key: str = Field(min_length=1, max_length=200, description="入口の鍵（ログインの URL の # の後ろ）")
+
+
+class Session(Out):
+    """今の鍵。鍵そのものは返さない。"""
+
+    name: str
+    entry: Literal["screen", "cli", "mcp"]
+    scopes: list[Literal["read", "operate", "admin"]]
+
+
 class Ok(Out):
     ok: bool
 
@@ -625,7 +637,7 @@ class ConfigProposal(Out):
     status: ProposalStatus
     stale: bool = Field(description="基準が今の本番の設定と違う（採用できない。実験をやり直す）")
     decided_at: float | None
-    decided_by: str | None = Field(description="決めた入口（今は api。鍵が入ったら鍵の名前）")
+    decided_by: str | None = Field(description="決めた入口：鍵の名前（#149 より前は api）")
     note: str | None
 
 

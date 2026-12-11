@@ -17,6 +17,7 @@ from application_creator.adapters import proposals as store
 from application_creator.core.config_diff import ConfigDiff
 from application_creator.core.products import ProductInfo
 from application_creator.server.app import create_root_app
+from tests.server.conftest import log_in
 from tests.server.test_config_api import proposal
 from tests.server.test_screens import free_port, no_horizontal_scroll
 
@@ -46,6 +47,11 @@ def base_url(proposals_root: Path) -> Iterator[str]:
     yield f"http://127.0.0.1:{port}/p/demo"
     server.should_exit = True
     thread.join(timeout=5)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def logged_in(page: Page, base_url: str, proposals_root: Path) -> None:
+    log_in(page, base_url, proposals_root)  # 画面の鍵は read・operate・admin（採用に admin が要る）
 
 
 def open_page(page: Page, base_url: str) -> None:

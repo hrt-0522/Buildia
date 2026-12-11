@@ -68,3 +68,15 @@ rules:
           allOf:
             - contains: { properties: { name: { const: cursor } } }
             - contains: { properties: { name: { const: limit } } }
+
+  operation-scope:
+    description: どの操作も、鍵の範囲（x-scope）を書く。鍵の要らないもの（public）は security を空にする
+    severity: error
+    given: "$.paths[*][get,put,post,delete,patch]"
+    then:
+      - field: x-scope
+        function: enumeration
+        functionOptions:
+          values: [read, operate, admin, public]
+      - field: security
+        function: defined

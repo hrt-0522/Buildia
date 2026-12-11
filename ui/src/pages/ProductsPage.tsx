@@ -7,10 +7,11 @@ import { Link } from "../lib/router";
 import { Badge, Section, Title } from "./ui";
 
 // アプリの一覧と、新しいアプリ（M8）。作っている間は数秒ごとに読み直す
-export function useProducts(): { data: Products | null; error: string | null; reload: () => void } {
+export function useProducts(enabled = true): { data: Products | null; error: string | null; reload: () => void } {
   const [state, setState] = useState<{ data: Products | null; error: string | null }>({ data: null, error: null });
   const [tick, setTick] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     Promise.all([getAll<Product>(rootApi("/products")), getJson<Fleet>(rootApi("/fleet"))])
       .then(([products, fleet]) => {
@@ -23,7 +24,7 @@ export function useProducts(): { data: Products | null; error: string | null; re
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [tick]);
+  }, [tick, enabled]);
   return { ...state, reload: () => setTick((t) => t + 1) };
 }
 

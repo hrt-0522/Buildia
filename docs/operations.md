@@ -79,6 +79,15 @@ Application Creator を動かし続けるための今の手順を表す。コー
 
 24 時間以内に新しいコードで動いているかは SLO `fresh_deploy` で測る（[監視の目標](slo.md)）。
 
+### 画面のログインと鍵
+
+画面と API は鍵が要る（[API の設計：鍵](api.md#keys)）。
+
+- `try_service.py` は、画面の鍵がまだ無ければ作り、ログインの URL を `runs/M8-try/login.txt`（本人だけが読める）に書く。その URL を一度開けば、ブラウザがクッキーで覚える（30 日）
+- 鍵を無くした・漏れたときは、受け口で `python -m application_creator.server keys list --root <root>` と `keys revoke` を頼み、もう一度 `try_service.py` を頼む
+- 試しの道具（`try_*.py`）は、動く間だけ使う CLI の鍵を作り、終わったら取り消す
+- 書き換える操作は `<root>/audit.jsonl` に残る（断ったものも）
+
 ### 観測の Collector
 
 - `run`・`feature`・`daemon`・`fleet` に `--telemetry` を付けると、ランナーが Collector のコンテナを起こし（動いていればそのまま）、ランナーと役のコンテナの送り先にする（`adapters/collector.py`）
@@ -137,6 +146,7 @@ main に入った変更で壊れたときは、その PR を戻す PR（`git rev
 | 起きていること | 見分け方 | すること |
 |---|---|---|
 | 受け口の見張りが止まっている | `runs/jobs/status.json` の `at` が古い（数分より前）。置いた依頼が `done/` に移らない | 下の「見張りが止まったとき」 |
+| 画面に「ログインが要ります」と出る | クッキーが無いか、鍵を取り消した | 上の「画面のログインと鍵」 |
 | 画面が開かない | `http://127.0.0.1:<ポート>/api/v1/health` が返らない | `<root>/server.log` の最後を見る。受け口で `try_service.py` を頼んで置き直す |
 | fleet が動いていない | 画面の一覧で fleet が動いていない。`<root>/fleet.json` の時刻が古い | サーバーが 30 秒で起こし直す。戻らなければ `<root>/fleet.log`・`runner-stdout.log` の最後を見る |
 | 記録が `<root>/telemetry/` に増えない | fleet のログに「Application Creator の Collector ではない」、または `Failed to export` | `lsof -iTCP:14318 -sTCP:LISTEN` で、そのポートにいるものを確かめる。ほかの道具なら、そちらを止めるか別のポートにする |
@@ -174,7 +184,7 @@ Application Creator は 1 人・1 台の Mac で使う道具なので、版番�
 | 変更の記録 | squash マージのコミット（Conventional Commits の題と PR の番号）が、そのまま変更の記録。別の CHANGELOG は持たない |
 | Application Creator の版 | `service.version` はコミットの頭 12 桁（`git rev-parse --short=12 HEAD`）。git でなければ配布の版。環境変数 `APPLICATION_CREATOR_VERSION` で上書きできる（`adapters/telemetry.py`）。すべての記録に付く |
 | 設定のバージョン | 結果を左右する設定（役の指示・モデル・道具・書いてよい場所・上限・スキル・設計書の種類）を並べた JSON の SHA-256 の頭 12 桁（`app_creator.config.version`）。元の JSON は `<root>/telemetry/configs/` に残す（[約束 1](observability.md#contracts)） |
-| 名前の一覧のバージョン | 観測の名前の一覧の版（`core/telemetry.py` の `SCHEMA_VERSION`。今は 1.2.0）。名前を変えたら上げる。契約テストが指紋とバージョンの組を確かめる（[約束 2](observability.md#contracts)） |
+| 名前の一覧のバージョン | 観測の名前の一覧の版（`core/telemetry.py` の `SCHEMA_VERSION`。今は 1.3.0）。名前を変えたら上げる。契約テストが指紋とバージョンの組を確かめる（[約束 2](observability.md#contracts)） |
 | 役のイメージ | Dockerfile とコードから作った指紋のタグ。中身が同じなら作り直さない |
 | 届け方 | マージしたら、受け口の `update` → `try_service.py`（[main にマージしたあと](#service)） |
 

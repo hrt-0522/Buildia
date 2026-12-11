@@ -16,7 +16,7 @@ from pydantic import Field, model_validator
 from application_creator.core.models import Model
 from application_creator.core.trace import Span
 
-SCHEMA_VERSION = "1.2.0"
+SCHEMA_VERSION = "1.3.0"
 SCHEMA_URL = f"https://github.com/hrt-0522/Application-Creator/blob/main/docs/observability.md/{SCHEMA_VERSION}"
 
 # 約束 1：バージョンの印
@@ -75,6 +75,13 @@ TASK_MERGED = "app_creator.task.merged"
 MERGE_CI_GREEN = "app_creator.merge.ci_green"
 SERVICE_STARTED = "app_creator.service.started"
 SERVICE_COMMIT_TIME = "app_creator.service.commit_time"
+# API の操作の記録（docs/api.md#audit。1.3.0）
+API_AUDIT = "app_creator.api.audit"
+API_OPERATION = "app_creator.api.operation"
+API_KEY_NAME = "app_creator.api.key.name"
+API_ENTRY = "app_creator.api.entry"
+API_STATUS = "app_creator.api.status"
+API_ERROR_CODE = "app_creator.api.error_code"
 
 NAMES: tuple[str, ...] = (
     PRODUCT,
@@ -123,6 +130,12 @@ NAMES: tuple[str, ...] = (
     MERGE_CI_GREEN,
     SERVICE_STARTED,
     SERVICE_COMMIT_TIME,
+    API_AUDIT,
+    API_OPERATION,
+    API_KEY_NAME,
+    API_ENTRY,
+    API_STATUS,
+    API_ERROR_CODE,
 )
 
 # 版ごとの、名前の一覧の指紋（並べた名前を改行でつないだものの SHA-256 の頭 12 桁）
@@ -130,6 +143,7 @@ NAME_DIGESTS: dict[str, str] = {
     "1.0.0": "001030b583ed",
     "1.1.0": "6a25ca17c2e5",
     "1.2.0": "f47a8bd7e867",
+    "1.3.0": "d14bee3c5e38",
 }
 
 Attributes = dict[str, str | int | float | bool]

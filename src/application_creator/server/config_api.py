@@ -9,25 +9,27 @@ import time
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends
 from fastapi import Path as PathParam
+from fastapi import Request
 
 from application_creator.adapters import proposals
 from application_creator.core.config_diff import ConfigDiff
 from application_creator.core.proposals import PROPOSAL_ID, Proposal
 from application_creator.roles import config_snapshot
 from application_creator.server import schemas as s
+from application_creator.server.keys import Scope
 from application_creator.server.problems import ApiError
-from application_creator.server.product_api import Cursor, Limit, Root, paged, requirements, router, same_origin
+from application_creator.server.product_api import Cursor, Limit, Root, paged, requirements, router
 
 ProposalId = Annotated[str, PathParam(pattern=PROPOSAL_ID, description="案の ID")]
 
-# 本番の設定を変える操作に足す守り。鍵（#149）が入ったら、ここを admin の範囲を求める依存 1 つにする
-ADMIN_ONLY: list[Any] = []
-WRITE = [Depends(same_origin), *ADMIN_ONLY]
+# 本番の設定を変える操作が求める鍵の範囲（docs/api.md#keys）
+ADMIN_ONLY: Scope = "admin"
 
-# 決めた入口。鍵（#149）が入ったら、鍵の名前にする（人の名前やメールは書かない）
-DECIDED_BY = "api"
+
+def _decided_by(request: Request) -> str:
+    """決めた入口：鍵の名前（人の名前やメールは書かない。鍵の名前は入口の名前）。"""
+    return str(request.state.key.name)
 
 
 def _row(p: Proposal, current: str) -> s.ConfigProposal:
@@ -72,11 +74,10 @@ def _decide(root: Path, proposal_id: str, act: Any) -> s.ConfigProposal:
 
 @router.post(
     "/proposals/{proposal_id}/adopt",
-    dependencies=WRITE,
     responses={409: {"description": "もう決まっている案、基準が今の本番と違う案、作り物の実験の案（確かめなし）"}},
-    **requirements("FR-32", tag="config"),
+    **requirements("FR-32", tag="config", scope=ADMIN_ONLY),
 )
-def adopt_proposal(root: Root, proposal_id: ProposalId, body: s.AdoptProposal) -> s.ConfigProposal:
+def adopt_proposal(request: Request, root: Root, proposal_id: ProposalId, body: s.AdoptProposal) -> s.ConfigProposal:
     """案を採用する：本番の設定の差分を案の差分にする。ランナー（fleet）が次に起きたときに効く。"""
     return _decide(
         root,
@@ -85,7 +86,7 @@ def adopt_proposal(root: Root, proposal_id: ProposalId, body: s.AdoptProposal) -
             root,
             proposal_id,
             snapshot=snapshot,
-            decided_by=DECIDED_BY,
+            decided_by=_decided_by(request),
             at=time.time(),
             note=body.note,
             accept_fake_evidence=body.accept_fake_evidence,
@@ -95,17 +96,16 @@ def adopt_proposal(root: Root, proposal_id: ProposalId, body: s.AdoptProposal) -
 
 @router.post(
     "/proposals/{proposal_id}/reject",
-    dependencies=WRITE,
     responses={409: {"description": "もう決まっている案"}},
-    **requirements("FR-32", tag="config"),
+    **requirements("FR-32", tag="config", scope=ADMIN_ONLY),
 )
-def reject_proposal(root: Root, proposal_id: ProposalId, body: s.DecisionNote) -> s.ConfigProposal:
+def reject_proposal(request: Request, root: Root, proposal_id: ProposalId, body: s.DecisionNote) -> s.ConfigProposal:
     """案を見送る。本番の設定は変えない。"""
     return _decide(
         root,
         proposal_id,
         lambda snapshot: proposals.reject(
-            root, proposal_id, snapshot=snapshot, decided_by=DECIDED_BY, at=time.time(), note=body.note
+            root, proposal_id, snapshot=snapshot, decided_by=_decided_by(request), at=time.time(), note=body.note
         ),
     )
 
@@ -135,14 +135,15 @@ def get_production_config(root: Root) -> s.ProductionConfig:
 
 @router.post(
     "/config/rollback",
-    dependencies=WRITE,
     responses={409: {"description": "戻すものが無い"}},
-    **requirements("FR-32", tag="config"),
+    **requirements("FR-32", tag="config", scope=ADMIN_ONLY),
 )
-def rollback_production_config(root: Root, body: s.DecisionNote) -> s.ProductionConfig:
+def rollback_production_config(request: Request, root: Root, body: s.DecisionNote) -> s.ProductionConfig:
     """本番の設定を 1 つ前に戻す（採用を取り消す）。ランナー（fleet）が次に起きたときに効く。"""
     try:
-        proposals.rollback(root, snapshot=config_snapshot(), decided_by=DECIDED_BY, at=time.time(), note=body.note)
+        proposals.rollback(
+            root, snapshot=config_snapshot(), decided_by=_decided_by(request), at=time.time(), note=body.note
+        )
     except proposals.ProposalError as exc:
         raise ApiError(409, str(exc)) from exc
     return _production(root)

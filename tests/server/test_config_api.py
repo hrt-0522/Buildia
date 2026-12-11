@@ -11,7 +11,7 @@ from application_creator.core.proposals import Evidence, Proposal, ScoreMeans, p
 from application_creator.roles import config_snapshot
 from application_creator.server import config_api
 from application_creator.server.app import create_root_app
-from application_creator.server.product_api import router
+from tests.server.signin import signed_in, with_cookie
 
 PROBLEM = "application/problem+json"
 CAREFUL = ConfigDiff(prompt_additions={"実装役": "端の場合を確かめる"})
@@ -61,7 +61,7 @@ def root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def client(root: Path) -> TestClient:
-    return TestClient(create_root_app(root))
+    return signed_in(create_root_app(root), scopes=("read", "operate", "admin"))
 
 
 def test_proposals_are_listed_with_their_evidence(client: TestClient) -> None:
@@ -87,7 +87,7 @@ def test_the_production_config_changes_only_when_a_person_adopts(client: TestCli
     adopted = client.post("/api/v1/proposals/e1-careful/adopt", json={"note": "受け入れテストが上がった"})
     assert adopted.status_code == 200, adopted.text
     assert adopted.json()["status"] == "adopted"
-    assert adopted.json()["decided_by"] == "api"
+    assert adopted.json()["decided_by"] == "テスト"  # 決めた鍵の名前（人の名前やメールは書かない）
     after = client.get("/api/v1/config").json()
     assert after["name"] == "careful"
     assert after["version"] == adopted.json()["candidate_version"] != before["version"]
@@ -130,16 +130,35 @@ def test_rejecting_and_rolling_back(client: TestClient, root: Path) -> None:
     assert [e.action for e in store.audit(root)] == ["reject", "adopt", "rollback"]
 
 
-def test_writes_from_another_site_and_unknown_fields_are_refused(client: TestClient) -> None:
-    res = client.post("/api/v1/proposals/e1-careful/adopt", json={}, headers={"origin": "http://evil.example"})
-    assert res.status_code == 403
+def test_unknown_fields_are_refused(client: TestClient) -> None:
     assert client.post("/api/v1/proposals/e1-careful/adopt", json={"force": True}).status_code == 422
     assert client.get("/api/v1/config").json()["name"] is None
 
 
-def test_changing_production_has_one_place_for_the_admin_scope() -> None:
-    """鍵（#149）が入ったら、本番の設定を変える操作は admin の範囲を求める。足す場所は ADMIN_ONLY の 1 つ。"""
-    assert config_api.ADMIN_ONLY == []
-    for name in ("adopt_proposal", "reject_proposal", "rollback_production_config"):
-        route = next(r for r in router.routes if getattr(r, "name", "") == name)
-        assert route.dependencies == config_api.WRITE  # type: ignore[attr-defined]
+def test_changing_production_needs_the_admin_scope(root: Path) -> None:
+    """本番の設定を変える操作（採用・見送り・巻き戻し）は admin の範囲の鍵だけ（#149）。読むのは read で足りる。"""
+    assert config_api.ADMIN_ONLY == "admin"
+    app = create_root_app(root)
+    operator = signed_in(app, scopes=("read", "operate"))
+    assert operator.get("/api/v1/proposals").status_code == 200
+    assert operator.get("/api/v1/config").status_code == 200
+    assert operator.post("/api/v1/proposals/e1-careful/adopt", json={}).status_code == 403
+    assert operator.post("/api/v1/proposals/e1-careful/reject", json={}).status_code == 403
+    assert operator.post("/api/v1/config/rollback", json={}).status_code == 403
+    assert TestClient(app).post("/api/v1/proposals/e1-careful/adopt", json={}).status_code == 401
+    assert operator.get("/api/v1/config").json()["name"] is None
+    spec = app.openapi()["paths"]
+    for path in (
+        "/api/v1/proposals/{proposal_id}/adopt",
+        "/api/v1/proposals/{proposal_id}/reject",
+        "/api/v1/config/rollback",
+    ):
+        assert spec[path]["post"]["x-scope"] == "admin"
+
+
+def test_the_screen_adopts_with_its_cookie_only_from_its_own_origin(root: Path) -> None:
+    screen = with_cookie(create_root_app(root), scopes=("read", "operate", "admin"))
+    res = screen.post("/api/v1/proposals/e1-careful/adopt", json={}, headers={"origin": "http://evil.example"})
+    assert res.status_code == 403
+    res = screen.post("/api/v1/proposals/e1-careful/adopt", json={}, headers={"origin": "http://testserver"})
+    assert res.status_code == 200, res.text

@@ -117,7 +117,7 @@
 <td>役の指示・モデル・上限が、人の知らないうちに変わる</td>
 </tr>
 <tr>
-<td>API の鍵（M13 で作っている）</td>
+<td>API の鍵</td>
 <td>鍵そのものは入口の側。サーバーは SHA-256 のハッシュだけを <code>&lt;root&gt;/keys.json</code> に持つ</td>
 <td>鍵の範囲の操作を他人にされる</td>
 </tr>
@@ -139,7 +139,7 @@
 <tr>
 <td>画面と API（<code>127.0.0.1:8765</code>、ふさがっていれば 8775 までの次の空き）</td>
 <td>本人のブラウザ。これから CLI と MCP（<a href="api.html">API の設計</a>）</td>
-<td>127.0.0.1 だけで待ち受ける。書き換える操作は、Origin があれば自分の画面と同じ送り元かを確かめる（<code>server/app.py</code> の <code>_same_site</code>）。鍵はまだ無い（M13 で作っている、#115）</td>
+<td>127.0.0.1 だけで待ち受ける。health とログイン以外は入口ごとの鍵が要る（<code>server/auth.py</code>）。クッキーで来た書き込みは、Origin が自分の画面と同じかを確かめる</td>
 </tr>
 <tr>
 <td>Collector（<code>127.0.0.1:14318</code>、役のコンテナからは <code>http://collector:4318</code>）</td>
@@ -241,8 +241,8 @@
 <td>T8</td>
 <td>S・T</td>
 <td>同じ Mac のほかのプロセスやほかのサイトが、画面の API で操作する（プロダクトを作る・取り込む・止める・対話に発言する）</td>
-<td>127.0.0.1 だけで待ち受ける。Origin があれば自分の画面かを確かめる。Origin の無い要求（同じ Mac の curl など）は今は通る。入口ごとの鍵と範囲、クッキー、書き込みの記録で守るのは M13</td>
-<td>一部（M13 で作っている、#115）</td>
+<td>127.0.0.1 だけで待ち受ける。入口ごとの鍵と範囲（Bearer かクッキー）。クッキーの書き込みは Origin が自分の画面でなければ断る（Origin の無いものも断る）。書き込みは断ったものも記録する</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>T9</td>
@@ -276,15 +276,15 @@
 <td>T13</td>
 <td>S・E</td>
 <td>API の鍵が漏れる、範囲を越えて使われる</td>
-<td>鍵は入口ごと。範囲は read・operate・admin。サーバーはハッシュだけを持ち、消せる。画面の鍵はクッキー（HttpOnly・SameSite=Strict）に入れ、書き込みは Origin も確かめる（<a href="api.html#keys">API の設計</a>）</td>
-<td>M13 で作っている（#115）</td>
+<td>鍵は入口ごと。範囲は read・operate・admin。サーバーはハッシュだけを持ち、消せる。画面の鍵はクッキー（HttpOnly・SameSite=Strict）に入れ、書き込みは Origin も確かめる（<a href="api.html#keys">API の設計</a>）。keys.json は 0600</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>T14</td>
 <td>R</td>
 <td>誰がいつ何をしたかが分からない</td>
-<td>書き換える操作は、鍵・時刻・操作・プロダクト・結果を <code>&lt;root&gt;/audit.jsonl</code> とスパンの属性に残す（<a href="api.html#audit">API の設計</a>）</td>
-<td>M13 で作っている（#115）</td>
+<td>書き換える操作は、鍵・時刻・操作・プロダクト・結果を <code>&lt;root&gt;/audit.jsonl</code> と観測の出来事 <code>app_creator.api.audit</code> に残す（<a href="api.html#audit">API の設計</a>）</td>
+<td>済（#115）</td>
 </tr>
 <tr>
 <td>T15</td>
@@ -297,8 +297,8 @@
 <td>T16</td>
 <td>T・E</td>
 <td>本番の設定（役の指示・モデル・上限）が、人の決めないうちに変わる。評価の結果を偽って、悪い設定を入れる</td>
-<td>案はプログラムが機械の採点だけで出す（LLM の点を使わない）。本番を変えるのは、人が API か画面で採用したときだけ。ランナーと評価は書かない（テストが書く場所と呼ぶ場所を確かめる）。案の基準が今の本番と違えば断る。決めたことは <code>&lt;root&gt;/config/audit.jsonl</code> に残す。採用・見送り・巻き戻しは、鍵が入ったら <code>admin</code> の範囲を求める（<code>server/config_api.py</code> の <code>ADMIN_ONLY</code>）</td>
-<td>一部（鍵はまだ無い。#149）</td>
+<td>案はプログラムが機械の採点だけで出す（LLM の点を使わない）。本番を変えるのは、人が API か画面で採用したときだけ。ランナーと評価は書かない（テストが書く場所と呼ぶ場所を確かめる）。案の基準が今の本番と違えば断る。決めたことは <code>&lt;root&gt;/config/audit.jsonl</code> に残す。採用・見送り・巻き戻しは <code>admin</code> の範囲を求める（<code>server/config_api.py</code> の <code>ADMIN_ONLY</code>）</td>
+<td>ある</td>
 </tr>
 </tbody>
 </table>

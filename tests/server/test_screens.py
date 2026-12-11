@@ -20,6 +20,7 @@ from application_creator.core.products import ProductInfo
 from application_creator.server.app import create_root_app
 from tests.adapters.test_analysis import external, gate, metric_line, run_scores, trace_line, write
 from tests.adapters.test_experiments import judged, result, save
+from tests.server.conftest import log_in
 
 
 def free_port() -> int:
@@ -130,6 +131,11 @@ def base_url(observe: Path) -> Iterator[str]:
     yield f"http://127.0.0.1:{port}/p/demo"
     server.should_exit = True
     thread.join(timeout=5)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def logged_in(page: Page, base_url: str, observe: Path) -> None:
+    log_in(page, base_url, observe)
 
 
 def no_horizontal_scroll(page: Page) -> bool:
@@ -332,3 +338,17 @@ def test_a_human_rates_an_experiment_run_from_the_screen(page: Page, base_url: s
     saved = json.loads((observe / "experiments" / "e1" / "ratings.json").read_text(encoding="utf-8"))
     assert saved["ratings"][0]["scores"] == {"requirements_fit": 2, "readability": 3, "design_consistency": 4}
     assert no_horizontal_scroll(page)
+
+
+def test_without_logging_in_the_screen_says_how_to(page: Page, base_url: str) -> None:
+    browser = page.context.browser
+    assert browser is not None
+    other = browser.new_page()  # クッキーの無い、別のブラウザの窓
+    try:
+        other.goto(base_url + "/")
+        other.get_by_text("ログインが要ります").first.wait_for()
+        other.goto(base_url.split("/p/", maxsplit=1)[0] + "/login#ac_wrong")
+        other.get_by_test_id("login-note").get_by_text("ログインできませんでした").wait_for()
+        assert "ac_wrong" not in other.url
+    finally:
+        other.close()

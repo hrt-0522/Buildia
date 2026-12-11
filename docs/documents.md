@@ -49,8 +49,8 @@ numbered: false
 | アーキテクチャ | リスクと技術的負債 | 分かっている問題と借り。行ごとに Issue か受け入れる理由 | arc42 11 節 | [基本設計書：リスクと先に確かめること](basic-design.md#risks)・[後回しの Issue](https://github.com/hrt-0522/application-creator/issues?q=label%3A%E5%BE%8C%E5%9B%9E%E3%81%97) |
 | アーキテクチャ | 用語集 | そのアプリの言葉 | arc42 12 節 | [用語集](glossary.md) |
 | 詳細設計 | データの形 | 保存するものの形・バージョン・残す期間 | ― | [基本設計書：扱う単位とデータの置き場所](basic-design.md#data)・[JSON Schema](https://github.com/hrt-0522/application-creator/tree/main/schemas) |
-| 詳細設計 | API | 資源と操作、誤りの形 | OpenAPI | [API の設計](api.md)・まだ：#115（実装） |
-| 詳細設計 | 入口ごと | 画面・CLI・MCP など入口ごとの設計 | ― | [API の設計：入口ごと](api.md#entries)・まだ：#115（実装） |
+| 詳細設計 | API | 資源と操作、誤りの形 | OpenAPI | [API の設計](api.md) |
+| 詳細設計 | 入口ごと | 画面・CLI・MCP など入口ごとの設計 | ― | [API の設計：入口ごと](api.md#entries) |
 | 詳細設計 | 画面 | 画面と操作 | ― | [基本設計書：可視化の画面](basic-design.md#observability) |
 | 詳細設計 | 観測の設計 | トレース・メトリクス・ログの出し方と置き場 | OpenTelemetry | [観測の設計](observability.md) |
 | 詳細設計 | 評価の設計 | ループの中の関門と、外からの採点 | ― | [基本設計書：品質ゲート](basic-design.md#gates)・[評価の設計](evaluation.md) |

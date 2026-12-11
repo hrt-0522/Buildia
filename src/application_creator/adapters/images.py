@@ -77,7 +77,24 @@ def prune_application_creator_images(keep: set[str]) -> list[str]:
         if subprocess.run(["docker", "rmi", name], capture_output=True, check=False).returncode == 0:
             removed.append(name)
     subprocess.run(["docker", "image", "prune", "-f"], capture_output=True, check=False)  # 名前の無い古い層
+    # しばらく使っていないビルドのキャッシュ。今作ったばかりのものは残す（次の作り直しを速くする）
+    subprocess.run(
+        ["docker", "builder", "prune", "-af", "--filter", f"until={BUILD_CACHE_KEEP}"], capture_output=True, check=False
+    )
+    _return_space_to_the_mac()
     return removed
+
+
+# ビルドのキャッシュを残す長さ。役のイメージを作り直すたびに数 GB たまる（2026-12-11 の Mac で 5.8GB）
+BUILD_CACHE_KEEP = "24h"
+
+
+def _return_space_to_the_mac() -> None:
+    """Colima の VM の中で空いた分を、Mac のディスクに返す（fstrim）。Colima が無ければ何もしない。"""
+    try:
+        subprocess.run(["colima", "ssh", "--", "sudo", "fstrim", "-a"], capture_output=True, check=False, timeout=120)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return
 
 
 def build_product_image(repo: Path, base: str) -> str:

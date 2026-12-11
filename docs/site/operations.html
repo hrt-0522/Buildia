@@ -347,7 +347,7 @@
 <tr>
 <td>ディスクが足りない</td>
 <td>Mac か Colima の VM の空きが 4GB を切り、新しいコンテナを起こさずに待っている。書き込みで <code>No space left on device</code>（Errno 28）</td>
-<td>受け口で <code>try_cleanup.py</code> を頼む（Application Creator のイメージとビルドのキャッシュを消し、VM の空きを Mac に返す。結果は <code>runs/cleanup.json</code>）。観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる</td>
+<td>ランナーは起きるたびに、古いイメージと 24 時間使っていないビルドのキャッシュを消し、VM の空きを Mac に返す（<code>adapters/images.py</code>）。それでも足りなければ、受け口で <code>try_cleanup.py</code> を頼む（ビルドのキャッシュを全部消す。結果は <code>runs/cleanup.json</code>）。観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる</td>
 </tr>
 <tr>
 <td>ディスクのあと Docker が I/O エラーを返し続ける</td>

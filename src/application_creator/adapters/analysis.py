@@ -8,9 +8,12 @@ SLO の出来事（core.telemetry の FLEET_HEARTBEAT など）は、event_name 
 """
 
 import json
+import os
 import subprocess
+import tempfile
+import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -250,10 +253,7 @@ class Point:
     peak: float | None = None
 
 
-def points(folder: Path) -> list[Point]:
-    paths = files(folder, "metrics") if folder.is_dir() else []
-    if not paths:
-        return []
+def _read_points(paths: list[str]) -> list[Point]:
     with duckdb.connect() as db:
         rows = db.execute(_POINTS_SQL, {"files": paths}).fetchall()
     return [
@@ -262,17 +262,125 @@ def points(folder: Path) -> list[Point]:
     ]
 
 
+def points(folder: Path) -> list[Point]:
+    paths = files(folder, "metrics") if folder.is_dir() else []
+    return _read_points(paths) if paths else []
+
+
+SeriesKey = tuple[str, str, str, float]
+
+
+def _series_key(p: Point) -> SeriesKey:
+    return (p.name, json.dumps(p.attributes, sort_keys=True), json.dumps(p.resource, sort_keys=True), p.start)
+
+
+def _keep_last(last: dict[SeriesKey, Point], found: Iterable[Point]) -> None:
+    for p in found:
+        key = _series_key(p)
+        if key not in last or p.at >= last[key].at:
+            last[key] = p
+
+
 def _latest(found: Sequence[Point]) -> list[Point]:
     """累積のメトリクスは送るたびに同じ数を含む。系列（名前・属性・リソース・始まり）ごとに最後の点だけを使う。
 
     プロセスを起こし直すと始まりが変わるので、別の系列として足される。
     """
-    last: dict[tuple[str, str, str, float], Point] = {}
-    for p in found:
-        key = (p.name, json.dumps(p.attributes, sort_keys=True), json.dumps(p.resource, sort_keys=True), p.start)
-        if key not in last or p.at >= last[key].at:
-            last[key] = p
+    last: dict[SeriesKey, Point] = {}
+    _keep_last(last, found)
     return list(last.values())
+
+
+_MARK = 64  # 読み終えたところの手前の何バイトを覚えるか（ファイルが書き換えられたかを見る）
+
+
+@dataclass
+class _Read:
+    """1 つのファイルの、読み終えたところと、そこまでの系列ごとの最後の点。"""
+
+    inode: int
+    offset: int = 0
+    mark: bytes = b""
+    last: dict[SeriesKey, Point] = field(default_factory=dict)
+
+
+class LatestPoints:
+    """系列ごとの最後の点（_latest(points(folder)) と同じ答え）を、ファイルの増えた分だけ読んで保つ（#186、ADR 0106）。
+
+    Collector はファイルの後ろに足していくだけなので、読み終えたところ（行の終わり）を覚え、次はそこから読む。
+    次のときは頭から読み直す：ファイルが消えた・別のファイルになった（inode）・短くなった・読み終えたところの手前が
+    変わった（書き換え）。改行で終わらない最後の行は、JSON として読めれば数に入れ、読み終えたところには含めない
+    （書きかけなら読めないので飛ばす。全部読むときの ignore_errors と同じ）。
+    """
+
+    def __init__(self) -> None:
+        self._files: dict[str, _Read] = {}
+        self._lock = threading.Lock()
+        self.lines_read = 0  # 読んだ行の数（テストで、増えた分だけ読んだかを見る）
+
+    def __call__(self, folder: Path) -> list[Point]:
+        paths = files(folder, "metrics") if folder.is_dir() else []
+        with self._lock:
+            for gone in [k for k in self._files if Path(k).parent == folder and k not in paths]:
+                del self._files[gone]  # 消えたファイル
+            last: dict[SeriesKey, Point] = {}
+            for path in paths:
+                _keep_last(last, self._update(path).last.values())
+                tail = self._tail(path)
+                if tail:
+                    _keep_last(last, tail)
+            return list(last.values())
+
+    def _update(self, path: str) -> _Read:
+        st = os.stat(path)
+        read = self._files.get(path)
+        if read is not None and (read.inode != st.st_ino or st.st_size < read.offset or self._changed(path, read)):
+            read = None
+        if read is None:
+            read = self._files[path] = _Read(st.st_ino)
+        if st.st_size > read.offset:
+            with open(path, "rb") as f:
+                f.seek(read.offset)
+                chunk = f.read(st.st_size - read.offset)
+            end = chunk.rfind(b"\n") + 1
+            if end:
+                _keep_last(read.last, self._parse(chunk[:end]))
+                read.offset += end
+                read.mark = (read.mark + chunk[:end])[-_MARK:]
+        return read
+
+    @staticmethod
+    def _changed(path: str, read: _Read) -> bool:
+        if not read.mark:
+            return False
+        with open(path, "rb") as f:
+            f.seek(read.offset - len(read.mark))
+            return f.read(len(read.mark)) != read.mark
+
+    def _tail(self, path: str) -> list[Point]:
+        """読み終えたところより後ろの、改行で終わらない最後の行。JSON として読めるときだけ。"""
+        read = self._files[path]
+        with open(path, "rb") as f:
+            f.seek(read.offset)
+            rest = f.read()
+        if not rest.strip():
+            return []
+        try:
+            json.loads(rest)
+        except ValueError:
+            return []
+        return self._parse(rest + b"\n", count=False)
+
+    def _parse(self, data: bytes, *, count: bool = True) -> list[Point]:
+        if count:
+            self.lines_read += data.count(b"\n")
+        with tempfile.NamedTemporaryFile(suffix=".jsonl") as tmp:
+            tmp.write(data)
+            tmp.flush()
+            return _read_points([tmp.name])
+
+
+LATEST = LatestPoints()  # サーバーの中で 1 つ（品質と費用・評価の画面が使う）
 
 
 def _of(p: Point, product: str | None) -> bool:
@@ -282,7 +390,7 @@ def _of(p: Point, product: str | None) -> bool:
 
 def quality(folder: Path, *, product: str | None, task_ids: set[str]) -> dict[str, Any]:
     """品質と費用（良くなっているか）。役のコンテナの Claude Code のメトリクスは、そのプロダクトのタスクのものだけ。"""
-    found = _latest(points(folder))
+    found = LATEST(folder)
     mine = [p for p in found if _of(p, product)]
     agent = [p for p in found if p.resource.get(t.TASK_ID) in task_ids]
 
@@ -378,11 +486,29 @@ WHERE e ->> 'name' = $event
 """
 
 
+_EXTERNAL: dict[str, tuple[tuple[tuple[str, int, int], ...], list[tuple[str, dict[str, Value]]]]] = {}
+_EXTERNAL_LOCK = threading.Lock()
+
+
 def external_results(folder: Path) -> list[tuple[str, dict[str, Value]]]:
-    """スパンの中の評価の記録（約束 3）のうち、外からの採点（evaluator.kind=external）。(スパンの ID, 属性)。"""
+    """スパンの中の評価の記録（約束 3）のうち、外からの採点（evaluator.kind=external）。(スパンの ID, 属性)。
+
+    ファイル（名前・大きさ・変えた時刻）が前と同じなら、前に読んだ答えを返す（#186）。
+    """
     paths = files(folder, "traces") if folder.is_dir() else []
     if not paths:
         return []
+    stamp = tuple((p, (st := os.stat(p)).st_size, st.st_mtime_ns) for p in paths)
+    with _EXTERNAL_LOCK:
+        cached = _EXTERNAL.get(str(folder))
+        if cached is not None and cached[0] == stamp:
+            return list(cached[1])
+        found = _read_external(paths)
+        _EXTERNAL[str(folder)] = (stamp, found)
+        return list(found)
+
+
+def _read_external(paths: list[str]) -> list[tuple[str, dict[str, Value]]]:
     with duckdb.connect() as db:
         rows = db.execute(_EVALUATIONS_SQL, {"files": paths, "event": t.EVALUATION_EVENT}).fetchall()
     found = [(str(span), _attributes(attrs)) for span, attrs in rows]
@@ -436,7 +562,7 @@ def evaluation(folder: Path, *, product: str | None) -> list[dict[str, Any]]:
     """評価の枠（どの設定が良いか）：設定のバージョンごとの、関門の判定とマージまでの試行の数（そのプロダクトの
     もの）と、外からの採点（評価の実験のもの。無ければ None）。
     """
-    found = [p for p in _latest(points(folder)) if _of(p, product)]
+    found = [p for p in LATEST(folder) if _of(p, product)]
     external = _external(external_results(folder))
     configs: dict[str, dict[str, Any]] = {}
 

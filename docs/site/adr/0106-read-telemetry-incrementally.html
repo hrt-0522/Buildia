@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0106：品質と費用・評価の画面は、観測の記録の増えた分だけを読む</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0106-read-telemetry-incrementally.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 設計判断の記録（ADR）</div>
+  <h1>ADR 0106：品質と費用・評価の画面は、観測の記録の増えた分だけを読む</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-12-12</dd>
+    <dt>書いた日</dt><dd>2026-12-12</dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>人から「サイトのロードに時間がかかりすぎ」と言われた（#186）。常駐の Mac の記録を写して測ると、画面の HTML・JS・CSS と、ほとんどの API は 10〜30ms だった。遅いのは 2 つだけだった。</p>
+<ul>
+<li>「品質と費用」（<code>…/quality</code>）：2.0〜4.6 秒</li>
+<li>「評価」（<code>…/evaluation</code>）：2.3 秒</li>
+</ul>
+<p>どちらも、答えるたびに <code>telemetry/metrics.jsonl</code>（18MB、3 万点）を DuckDB で頭から読み直していた。系列ごとの最後の点にまとめると 1,908 点しか残らない。画面は記録が変わるたびに今の画面を読み直すので、ランナーが動いている間は、この重い計算が数秒ごとに走り、その間はサーバーのほかの答えも遅れる。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<ul>
+<li>メトリクスは、ファイルごとに「読み終えたところ（行の終わり）」と、そこまでの系列ごとの最後の点を覚え、次はそこから後ろだけを DuckDB で読む（<code>analysis.LatestPoints</code>、サーバーに 1 つ <code>analysis.LATEST</code>）</li>
+<li>次のときは、そのファイルを頭から読み直す：消えた・別のファイルになった（inode）・短くなった・読み終えたところの手前 64 バイトが変わった（書き換え）</li>
+<li>改行で終わらない最後の行は、JSON として読めれば数に入れ、読み終えたところには含めない（書きかけなら飛ばす）。全部読むときの答えと同じにする</li>
+<li>トレースの中の外からの採点は、ファイルの名前・大きさ・変えた時刻が前と同じなら、前の答えを返す</li>
+<li>サーバーは起きたときに、別のスレッドでメトリクスを先に読んでおく</li>
+<li>Mac の常駐で速さを測る試し <code>tools/try_speed.py</code> を足し、前と後を残す（<code>runs/M8-speed/</code>）</li>
+</ul>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li><strong>時間で切れる控え（例：60 秒）</strong>：その間は古い数を見せる。切れたときには、また 2 秒待たせる</li>
+<li><strong>集計を別のファイルやデータベースに書き出す（ランナーや Collector の側で）</strong>：書く側が増え、Collector の設定も変わる。今の量なら、読む側の工夫で足りる</li>
+<li><strong>画面の読み直しを減らす（品質と費用・評価だけ読み直さない）</strong>：数が古くなる。重いのは読み方なので、そこを直す</li>
+<li><strong>答えの圧縮（gzip）</strong>：手元の Mac の中の通信なので、効き目が小さい。測っても JS と CSS は数 ms だった</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<ul>
+<li>Collector はファイルの後ろに足していくだけ（回すときは名前を変えて新しいファイルにする）。この形なら、増えた分だけ読んでも答えは変わらない</li>
+<li>系列ごとの最後の点だけを持つので、覚えるものは小さい（今は 2 千点ほど）</li>
+<li>測った数（手元、Mac の記録の写し）：2 回目からの <code>…/quality</code> は 2,074ms から 44ms、<code>…/evaluation</code> は 2,295ms から 46ms</li>
+</ul>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li>サーバーを起こした直後の 1 回は、全部を読む（先に読んでおくスレッドが済ませる）</li>
+<li>増えた分だけ読む答えが全部読む答えと同じことは、<code>tests/adapters/test_analysis.py</code> が、足す・書きかけ・改行なし・回す・書き換え・消す の場合で確かめる</li>
+<li>ランナーの SLO の計算（<code>analysis.check</code>）は、今までどおりログを全部読む（別のプロセスで、画面を待たせない）</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/adr/0106-read-telemetry-incrementally.md</footer>
+
+</main>
+</div>
+</body>
+</html>

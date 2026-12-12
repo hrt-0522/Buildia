@@ -5,7 +5,7 @@ lead: 人が触る入口（画面・CLI・MCP）の形。設計の原則、画�
 numbered: true
 meta:
   - [状態, '<span class="badge ok">今</span> 設定と鍵の API（#174）、CLI と MCP（#171）は済。画面の作り直しは #173 で作っている']
-  - [関係する文書, '[API の設計](api.md)・[基本設計書：画面](basic-design.md#observability)・[使い方](manual.md)・[ADR 0101](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0101-screen-design-principles.md)']
+  - [関係する文書, '[API の設計](api.md)・[基本設計書：画面](basic-design.md#observability)・[使い方](manual.md)・[ADR 0101](https://github.com/hrt-0522/buildia/blob/main/docs/adr/0101-screen-design-principles.md)']
 ---
 
 {#about}
@@ -13,12 +13,12 @@ meta:
 
 標準の 12 種類の設計書のうち「画面設計書」にあたる（[基本設計書 5.3](basic-design.md#graph)、スキル `screens`）。画面だけでなく、CLI のコマンドと MCP の道具も、人やエージェントが触る入口なので、ここに書く。
 
-入口は、どれも API（`/api/v1`）の薄い客。画面の中に判断や計算を置かない。画面でしかできない操作を作らない（[API の設計](api.md)、[ADR 0103](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0103-settings-and-keys-through-the-api.md)）。入口が使う客は OpenAPI から作る（[ADR 0100](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0100-thin-clients-from-openapi.md)）。
+入口は、どれも API（`/api/v1`）の薄い客。画面の中に判断や計算を置かない。画面でしかできない操作を作らない（[API の設計](api.md)、[ADR 0103](https://github.com/hrt-0522/buildia/blob/main/docs/adr/0103-settings-and-keys-through-the-api.md)）。入口が使う客は OpenAPI から作る（[ADR 0100](https://github.com/hrt-0522/buildia/blob/main/docs/adr/0100-thin-clients-from-openapi.md)）。
 
 {#principles}
 ## 設計の原則
 
-画面の作りは、世の中で確かめられた原則にそろえる（[ADR 0101](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0101-screen-design-principles.md)）。どの画面も、下の表で確かめる。
+画面の作りは、世の中で確かめられた原則にそろえる（[ADR 0101](https://github.com/hrt-0522/buildia/blob/main/docs/adr/0101-screen-design-principles.md)）。どの画面も、下の表で確かめる。
 
 ### 使いやすさの 10 の原則（Nielsen）
 
@@ -137,7 +137,7 @@ URL はブックマークできる。アプリの外の画面は `/…`、アプ
 
 ### CLI（`buildia`）
 
-OpenAPI の操作 1 つがコマンド 1 つ（[ADR 0102](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0102-cli-and-mcp-from-operations.md)）。名前は operation_id の `_` を `-` にしたもの。
+OpenAPI の操作 1 つがコマンド 1 つ（[ADR 0102](https://github.com/hrt-0522/buildia/blob/main/docs/adr/0102-cli-and-mcp-from-operations.md)）。名前は operation_id の `_` を `-` にしたもの。
 
 {.label-first}
 | 例 | すること |

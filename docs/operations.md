@@ -208,4 +208,4 @@ Buildia は 1 人・1 台の Mac で使う道具なので、版番号を付け�
 - `tools/try_service.py`・`try_cleanup.py`・`try_housekeeping.py`・`try_colima_restart.py`
 - `src/buildia/adapters/collector.py`（Collector）
 - `src/buildia/adapters/egress.py`・`agent/egress.py`・`core/egress.py`（通信を絞るプロキシ）、`tools/try_egress.py`
-- [#124](https://github.com/hrt-0522/application-creator/issues/124)
+- [#124](https://github.com/hrt-0522/buildia/issues/124)

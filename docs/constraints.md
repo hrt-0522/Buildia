@@ -41,7 +41,7 @@ Buildia を作るときに選べないことを 1 枚にまとめる（arc42 の
 | C-15 | エージェントのコンテナに、GitHub の書き込み権限と本物の AWS の認証情報を渡さない | push・PR・マージはランナーだけ。コンテナを起こすとき AWS の環境変数を消す | [サンドボックス](requirements.md#sandbox)・[セキュリティ](security.md) |
 | C-16 | 秘密（GitHub の PAT・Claude のトークン）は、Mac のキーチェーンか環境変数に置く。チャットや設定ファイルに書かない | fleet がキーチェーンから取り出す | [実行環境](requirements.md#runtime) |
 | C-17 | Python 3.12 以上と uv。エージェントは Claude Agent SDK（Python） | `pyproject.toml` の `requires-python` | [技術の選定](basic-design.md#stack) |
-| C-18 | 画面は Mac で Node なしで動かす | `ui/` を書き出した `server/static/` を git に入れる。CI が食い違いを検査する | [CLAUDE.md](https://github.com/hrt-0522/application-creator/blob/main/CLAUDE.md) |
+| C-18 | 画面は Mac で Node なしで動かす | `ui/` を書き出した `server/static/` を git に入れる。CI が食い違いを検査する | [CLAUDE.md](https://github.com/hrt-0522/buildia/blob/main/CLAUDE.md) |
 | C-19 | Mac で動かすもの（Colima・キーチェーン・本物の役）は、クラウドの Claude から直接動かせない | Mac の受け口（`runs/jobs/`）に依頼のファイルを置く | [運用の手順：決まり](operations.md#rules) |
 
 {#services}
@@ -64,7 +64,7 @@ Buildia を作るときに選べないことを 1 枚にまとめる（arc42 の
 | C-30 | 作るのも使うのも本人 1 人。人が判断するのは決めた場面だけで、ループは止めない | [人の関わり方](requirements.md#human) |
 | C-31 | 1 エージェント = 1 タスク。合否はエージェントに判断させず、CI とプログラムが決める | [エージェントの原則](requirements.md#principles) |
 | C-32 | 新機能を決めること・デプロイ・リリースブランチへのコピーは人がする。Buildia はしない | [範囲](requirements.md#scope) |
-| C-33 | main への変更は、すべて Issue → ブランチ → PR → CI → squash マージ。テストを先に書く | [Git と GitHub](requirements.md#git)・[CLAUDE.md](https://github.com/hrt-0522/application-creator/blob/main/CLAUDE.md) |
+| C-33 | main への変更は、すべて Issue → ブランチ → PR → CI → squash マージ。テストを先に書く | [Git と GitHub](requirements.md#git)・[CLAUDE.md](https://github.com/hrt-0522/buildia/blob/main/CLAUDE.md) |
 | C-34 | 文書は日本語。平易な言葉で、1 文を短く。人と AI が読む文書は md が正本で、HTML はコードで作る | [受け渡すものの形](requirements.md#phases)・[文書の一覧](documents.md) |
 | C-35 | 人にコマンドを打ってもらわない。頼むのは受け口の見張りの最初の設置と、見張りが止まったときだけ | [運用の手順：決まり](operations.md#rules) |
 | C-36 | 手持ちのリポジトリでは、ラベル `buildia` を付けた Issue だけを扱う | [D9](basic-design.md#decisions) |

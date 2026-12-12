@@ -38,17 +38,17 @@ numbered: false
 | 製品と要件 | 機能の要件 | できることの全部。番号を付け、API の操作と対応させる | 29148 | [要件定義書](requirements.md)・[機能の要件の番号](requirements.md#fr) |
 | 製品と要件 | 品質の要件 | 品質特性ごとの目標と、確かめ方の場面 | arc42 10 節・ISO/IEC 25010 | [品質の要件](quality.md) |
 | 製品と要件 | 制約 | 規約・お金・動く環境・外のサービスなど、選べないこと | arc42 2 節 | [制約](constraints.md)・[要件定義書：実行環境](requirements.md#runtime) |
-| 製品と要件 | ロードマップ | 時点の見通し | ― | [観測と評価の基盤 設計とロードマップ（2026-12-10）](https://claude.ai/artifact/9UdDiRjV4jyDzGTxotTCNi)・[実装計画](https://github.com/hrt-0522/application-creator/blob/main/notes/plan.md) |
+| 製品と要件 | ロードマップ | 時点の見通し | ― | [観測と評価の基盤 設計とロードマップ（2026-12-10）](https://claude.ai/artifact/9UdDiRjV4jyDzGTxotTCNi)・[実装計画](https://github.com/hrt-0522/buildia/blob/main/notes/plan.md) |
 | アーキテクチャ | 文脈と範囲 | 外とのつながり | arc42 3 節 | [基本設計書：全体の構成](basic-design.md#overview) |
 | アーキテクチャ | 解決の方針 | 全体の考え方を 1 枚で | arc42 4 節 | [基本設計書：この文書について](basic-design.md#about)・[全体の構成](basic-design.md#overview) |
-| アーキテクチャ | 構成要素 | 層・モジュールと、層をまたぐ約束 | arc42 5 節 | [基本設計書：全体の構成](basic-design.md#overview)・[層の約束（import-linter）](https://github.com/hrt-0522/application-creator/blob/main/pyproject.toml) |
+| アーキテクチャ | 構成要素 | 層・モジュールと、層をまたぐ約束 | arc42 5 節 | [基本設計書：全体の構成](basic-design.md#overview)・[層の約束（import-linter）](https://github.com/hrt-0522/buildia/blob/main/pyproject.toml) |
 | アーキテクチャ | 実行時の振る舞い | 主な場面での動き | arc42 6 節 | [基本設計書：フェーズのグラフ](basic-design.md#graph)・[オーケストレーション](basic-design.md#orchestration) |
 | アーキテクチャ | 配置 | どこで何が動くか | arc42 7 節 | [基本設計書：データの置き場所](basic-design.md#data)・[サンドボックス](basic-design.md#sandbox)・[運用の手順：配置](operations.md#deployment) |
 | アーキテクチャ | 横断の考え方 | 秘密・閉じ込め・誤りの扱い・止めない・記録など | arc42 8 節 | [横断の考え方](crosscutting.md) |
 | アーキテクチャ | 決定の記録 | なぜそう決めたかと、どう変わってきたか | arc42 9 節 | [設計判断の記録（ADR）](adr/README.md)・[基本設計書：決めたこと](basic-design.md#decisions) |
-| アーキテクチャ | リスクと技術的負債 | 分かっている問題と借り。行ごとに Issue か受け入れる理由 | arc42 11 節 | [基本設計書：リスクと先に確かめること](basic-design.md#risks)・[後回しの Issue](https://github.com/hrt-0522/application-creator/issues?q=label%3A%E5%BE%8C%E5%9B%9E%E3%81%97) |
+| アーキテクチャ | リスクと技術的負債 | 分かっている問題と借り。行ごとに Issue か受け入れる理由 | arc42 11 節 | [基本設計書：リスクと先に確かめること](basic-design.md#risks)・[後回しの Issue](https://github.com/hrt-0522/buildia/issues?q=label%3A%E5%BE%8C%E5%9B%9E%E3%81%97) |
 | アーキテクチャ | 用語集 | そのアプリの言葉 | arc42 12 節 | [用語集](glossary.md) |
-| 詳細設計 | データの形 | 保存するものの形・バージョン・残す期間 | ― | [基本設計書：扱う単位とデータの置き場所](basic-design.md#data)・[JSON Schema](https://github.com/hrt-0522/application-creator/tree/main/schemas)（クラウドのセッションに渡す指示書と結果は `cloud-task`・`cloud-result`、[基本設計書 9.5](basic-design.md#sandbox)） |
+| 詳細設計 | データの形 | 保存するものの形・バージョン・残す期間 | ― | [基本設計書：扱う単位とデータの置き場所](basic-design.md#data)・[JSON Schema](https://github.com/hrt-0522/buildia/tree/main/schemas)（クラウドのセッションに渡す指示書と結果は `cloud-task`・`cloud-result`、[基本設計書 9.5](basic-design.md#sandbox)） |
 | 詳細設計 | API | 資源と操作、誤りの形 | OpenAPI | [API の設計](api.md) |
 | 詳細設計 | 入口ごと | 画面・CLI・MCP など入口ごとの設計 | ― | [API の設計：入口ごと](api.md#entries) |
 | 詳細設計 | 画面 | 画面と操作 | ― | [基本設計書：可視化の画面](basic-design.md#observability) |
@@ -61,7 +61,7 @@ numbered: false
 | 運用 | 障害の振り返り | 起きたこと・原因・直したこと | ポストモーテム | [障害の振り返り](postmortems.md) |
 | 運用 | リリースとバージョン | バージョンの付け方と変更の記録 | ― | [運用の手順：リリースとバージョン](operations.md#release) |
 | 利用者向け | 使い方 | 利用者向けの手引き | ― | [使い方](manual.md) |
-| 利用者向け | README | 入れ方・動かし方 | ― | [README](https://github.com/hrt-0522/application-creator/blob/main/README.md) |
-| 開発 | 開発の決まり | Issue・ブランチ・コミット・PR | ― | [CLAUDE.md](https://github.com/hrt-0522/application-creator/blob/main/CLAUDE.md) |
-| 開発 | 文書の決まり | 鮮度の分け方と、この表 | ― | [この文書](documents.md)・[md の書き方（tools/build_docs.py）](https://github.com/hrt-0522/application-creator/blob/main/tools/build_docs.py) |
+| 利用者向け | README | 入れ方・動かし方 | ― | [README](https://github.com/hrt-0522/buildia/blob/main/README.md) |
+| 開発 | 開発の決まり | Issue・ブランチ・コミット・PR | ― | [CLAUDE.md](https://github.com/hrt-0522/buildia/blob/main/CLAUDE.md) |
+| 開発 | 文書の決まり | 鮮度の分け方と、この表 | ― | [この文書](documents.md)・[md の書き方（tools/build_docs.py）](https://github.com/hrt-0522/buildia/blob/main/tools/build_docs.py) |
 | 開発 | 依存とライセンス | 使っている部品とライセンス | ― | [依存とライセンス](dependencies.md) |

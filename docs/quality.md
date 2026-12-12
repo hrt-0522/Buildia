@@ -89,4 +89,4 @@ Buildia（道具そのもの）に求める品質を表す。今を表す文書�
 
 - ISO/IEC 25010:2023 Systems and software engineering — Systems and software Quality Requirements and Evaluation (SQuaRE) — Product quality model（[ISO のページ](https://www.iso.org/standard/78176.html)）
 - arc42 10 節（品質の要件）
-- [#120](https://github.com/hrt-0522/application-creator/issues/120)
+- [#120](https://github.com/hrt-0522/buildia/issues/120)

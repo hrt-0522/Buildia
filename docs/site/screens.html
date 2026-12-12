@@ -56,19 +56,19 @@
   <p class="lead">人が触る入口（画面・CLI・MCP）の形。設計の原則、画面の一覧と遷移、画面ごとの項目と操作。どの入口も /api/v1 だけを通る。</p>
   <dl class="meta">
     <dt>状態</dt><dd><span class="badge ok">今</span> 設定と鍵の API（#174）、CLI と MCP（#171）は済。画面の作り直しは #173 で作っている</dd>
-    <dt>関係する文書</dt><dd><a href="api.html">API の設計</a>・<a href="basic-design.html#observability">基本設計書：画面</a>・<a href="manual.html">使い方</a>・<a href="https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0101-screen-design-principles.md">ADR 0101</a></dd>
+    <dt>関係する文書</dt><dd><a href="api.html">API の設計</a>・<a href="basic-design.html#observability">基本設計書：画面</a>・<a href="manual.html">使い方</a>・<a href="https://github.com/hrt-0522/buildia/blob/main/docs/adr/0101-screen-design-principles.md">ADR 0101</a></dd>
   </dl>
 </header>
 
 <section id="about">
 <h2><span class="num">1</span>この文書について</h2>
 <p>標準の 12 種類の設計書のうち「画面設計書」にあたる（<a href="basic-design.html#graph">基本設計書 5.3</a>、スキル <code>screens</code>）。画面だけでなく、CLI のコマンドと MCP の道具も、人やエージェントが触る入口なので、ここに書く。</p>
-<p>入口は、どれも API（<code>/api/v1</code>）の薄い客。画面の中に判断や計算を置かない。画面でしかできない操作を作らない（<a href="api.html">API の設計</a>、<a href="https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0103-settings-and-keys-through-the-api.md">ADR 0103</a>）。入口が使う客は OpenAPI から作る（<a href="https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0100-thin-clients-from-openapi.md">ADR 0100</a>）。</p>
+<p>入口は、どれも API（<code>/api/v1</code>）の薄い客。画面の中に判断や計算を置かない。画面でしかできない操作を作らない（<a href="api.html">API の設計</a>、<a href="https://github.com/hrt-0522/buildia/blob/main/docs/adr/0103-settings-and-keys-through-the-api.md">ADR 0103</a>）。入口が使う客は OpenAPI から作る（<a href="https://github.com/hrt-0522/buildia/blob/main/docs/adr/0100-thin-clients-from-openapi.md">ADR 0100</a>）。</p>
 </section>
 
 <section id="principles">
 <h2><span class="num">2</span>設計の原則</h2>
-<p>画面の作りは、世の中で確かめられた原則にそろえる（<a href="https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0101-screen-design-principles.md">ADR 0101</a>）。どの画面も、下の表で確かめる。</p>
+<p>画面の作りは、世の中で確かめられた原則にそろえる（<a href="https://github.com/hrt-0522/buildia/blob/main/docs/adr/0101-screen-design-principles.md">ADR 0101</a>）。どの画面も、下の表で確かめる。</p>
 <h3>使いやすさの 10 の原則（Nielsen）</h3>
 <table class="label-first">
 <thead>
@@ -407,7 +407,7 @@
 </tbody>
 </table>
 <h3>CLI（<code>buildia</code>）</h3>
-<p>OpenAPI の操作 1 つがコマンド 1 つ（<a href="https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0102-cli-and-mcp-from-operations.md">ADR 0102</a>）。名前は operation_id の <code>_</code> を <code>-</code> にしたもの。</p>
+<p>OpenAPI の操作 1 つがコマンド 1 つ（<a href="https://github.com/hrt-0522/buildia/blob/main/docs/adr/0102-cli-and-mcp-from-operations.md">ADR 0102</a>）。名前は operation_id の <code>_</code> を <code>-</code> にしたもの。</p>
 <table class="label-first">
 <thead>
 <tr>

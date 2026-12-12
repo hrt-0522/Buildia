@@ -191,6 +191,13 @@
 <li>明るい・暗いは、既定で OS の設定（<code>prefers-color-scheme</code>）に合わせる。左のペインの下で「OS に合わせる・明るい・暗い」を選べ、ブラウザに覚える</li>
 <li>動き（開く・閉じる）は 150ms 以内。OS で「動きを減らす」にしていれば動かさない</li>
 </ul>
+<h3 id="favicon">ファビコン</h3>
+<p>ブラウザのタブで画面を見分けるしるし（#184、<a href="adr/0105-favicon.html">ADR 0105</a>）。「A」の 2 本の脚と、横棒の代わりの積み木。地の色は <code>accent</code>。</p>
+<ul>
+<li>正本は <code>ui/public/favicon.svg</code>。明るい・暗いを SVG の中の <code>prefers-color-scheme</code> で切り替える（暗いときは地を明るい青、しるしを濃い色にする）</li>
+<li><code>favicon.ico</code>（16・32・48）と <code>apple-touch-icon.png</code>（180、角は端末が丸める）は、SVG から <code>uv run python tools/build_favicon.py</code> で作る。色は明るい方だけ</li>
+<li>サーバーは <code>/favicon.svg</code>・<code>/favicon.ico</code>・<code>/apple-touch-icon.png</code> を鍵なしで返す（ログインの画面でも要る）。ほかの道は今までどおり画面</li>
+</ul>
 <h3>部品</h3>
 <p><code>ui/src/components/</code> に置く。画面は部品を組み合わせるだけにする。</p>
 <table class="label-first">
@@ -618,6 +625,10 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>2026-12-12</td>
+<td>ファビコンを足した（#184）</td>
+</tr>
 <tr>
 <td>2026-12-12</td>
 <td>書き始めた。設計の原則・配置・トークン・部品・画面の一覧（設定と鍵を足した）・CLI と MCP（#171・#173・#174）</td>

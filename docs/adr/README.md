@@ -86,3 +86,4 @@ meta:
 | [0102](0102-cli-and-mcp-from-operations.md) | [CLI のコマンドと MCP の道具は、OpenAPI の操作 1 つから 1 つずつ作る](0102-cli-and-mcp-from-operations.md) | accepted | 2026-12-12 |
 | [0103](0103-settings-and-keys-through-the-api.md) | [画面でしか変えられなかった設定と鍵も、API の操作にする](0103-settings-and-keys-through-the-api.md) | accepted | 2026-12-12 |
 | [0104](0104-one-state-connection-behind-a-lock.md) | [状態の DB の 1 つの接続を、ロックで順に使う](0104-one-state-connection-behind-a-lock.md) | accepted | 2026-12-12 |
+| [0105](0105-favicon.md) | [ファビコンは SVG を正本にし、明暗を SVG の中で切り替える](0105-favicon.md) | accepted | 2026-12-12 |

@@ -6,6 +6,7 @@ Docker の道と同じ finalize で、範囲の検査と合否を決める。テ
 
 import json
 import logging
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -14,6 +15,7 @@ from buildia.adapters import cloud_sessions as cloud
 from buildia.adapters import git
 from buildia.adapters.containers import ContainerOutcome
 from buildia.core import layout
+from buildia.core.cloud_budget import FireBudget
 from buildia.core.cloud_task import RESULT_FILE, CloudResult, CloudTask, task_branch
 from buildia.core.models import AgentResult, RunRecord, RunSpec
 from buildia.runner.executors import Checker
@@ -29,7 +31,7 @@ def fire_text(task: CloudTask) -> str:
 
 
 class CloudSessionExecutor:
-    def __init__(
+    def __init__(  # noqa: PLR0913 - 差し替えられる部品（予定タスク・ゲート・時計・柵）を受け取るため
         self,
         routine: cloud.Routine,
         checker: Checker,
@@ -39,6 +41,8 @@ class CloudSessionExecutor:
         time_limit_min: int = 60,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        budget: FireBudget | None = None,
+        max_sessions: int = 3,
     ) -> None:
         self.routine = routine
         self.checker = checker
@@ -47,8 +51,15 @@ class CloudSessionExecutor:
         self.time_limit_min = time_limit_min
         self.clock = clock
         self.sleep = sleep
+        self.budget = budget or FireBudget()  # 1 時間に 10 回まで
+        self.max_sessions = max_sessions
+        self.slots = threading.BoundedSemaphore(max_sessions)  # 同時に動くセッションは max_sessions まで
 
     def __call__(self, spec: RunSpec, worktree: Path, run_dir: Path) -> RunRecord:
+        with self.slots:
+            return self._run(spec, worktree, run_dir)
+
+    def _run(self, spec: RunSpec, worktree: Path, run_dir: Path) -> RunRecord:
         started = time.monotonic()
         run_dir.mkdir(parents=True, exist_ok=True)
         if dirty := git.changed_files(worktree):
@@ -56,6 +67,12 @@ class CloudSessionExecutor:
         task = CloudTask.from_run_spec(spec, base_commit=git.head(worktree), time_limit_min=self.time_limit_min)
         (run_dir / "task.json").write_text(task.model_dump_json(indent=2), encoding="utf-8")
         cloud.delete_remote_branch(worktree, task.result_branch, self.remote)  # 前の回の結果を取り違えない
+        if (next_at := self.budget.take(time.time())) is not None:
+            log.info("%s：1 時間に %d 回の柵に当たった。%s まで待つ", spec.run_id, self.budget.per_hour, next_at)
+            limited = cloud.FireOutcome(
+                "rate_limited", retry_after_s=max(next_at - time.time(), 1), detail="起こすのは 1 時間に決めた回数まで"
+            )
+            return self._without_session(spec, worktree, run_dir, started, limited)
         task_commit = cloud.push_task(worktree, task, self.remote)
         fired = self.routine.fire(fire_text(task))
         log.info("%s をクラウドで起こした：%s %s", spec.run_id, fired.kind, fired.session_url or "")

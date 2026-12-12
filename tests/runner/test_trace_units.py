@@ -6,11 +6,11 @@
 
 from pathlib import Path
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.core.trace import Span, SpanLink
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.core.trace import Span, SpanLink
+from buildia.runner.loop import Runner
 from tests.helpers import InlineExecutor, make_repo
 from tests.runner.test_improvement import E2E_LOG, setup
 

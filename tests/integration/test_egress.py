@@ -13,7 +13,7 @@ import uuid
 import pytest
 from try_egress import judge, look
 
-from application_creator.adapters import egress
+from buildia.adapters import egress
 
 
 @pytest.fixture

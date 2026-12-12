@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.runner.__main__ import _parser
-from application_creator.runner.daemon import Heartbeat, acquire_lock, take_inbox
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.runner.__main__ import _parser
+from buildia.runner.daemon import Heartbeat, acquire_lock, take_inbox
+from buildia.runner.loop import Runner
 from tests.helpers import InlineExecutor, make_repo
 
 

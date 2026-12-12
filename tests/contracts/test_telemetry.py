@@ -9,8 +9,8 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from application_creator.core import telemetry as t
-from application_creator.roles import config_snapshot
+from buildia.core import telemetry as t
+from buildia.roles import config_snapshot
 
 
 def test_schema_url_carries_the_version() -> None:

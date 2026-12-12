@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from application_creator.server.app import create_root_app
-from application_creator.server.keys import KeyStore, Scope
+from buildia.server.app import create_root_app
+from buildia.server.keys import KeyStore, Scope
 from tests.server.signin import signed_in
 
 ADMIN: tuple[Scope, ...] = ("read", "operate", "admin")

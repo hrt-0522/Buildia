@@ -6,8 +6,8 @@ from typing import Any
 import httpx
 import pytest
 
-from application_creator.adapters.github import GitHub, GitHubError
-from application_creator.core.errors import MergeRefusedError, RepoGoneError
+from buildia.adapters.github import GitHub, GitHubError
+from buildia.core.errors import MergeRefusedError, RepoGoneError
 
 SHA = "a" * 40
 
@@ -163,7 +163,7 @@ def test_pr_base_can_be_moved_to_main(gh: GitHub, api: FakeApi) -> None:
     assert ("PATCH", "/repos/o/r/pulls/8", {"base": "main"}) in api.calls
 
 
-def test_signals_are_the_open_application_creator_issues_without_pull_requests(gh: GitHub, api: FakeApi) -> None:
+def test_signals_are_the_open_buildia_issues_without_pull_requests(gh: GitHub, api: FakeApi) -> None:
     api.issues = [
         {
             "number": 3,
@@ -186,7 +186,7 @@ def test_signals_are_the_open_application_creator_issues_without_pull_requests(g
         {"number": 5, "title": "人が書いた", "body": "", "created_at": None},
     ]
     asked = [r.url.params["labels"] for r in api.requests if r.url.path == "/repos/o/r/issues"]
-    assert asked == ["application-creator", "baton"]  # 新しい名前のラベルと、前の名前のラベルの両方を読む
+    assert asked == ["buildia", "application-creator", "baton"]  # 新しい名前のラベルと、前の名前のラベルを読む
     assert all(r.url.params["state"] == "open" for r in api.requests)
 
 

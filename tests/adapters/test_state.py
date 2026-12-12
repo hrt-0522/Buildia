@@ -4,10 +4,10 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from application_creator.adapters.state import StateStore, add_links
-from application_creator.core.improvement import KnownItem
-from application_creator.core.models import RoleSpec, RunRecord, Usage
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.adapters.state import StateStore, add_links
+from buildia.core.improvement import KnownItem
+from buildia.core.models import RoleSpec, RunRecord, Usage
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
 
 ROLE = RoleSpec(name="実装役", writable=["*"])
 

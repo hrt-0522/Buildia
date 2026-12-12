@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from application_creator.adapters.docsite import SITE, render_changed
+from buildia.adapters.docsite import SITE, render_changed
 
 TASKS = {
     "feature_id": "F001",

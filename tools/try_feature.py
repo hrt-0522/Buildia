@@ -5,13 +5,13 @@
 
 要求書は tools/samples/M5-request.md（ほかのものを使うなら、引数にパスを渡す）。
 試しのプロダクトのリポジトリ（private、名前は baton-trial-feature-<日時>）を、本物のコマンド
-（python -m application_creator.runner feature --new --github）で作って動かす。
+（python -m buildia.runner feature --new --github）で作って動かす。
 
 結果はすべて runs/M5-try/ に残す。
   checks.json   合否と、確かめたこと（リポジトリの URL、タスク、PR、時間、利用枠）
   error.txt     途中で止まったときの、止まった場所（traceback）
   home/         ランナーの状態（state.db、runs/、runner.log）。画面で見るなら：
-                uv run python -m application_creator.server serve --home runs/M5-try/home --port <空いているポート>
+                uv run python -m buildia.server serve --home runs/M5-try/home --port <空いているポート>
   repo/         プロダクトのリポジトリ（main の設計物は repo/docs/baton/site/ の HTML で読める）
 """
 
@@ -22,10 +22,10 @@ import time
 import traceback
 from pathlib import Path
 
-from application_creator.adapters.github import GitHub
-from application_creator.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
-from application_creator.adapters.state import StateStore
-from application_creator.runner.__main__ import main as runner_main
+from buildia.adapters.github import GitHub
+from buildia.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
+from buildia.adapters.state import StateStore
+from buildia.runner.__main__ import main as runner_main
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M5-try"

@@ -1,6 +1,6 @@
 ---
 title: API の設計
-kicker: APPLICATION CREATOR · API の設計
+kicker: BUILDIA · API の設計
 lead: 画面・CLI・これからの MCP が通る、1 つの型付きの API（/api/v1）の決まり。バージョン・型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト。
 numbered: true
 meta:
@@ -104,7 +104,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | `admin` | 鍵を並べる・作る・取り消す。本番の設定を変える（案の採用・見送り・巻き戻し） |
 
 - **置き場**：サーバーは鍵の SHA-256 のハッシュだけを `<root>/keys.json` に持つ。1 つの鍵ごとに、名前・入口（`screen`・`cli`・`mcp`）・範囲・作った時刻（`created_at`）・最後に使った時刻（`last_used_at`）
-- **作り方**：`python -m application_creator.server keys create --entry screen --scope read --scope operate --scope admin`（画面は本人なので、設定の案の採用に要る admin も持つ。`try_service.py` も同じ範囲で作る）。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（`runs/jobs/`）に頼む。人にコマンドを打ってもらわない（[運用の手順](operations.md#rules)）
+- **作り方**：`python -m buildia.server keys create --entry screen --scope read --scope operate --scope admin`（画面は本人なので、設定の案の採用に要る admin も持つ。`try_service.py` も同じ範囲で作る）。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（`runs/jobs/`）に頼む。人にコマンドを打ってもらわない（[運用の手順](operations.md#rules)）
 - **CLI と道具**：`Authorization: Bearer <鍵>` を付けて送る
 - **画面**：ログインの URL（`/login#<鍵>`）を一度だけ開く。`#` の後ろ（フラグメント）はブラウザからサーバーへ送られない。ページがそれを読んで `POST /api/v1/session` に送り、サーバーは HttpOnly・SameSite=Strict のクッキーを返す。以後はクッキーで呼ぶ
 - **送り元の確認**：クッキーで来た書き込みは、Origin が自分の画面と同じかを確かめる（合わなければ 403 `forbidden`）
@@ -112,7 +112,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 - **鍵が要らない操作**：`GET /api/v1/health`（生きているか）、`POST /api/v1/session`（鍵をクッキーに替える）、`DELETE /api/v1/session`（ログアウト）だけ。`GET /api/v1/session` は今の鍵の名前と範囲を返す
 - **約束での書き方**：各操作の `x-scope`（read・operate・admin・public）と `security`（bearer か cookie）。Spectral が書き漏れを落とす
 - **範囲の足りない鍵**：401（鍵が無い・違う・取り消し）と 403（範囲が足りない）を分ける
-- **鍵の操作**：`GET /api/v1/keys`（一覧。鍵そのものとハッシュは出さない）、`POST /api/v1/keys`（作る。鍵そのものは答えに一度だけ入る）、`DELETE /api/v1/keys/{key_id}`（取り消す）。範囲は admin だけ。今使っている鍵は API からは取り消せない（409。入れなくなるため）。受け口の CLI（`python -m application_creator.server keys`）でも同じことができる（[ADR 0103](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0103-settings-and-keys-through-the-api.md)）
+- **鍵の操作**：`GET /api/v1/keys`（一覧。鍵そのものとハッシュは出さない）、`POST /api/v1/keys`（作る。鍵そのものは答えに一度だけ入る）、`DELETE /api/v1/keys/{key_id}`（取り消す）。範囲は admin だけ。今使っている鍵は API からは取り消せない（409。入れなくなるため）。受け口の CLI（`python -m buildia.server keys`）でも同じことができる（[ADR 0103](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0103-settings-and-keys-through-the-api.md)）
 
 {#audit}
 ## 操作の記録
@@ -151,15 +151,15 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | 入口 | 使う人 | 鍵の既定の範囲 | 鍵の置き場 | 状態 |
 |---|---|---|---|---|
 | 画面 | 本人（ブラウザ） | read・operate | HttpOnly のクッキー（`ac_key`、30 日。https なら Secure） | 済（#115） |
-| CLI（`application-creator`） | 本人・スクリプト | read・operate | 環境変数 `APPLICATION_CREATOR_KEY` か macOS のキーチェーン | 済（#171。[画面設計書：入口ごと](screens.md#entries)） |
+| CLI（`buildia`） | 本人・スクリプト | read・operate | 環境変数 `BUILDIA_KEY` か macOS のキーチェーン | 済（#171。[画面設計書：入口ごと](screens.md#entries)） |
 | 試しの道具（`tools/try_*.py`） | 受け口の台本 | 作るときに選ぶ（要るものだけ） | 動く間だけ鍵を作って終わりに取り消す | 済（#115） |
-| MCP（`python -m application_creator.client.mcp`、stdio） | Claude などのエージェント | read・operate（admin の操作は道具に出さない） | つなぐ側の MCP の設定 | 済（#171。[画面設計書：入口ごと](screens.md#entries)） |
+| MCP（`python -m buildia.client.mcp`、stdio） | Claude などのエージェント | read・operate（admin の操作は道具に出さない） | つなぐ側の MCP の設定 | 済（#171。[画面設計書：入口ごと](screens.md#entries)） |
 | クラウドで動かす入口 | クラウドで運用する人 | ― | ― | これから（決めていない） |
 
 {#products}
 ## プロダクトが持つもの
 
-Application Creator が作る新しいプロダクトに HTTP の API があれば、同じ考え方の約束を持たせる（M14、[基本設計書 11.6](basic-design.md#improvement)）。言語を問わないので、道具は土台役が選ぶ。
+Buildia が作る新しいプロダクトに HTTP の API があれば、同じ考え方の約束を持たせる（M14、[基本設計書 11.6](basic-design.md#improvement)）。言語を問わないので、道具は土台役が選ぶ。
 
 {.label-first}
 | 決まり | 中身 |
@@ -169,7 +169,7 @@ Application Creator が作る新しいプロダクトに HTTP の API があれ�
 | テスト | 約束のテスト（`project.json` の `contract_command`）で、実装の答え（失敗も）が `api/openapi.json` に合うかを確かめる。PR と main で、ワークフロー `baton-contracts` が動かす |
 | API が無いとき | API の約束のテストは要らない。基本設計書にそう書く。`api` の job も何もしない |
 | 書き方と壊す変更 | ひな形のワークフロー `baton-contracts` の `api` の job（土台役は変えない）。`api/openapi.json` があるときだけ、Spectral で書き方を、oasdiff で壊す変更（PR の向け先と比べる）を確かめる。道具は Docker のイメージをダイジェストで固定し、ネットワークを切って動かす。言語を問わない（#156） |
-| 書き方のルール | `api/spectral.yaml` があればそれ。無ければ Spectral の標準（`spectral:oas` の recommended）で、error だけで落とす。Application Creator 自身のルール（operationId・要件の番号・一覧の区切り）は、プロダクトに押し付けない |
+| 書き方のルール | `api/spectral.yaml` があればそれ。無ければ Spectral の標準（`spectral:oas` の recommended）で、error だけで落とす。Buildia 自身のルール（operationId・要件の番号・一覧の区切り）は、プロダクトに押し付けない |
 
 設計書のスキル `api`（API 設計書）も、置き場所を `api/openapi.json` にそろえた。
 

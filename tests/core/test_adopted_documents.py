@@ -2,7 +2,7 @@
 持つリポジトリも、同じ文書の型の検査を、読むだけで通る。
 
 表の写しは tests/fixtures/textbook_creator_docs/README.md（Textbook Creator の表だけ）。本物の Textbook Creator は、
-環境変数 APPLICATION_CREATOR_TEXTBOOK_CREATOR にその clone の場所を入れたときだけ確かめる（tools/try_documents.py）。
+環境変数 BUILDIA_TEXTBOOK_CREATOR にその clone の場所を入れたときだけ確かめる（tools/try_documents.py）。
 """
 
 import os
@@ -13,10 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.core.design_docs import documents_table, validate_documents
-from application_creator.core.doc_catalog import LINK
-from application_creator.core.feature import PROJECT_FILE
-from application_creator.core.validators import validate
+from buildia.core.design_docs import documents_table, validate_documents
+from buildia.core.doc_catalog import LINK
+from buildia.core.feature import PROJECT_FILE
+from buildia.core.validators import validate
 from tests.helpers import write_foundation
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "textbook_creator_docs" / "README.md"
@@ -100,9 +100,7 @@ def test_the_try_tool_reports_the_problems(tmp_path: Path) -> None:
     assert '"problems": []' in out.read_text(encoding="utf-8")
 
 
-@pytest.mark.skipif(
-    not os.environ.get("APPLICATION_CREATOR_TEXTBOOK_CREATOR"), reason="Textbook Creator の clone の場所が無い"
-)
+@pytest.mark.skipif(not os.environ.get("BUILDIA_TEXTBOOK_CREATOR"), reason="Textbook Creator の clone の場所が無い")
 def test_the_real_textbook_creator_passes() -> None:
-    root = Path(os.environ["APPLICATION_CREATOR_TEXTBOOK_CREATOR"])
+    root = Path(os.environ["BUILDIA_TEXTBOOK_CREATOR"])
     assert validate_documents(root) == []

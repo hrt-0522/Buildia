@@ -1,6 +1,6 @@
 ---
 title: 横断の考え方
-kicker: APPLICATION CREATOR · 横断の考え方
+kicker: BUILDIA · 横断の考え方
 lead: どの部品にも共通する決まり。秘密・閉じ込め・合否の決め方・誤りの扱い・止めない・記録・設定のバージョン。
 numbered: true
 ---
@@ -54,7 +54,7 @@ numbered: true
 {#records}
 ## 記録
 
-- どの記録にも、何の、どのバージョンについてかの印（プロダクト・機能・タスク・試行・コミット・設定のバージョン・Application Creator のコミット）を付ける（[約束 1](observability.md#contracts)）
+- どの記録にも、何の、どのバージョンについてかの印（プロダクト・機能・タスク・試行・コミット・設定のバージョン・Buildia のコミット）を付ける（[約束 1](observability.md#contracts)）
 - 送り方は OTLP。トレースは仕事の単位で切り、サーバーの操作とランナーの仕事は `traceparent` でつなぐ（[観測の設計](observability.md#traces)）
 - 記録は消さない。前の回の試行の記録も残す（`-2`、`-3` …）
 

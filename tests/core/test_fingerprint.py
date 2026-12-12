@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from application_creator.core.fingerprint import fingerprint
+from buildia.core.fingerprint import fingerprint
 
 PYTEST = """
 ============================= test session starts ==============================

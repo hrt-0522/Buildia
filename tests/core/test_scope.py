@@ -1,6 +1,6 @@
 """差分の範囲の検査（基本設計書 6 節の「差分の側」）。"""
 
-from application_creator.core.scope import out_of_scope
+from buildia.core.scope import out_of_scope
 
 IMPLEMENTER_WRITABLE = ["src/*"]
 IMPLEMENTER_PROTECTED = ["tests", ".github", "docs/baton"]

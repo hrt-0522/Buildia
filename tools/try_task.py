@@ -10,7 +10,7 @@
   checks.json   合否と、確かめたこと（リポジトリの URL も）
   error.txt     途中で止まったときの、止まった場所（traceback）
   home/         ランナーの状態（state.db、runs/、runner.log）。画面で見るなら：
-                uv run python -m application_creator.server serve --home runs/M4-try/home --port <空いているポート>
+                uv run python -m buildia.server serve --home runs/M4-try/home --port <空いているポート>
 """
 
 import json
@@ -21,23 +21,23 @@ import time
 import traceback
 from pathlib import Path
 
-from application_creator.adapters import egress
-from application_creator.adapters.github import GitHub
-from application_creator.adapters.images import build_product_image, ensure_agent_image
-from application_creator.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import FakeAction
-from application_creator.core.plan import Plan, TaskSpec
-from application_creator.roles import standard_task
-from application_creator.runner.executors import DockerExecutor
-from application_creator.runner.loop import Runner
+from buildia.adapters import egress
+from buildia.adapters.github import GitHub
+from buildia.adapters.images import build_product_image, ensure_agent_image
+from buildia.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
+from buildia.adapters.state import StateStore
+from buildia.core.models import FakeAction
+from buildia.core.plan import Plan, TaskSpec
+from buildia.roles import standard_task
+from buildia.runner.executors import DockerExecutor
+from buildia.runner.loop import Runner
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M4-try"
 TEST_COMMAND = "python -m pytest -q -p no:cacheprovider"
 
 FILES = {
-    "README.md": "# Application Creator の試し（M4）\n\nApplication Creator が作る、試しのプロダクト。\n",
+    "README.md": "# Buildia の試し（M4）\n\nBuildia が作る、試しのプロダクト。\n",
     ".gitignore": "__pycache__/\n.pytest_cache/\n",
     "pyproject.toml": (
         '[project]\nname = "calc"\nversion = "0.0.0"\n\n'
@@ -90,12 +90,12 @@ def git(cwd: Path, *args: str, env: dict[str, str] | None = None) -> str:
 
 
 def make_repo(gh: GitHub) -> Path:
-    gh.create_repo(gh.repo, "Application Creator の試し（M4）。Application Creator が自動で作った")
+    gh.create_repo(gh.repo, "Buildia の試し（M4）。Buildia が自動で作った")
     repo = OUT / "repo"
     for rel, text in FILES.items():
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text(text, encoding="utf-8")
-    ident = ["-c", "user.name=application-creator", "-c", "user.email=application-creator@localhost"]
+    ident = ["-c", "user.name=buildia", "-c", "user.email=buildia@localhost"]
     git(repo, "init", "-q", "-b", "main")
     git(repo, *ident, "add", "-A")
     git(repo, *ident, "commit", "-q", "-m", "chore: 試しのプロダクトの土台")

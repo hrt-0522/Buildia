@@ -72,7 +72,7 @@ export function QualityPage() {
   );
   return (
     <>
-      <Title note="観測の記録（Collector のファイル）から数えたもの。SLO は Application Creator 全体の値で、fleet が 5 分ごとに計算する。">
+      <Title note="観測の記録（Collector のファイル）から数えたもの。SLO は Buildia 全体の値で、fleet が 5 分ごとに計算する。">
         品質と費用
       </Title>
       <Section title="監視の目標（SLO、28 日）">

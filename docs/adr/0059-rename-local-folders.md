@@ -2,10 +2,11 @@
 title: 'ADR 0059：Mac の作業ツリーと常駐の置き場所を、新しい名前のフォルダに移す'
 kicker: APPLICATION CREATOR · 設計判断の記録（ADR）
 numbered: false
-status: accepted
+status: superseded
+superseded_by: '0061'
 date: '2026-12-12'
 meta:
-  - [状態, 'accepted']
+  - [状態, 'superseded（[ADR 0061](0061-rename-to-buildia.md) で名前を Buildia に変えた）']
   - [決めた日, '2026-12-12']
   - [出典, '[Issue #188](https://github.com/hrt-0522/application-creator/issues/188)・[Issue #94](https://github.com/hrt-0522/application-creator/issues/94)']
   - [一覧, '[設計判断の記録（ADR）](README.md)']

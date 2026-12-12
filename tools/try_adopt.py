@@ -1,4 +1,4 @@
-"""M9：手持ちのリポジトリを取り込み、Issue が自動で直るかを、常駐の Application Creator で確かめる。受け口から動かす：
+"""M9：手持ちのリポジトリを取り込み、Issue が自動で直るかを、常駐の Buildia で確かめる。受け口から動かす：
 
   {"kind": "try", "script": "try_adopt.py", "args": ["owner/名前", "Issue の題", "Issue の本文", "fix"]}
 
@@ -8,7 +8,7 @@
 
 1. 画面の API で、リポジトリの取り込みを頼む。fleet が clone して登録し、取り込みのタスク（A001）を積む
 2. A001 が main にマージされるまで待つ（取り込み役 → 形の検査 → PR → CI → マージ）
-3. そのリポジトリに Issue を 1 つ立て、ラベル application-creator を付ける
+3. そのリポジトリに Issue を 1 つ立て、ラベル buildia を付ける
 4. ランナーが Issue を拾い、直して（または機能として要件定義から作って）、Issue を閉じるまで待つ。
    直しのタスクが終わったら仕分けを読み直し、機能に回っていれば、機能のタスクがすべて終わるまで追う
 5. 4 つめの引数（fix か feature）があれば、仕分けがそのとおりかも確かめる
@@ -27,11 +27,11 @@ from typing import Any
 
 import httpx
 
-from application_creator.adapters.github import GitHub
-from application_creator.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
-from application_creator.core.improvement import SIGNAL_LABEL
-from application_creator.core.products import name_from_repo
-from application_creator.server.keys import KeyStore
+from buildia.adapters.github import GitHub
+from buildia.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
+from buildia.core.improvement import SIGNAL_LABEL
+from buildia.core.products import name_from_repo
+from buildia.server.keys import KeyStore
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M9-try"

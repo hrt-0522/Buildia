@@ -1,4 +1,5 @@
-"""Baton から Application Creator に名前を変えた。Mac の受け口は、古い名前のまま launchd に置かれている。
+"""Baton から Application Creator に名前を変えた（今は Buildia）。
+Mac の受け口は、古い名前のまま launchd に置かれている。
 
 main を新しくすると、見張りは終わって launchd に起こし直される。そのとき launchd が動かすのは古い
 `python -m baton.jobs watch`。これが落ちると、Mac に頼む道がなくなり、人にコマンドを打ってもらうしかない。
@@ -14,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from application_creator.jobs import launchd
+from buildia.jobs import launchd
 
 
 def test_old_entry_point_moves_the_watcher_to_the_new_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -31,14 +32,15 @@ def test_install_puts_the_new_watcher_first_and_removes_the_old_one_last(
     """古い登録を外すと、古い見張り（いまこれを動かしているもの）が止まる。だから新しい見張りを先に起こす。"""
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(launchd, "PLIST", tmp_path / "agents" / f"{launchd.LABEL}.plist")
-    monkeypatch.setattr(launchd, "OLD_PLIST", tmp_path / "agents" / "dev.baton.jobs.plist")
-    launchd.OLD_PLIST.parent.mkdir()
-    launchd.OLD_PLIST.write_bytes(b"old")
+    old_plist = tmp_path / "agents" / "dev.baton.jobs.plist"
+    monkeypatch.setattr(launchd, "OLD_PLISTS", {"dev.baton.jobs": old_plist})
+    old_plist.parent.mkdir()
+    old_plist.write_bytes(b"old")
     monkeypatch.setattr(shutil, "which", lambda name: "/u/uv")
     calls: list[list[str]] = []
     monkeypatch.setattr(subprocess, "run", lambda args, **_: calls.append(args))
     launchd.install(tmp_path)
     assert launchd.PLIST.exists()
-    assert not launchd.OLD_PLIST.exists()
+    assert not old_plist.exists()
     assert [c[1] for c in calls] == ["bootstrap", "bootout"]
     assert calls[-1][-1].endswith("/dev.baton.jobs")

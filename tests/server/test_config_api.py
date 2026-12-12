@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from application_creator.adapters import proposals as store
-from application_creator.core.config_diff import ConfigDiff
-from application_creator.core.proposals import Evidence, Proposal, ScoreMeans, production_version
-from application_creator.roles import config_snapshot
-from application_creator.server import config_api
-from application_creator.server.app import create_root_app
+from buildia.adapters import proposals as store
+from buildia.core.config_diff import ConfigDiff
+from buildia.core.proposals import Evidence, Proposal, ScoreMeans, production_version
+from buildia.roles import config_snapshot
+from buildia.server import config_api
+from buildia.server.app import create_root_app
 from tests.server.signin import signed_in, with_cookie
 
 PROBLEM = "application/problem+json"

@@ -1,7 +1,7 @@
 ---
 title: 制約
-kicker: APPLICATION CREATOR · 制約
-lead: Application Creator を作るときに選べないこと。規約とお金・動く環境・外のサービス・人と決まり。
+kicker: BUILDIA · 制約
+lead: Buildia を作るときに選べないこと。規約とお金・動く環境・外のサービス・人と決まり。
 numbered: true
 meta:
   - [関係する文書, '[要件定義書](requirements.md)・[利用者と関係者](stakeholders.md)・[セキュリティ](security.md)']
@@ -10,7 +10,7 @@ meta:
 {#about}
 ## この文書について
 
-Application Creator を作るときに選べないことを 1 枚にまとめる（arc42 の 2 節）。今を表す文書なので、制約が変わったら一緒に直す。
+Buildia を作るときに選べないことを 1 枚にまとめる（arc42 の 2 節）。今を表す文書なので、制約が変わったら一緒に直す。
 
 制約は、設計で選んだこととは違う。「ほかの案を選べない、選ぶと大きな代わりを払う」ものだけを書く。設計で選んだことは [基本設計書](basic-design.md) にある。番号は消さない。やめた制約は「やめた」と書いて残す。
 
@@ -35,7 +35,7 @@ Application Creator を作るときに選べないことを 1 枚にまとめる
 |---|---|---|---|
 | C-10 | 本人の Mac 1 台（MacBook Air M3、メモリ 8GB）で動かす | サーバーと受け口の見張りは launchd で常駐。fleet はサーバーが起こす | [実行環境](requirements.md#runtime)・[運用の手順：配置](operations.md#deployment) |
 | C-11 | 同時に動かすエージェントは、全体で 2 つまで（プロダクトの数によらない） | Colima の VM は CPU 4・メモリ 4GB から。コンテナごとのメモリの上限 1.5GB。VM の空きが 2GB を切ったら待つ | [8.2](basic-design.md#orchestration) |
-| C-12 | コンテナは Colima（Linux）で動かす。Colima がコンテナに見せるのは、ホームの下だけ | 置き場所は `~/Private/Tech/Dev/application-creator-home`。マウントするものを `/var/folders/…` に置かない | [サンドボックス](requirements.md#sandbox)・[運用の手順：配置](operations.md#deployment) |
+| C-12 | コンテナは Colima（Linux）で動かす。Colima がコンテナに見せるのは、ホームの下だけ | 置き場所は `~/Private/Tech/Dev/buildia-home`。マウントするものを `/var/folders/…` に置かない | [サンドボックス](requirements.md#sandbox)・[運用の手順：配置](operations.md#deployment) |
 | C-13 | 蓋を閉じた Mac は止まる | 蓋が開いている間は caffeinate で眠らせない。開いたら続きから動く | [実行環境](requirements.md#runtime) |
 | C-14 | ディスクに限りがある（2026-11-26 に満杯になった） | Mac と VM の空きが 4GB を切ったら、新しいコンテナを起こさずに待つ | [11.5](basic-design.md#improvement)・[障害の振り返り](postmortems.md) |
 | C-15 | エージェントのコンテナに、GitHub の書き込み権限と本物の AWS の認証情報を渡さない | push・PR・マージはランナーだけ。コンテナを起こすとき AWS の環境変数を消す | [サンドボックス](requirements.md#sandbox)・[セキュリティ](security.md) |
@@ -51,7 +51,7 @@ Application Creator を作るときに選べないことを 1 枚にまとめる
 | 番号 | サービス | 何に使うか | 縛られること | 出典 |
 |---|---|---|---|---|
 | C-20 | Anthropic（Claude） | すべてのエージェント | 規約と利用枠。モデルの名前と SDK の変更に合わせる | [技術の選定](basic-design.md#stack) |
-| C-21 | GitHub | プロダクトのリポジトリ・Issue・PR・Actions・Dependabot。Application Creator 自身の開発 | fine-grained PAT で、新しいリポジトリを作るので対象は「All repositories」。ブランチの保護が使えない（C-06） | [10.1](basic-design.md#github) |
+| C-21 | GitHub | プロダクトのリポジトリ・Issue・PR・Actions・Dependabot。Buildia 自身の開発 | fine-grained PAT で、新しいリポジトリを作るので対象は「All repositories」。ブランチの保護が使えない（C-06） | [10.1](basic-design.md#github) |
 | C-22 | AWS Emulator | E2E で AWS の代わり | 未実装の操作は 501。IAM とリソースポリシーは評価しないので、セキュリティのテストに使えない | [サンドボックス](requirements.md#sandbox)・[9.4](basic-design.md#sandbox) |
 | C-23 | パッケージの置き場（PyPI・npm・Docker Hub など） | イメージと依存 | 直した版がまだ出ていない脆弱性は、上流を待つ（#48） | [基本設計書：CI](basic-design.md#ci) |
 
@@ -63,11 +63,11 @@ Application Creator を作るときに選べないことを 1 枚にまとめる
 |---|---|---|
 | C-30 | 作るのも使うのも本人 1 人。人が判断するのは決めた場面だけで、ループは止めない | [人の関わり方](requirements.md#human) |
 | C-31 | 1 エージェント = 1 タスク。合否はエージェントに判断させず、CI とプログラムが決める | [エージェントの原則](requirements.md#principles) |
-| C-32 | 新機能を決めること・デプロイ・リリースブランチへのコピーは人がする。Application Creator はしない | [範囲](requirements.md#scope) |
+| C-32 | 新機能を決めること・デプロイ・リリースブランチへのコピーは人がする。Buildia はしない | [範囲](requirements.md#scope) |
 | C-33 | main への変更は、すべて Issue → ブランチ → PR → CI → squash マージ。テストを先に書く | [Git と GitHub](requirements.md#git)・[CLAUDE.md](https://github.com/hrt-0522/application-creator/blob/main/CLAUDE.md) |
 | C-34 | 文書は日本語。平易な言葉で、1 文を短く。人と AI が読む文書は md が正本で、HTML はコードで作る | [受け渡すものの形](requirements.md#phases)・[文書の一覧](documents.md) |
 | C-35 | 人にコマンドを打ってもらわない。頼むのは受け口の見張りの最初の設置と、見張りが止まったときだけ | [運用の手順：決まり](operations.md#rules) |
-| C-36 | 手持ちのリポジトリでは、ラベル `application-creator` を付けた Issue だけを扱う | [D9](basic-design.md#decisions) |
+| C-36 | 手持ちのリポジトリでは、ラベル `buildia` を付けた Issue だけを扱う | [D9](basic-design.md#decisions) |
 
 {#open}
 ## 決めていないこと

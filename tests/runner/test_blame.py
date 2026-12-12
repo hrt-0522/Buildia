@@ -14,11 +14,11 @@ M5 の 4 回目の Mac の確かめで、テストが誤っていた（pytest �
 import json
 from pathlib import Path
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.feature import IMPLEMENTATION_SCHEMA
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core.feature import IMPLEMENTATION_SCHEMA
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.runner.loop import Runner
 from tests.helpers import InlineChecker, make_repo
 
 TESTS = RoleSpec(name="テスト作成役", writable=["tests/*"])

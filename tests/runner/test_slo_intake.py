@@ -13,14 +13,14 @@ from typing import Any
 import pytest
 import yaml
 
-from application_creator.core.feature import PROJECT_FILE, SLO_WORKFLOW, slo_workflow
-from application_creator.core.improvement import SIGNAL_LABEL, slo_of
-from application_creator.core.validators import validate
-from application_creator.roles import foundation_prompt_values, instructions
+from buildia.core.feature import PROJECT_FILE, SLO_WORKFLOW, slo_workflow
+from buildia.core.improvement import SIGNAL_LABEL, slo_of
+from buildia.core.validators import validate
+from buildia.roles import foundation_prompt_values, instructions
 from tests.helpers import write_foundation
 from tests.runner.test_improvement import setup
 
-MARK = "<!-- application-creator-slo: {} -->"
+MARK = "<!-- buildia-slo: {} -->"
 
 
 def burn(slo: str, rate: float) -> str:
@@ -30,7 +30,7 @@ def burn(slo: str, rate: float) -> str:
 def test_the_slo_mark_is_read_from_the_issue() -> None:
     assert slo_of(burn("availability", 14.4)) == "availability"
     assert slo_of("ふつうの Issue") is None
-    assert slo_of("<!-- application-creator-slo: ../../etc -->") is None
+    assert slo_of("<!-- buildia-slo: ../../etc -->") is None
 
 
 def test_an_slo_burn_becomes_an_improvement_item(tmp_path: Path) -> None:

@@ -10,7 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from application_creator.evaluation.suites import DEFAULT_EVALS, SuiteError, add_to_lock, check_lock
+from buildia.evaluation.suites import DEFAULT_EVALS, SuiteError, add_to_lock, check_lock
 
 
 def main(argv: list[str]) -> int:

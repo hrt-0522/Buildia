@@ -29,8 +29,8 @@ export function CommandPalette({
       for (const g of PRODUCT_NAV)
         for (const i of g.items)
           out.push({ id: `p${i.href}`, label: i.label, hint: `${product.title} · ${g.title}`, icon: i.icon, href: `/p/${product.name}${i.href}` });
-    out.push({ id: "apps", label: "アプリの一覧", hint: "Application Creator", icon: "apps", href: "/" });
-    if (admin) out.push({ id: "keys", label: "鍵", hint: "Application Creator", icon: "key", href: "/keys" });
+    out.push({ id: "apps", label: "アプリの一覧", hint: "Buildia", icon: "apps", href: "/" });
+    if (admin) out.push({ id: "keys", label: "鍵", hint: "Buildia", icon: "key", href: "/keys" });
     for (const p of products)
       out.push({ id: `a-${p.name}`, label: p.title, hint: `アプリ · ${p.name}`, icon: "layers", href: `/p/${p.name}/` });
     return out;

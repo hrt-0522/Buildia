@@ -1,4 +1,4 @@
-# Application Creator（AI 向けの入口）
+# Buildia（AI 向けの入口）
 
 人が決めた新機能を、要求定義から main へのマージまで、AI エージェントの自律的なループで実装し続けるオーケストレーションシステム。
 
@@ -35,34 +35,34 @@
 
 - 進め方：Issue → ブランチ → テストを書いて落ちることを確かめる → 実装 → 手元で検査 → PR（`Closes #N`）→ CI → squash マージ。main に直接 push しない
 - テストを先に書く（約束）。完了の条件をテストにし、実装の前に落ちることを確かめる。コミットは分けなくてよい。PR の説明に「先に落ちたこと」を書く
-- この約束は Application Creator 自身にも、Application Creator が作るプロダクトにも当てはめる（要件定義書 5・7 節）
+- この約束は Buildia 自身にも、Buildia が作るプロダクトにも当てはめる（要件定義書 5・7 節）
 - 後の段に回すことは、回すと決めたその場で Issue にする（ラベル `後回し`）。本文に、理由・完了の条件・回した先の段を書き、回した先の段の Issue にもコメントでつなぐ。段の Issue は、回されてきた Issue を片付けてから閉じる。PR の説明に書くだけで終わらせない
 - ブランチ名は Conventional Branch（`feature/…`、`fix/…`、`docs/…`、`chore/…`）、コミットと PR のタイトルは Conventional Commits
 - 動かす Mac は MacBook Air（M3、メモリ 8GB）。コンテナは Colima。同時に動かすエージェントは 2 つまで
 - 品質を最優先にする。品質を確かめるのに要るなら、利用枠（Claude のプラン）を使ってよい。ただし作り物の役で確かめられることは、先に作り物で確かめる
-- Mac で動かすもの（Colima・キーチェーン・本物の役）は、**Mac の受け口**（`python -m application_creator.jobs`、launchd で常駐）に頼む。接続済みのフォルダの `runs/jobs/<ID>.json` に依頼を置くと、見張りが動かす。人にコマンドを打ってもらわない
+- Mac で動かすもの（Colima・キーチェーン・本物の役）は、**Mac の受け口**（`python -m buildia.jobs`、launchd で常駐）に頼む。接続済みのフォルダの `runs/jobs/<ID>.json` に依頼を置くと、見張りが動かす。人にコマンドを打ってもらわない
   - 依頼の種類：`{"kind": "update"}`（main の最新にする。git pull と uv sync）、`{"kind": "try", "script": "try_….py", "args": [...]}`（`tools/try_*.py` を動かす）。main にマージしたら、先に update を頼む
   - 動いている依頼を止めるには、`runs/jobs/stop/<ID>`（中身は空でよい）を置く。終わり方は `stopped`。試しが同じところを回り続けたら、すぐ止める
   - 結果は `runs/<ID>.log`（出力）と `runs/jobs/done/<ID>.json`（終わり方）。見張りが生きているかは `runs/jobs/status.json`（`at` が古ければ止まっている）
-  - 人に頼むのは、見張りが止まっているとき、または最初の設置（`uv run python -m application_creator.jobs install`）だけ。そのときも、頼むコマンドには必ず `> runs/<名前>.log 2>&1` を付ける。人に画面の出力を写してもらわない
-- 常駐の Application Creator（M8）：置き場所は `~/Private/Tech/Dev/application-creator-home`、画面の URL は `runs/M8-try/checks.json` の `url`（空いていれば 8765 から。一度決まったら同じポートを使い続ける）。画面と API は鍵が要る。画面のログインの URL は `try_service.py` が `runs/M8-try/login.txt` に書く（ポートが変わったら同じ鍵のまま書き直す。`docs/operations.md`）。設置と作り直しは受け口で `try_service.py`（main を新しくしたら、update のあとにもう一度動かす。サーバーと fleet が新しいコードで起き直す）。止めるのも `try_service.py --stop`（サーバーを launchd から外し、fleet も止める）。手持ちのリポジトリの取り込みと Issue の確かめ（M9）は `try_adopt.py`（4 つめの引数 `fix` か `feature` で、期待する仕分けも確かめる）。本物の役のコンテナの通信先を絞ること（プロキシ `application-creator-egress`、#145）の確かめは `try_egress.py`（`runs/M14-egress/checks.json`）。評価の実験の器（作り物の役、M15）の確かめは `try_eval.py`（`runs/M15-eval/checks.json`。LLM の採点役がすべての実行に点を付けたかも見る）。本物の役での評価の実験（#165、プランの利用枠を使う。人が決めた）は `try_real_eval.py`（置き場所は application-creator-home。実験は常駐の画面の「評価」に出る。結果は `runs/M17-real-eval/checks.json`。何時間もかかるので、動いている間は依頼を重ねない）。人の採点は `<root>/experiments/<ID>/ratings.json`（JSON Schema は `schemas/eval-ratings.schema.json`）。手持ちのリポジトリ（例：Textbook Creator）の文書の表の確かめ（M16）は `try_documents.py <clone の場所>`（`runs/M16-documents/checks.json`）。プロダクトの記録は `application-creator-home/products/<名前>/home/`。常駐の画面と API の速さは `try_speed.py <名前>`（`runs/M8-speed/<名前>.json`。main を新しくする前と後に測って比べる）。役をクラウドのセッションで動かす試し（M19、#192。プランの利用枠を使う）は `try_cloud.py`（`runs/M19-cloud/checks.json`。起こし方は `cli`・`cli-json`・`fire`）
+  - 人に頼むのは、見張りが止まっているとき、または最初の設置（`uv run python -m buildia.jobs install`）だけ。そのときも、頼むコマンドには必ず `> runs/<名前>.log 2>&1` を付ける。人に画面の出力を写してもらわない
+- 常駐の Buildia（M8）：置き場所は `~/Private/Tech/Dev/buildia-home`、画面の URL は `runs/M8-try/checks.json` の `url`（空いていれば 8765 から。一度決まったら同じポートを使い続ける）。画面と API は鍵が要る。画面のログインの URL は `try_service.py` が `runs/M8-try/login.txt` に書く（ポートが変わったら同じ鍵のまま書き直す。`docs/operations.md`）。設置と作り直しは受け口で `try_service.py`（main を新しくしたら、update のあとにもう一度動かす。サーバーと fleet が新しいコードで起き直す）。止めるのも `try_service.py --stop`（サーバーを launchd から外し、fleet も止める）。手持ちのリポジトリの取り込みと Issue の確かめ（M9）は `try_adopt.py`（4 つめの引数 `fix` か `feature` で、期待する仕分けも確かめる）。本物の役のコンテナの通信先を絞ること（プロキシ `buildia-egress`、#145）の確かめは `try_egress.py`（`runs/M14-egress/checks.json`）。評価の実験の器（作り物の役、M15）の確かめは `try_eval.py`（`runs/M15-eval/checks.json`。LLM の採点役がすべての実行に点を付けたかも見る）。本物の役での評価の実験（#165、プランの利用枠を使う。人が決めた）は `try_real_eval.py`（置き場所は buildia-home。実験は常駐の画面の「評価」に出る。結果は `runs/M17-real-eval/checks.json`。何時間もかかるので、動いている間は依頼を重ねない）。人の採点は `<root>/experiments/<ID>/ratings.json`（JSON Schema は `schemas/eval-ratings.schema.json`）。手持ちのリポジトリ（例：Textbook Creator）の文書の表の確かめ（M16）は `try_documents.py <clone の場所>`（`runs/M16-documents/checks.json`）。プロダクトの記録は `buildia-home/products/<名前>/home/`。常駐の画面と API の速さは `try_speed.py <名前>`（`runs/M8-speed/<名前>.json`。main を新しくする前と後に測って比べる）。役をクラウドのセッションで動かす試し（M19、#192。プランの利用枠を使う）は `try_cloud.py`（`runs/M19-cloud/checks.json`。起こし方は `cli`・`cli-json`・`fire`）
 - ディスクの片付け：受け口の見張りが、手が空いていれば 6 時間ごとに作り直せるキャッシュ（Docker の名前の無い層・古いビルドのキャッシュ・uv のキャッシュ）を消す（`jobs/housekeeping.py`）。uv のキャッシュは Claude のデスクトップアプリが動いている間は消さない。イメージと状態の DB には触らない。同じときに記録も期間で片付ける（`jobs/retention.py`、ADR 0107）：実行ごとのログは 60 日、サーバーと fleet のログは 10MB で回して 5 つ、観測の回し終えたファイルは 1 年、`removed/` は 30 日、試しの記録は種類ごとに新しい 3 つ。試しのアプリは `try_service.py` が新しい 3 つを残して `removed/` へ移す。一度だけ動かすのは `try_housekeeping.py`
 - Mac の Colima がコンテナに見せるのはホームの下だけ。マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（`/var/folders/…`）に置かない
 
 ## コードの約束
 
-- `src/application_creator/` は層に分ける。`core`（ほかに依存しない）、`agent`（コンテナの中。core だけ）、`adapters`（外の世界とのつなぎ。core だけ）、`runner`、`server`（runner と server は互いを import しない）、`evaluation`（評価の実験。runner の上に乗る。runner と server からは import しない）、`client`（入口の客。CLI と MCP。HTTP で API を呼ぶだけで、ほかの層を import しない。ADR 0100）。向きは `pyproject.toml` の import-linter の約束で検査する
-- API は `/api/v1` の 1 つ（`docs/api.md`）。答えと送る中身の型は `server/schemas.py`。変えたら `uv run python tools/build_openapi.py` で `api/openapi.json`・画面の型 `ui/src/lib/schema.ts`・客の写し `src/application_creator/client/openapi.json` を作り直してコミットする。画面は API の型だけで読み、呼べる道も型（`RootRoute`・`ProductRoute`）で縛る。CLI のコマンドと MCP の道具は操作から作るので、操作を足せば出る（MCP には admin を出さない）。v1 の中では足すだけにする（型を変えたいときは新しい項目を足し、古い項目は deprecated で残す）。壊す変更は CI（oasdiff と `tools/check_api_breaking.py`）が落とす。人が壊すと決めたときだけ、`api/breaking-changes.json` に理由と PR 番号つきの行を足す（その PR の中でだけ効く）
-- 画面は `ui/`（React・TypeScript・Vite・Tailwind）。`npm run build` で `src/application_creator/server/static/` に書き出し、それもコミットする（Mac では Node なしで動かすため。CI で作り直して食い違いを検査する）。画面のテストは本物のブラウザ（Playwright の Chromium）で、`tests/server/test_screens.py`。無ければ飛ばす（CI では `APPLICATION_CREATOR_REQUIRE_BROWSER=1` で飛ばさない）。ファビコンの正本は `ui/public/favicon.svg`。直したら `uv run python tools/build_favicon.py` で `favicon.ico` と `apple-touch-icon.png` も作り直す（ADR 0105）
+- `src/buildia/` は層に分ける。`core`（ほかに依存しない）、`agent`（コンテナの中。core だけ）、`adapters`（外の世界とのつなぎ。core だけ）、`runner`、`server`（runner と server は互いを import しない）、`evaluation`（評価の実験。runner の上に乗る。runner と server からは import しない）、`client`（入口の客。CLI と MCP。HTTP で API を呼ぶだけで、ほかの層を import しない。ADR 0100）。向きは `pyproject.toml` の import-linter の約束で検査する
+- API は `/api/v1` の 1 つ（`docs/api.md`）。答えと送る中身の型は `server/schemas.py`。変えたら `uv run python tools/build_openapi.py` で `api/openapi.json`・画面の型 `ui/src/lib/schema.ts`・客の写し `src/buildia/client/openapi.json` を作り直してコミットする。画面は API の型だけで読み、呼べる道も型（`RootRoute`・`ProductRoute`）で縛る。CLI のコマンドと MCP の道具は操作から作るので、操作を足せば出る（MCP には admin を出さない）。v1 の中では足すだけにする（型を変えたいときは新しい項目を足し、古い項目は deprecated で残す）。壊す変更は CI（oasdiff と `tools/check_api_breaking.py`）が落とす。人が壊すと決めたときだけ、`api/breaking-changes.json` に理由と PR 番号つきの行を足す（その PR の中でだけ効く）
+- 画面は `ui/`（React・TypeScript・Vite・Tailwind）。`npm run build` で `src/buildia/server/static/` に書き出し、それもコミットする（Mac では Node なしで動かすため。CI で作り直して食い違いを検査する）。画面のテストは本物のブラウザ（Playwright の Chromium）で、`tests/server/test_screens.py`。無ければ飛ばす（CI では `BUILDIA_REQUIRE_BROWSER=1` で飛ばさない）。ファビコンの正本は `ui/public/favicon.svg`。直したら `uv run python tools/build_favicon.py` で `favicon.ico` と `apple-touch-icon.png` も作り直す（ADR 0105）
 - 本番の設定の差分（`<root>/config/active.json`）を書くのは `adapters/proposals.py` の `adopt` と `rollback` だけで、呼ぶのはサーバーの API（人の操作）だけ。ランナーと評価は読むか、案を置くだけ（`tests/test_no_automatic_adoption.py`）
 - 評価の問題のセット（`evals/suites/<名前>/v<版>/`）は一度使ったら書き換えない。直すなら新しい版を作り、`uv run python tools/lock_suite.py <名前>@v<版>` で台帳（`evals/suites.lock.json`）に足す。`tests/evaluation/test_suites.py` が書き換えを見つける。中身は作らせるプロダクトのコードなので ruff の対象から外している
-- コンテナを使うテスト（`tests/integration/`）は Docker が要る。無ければ飛ばす（CI では `APPLICATION_CREATOR_REQUIRE_DOCKER=1` で飛ばさない）。TLS を検査するプロキシの内側でイメージを作るときは、`APPLICATION_CREATOR_EXTRA_CA_CERT` に証明書のパスを入れる
+- コンテナを使うテスト（`tests/integration/`）は Docker が要る。無ければ飛ばす（CI では `BUILDIA_REQUIRE_DOCKER=1` で飛ばさない）。TLS を検査するプロキシの内側でイメージを作るときは、`BUILDIA_EXTRA_CA_CERT` に証明書のパスを入れる
 - コミットの前に、CI と同じ検査を手元で通す：
 
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports && uv run pytest && uv run python tools/build_docs.py --check && uv run python tools/build_schemas.py --check && uv run python tools/build_openapi.py --check && uv run actionlint
-(cd ui && npm ci && npm run typecheck && npm test && npm run api-lint && npm run build && git diff --exit-code -- ../src/application_creator/server/static)
+(cd ui && npm ci && npm run typecheck && npm test && npm run api-lint && npm run build && git diff --exit-code -- ../src/buildia/server/static)
 # セキュリティ（秘密の検査 gitleaks は Docker が要るので CI だけ）
 uv run zizmor --offline .github/workflows && uv export --frozen --no-hashes --no-emit-project --all-groups > /tmp/req.txt && uv run pip-audit -r /tmp/req.txt --strict --no-deps --disable-pip && (cd ui && npm audit --omit=dev --audit-level=high)
 ```

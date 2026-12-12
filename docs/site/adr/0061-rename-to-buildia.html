@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0061：名前を Application Creator から Buildia に変える</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0061-rename-to-buildia.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 設計判断の記録（ADR）</div>
+  <h1>ADR 0061：名前を Application Creator から Buildia に変える</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-12-12（人が名前の候補を見て Buildia を選んだ）</dd>
+    <dt>出典</dt><dd><a href="https://github.com/hrt-0522/application-creator/issues/211">Issue #211</a></dd>
+    <dt>置き換え</dt><dd><a href="0032-rename-to-application-creator.html">ADR 0032</a> の名前（引き継ぎのやり方はそのまま使う）・<a href="0059-rename-local-folders.html">ADR 0059</a> のフォルダの名前</dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>Application Creator は、何をするものかは伝わるが、ただの説明で、名前として弱い。人がプロダクトの名前を考え直すと言った（2026-12-12）。App Foundry は商標（Genesys の APPFOUNDRY）や同じ名前の会社と重なり、Loomwork は同じ名前の小さな試作やパッケージが多かった。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<p>名前を <strong>Buildia</strong>（ビルディア）にする。build から作った造語。識別子は、パッケージ・コマンド・配布名が <code>buildia</code>、環境変数が <code>BUILDIA_*</code>、launchd が <code>dev.buildia.jobs</code>・<code>dev.buildia.server</code>、イメージ・ネットワークが <code>buildia-*</code>、キーチェーンが <code>buildia-*</code>、Mac のフォルダが <code>~/Private/Tech/Dev/buildia</code>・<code>~/Private/Tech/Dev/buildia-home</code>、リポジトリが <code>hrt-0522/buildia</code>。</p>
+<p>前の名前で置いたものは、<a href="0032-rename-to-application-creator.html">ADR 0032</a> と同じやり方で引き継ぐ。</p>
+<ul>
+<li>受け口：launchd は main を新しくしたあとも <code>python -m application_creator.jobs watch</code> を起こす。そこで <code>src/application_creator/jobs/</code> に入口だけを残し、見張りを新しい名前で置き直して古い登録を外す</li>
+<li>サーバー：置き直すとき、古い名前の plist も外す</li>
+<li>キーチェーン・CLI の鍵・環境変数 <code>APPLICATION_CREATOR_URL</code>/<code>KEY</code>：新しい名前が無ければ、古い名前を読む</li>
+<li>プロダクトのリポジトリ：ラベル <code>application-creator</code> と、Issue の古い印（<code>application-creator-slo:</code>・<code>application-creator-eval:</code>）も読む</li>
+<li>イメージ：古い <code>application-creator-*</code> も片付けの対象にする</li>
+<li>Mac のフォルダ：<a href="0059-rename-local-folders.html">ADR 0059</a> と同じく、止めて <code>mv</code> し、中の絶対の道を直し、venv と plist を作り直す。古い道は読まない</li>
+</ul>
+<p>決める前の記録（ADR・ふりかえり）の中の名前は書き換えない。そのときの事実だから。</p>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li>App Foundry：商標の APPFOUNDRY（米国、ソフトウェアの区分）と、同じ名前のアプリ開発会社がある</li>
+<li>Loomwork：PyPI の名前が使われていて、同じ名前の AI エージェントの試作も多い</li>
+<li>古い名前で読むのをやめ、Mac で入れ直す：人にコマンドを打ってもらうことになる（CLAUDE.md の約束に反する）</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<p>Buildia は、商標・PyPI・npm のどれにも重なりが見当たらなかった。同じ名前は分野の違うゲームだけ。作る（build）ものだと伝わり、短い。引き継ぎを ADR 0032 と同じにすれば、試したやり方で Mac を止めずに移せる。</p>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li><code>src/application_creator/</code> と <code>src/baton/</code> は、受け口を移すためだけの入口になる。Mac の受け口がみな移ったら消してよい（<a href="https://github.com/hrt-0522/application-creator/issues/94">Issue #94</a>）</li>
+<li>リポジトリの名前を変えると、GitHub は古い URL を新しい方へ転送する。文書の中の GitHub の URL は、名前を変えたあとに直す</li>
+<li>観測の記録の形の URL（<code>SCHEMA_URL</code>）は、記録の形の印なので変えない</li>
+<li>Claude のプロジェクトで承認したフォルダも古い道なので、新しい道で承認し直す</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Buildia · docs/adr/0061-rename-to-buildia.md</footer>
+
+</main>
+</div>
+</body>
+</html>

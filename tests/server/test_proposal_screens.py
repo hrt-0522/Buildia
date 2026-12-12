@@ -12,11 +12,11 @@ import pytest
 import uvicorn
 from playwright.sync_api import Page
 
-from application_creator.adapters import products
-from application_creator.adapters import proposals as store
-from application_creator.core.config_diff import ConfigDiff
-from application_creator.core.products import ProductInfo
-from application_creator.server.app import create_root_app
+from buildia.adapters import products
+from buildia.adapters import proposals as store
+from buildia.core.config_diff import ConfigDiff
+from buildia.core.products import ProductInfo
+from buildia.server.app import create_root_app
 from tests.server.conftest import log_in
 from tests.server.test_config_api import proposal
 from tests.server.test_screens import free_port, no_horizontal_scroll

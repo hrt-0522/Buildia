@@ -4,14 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters import egress as proxy
-from application_creator.adapters.containers import ContainerOutcome, ContainerSpec
-from application_creator.core import egress
-from application_creator.core.models import FakeAction, RoleSpec, RunSpec
-from application_creator.roles import researcher
-from application_creator.runner import __main__ as entry
-from application_creator.runner import executors
-from application_creator.runner.single_run import run_once
+from buildia.adapters import egress as proxy
+from buildia.adapters.containers import ContainerOutcome, ContainerSpec
+from buildia.core import egress
+from buildia.core.models import FakeAction, RoleSpec, RunSpec
+from buildia.roles import researcher
+from buildia.runner import __main__ as entry
+from buildia.runner import executors
+from buildia.runner.single_run import run_once
 from tests.helpers import make_repo
 
 IMPLEMENTER = RoleSpec(name="実装役", writable=["src/*"], tools=["Read", "Write", "Bash"])

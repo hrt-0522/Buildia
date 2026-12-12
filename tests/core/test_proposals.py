@@ -5,12 +5,12 @@
 
 import pytest
 
-from application_creator.core.config_diff import ConfigDiff
-from application_creator.core.evaluation import JUDGE_PREFIX, SCORE_NAMES, ExperimentResults, ProblemResult, Scores
-from application_creator.core.evaluation import (
+from buildia.core.config_diff import ConfigDiff
+from buildia.core.evaluation import JUDGE_PREFIX, SCORE_NAMES, ExperimentResults, ProblemResult, Scores
+from buildia.core.evaluation import (
     TestCounts as Counts,
 )
-from application_creator.core.proposals import (
+from buildia.core.proposals import (
     DEFAULT_POLICY,
     PRIMARY,
     READ_SCORES,
@@ -18,7 +18,7 @@ from application_creator.core.proposals import (
     judge,
     production_version,
 )
-from application_creator.core.telemetry import config_version
+from buildia.core.telemetry import config_version
 
 
 def result(config: str, problem: str, *, repeat: int = 1, **scores: float) -> ProblemResult:

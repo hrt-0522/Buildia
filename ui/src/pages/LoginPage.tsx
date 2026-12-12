@@ -24,7 +24,7 @@ export function LoginPage() {
       <div className="w-full max-w-sm rounded-lg border border-border bg-surface p-6 shadow-sm">
         <div className="flex items-center gap-2 text-accent">
           <Icon name="key" size={18} />
-          <h1 className="text-base font-semibold text-fg">Application Creator にログイン</h1>
+          <h1 className="text-base font-semibold text-fg">Buildia にログイン</h1>
         </div>
         <p className="mt-3 text-[13px] text-muted" data-testid="login-note" aria-live="polite">
           {note}

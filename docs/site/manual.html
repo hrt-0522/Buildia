@@ -10,7 +10,7 @@
 <!-- docs/manual.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -32,7 +32,7 @@
       <li><a href="postmortems.html">障害の振り返り</a></li>
       <li class="current"><a href="manual.html" aria-current="page">使い方</a>
         <ol class="page-toc">
-          <li><a href="#about">1. Application Creator とは</a></li>
+          <li><a href="#about">1. Buildia とは</a></li>
           <li><a href="#open">2. 画面を開く</a></li>
           <li><a href="#screens">3. 画面の見方</a></li>
           <li><a href="#products">4. アプリを作る・取り込む</a></li>
@@ -54,16 +54,16 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">APPLICATION CREATOR · 使い方</div>
+  <div class="kicker">BUILDIA · 使い方</div>
   <h1>使い方</h1>
-  <p class="lead">Application Creator を使う人（本人 1 人）のための手引き。画面の開き方、アプリの作り方・取り込み方、要求定義の対話、止め方、困ったときに見るところ。</p>
+  <p class="lead">Buildia を使う人（本人 1 人）のための手引き。画面の開き方、アプリの作り方・取り込み方、要求定義の対話、止め方、困ったときに見るところ。</p>
   <dl class="meta">
     <dt>関係する文書</dt><dd><a href="operations.html">運用の手順</a>・<a href="api.html">API の設計</a>・<a href="stakeholders.html">利用者と関係者</a></dd>
   </dl>
 </header>
 
 <section id="about">
-<h2><span class="num">1</span>Application Creator とは</h2>
+<h2><span class="num">1</span>Buildia とは</h2>
 <p>あなたが決めた新しい機能を、AI エージェントが要求定義から main へのマージまで、自分で進める道具。Mac に常駐して動く。</p>
 <p>あなたがすることは少ない。</p>
 <ul>
@@ -133,7 +133,7 @@
 <ul>
 <li><strong>新しいアプリ</strong>：名前（英小文字・数字・ハイフン）と題を入れる。名前が GitHub のリポジトリの名前になる（private で作る）。できたら要求定義から始められる</li>
 <li><strong>既存のリポジトリを取り込む</strong>：<code>owner/名前</code> を入れる。取り込み役がリポジトリを読み、テストのコマンドなどの約束を書く。CI が無ければ最小の CI を足す。取り込みが main に入ると、Issue を見始める</li>
-<li>取り込んだリポジトリで直してほしいこと・足してほしい機能は、Issue を立ててラベル <code>application-creator</code> を付ける。ラベルの無い Issue は見ない。直しか機能の追加かは、エージェントが決める</li>
+<li>取り込んだリポジトリで直してほしいこと・足してほしい機能は、Issue を立ててラベル <code>buildia</code> を付ける。ラベルの無い Issue は見ない。直しか機能の追加かは、エージェントが決める</li>
 </ul>
 </section>
 
@@ -176,11 +176,11 @@
 <p>画面でできることは、CLI と MCP からもできる。どれも同じ API を通る（<a href="screens.html#entries">画面設計書：入口ごと</a>）。</p>
 <ul>
 <li><strong>鍵</strong>：画面の「鍵」で、入口（CLI か MCP）を選んで作る。鍵そのものは作ったときに一度だけ出るので、すぐに写す。漏れたら、同じ画面で取り消す</li>
-<li><strong>CLI</strong>：Application Creator の置き場所で <code>uv run application-creator &lt;コマンド&gt;</code>。コマンドは API の操作と 1 つずつ対応する（<code>list-products</code>、<code>update-product-settings</code> など。一覧は <code>--help</code>）。鍵は環境変数 <code>APPLICATION_CREATOR_KEY</code> か、macOS のキーチェーン（<code>security add-generic-password -s application-creator -a cli -w &lt;鍵&gt;</code>）。つなぎ先は <code>APPLICATION_CREATOR_URL</code>（既定 <code>http://127.0.0.1:8765</code>）</li>
+<li><strong>CLI</strong>：Buildia の置き場所で <code>uv run buildia &lt;コマンド&gt;</code>。コマンドは API の操作と 1 つずつ対応する（<code>list-products</code>、<code>update-product-settings</code> など。一覧は <code>--help</code>）。鍵は環境変数 <code>BUILDIA_KEY</code> か、macOS のキーチェーン（<code>security add-generic-password -s buildia -a cli -w &lt;鍵&gt;</code>）。つなぎ先は <code>BUILDIA_URL</code>（既定 <code>http://127.0.0.1:8765</code>）</li>
 <li><strong>MCP</strong>：Claude Code に次の 1 行で足す。本番の設定と鍵の操作は MCP には出ない（人が画面で決める）</li>
 </ul>
-<pre><code class="language-sh">claude mcp add application-creator -e APPLICATION_CREATOR_KEY=&lt;MCP の鍵&gt; -e APPLICATION_CREATOR_URL=&lt;画面の URL&gt; \
-  -- uv run --directory ~/Private/Tech/Dev/application-creator python -m application_creator.client.mcp
+<pre><code class="language-sh">claude mcp add buildia -e BUILDIA_KEY=&lt;MCP の鍵&gt; -e BUILDIA_URL=&lt;画面の URL&gt; \
+  -- uv run --directory ~/Private/Tech/Dev/buildia python -m buildia.client.mcp
 </code></pre>
 </section>
 
@@ -198,7 +198,7 @@
 </ul>
 </section>
 
-<footer class="doc-footer">Application Creator · docs/manual.md</footer>
+<footer class="doc-footer">Buildia · docs/manual.md</footer>
 
 </main>
 </div>

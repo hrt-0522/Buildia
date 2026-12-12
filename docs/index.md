@@ -1,6 +1,6 @@
 ---
-title: Application Creator
-kicker: APPLICATION CREATOR
+title: Buildia
+kicker: BUILDIA
 lead: 人が決めた新機能を、要求定義から main へのマージまで、AI エージェントの自律的なループで実装し続けるオーケストレーションシステム。運用で見つかった問題も、エージェントが自分で起票して直し続ける。
 numbered: false
 ---
@@ -37,7 +37,7 @@ numbered: false
 | [障害の振り返り](postmortems.md) | <span class="badge ok">記録</span> | 起きたこと・原因・直したこと（2026-11-26 の見張りの止まり） |
 | [使い方](manual.md) | <span class="badge ok">今</span> | 使う人の手引き。画面の開き方、アプリの作り方、要求定義の対話、止め方 |
 | [依存とライセンス](dependencies.md) | <span class="badge ok">今</span> | 使っている部品の版・使い道・ライセンス。版の固定と脆弱性の検査 |
-| [用語集](glossary.md) | <span class="badge ok">今</span> | Application Creator の言葉 |
+| [用語集](glossary.md) | <span class="badge ok">今</span> | Buildia の言葉 |
 
 {#flow}
 ## 流れ

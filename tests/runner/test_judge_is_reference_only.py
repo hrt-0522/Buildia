@@ -6,9 +6,9 @@ import-linter の約束（ランナーは core.evaluation を import しない�
 
 from pathlib import Path
 
-import application_creator.runner
+import buildia.runner
 
-RUNNER = Path(application_creator.runner.__file__).parent
+RUNNER = Path(buildia.runner.__file__).parent
 WORDS = ("judge", "JUDGE", "rating", "core.evaluation", "evaluation import")
 
 
@@ -23,4 +23,4 @@ def test_the_runner_never_reads_judge_or_human_scores() -> None:
 
 def test_the_import_contract_keeps_the_runner_away_from_the_scores() -> None:
     pyproject = (RUNNER.parents[2] / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'forbidden_modules = ["application_creator.core.evaluation"]' in pyproject
+    assert 'forbidden_modules = ["buildia.core.evaluation"]' in pyproject

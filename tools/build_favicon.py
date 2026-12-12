@@ -6,7 +6,7 @@
 - apple-touch-icon.png：180 の PNG（ホーム画面。角は端末が丸めるので、四角いまま塗る）
 
 明るい色で描く（ICO と PNG は色の好みを読めない）。描くのは Playwright の Chromium。
-別の版の Chromium しか無いときは APPLICATION_CREATOR_CHROMIUM にその場所を入れる。
+別の版の Chromium しか無いときは BUILDIA_CHROMIUM にその場所を入れる。
 """
 
 import os
@@ -46,7 +46,7 @@ def ico(pngs: list[bytes]) -> bytes:
 def render(svg: str, sizes: list[int]) -> list[bytes]:
     out = []
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=os.environ.get("APPLICATION_CREATOR_CHROMIUM") or None)
+        browser = p.chromium.launch(executable_path=os.environ.get("BUILDIA_CHROMIUM") or None)
         for size in sizes:
             page = browser.new_page(viewport={"width": size, "height": size}, device_scale_factor=1)
             body = svg.replace("<svg ", f'<svg width="{size}" height="{size}" ', 1)

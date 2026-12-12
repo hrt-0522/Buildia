@@ -1,6 +1,6 @@
 """古い名前の受け口（launchd の dev.baton.jobs が動かす `python -m baton.jobs watch`）。
 
-見張りを新しい名前（dev.application-creator.jobs）で置き直し、古い名前の登録を外す。外すとこの見張りは止まり、
+見張りを新しい名前（dev.buildia.jobs）で置き直し、古い名前の登録を外す。外すとこの見張りは止まり、
 そのあとは新しい見張りが依頼を動かす。Mac の受け口がみな移ったら、このパッケージは消してよい。
 """
 
@@ -8,7 +8,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from application_creator.jobs import launchd
+from buildia.jobs import launchd
 
 
 def main(argv: list[str]) -> int:

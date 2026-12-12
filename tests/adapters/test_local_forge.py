@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters.local_forge import LocalForge, clone, init_origin
-from application_creator.core.errors import MergeRefusedError
+from buildia.adapters.local_forge import LocalForge, clone, init_origin
+from buildia.core.errors import MergeRefusedError
 
 
 def commit(repo: Path, rel: str, text: str) -> None:

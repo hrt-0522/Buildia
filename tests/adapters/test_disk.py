@@ -1,6 +1,6 @@
 """ディスクの空きが少なければ、始めない（M5 の 5 回目の Mac の確かめで、Mac のディスクがいっぱいになった）。"""
 
-from application_creator.adapters.containers import disk_problem
+from buildia.adapters.containers import disk_problem
 
 
 def test_enough_space_is_fine() -> None:

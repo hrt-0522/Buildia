@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from application_creator.adapters import images
+from buildia.adapters import images
 
 DOCKERFILE = images.DOCKERFILE.read_text(encoding="utf-8")
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}\b")

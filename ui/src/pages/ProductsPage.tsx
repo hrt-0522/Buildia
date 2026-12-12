@@ -216,7 +216,7 @@ export function ProductsPage({ data, reload }: { data: Products; reload: () => v
               hint={
                 <>
                   取り込むと、テストの動かし方などを書いた PR が自動で作られ、マージされます。そのあと、ラベル
-                  <code className="mx-1 font-mono">application-creator</code>を付けた Issue を自動で実装します。
+                  <code className="mx-1 font-mono">buildia</code>を付けた Issue を自動で実装します。
                 </>
               }
             />

@@ -4,9 +4,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from application_creator.adapters import products
-from application_creator.core.products import ProductInfo
-from application_creator.server.app import create_app, create_root_app
+from buildia.adapters import products
+from buildia.core.products import ProductInfo
+from buildia.server.app import create_app, create_root_app
 from tests.adapters.test_experiments import judged, result, save
 from tests.server.signin import signed_in, with_cookie
 

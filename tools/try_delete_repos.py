@@ -2,7 +2,7 @@
 
   {"kind": "try", "script": "try_delete_repos.py", "args": ["baton-trial-…", "repo"]}
 
-消してよいのは、Application Creator の試しの名前（baton-trial-…）と、道具の誤りで作った「repo」だけ。それ以外の名前が
+消してよいのは、Buildia の試しの名前（baton-trial-…）と、道具の誤りで作った「repo」だけ。それ以外の名前が
 1 つでもあれば、何も消さずに止まる。消す前に、持ち主が自分で、private であることを確かめる。
 結果は runs/delete-repos.json。
 """
@@ -14,8 +14,8 @@ from pathlib import Path
 
 import httpx
 
-from application_creator.adapters.github import GitHub
-from application_creator.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
+from buildia.adapters.github import GitHub
+from buildia.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
 
 ROOT = Path(__file__).resolve().parent.parent
 TRIAL = re.compile(r"^baton-trial-[0-9a-z-]*[0-9]{8}-[0-9]{6}$")

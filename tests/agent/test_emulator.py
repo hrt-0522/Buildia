@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from application_creator.agent.emulator import sdk_env
+from buildia.agent.emulator import sdk_env
 
 
 def test_sdk_points_at_the_emulator_files(tmp_path: Path) -> None:

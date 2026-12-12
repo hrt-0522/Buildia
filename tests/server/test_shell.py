@@ -19,9 +19,9 @@ import pytest
 import uvicorn
 from playwright.sync_api import Page, Route, expect
 
-from application_creator.adapters import products
-from application_creator.server.app import create_root_app
-from application_creator.server.keys import KeyStore
+from buildia.adapters import products
+from buildia.server.app import create_root_app
+from buildia.server.keys import KeyStore
 from tests.server.conftest import log_in
 from tests.server.test_screens import free_port, no_horizontal_scroll
 
@@ -216,7 +216,7 @@ def test_keys_are_made_and_revoked_from_the_screen(page: Page, base_url: str, ro
     made = page.get_by_test_id("made-key")
     secret = made.get_by_test_id("secret").inner_text()
     assert secret.startswith("ac_")
-    assert "APPLICATION_CREATOR_KEY" in made.inner_text()
+    assert "BUILDIA_KEY" in made.inner_text()
     made.get_by_role("button", name="閉じる").click()
     expect(page.get_by_test_id("secret")).to_have_count(0)  # 秘密は一度だけ見せる
     key = next(k for k in KeyStore(root).listed() if k.name == "手元の-cli")

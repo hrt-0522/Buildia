@@ -5,11 +5,11 @@
 
 from pathlib import Path
 
-from application_creator.adapters.containers import DiskReading
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import RunRecord, RunSpec
-from application_creator.core.plan import Plan, TaskSpec
-from application_creator.runner.loop import Runner
+from buildia.adapters.containers import DiskReading
+from buildia.adapters.state import StateStore
+from buildia.core.models import RunRecord, RunSpec
+from buildia.core.plan import Plan, TaskSpec
+from buildia.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, InlineExecutor, RecordingTelemetry, make_origin, make_repo
 from tests.runner.test_feature_issues import FEATURE_ITEM, fake_feature
 from tests.runner.test_improvement import E2E_LOG, make_improvement

@@ -5,17 +5,17 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.feature import DEPENDABOT_FILE
-from application_creator.core.models import FakeAction, RoleSpec, RunSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.core.products import ProductInfo
-from application_creator.core.scope import out_of_scope
-from application_creator.roles import feature_flow
-from application_creator.runner import executors
-from application_creator.runner.__main__ import feature_plan, feature_starter, main
-from application_creator.runner.loop import Runner
-from application_creator.runner.product import init_product_repo
+from buildia.adapters.state import StateStore
+from buildia.core.feature import DEPENDABOT_FILE
+from buildia.core.models import FakeAction, RoleSpec, RunSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.core.products import ProductInfo
+from buildia.core.scope import out_of_scope
+from buildia.roles import feature_flow
+from buildia.runner import executors
+from buildia.runner.__main__ import feature_plan, feature_starter, main
+from buildia.runner.loop import Runner
+from buildia.runner.product import init_product_repo
 from tests.helpers import InlineExecutor, make_repo
 
 REQUEST = "CSV を読んで、列ごとの合計を出したい。\n"

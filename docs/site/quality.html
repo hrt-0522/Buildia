@@ -10,7 +10,7 @@
 <!-- docs/quality.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -50,9 +50,9 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">APPLICATION CREATOR · 品質の要件</div>
+  <div class="kicker">BUILDIA · 品質の要件</div>
   <h1>品質の要件</h1>
-  <p class="lead">Application Creator に求める品質を、ISO/IEC 25010 の 9 つの品質特性ごとの目標と、確かめる場面（品質シナリオ）で表す。</p>
+  <p class="lead">Buildia に求める品質を、ISO/IEC 25010 の 9 つの品質特性ごとの目標と、確かめる場面（品質シナリオ）で表す。</p>
   <dl class="meta">
     <dt>型</dt><dd>arc42 10 節・ISO/IEC 25010:2023</dd>
     <dt>関係する文書</dt><dd><a href="slo.html">監視の目標（SLO）</a>・<a href="crosscutting.html">横断の考え方</a>・<a href="observability.html">観測の設計</a></dd>
@@ -61,7 +61,7 @@
 
 <section id="about">
 <h2><span class="num">1</span>この文書について</h2>
-<p>Application Creator（道具そのもの）に求める品質を表す。今を表す文書なので、目標や確かめ方を変えた PR で一緒に直す。お手本は Textbook Creator の品質の要件（docs/product/quality.md）。</p>
+<p>Buildia（道具そのもの）に求める品質を表す。今を表す文書なので、目標や確かめ方を変えた PR で一緒に直す。お手本は Textbook Creator の品質の要件（docs/product/quality.md）。</p>
 <p>型は ISO/IEC 25010:2023 の製品の品質モデル（品質特性 9 つ）。特性ごとに目標を書き、それを確かめる場面を品質シナリオ（きっかけ → 道具の動き → 測るもの・合格の線 → 今）で書く。</p>
 <p>数字の目標のうち、止まらないことに関わるものは <a href="slo.html">監視の目標（SLO）</a> が正本。ここでは場面として並べる。まだ測っていないものは「これから」と書き、Issue をつなぐ。</p>
 </section>
@@ -259,7 +259,7 @@
 <tr>
 <td>Q14</td>
 <td>信頼性</td>
-<td>Application Creator の main にマージする</td>
+<td>Buildia の main にマージする</td>
 <td>受け口の update と <code>try_service.py</code> で、常駐を新しいコードで起こし直す</td>
 <td>24 時間以内に新しいコードで動いた割合が 95%（SLO <code>fresh_deploy</code>）</td>
 <td>一部（手で頼んでいる。数えるのは M12、#114）</td>
@@ -382,7 +382,7 @@
 </ul>
 </section>
 
-<footer class="doc-footer">Application Creator · docs/quality.md</footer>
+<footer class="doc-footer">Buildia · docs/quality.md</footer>
 
 </main>
 </div>

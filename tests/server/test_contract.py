@@ -13,9 +13,9 @@ import schemathesis
 from hypothesis import HealthCheck, settings
 from schemathesis.schemas import BaseSchema
 
-from application_creator.adapters import products
-from application_creator.core.products import ProductInfo
-from application_creator.server.app import create_root_app
+from buildia.adapters import products
+from buildia.core.products import ProductInfo
+from buildia.server.app import create_root_app
 from tests.server.signin import key_for
 
 

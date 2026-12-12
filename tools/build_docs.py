@@ -135,7 +135,7 @@ def sidebar(current: str, toc: list[tuple[str, str]], base: str = "") -> str:
     """current はサイドバーで今のページとして示すもの。base は site の一番上へ戻る相対パス。"""
     lines = [
         '<aside class="sidebar">',
-        f'  <a class="site-title" href="{base}index.html">Application Creator<span>設計文書</span></a>',
+        f'  <a class="site-title" href="{base}index.html">Buildia<span>設計文書</span></a>',
         '  <nav aria-label="文書">',
         '    <ol class="site-nav">',
     ]
@@ -194,7 +194,7 @@ def build_page(md: MarkdownIt, docs: Path, name: str, nav: str | None = None) ->
 
 {body}
 
-<footer class="doc-footer">Application Creator · docs/{name}.md</footer>
+<footer class="doc-footer">Buildia · docs/{name}.md</footer>
 
 </main>
 </div>

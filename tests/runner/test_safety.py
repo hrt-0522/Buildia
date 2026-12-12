@@ -9,10 +9,10 @@
 import time
 from pathlib import Path
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.errors import RepoGoneError
-from application_creator.core.products import ProductInfo
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core.errors import RepoGoneError
+from buildia.core.products import ProductInfo
+from buildia.runner.loop import Runner
 from tests.helpers import InlineChecker, make_origin
 from tests.runner.test_dependabot import FILES, BotForge, make_dependency
 from tests.runner.test_improvement import SignalForge

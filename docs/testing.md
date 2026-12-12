@@ -1,7 +1,7 @@
 ---
 title: テストの方針
-kicker: APPLICATION CREATOR · テストの方針
-lead: テストを先に書く決まりと、テストの種類の使い分け、CI で回すもの。Application Creator 自身にも、作るプロダクトにも同じ決まりを当てはめる。
+kicker: BUILDIA · テストの方針
+lead: テストを先に書く決まりと、テストの種類の使い分け、CI で回すもの。Buildia 自身にも、作るプロダクトにも同じ決まりを当てはめる。
 numbered: true
 meta:
   - [関係する文書, '[基本設計書：CI](basic-design.md#ci)・[品質ゲート](basic-design.md#gates)・[API の設計：テスト](api.md#tests)・[依存とライセンス](dependencies.md)']
@@ -10,7 +10,7 @@ meta:
 {#about}
 ## この文書について
 
-Application Creator のテストの今の決まりを表す。テストの置き場所や CI を変えた PR で一緒に直す。CI の中身の正本は `.github/workflows/ci.yml`。
+Buildia のテストの今の決まりを表す。テストの置き場所や CI を変えた PR で一緒に直す。CI の中身の正本は `.github/workflows/ci.yml`。
 
 {#test-first}
 ## テストを先に書く
@@ -50,15 +50,15 @@ Docker や Chromium が無い手元では、そのテストを飛ばす。CI で
 {.label-first}
 | 環境変数 | 意味 |
 |---|---|
-| `APPLICATION_CREATOR_REQUIRE_DOCKER=1` | Docker が無ければ、組み合わせのテストを飛ばさずに落とす（CI で付ける） |
-| `APPLICATION_CREATOR_REQUIRE_BROWSER=1` | Chromium が無ければ、画面のテストを飛ばさずに落とす（CI で付ける） |
-| `APPLICATION_CREATOR_CHROMIUM` | 使う Chromium の場所。無ければ Playwright が入れたものを使う |
-| `APPLICATION_CREATOR_EXTRA_CA_CERT` | TLS を検査するプロキシの内側でイメージを作るときの証明書 |
+| `BUILDIA_REQUIRE_DOCKER=1` | Docker が無ければ、組み合わせのテストを飛ばさずに落とす（CI で付ける） |
+| `BUILDIA_REQUIRE_BROWSER=1` | Chromium が無ければ、画面のテストを飛ばさずに落とす（CI で付ける） |
+| `BUILDIA_CHROMIUM` | 使う Chromium の場所。無ければ Playwright が入れたものを使う |
+| `BUILDIA_EXTRA_CA_CERT` | TLS を検査するプロキシの内側でイメージを作るときの証明書 |
 
 {#fake-first}
 ## 作り物の役を先に
 
-- 作り物の役（`src/application_creator/agent/fake.py`）は、Claude を呼ばずに、決まった操作を順に行う。ネットワークは切る
+- 作り物の役（`src/buildia/agent/fake.py`）は、Claude を呼ばずに、決まった操作を順に行う。ネットワークは切る
 - ランナー・状態・再開・画面・守り（書いてよい場所）は、まず作り物の役で確かめる。利用枠を使わない
 - 本物の役（Claude）で確かめるのは、役の中身を確かめるときだけ。Mac の受け口に `tools/try_*.py` を頼んで動かす（[運用の手順](operations.md#rules)）
 - 品質を確かめるのに要るなら、利用枠を使ってよい。ただし作り物で確かめられることは、先に作り物で確かめる
@@ -82,7 +82,7 @@ CI は PR と main への push で動く。セキュリティの検査は週に 
 | import の向き | import-linter（`lint-imports`） | 毎回 |
 | テスト | pytest（Docker と Chromium を要るものとして動かす） | 毎回 |
 | 画面の型と単体テスト | `npm run typecheck`・`npm test`（Vitest） | 毎回 |
-| 画面の書き出しの食い違い | `npm run build` のあと、`src/application_creator/server/static` に差が無いか | 毎回 |
+| 画面の書き出しの食い違い | `npm run build` のあと、`src/buildia/server/static` に差が無いか | 毎回 |
 | 文書のサイト | `tools/build_docs.py --check` | 毎回 |
 | JSON Schema | `tools/build_schemas.py --check` | 毎回 |
 | API の約束 | `tools/build_openapi.py --check`（`api/openapi.json` と画面の型） | 毎回 |
@@ -99,7 +99,7 @@ CI は PR と main への push で動く。セキュリティの検査は週に 
 {#products}
 ## 作るプロダクトにも
 
-同じ決まりを、Application Creator が作るプロダクトにも当てはめる（要件定義書 5・7 節）。
+同じ決まりを、Buildia が作るプロダクトにも当てはめる（要件定義書 5・7 節）。
 
 - テスト作成役がテストを書き、実装の前に落ちることを確かめる。落ちなければ、関門「テストが先に落ちる」で直させる（[品質ゲート](basic-design.md#gates)）
 - 実装役はテストを変えられない（`tests/` は読み取り専用）

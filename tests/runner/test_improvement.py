@@ -6,11 +6,11 @@
 import json
 from pathlib import Path
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, TaskSpec
-from application_creator.roles import improvement_task
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, TaskSpec
+from buildia.roles import improvement_task
+from buildia.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, make_origin
 
 E2E_LOG = "FAILED tests/test_calc.py::test_add - AssertionError\n"

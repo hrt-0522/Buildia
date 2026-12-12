@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.core.feature import DEPENDABOT_FILE, PROJECT_FILE, SIGNALS_WORKFLOW, signals_template
-from application_creator.core.validators import validate
-from application_creator.roles import foundation_prompt_values
+from buildia.core.feature import DEPENDABOT_FILE, PROJECT_FILE, SIGNALS_WORKFLOW, signals_template
+from buildia.core.validators import validate
+from buildia.roles import foundation_prompt_values
 from tests.helpers import write_foundation
 
 

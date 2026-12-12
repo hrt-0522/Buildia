@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from application_creator.client import load_spec, operations
+from buildia.client import load_spec, operations
 
 ROOT = Path(__file__).resolve().parents[2]
 

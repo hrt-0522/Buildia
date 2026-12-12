@@ -148,7 +148,7 @@ function Sidebar({
   const admin = session?.scopes.includes("admin") === true;
   const rootNav: NavGroup[] = [
     {
-      title: "Application Creator",
+      title: "Buildia",
       question: "",
       items: [{ href: "/", label: "アプリの一覧", icon: "apps" }, ...(admin ? [{ href: "/keys", label: "鍵", icon: "key" as IconName }] : [])],
     },
@@ -292,7 +292,7 @@ function ProductSwitcher({
         </span>
         {!collapsed && (
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-semibold">{product?.title ?? "Application Creator"}</span>
+            <span className="block truncate text-[13px] font-semibold">{product?.title ?? "Buildia"}</span>
             <span className="block truncate font-mono text-[11px] text-muted">{product?.name ?? "すべてのアプリ"}</span>
           </span>
         )}

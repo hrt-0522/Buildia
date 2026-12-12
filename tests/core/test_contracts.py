@@ -14,8 +14,8 @@ from typing import Any
 import pytest
 import yaml
 
-from application_creator.adapters import collector
-from application_creator.core.feature import (
+from buildia.adapters import collector
+from buildia.core.feature import (
     COLLECTOR_FILE,
     CONTRACTS_WORKFLOW,
     PROJECT_FILE,
@@ -28,8 +28,8 @@ from application_creator.core.feature import (
     needs_docs_note,
     signals_template,
 )
-from application_creator.core.validators import validate
-from application_creator.roles import foundation_prompt_values, instructions
+from buildia.core.validators import validate
+from buildia.roles import foundation_prompt_values, instructions
 from tests.helpers import foundation_files, write_foundation
 
 
@@ -145,7 +145,7 @@ def test_actions_are_pinned_by_commit() -> None:
                     assert len(step["uses"].split("@", 1)[1]) == 40, step["uses"]
 
 
-def test_the_collector_template_is_the_one_application_creator_uses() -> None:
+def test_the_collector_template_is_the_one_buildia_uses() -> None:
     assert collector.config_text() == collector_template()
     loaded = yaml.safe_load(collector_template())
     assert loaded["receivers"]["otlp"]["protocols"]["http"]["endpoint"] == "0.0.0.0:4318"

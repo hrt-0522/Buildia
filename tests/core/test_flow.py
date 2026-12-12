@@ -3,10 +3,10 @@
 import pytest
 from pydantic import ValidationError
 
-from application_creator.core.fingerprint import Fingerprint, fingerprint
-from application_creator.core.flow import MAX_NODE_FAILURES, Progress, on_failure, on_review, on_success
-from application_creator.core.models import RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.core.fingerprint import Fingerprint, fingerprint
+from buildia.core.flow import MAX_NODE_FAILURES, Progress, on_failure, on_review, on_success
+from buildia.core.models import RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
 
 ROLE = RoleSpec(name="r", writable=["*"])
 TASK = TaskSpec(

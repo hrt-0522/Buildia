@@ -1,7 +1,7 @@
 ---
 title: 用語集
-kicker: APPLICATION CREATOR · 用語集
-lead: Application Creator の言葉。文書・コード・画面で同じ意味に使う。
+kicker: BUILDIA · 用語集
+lead: Buildia の言葉。文書・コード・画面で同じ意味に使う。
 numbered: false
 ---
 
@@ -11,7 +11,7 @@ numbered: false
 {.label-first}
 | 言葉 | 意味 | コードや記録での名前 |
 |---|---|---|
-| プロダクト | Application Creator が作る、または直すアプリ。GitHub のリポジトリ 1 つ | `app_creator.product` |
+| プロダクト | Buildia が作る、または直すアプリ。GitHub のリポジトリ 1 つ | `app_creator.product` |
 | 取り込み | 手持ちのリポジトリをプロダクトとして登録すること（[11.3](basic-design.md#improvement)） | `adopt` |
 | 要求書 | 人との対話（要求定義）でまとめた、作りたいものの文書 | `request.md` |
 | 要件定義書 | 要求書から要件定義役が書く、番号つきの要件とタスク一覧 | `requirements.md`・`tasks.json` |
@@ -30,7 +30,7 @@ numbered: false
 | 止めるスイッチ | プロダクトごとに fleet が起こさないようにする印 | `paused.json` |
 | ランナー | 計画どおりに役やプログラムの段を動かすプログラム。合否を決める | `runner` |
 | fleet | 登録したプロダクトをまとめて動かす常駐のランナー | `fleet.json` |
-| 受け口（Mac の受け口） | Mac で動かすもの（Colima・キーチェーン・本物の役）の依頼を拾う常駐 | `application_creator.jobs` |
+| 受け口（Mac の受け口） | Mac で動かすもの（Colima・キーチェーン・本物の役）の依頼を拾う常駐 | `buildia.jobs` |
 | 設計書 | プロダクトに 1 組置く 12 種類の設計の文書（[5.3](basic-design.md#graph)） | `docs/design/` |
 | 文書の表 | どのアプリにも置く、32 本の標準の文書の一覧（[文書の一覧](documents.md)） | `docs/documents.md` |
 | バージョンの印 | 記録に付ける「何の、どのバージョンについてか」（[約束 1](observability.md#contracts)） | `app_creator.*` |

@@ -4,14 +4,14 @@ import re
 from importlib.resources import files
 from pathlib import Path
 
-from application_creator.core.design_docs import (
+from buildia.core.design_docs import (
     COVERED_BY,
     DESIGN_DOCS,
     PRODUCT_DOCUMENTS,
     by_key,
     validate_design_set,
 )
-from application_creator.core.doc_catalog import CATALOG, catalog_cells, validate_catalog
+from buildia.core.doc_catalog import CATALOG, catalog_cells, validate_catalog
 
 from .test_design_docs import documents_template, write_full_set
 
@@ -33,7 +33,7 @@ def test_the_mapping_uses_only_known_keys() -> None:
 
 
 def test_the_documents_skill_exists() -> None:
-    text = (files("application_creator.skills") / "documents" / "SKILL.md").read_text(encoding="utf-8")
+    text = (files("buildia.skills") / "documents" / "SKILL.md").read_text(encoding="utf-8")
     assert "name: documents" in text
     assert "template.md" in text
 

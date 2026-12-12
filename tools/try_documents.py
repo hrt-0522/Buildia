@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from application_creator.core.design_docs import documents_table, validate_documents
+from buildia.core.design_docs import documents_table, validate_documents
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M16-documents" / "checks.json"

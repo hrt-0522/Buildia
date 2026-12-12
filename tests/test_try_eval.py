@@ -2,7 +2,7 @@
 
 from try_eval import judge
 
-from application_creator.core.evaluation import ExperimentResults, TestCounts, score
+from buildia.core.evaluation import ExperimentResults, TestCounts, score
 
 
 def judged(score: int) -> dict[str, object]:

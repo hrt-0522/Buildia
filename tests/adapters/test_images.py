@@ -1,6 +1,6 @@
 """エージェントのイメージは、コードの版に合わせる（古いイメージを使って、指示の形が合わなくなるのを防ぐ）。
 
-Mac での M3 の確かめで、M1 のときに作った application-creator-agent:dev を使い続け、
+Mac での M3 の確かめで、M1 のときに作った buildia-agent:dev を使い続け、
 新しいランナーの指示（from_attempt・aws）を古い起動プログラムが受け付けずに止まった。
 """
 
@@ -10,14 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters import images
+from buildia.adapters import images
 
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     real = images.ROOT
-    copy = tmp_path / "application_creator"
-    for rel in ("src/application_creator", "images/agent"):
+    copy = tmp_path / "buildia"
+    for rel in ("src/buildia", "images/agent"):
         shutil.copytree(real / rel, copy / rel, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(real / "uv.lock", copy / "uv.lock")
     return copy
@@ -25,8 +25,8 @@ def root(tmp_path: Path) -> Path:
 
 def test_tag_changes_when_the_code_changes(root: Path) -> None:
     before = images.agent_image_tag(install_sdk=True, install_emulator=True, root=root)
-    assert before.startswith("application-creator-agent:")
-    (root / "src/application_creator/core/models.py").write_text("# 変えた\n", encoding="utf-8")
+    assert before.startswith("buildia-agent:")
+    (root / "src/buildia/core/models.py").write_text("# 変えた\n", encoding="utf-8")
     assert images.agent_image_tag(install_sdk=True, install_emulator=True, root=root) != before
 
 
@@ -41,8 +41,8 @@ def test_tag_changes_with_what_is_installed(root: Path) -> None:
 
 def test_pycache_does_not_change_the_tag(root: Path) -> None:
     before = images.agent_image_tag(install_sdk=False, install_emulator=False, root=root)
-    (root / "src/application_creator/__pycache__").mkdir()
-    (root / "src/application_creator/__pycache__/x.pyc").write_bytes(b"\0")
+    (root / "src/buildia/__pycache__").mkdir()
+    (root / "src/buildia/__pycache__/x.pyc").write_bytes(b"\0")
     assert images.agent_image_tag(install_sdk=False, install_emulator=False, root=root) == before
 
 
@@ -65,24 +65,24 @@ def test_ensure_builds_only_when_missing(monkeypatch: pytest.MonkeyPatch) -> Non
     assert built == [first]
 
 
-def test_old_application_creator_images_are_the_ones_to_remove() -> None:
+def test_old_buildia_images_are_the_ones_to_remove() -> None:
     """M5 の 5 回目の Mac の確かめで、Mac のディスクがいっぱいになった。コードが変わるたびにエージェントの
     イメージを作り、試すたびにプロダクトのイメージを作るのに、古いものを消していなかった。"""
 
     names = [
-        "application-creator-agent:aaaa",
-        "application-creator-agent:bbbb",
-        "application-creator-product:cccc",
+        "buildia-agent:aaaa",
+        "buildia-agent:bbbb",
+        "buildia-product:cccc",
         "baton-agent:eeee",  # 名前を変える前（Baton のころ）のもの
         "baton-product-repo:dddd",  # 前の版の名前（M4 まで）
         "baton-spike-01:latest",  # M0 のスパイク
-        "python:3.12-slim",  # Application Creator のものではないので、触らない
-        "someone/application-creator-agent:x",
+        "python:3.12-slim",  # Buildia のものではないので、触らない
+        "someone/buildia-agent:x",
         "<none>:<none>",
     ]
-    assert images.stale_application_creator_images(names, keep={"application-creator-agent:bbbb"}) == [
-        "application-creator-agent:aaaa",
-        "application-creator-product:cccc",
+    assert images.stale_buildia_images(names, keep={"buildia-agent:bbbb"}) == [
+        "buildia-agent:aaaa",
+        "buildia-product:cccc",
         "baton-agent:eeee",
         "baton-product-repo:dddd",
         "baton-spike-01:latest",
@@ -103,7 +103,7 @@ def test_pruning_also_drops_old_build_cache_and_returns_space_to_the_mac(monkeyp
         return subprocess.CompletedProcess(args, 0, "", "")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    images.prune_application_creator_images(keep=set())
+    images.prune_buildia_images(keep=set())
     builder = [c for c in calls if c[:3] == ["docker", "builder", "prune"]]
     assert len(builder) == 1
     assert any(a.startswith("-") and "f" in a and not a.startswith("--") for a in builder[0])  # 聞き返さない

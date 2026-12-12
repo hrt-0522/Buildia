@@ -1,6 +1,6 @@
 """次に動かすタスクの選び方（決まった手順なのでプログラムで行う）。"""
 
-from application_creator.core.schedule import TaskState, backoff_s, blocked, ready
+from buildia.core.schedule import TaskState, backoff_s, blocked, ready
 
 
 def t(task_id: str, status: str = "pending", *deps: str) -> TaskState:

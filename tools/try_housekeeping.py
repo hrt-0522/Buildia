@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from application_creator.jobs.housekeeping import HOME, Housekeeper
+from buildia.jobs.housekeeping import HOME, Housekeeper
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "housekeeping-try.json"

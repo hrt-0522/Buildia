@@ -6,10 +6,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.server.app import create_app
+from buildia.adapters.state import StateStore
+from buildia.core.models import RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.server.app import create_app
 from tests.server.signin import signed_in
 
 ROLE = RoleSpec(name="要件定義役", writable=["docs/baton/*"])

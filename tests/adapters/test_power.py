@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from application_creator.adapters import power
+from buildia.adapters import power
 
 
 class FakeProcess:

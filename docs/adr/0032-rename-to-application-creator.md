@@ -2,10 +2,11 @@
 title: 'ADR 0032：名前を Baton から Application Creator に変える'
 kicker: APPLICATION CREATOR · 設計判断の記録（ADR）
 numbered: false
-status: accepted
+status: superseded
+superseded_by: '0061'
 date: '2026-12-08'
 meta:
-  - [状態, 'accepted']
+  - [状態, 'superseded（[ADR 0061](0061-rename-to-buildia.md) で名前を Buildia に変えた）']
   - [決めた日, '2026-12-08']
   - [書いた日, '2026-12-12（あとから書き起こした。当時の比べた記録が無い案は、文書と PR から分かる範囲で書いた）']
   - [出典, '[PR #95](https://github.com/hrt-0522/application-creator/pull/95)・[PR #109](https://github.com/hrt-0522/application-creator/pull/109)・[Issue #94](https://github.com/hrt-0522/application-creator/issues/94)']

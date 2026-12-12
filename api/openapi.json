@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Application Creator API",
-    "description": "Application Creator の API。画面・CLI・これからの MCP は、どれもこの API だけを使う。決まり（バージョン・型・失敗の形・一覧の区切り・鍵）は docs/api.md にある。",
+    "title": "Buildia API",
+    "description": "Buildia の API。画面・CLI・これからの MCP は、どれもこの API だけを使う。決まり（バージョン・型・失敗の形・一覧の区切り・鍵）は docs/api.md にある。",
     "version": "1.0.0"
   },
   "paths": {
@@ -7312,7 +7312,7 @@
                 "type": "null"
               }
             ],
-            "description": "Application Creator 全体の SLO（fleet が 5 分ごとに計算する）"
+            "description": "Buildia 全体の SLO（fleet が 5 分ごとに計算する）"
           },
           "gates": {
             "items": {

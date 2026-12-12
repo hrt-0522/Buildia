@@ -25,13 +25,13 @@ from typing import Any
 
 import httpx
 
-from application_creator.adapters.github import GitHub
-from application_creator.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
-from application_creator.adapters.state import StateStore
-from application_creator.core.plan import Plan
-from application_creator.roles import feature_flow
-from application_creator.runner.__main__ import main as runner_main
-from application_creator.runner.product import init_product_repo
+from buildia.adapters.github import GitHub
+from buildia.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
+from buildia.adapters.state import StateStore
+from buildia.core.plan import Plan
+from buildia.roles import feature_flow
+from buildia.runner.__main__ import main as runner_main
+from buildia.runner.product import init_product_repo
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M7-try"
@@ -40,9 +40,9 @@ TITLE = "単語を数える CLI"
 TARGET = "src/wordstat/core.py"
 BREAK = (
     "\n\n# M7 の試し：人がうっかり壊した、の代わり（数が 1 つ多くなる）\n"
-    "_application_creator_try_count_words = count_words\n\n\n"
+    "_buildia_try_count_words = count_words\n\n\n"
     "def count_words(text: str) -> int:  # noqa: F811\n"
-    "    return _application_creator_try_count_words(text) + 1\n"
+    "    return _buildia_try_count_words(text) + 1\n"
 )
 FEATURE_TIMEOUT_S = 90 * 60
 SIGNALS_TIMEOUT_S = 20 * 60
@@ -117,7 +117,7 @@ def break_main(gh: GitHub, api: Api, repo: Path) -> tuple[int, str]:
     if not target.exists():
         raise RuntimeError(f"壊す場所 {TARGET} が無い。設計が要求書のパッケージの形に従っていない")
     target.write_text(target.read_text(encoding="utf-8") + BREAK, encoding="utf-8")
-    ident = ["-c", "user.name=application-creator-try", "-c", "user.email=application-creator@localhost"]
+    ident = ["-c", "user.name=buildia-try", "-c", "user.email=buildia@localhost"]
     git(work, *ident, "commit", "-qam", "chore: count_words を差し替える（M7 の試しで、わざと壊す）")
     gh.push(work, "chore/break-e2e")
     pr = gh.ensure_pr("chore/break-e2e", "chore: count_words を差し替える（わざと壊す）", "M7 の試し。人の役。")
@@ -193,7 +193,7 @@ def try_once() -> dict[str, object]:
             "改善項目のタスクが終わった": store.task_state(item.task_id).status == "done",
             "直した PR がマージされた": bool(fix_pr.get("merged")),
             "入口の Issue が閉じた": signal_issue.get("state") == "closed",
-            "壊した行が main から消えた": "_application_creator_try_count_words" not in fixed_source,
+            "壊した行が main から消えた": "_buildia_try_count_words" not in fixed_source,
             "直した main で baton-signals が通った": signals_after == "success",
         },
         "break_pr": break_pr,

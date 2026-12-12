@@ -2,7 +2,7 @@
 
   uv run python tools/try_egress.py
 
-常駐のプロキシ（application-creator-egress）とぶつからないように、試しの名前とネットワークで
+常駐のプロキシ（buildia-egress）とぶつからないように、試しの名前とネットワークで
 プロキシを起こし、内側のネットワークに入れたコンテナから外へつなごうとする。終わったら片付ける。
 
 結果はすべて runs/M14-egress/ に残す（人に画面の出力を写してもらわない）。
@@ -16,10 +16,10 @@ import traceback
 import uuid
 from pathlib import Path
 
-from application_creator.adapters import egress
-from application_creator.adapters.containers import ContainerSpec, DockerContainers
-from application_creator.adapters.images import ensure_agent_image
-from application_creator.core import egress as rules
+from buildia.adapters import egress
+from buildia.adapters.containers import ContainerSpec, DockerContainers
+from buildia.adapters.images import ensure_agent_image
+from buildia.core import egress as rules
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M14-egress"
@@ -84,7 +84,7 @@ def look(image: str, network: str) -> dict[str, object]:
             network=True,
             network_name=network,
             entrypoint=["python", "-c", PROBE],
-            labels={"application_creator.role": "egress-probe"},
+            labels={"buildia.role": "egress-probe"},
         ),
         180,
     )

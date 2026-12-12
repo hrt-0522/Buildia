@@ -19,8 +19,8 @@ import time
 import traceback
 from pathlib import Path
 
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M2-try"
@@ -69,7 +69,7 @@ def make_repo(path: Path) -> None:
     (path / "README.md").write_text("# M2 の確かめ\n")
     (path / "tests").mkdir()
     (path / "tests" / "test_x.py").write_text("def test_x():\n    assert True\n")
-    ident = ["-c", "user.name=application-creator", "-c", "user.email=Application Creator@example.com"]
+    ident = ["-c", "user.name=buildia", "-c", "user.email=Buildia@example.com"]
     for args in (["init", "-q", "-b", "main"], [*ident, "add", "-A"], [*ident, "commit", "-q", "-m", "init"]):
         subprocess.run(["git", *args], cwd=path, check=True)
 
@@ -79,7 +79,7 @@ def start_runner(home: Path, repo: Path, plan_file: Path, log_name: str) -> subp
     cmd = [
         sys.executable,
         "-m",
-        "application_creator.runner",
+        "buildia.runner",
         "run",
         "--plan",
         str(plan_file),
@@ -106,7 +106,7 @@ def caffeinate_for(pid: int) -> bool:
 
 def containers_of(run_id: str) -> list[str]:
     out = subprocess.run(
-        ["docker", "ps", "-a", "-q", "--filter", f"label=application_creator.run_id={run_id}"],
+        ["docker", "ps", "-a", "-q", "--filter", f"label=buildia.run_id={run_id}"],
         capture_output=True,
         text=True,
         check=False,

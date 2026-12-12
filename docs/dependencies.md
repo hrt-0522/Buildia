@@ -1,7 +1,7 @@
 ---
 title: 依存とライセンス
-kicker: APPLICATION CREATOR · 依存とライセンス
-lead: Application Creator が直接使っている部品と、その版の書き方・使い道・ライセンス。版の固定と更新のしかた、脆弱性の検査。
+kicker: BUILDIA · 依存とライセンス
+lead: Buildia が直接使っている部品と、その版の書き方・使い道・ライセンス。版の固定と更新のしかた、脆弱性の検査。
 numbered: true
 meta:
   - [関係する文書, '[テストの方針](testing.md)・[基本設計書：技術の選定](basic-design.md#stack)・[セキュリティ](security.md)・[制約](constraints.md)']
@@ -12,7 +12,7 @@ meta:
 
 直接の依存だけを並べる（依存の依存は並べない）。版の列は、設定のファイルに書いたとおり。実際に入る版は、ロックのファイル（`uv.lock`・`ui/package-lock.json`）が決める。依存を足す・外す PR で一緒に直す。
 
-ライセンスは、入れた部品の情報（Python はパッケージの情報、画面は `ui/node_modules/<名前>/package.json` の `license`）から写した。どれもオープンソースのライセンスで、Application Creator を 1 人で使うのに妨げはない。
+ライセンスは、入れた部品の情報（Python はパッケージの情報、画面は `ui/node_modules/<名前>/package.json` の `license`）から写した。どれもオープンソースのライセンスで、Buildia を 1 人で使うのに妨げはない。
 
 {#python-runtime}
 ## Python：動かすのに要るもの
@@ -76,7 +76,7 @@ meta:
 | @types/react-dom | `19.3.0`（開発） | React DOM の型 | MIT |
 | @vitejs/plugin-react | `6.3.0`（開発） | React を Vite で使う | MIT |
 | typescript | `7.0.2`（開発） | 型の検査 | Apache-2.0 |
-| vite | `8.3.8`（開発） | 画面を作る（`src/application_creator/server/static/` に書き出す） | MIT |
+| vite | `8.3.8`（開発） | 画面を作る（`src/buildia/server/static/` に書き出す） | MIT |
 | vitest | `5.1.0`（開発） | 画面の部品のテスト | MIT |
 
 画面に入るのは react と react-dom だけ。ほかは作るときと検査のときだけ使う。
@@ -87,7 +87,7 @@ meta:
 {.label-first}
 | イメージ | 固定のしかた | 使い道 | ライセンス |
 |---|---|---|---|
-| `otel/opentelemetry-collector-contrib` | `0.166.0` とダイジェスト（`src/application_creator/adapters/collector.py` の `IMAGE`） | 観測の記録を受けてファイルに書く | Apache-2.0 |
+| `otel/opentelemetry-collector-contrib` | `0.166.0` とダイジェスト（`src/buildia/adapters/collector.py` の `IMAGE`） | 観測の記録を受けてファイルに書く | Apache-2.0 |
 | `tufin/oasdiff` | ダイジェスト（`.github/workflows/ci.yml`） | CI で API の壊す変更を見つける | Apache-2.0 |
 | `ghcr.io/gitleaks/gitleaks` | ダイジェスト（`.github/workflows/ci.yml`） | CI で秘密が入っていないかを見る | MIT |
 | `python:3.12-slim` | ダイジェストで固定（`images/agent/Dockerfile`） | 役のコンテナの土台。中の Python の部品は `uv.lock` から書き出した版を入れる | Python（PSF）と Debian の各部品のライセンス |
@@ -113,7 +113,7 @@ meta:
 - **イメージと Actions**：ダイジェストか SHA で固定する。上げるときは版とダイジェストの両方を変える
 - **更新**：Dependabot（`.github/dependabot.yml`）が PR を出す。uv と npm と役の土台のイメージ（docker）は毎週、GitHub Actions は毎月。出てから 7 日待つ（`cooldown`）。種類ごとに 1 つの PR にまとめる
 - **AWS Emulator**：Dependabot は追えない。セキュリティの直しは最新版にしか出ないので、版の一覧（`LTS/versions.json`）を見て、`images/agent/Dockerfile` の版と 2 つの SHA-256 を一緒に上げる
-- 画面の依存を上げる PR は、書き出した画面（`src/application_creator/server/static`）の作り直しが要る。CI が食い違いで落とすので、作り直してから入れる
+- 画面の依存を上げる PR は、書き出した画面（`src/buildia/server/static`）の作り直しが要る。CI が食い違いで落とすので、作り直してから入れる
 
 {#audit}
 ## 脆弱性の検査

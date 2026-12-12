@@ -7,7 +7,7 @@
 import ast
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parent.parent / "src" / "application_creator"
+SRC = Path(__file__).resolve().parent.parent / "src" / "buildia"
 ONLY_API = ["core", "runner", "server", "roles", "agent"]
 SDK = ("opentelemetry.sdk", "opentelemetry.exporter")
 

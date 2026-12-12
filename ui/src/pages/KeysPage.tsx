@@ -204,9 +204,9 @@ function Made({ made, onDone }: { made: ApiKeyCreated; onDone: () => void }) {
   const origin = window.location.origin;
   const howto =
     made.key.entry === "mcp"
-      ? `claude mcp add application-creator -e APPLICATION_CREATOR_KEY=${made.secret} -e APPLICATION_CREATOR_URL=${origin} -- uv run --directory ~/Private/Tech/Dev/baton python -m application_creator.client.mcp`
+      ? `claude mcp add buildia -e BUILDIA_KEY=${made.secret} -e BUILDIA_URL=${origin} -- uv run --directory ~/Private/Tech/Dev/baton python -m buildia.client.mcp`
       : made.key.entry === "cli"
-        ? `export APPLICATION_CREATOR_URL=${origin}\nexport APPLICATION_CREATOR_KEY=${made.secret}\nuv run application-creator list-products`
+        ? `export BUILDIA_URL=${origin}\nexport BUILDIA_KEY=${made.secret}\nuv run buildia list-products`
         : `${origin}/login#${made.secret}`;
   return (
     <Card title="鍵を作りました" data-testid="made-key">

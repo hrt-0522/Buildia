@@ -4,7 +4,7 @@ uv run python tools/build_openapi.py          # 作り直す
 uv run python tools/build_openapi.py --check  # コードとずれていたら 1 で終わる（CI 用）
 
 同じときに、画面の TypeScript の型（ui/src/lib/schema.ts）も OpenAPI の components.schemas から作る。
-入口の客（CLI と MCP）が読む写し（src/application_creator/client/openapi.json）も書く。
+入口の客（CLI と MCP）が読む写し（src/buildia/client/openapi.json）も書く。
 画面は API の答えを、この型で読む（約束とずれたら、画面の型の検査で落ちる）。
 """
 
@@ -15,12 +15,12 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from application_creator.server.app import create_root_app
+from buildia.server.app import create_root_app
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "api" / "openapi.json"
 TS_OUT = ROOT / "ui" / "src" / "lib" / "schema.ts"
-CLIENT_OUT = ROOT / "src" / "application_creator" / "client" / "openapi.json"  # CLI と MCP の客が読む写し
+CLIENT_OUT = ROOT / "src" / "buildia" / "client" / "openapi.json"  # CLI と MCP の客が読む写し
 Schema = dict[str, Any]
 
 

@@ -10,7 +10,7 @@
 <!-- docs/dependencies.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -52,9 +52,9 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">APPLICATION CREATOR · 依存とライセンス</div>
+  <div class="kicker">BUILDIA · 依存とライセンス</div>
   <h1>依存とライセンス</h1>
-  <p class="lead">Application Creator が直接使っている部品と、その版の書き方・使い道・ライセンス。版の固定と更新のしかた、脆弱性の検査。</p>
+  <p class="lead">Buildia が直接使っている部品と、その版の書き方・使い道・ライセンス。版の固定と更新のしかた、脆弱性の検査。</p>
   <dl class="meta">
     <dt>関係する文書</dt><dd><a href="testing.html">テストの方針</a>・<a href="basic-design.html#stack">基本設計書：技術の選定</a>・<a href="security.html">セキュリティ</a>・<a href="constraints.html">制約</a></dd>
   </dl>
@@ -63,7 +63,7 @@
 <section id="about">
 <h2><span class="num">1</span>この文書について</h2>
 <p>直接の依存だけを並べる（依存の依存は並べない）。版の列は、設定のファイルに書いたとおり。実際に入る版は、ロックのファイル（<code>uv.lock</code>・<code>ui/package-lock.json</code>）が決める。依存を足す・外す PR で一緒に直す。</p>
-<p>ライセンスは、入れた部品の情報（Python はパッケージの情報、画面は <code>ui/node_modules/&lt;名前&gt;/package.json</code> の <code>license</code>）から写した。どれもオープンソースのライセンスで、Application Creator を 1 人で使うのに妨げはない。</p>
+<p>ライセンスは、入れた部品の情報（Python はパッケージの情報、画面は <code>ui/node_modules/&lt;名前&gt;/package.json</code> の <code>license</code>）から写した。どれもオープンソースのライセンスで、Buildia を 1 人で使うのに妨げはない。</p>
 </section>
 
 <section id="python-runtime">
@@ -321,7 +321,7 @@
 <tr>
 <td>vite</td>
 <td><code>8.3.8</code>（開発）</td>
-<td>画面を作る（<code>src/application_creator/server/static/</code> に書き出す）</td>
+<td>画面を作る（<code>src/buildia/server/static/</code> に書き出す）</td>
 <td>MIT</td>
 </tr>
 <tr>
@@ -349,7 +349,7 @@
 <tbody>
 <tr>
 <td><code>otel/opentelemetry-collector-contrib</code></td>
-<td><code>0.166.0</code> とダイジェスト（<code>src/application_creator/adapters/collector.py</code> の <code>IMAGE</code>）</td>
+<td><code>0.166.0</code> とダイジェスト（<code>src/buildia/adapters/collector.py</code> の <code>IMAGE</code>）</td>
 <td>観測の記録を受けてファイルに書く</td>
 <td>Apache-2.0</td>
 </tr>
@@ -424,7 +424,7 @@
 <li><strong>イメージと Actions</strong>：ダイジェストか SHA で固定する。上げるときは版とダイジェストの両方を変える</li>
 <li><strong>更新</strong>：Dependabot（<code>.github/dependabot.yml</code>）が PR を出す。uv と npm と役の土台のイメージ（docker）は毎週、GitHub Actions は毎月。出てから 7 日待つ（<code>cooldown</code>）。種類ごとに 1 つの PR にまとめる</li>
 <li><strong>AWS Emulator</strong>：Dependabot は追えない。セキュリティの直しは最新版にしか出ないので、版の一覧（<code>LTS/versions.json</code>）を見て、<code>images/agent/Dockerfile</code> の版と 2 つの SHA-256 を一緒に上げる</li>
-<li>画面の依存を上げる PR は、書き出した画面（<code>src/application_creator/server/static</code>）の作り直しが要る。CI が食い違いで落とすので、作り直してから入れる</li>
+<li>画面の依存を上げる PR は、書き出した画面（<code>src/buildia/server/static</code>）の作り直しが要る。CI が食い違いで落とすので、作り直してから入れる</li>
 </ul>
 </section>
 
@@ -463,7 +463,7 @@
 </table>
 </section>
 
-<footer class="doc-footer">Application Creator · docs/dependencies.md</footer>
+<footer class="doc-footer">Buildia · docs/dependencies.md</footer>
 
 </main>
 </div>

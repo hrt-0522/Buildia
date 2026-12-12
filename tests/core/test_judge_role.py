@@ -1,7 +1,7 @@
 """LLM の採点役（docs/evaluation.md の「LLM の採点と人の採点」、#117）：読むだけで、点は構造化した出力で返す。"""
 
-from application_creator.core.evaluation import EVALUATOR_VERSION, JUDGE_SCHEMA
-from application_creator.roles import (
+from buildia.core.evaluation import EVALUATOR_VERSION, JUDGE_SCHEMA
+from buildia.roles import (
     JUDGE_VERSION,
     TOOLS_READ,
     UNTRUSTED_INPUT_RULE,

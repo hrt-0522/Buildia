@@ -10,7 +10,7 @@
 import os
 from pathlib import Path
 
-from application_creator.jobs import retention as r
+from buildia.jobs import retention as r
 
 DAY = 86400.0
 NOW = 1_800_000_000.0

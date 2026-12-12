@@ -7,9 +7,9 @@ from typing import Any
 
 from mcp import Client as McpClient
 
-from application_creator.adapters import products
-from application_creator.client import operations
-from application_creator.client.mcp import build_server, exposed
+from buildia.adapters import products
+from buildia.client import operations
+from buildia.client.mcp import build_server, exposed
 from tests.client.conftest import connect
 
 

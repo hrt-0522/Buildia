@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from application_creator.adapters import interviews
-from application_creator.adapters.state import StateStore
-from application_creator.core.interview import InboxItem
-from application_creator.core.models import RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.server.app import create_app
+from buildia.adapters import interviews
+from buildia.adapters.state import StateStore
+from buildia.core.interview import InboxItem
+from buildia.core.models import RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.server.app import create_app
 from tests.server.signin import signed_in, with_cookie
 
 LOCAL = {"Origin": "http://testserver"}

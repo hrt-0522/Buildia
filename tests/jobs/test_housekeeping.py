@@ -9,8 +9,8 @@ import json
 import os
 from pathlib import Path
 
-from application_creator.jobs.housekeeping import INTERVAL_S, RETRY_S, Housekeeper
-from application_creator.jobs.watcher import Watcher
+from buildia.jobs.housekeeping import INTERVAL_S, RETRY_S, Housekeeper
+from buildia.jobs.watcher import Watcher
 
 
 class FakeMac:
@@ -93,7 +93,7 @@ def test_tries_the_uv_cache_again_soon_when_it_was_skipped(tmp_path: Path) -> No
 
 def test_the_watcher_cleans_up_when_idle_but_never_before_a_waiting_job(tmp_path: Path) -> None:
     mac = FakeMac()
-    root = tmp_path / "application_creator"
+    root = tmp_path / "buildia"
     (root / "tools").mkdir(parents=True)
     (root / "tools" / "try_echo.py").write_text("print('動いた')\n", encoding="utf-8")
     fake_uv = tmp_path / "uv"

@@ -10,7 +10,7 @@
 <!-- docs/slo.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -52,9 +52,9 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">APPLICATION CREATOR · 監視の目標</div>
+  <div class="kicker">BUILDIA · 監視の目標</div>
   <h1>監視の目標（SLO）</h1>
-  <p class="lead">Application Creator の何を見て、どこまでを良しとし、外れそうなときにどう知らせるか。5 つの SLO と、誤差の予算の減り方で知らせる決まり。</p>
+  <p class="lead">Buildia の何を見て、どこまでを良しとし、外れそうなときにどう知らせるか。5 つの SLO と、誤差の予算の減り方で知らせる決まり。</p>
   <dl class="meta">
     <dt>状態</dt><dd><span class="badge draft">M12 で作っている</span> 目標の値は仮。28 日を 2 回測ってから見直す</dd>
     <dt>関係する文書</dt><dd><a href="observability.html">観測の設計</a>・<a href="operations.html">運用の手順</a>・<a href="quality.html">品質の要件</a></dd>
@@ -63,7 +63,7 @@
 
 <section id="about">
 <h2><span class="num">1</span>この文書について</h2>
-<p>Application Creator（道具そのもの）を動かし続けるための目標を表す。目標や知らせ方を変えた PR で一緒に直す。記録の出し方と置き場は <a href="observability.html">観測の設計</a>、止まったときにすることは <a href="operations.html">運用の手順</a>、起きたことの記録は <a href="postmortems.html">障害の振り返り</a> にある。お手本は Textbook Creator の監視の目標（docs/operations/slo.md）。</p>
+<p>Buildia（道具そのもの）を動かし続けるための目標を表す。目標や知らせ方を変えた PR で一緒に直す。記録の出し方と置き場は <a href="observability.html">観測の設計</a>、止まったときにすることは <a href="operations.html">運用の手順</a>、起きたことの記録は <a href="postmortems.html">障害の振り返り</a> にある。お手本は Textbook Creator の監視の目標（docs/operations/slo.md）。</p>
 </section>
 
 <section id="principles">
@@ -108,7 +108,7 @@
 <tr>
 <td><code>intake</code></td>
 <td>入口の Issue を 15 分以内に仕分ける</td>
-<td>入口の Issue（ラベル <code>application-creator</code>）のうち、立ってから 15 分以内に仕分けた（<a href="basic-design.html#improvement">11.1</a> の 4 つのどれかにした）もの。止めるスイッチと 1 日の上限で手を付けずに残したものは数えない</td>
+<td>入口の Issue（ラベル <code>buildia</code>）のうち、立ってから 15 分以内に仕分けた（<a href="basic-design.html#improvement">11.1</a> の 4 つのどれかにした）もの。止めるスイッチと 1 日の上限で手を付けずに残したものは数えない</td>
 <td>99%</td>
 <td>出来事 <code>app_creator.intake.triaged</code>（Issue を作ってから仕分けるまでの秒）</td>
 </tr>
@@ -122,7 +122,7 @@
 <tr>
 <td><code>fresh_deploy</code></td>
 <td>新しいコードで動く</td>
-<td>Application Creator の main へのマージのうち、24 時間以内に常駐（サーバーと fleet）がそのコードで動き出したもの</td>
+<td>Buildia の main へのマージのうち、24 時間以内に常駐（サーバーと fleet）がそのコードで動き出したもの</td>
 <td>95%</td>
 <td>出来事 <code>app_creator.service.started</code>（動かすコードのコミットの時刻）と、手元の git の <code>origin/main</code> のコミットの時刻（squash マージなので 1 コミット = 1 マージ）</td>
 </tr>
@@ -135,9 +135,9 @@
 <h2><span class="num">4</span>計算のしかた</h2>
 <ul>
 <li>計算はプログラムがする（合否をエージェントに決めさせない）。Collector が書いた OTLP の JSON Lines のファイル（<code>&lt;root&gt;/telemetry/{traces,metrics,logs}.jsonl</code>。<a href="observability.html#store">集め方と置き場</a>）を DuckDB で読む</li>
-<li>置き場は <code>src/application_creator/adapters/analysis.py</code>（DuckDB でファイルを読む）と <code>src/application_creator/core/slo.py</code>（SLO の定義と、予算と減り方の計算。ほかに依存しない）</li>
+<li>置き場は <code>src/buildia/adapters/analysis.py</code>（DuckDB でファイルを読む）と <code>src/buildia/core/slo.py</code>（SLO の定義と、予算と減り方の計算。ほかに依存しない）</li>
 <li>元にするのは、名前の付いた OTLP のログ（<a href="observability.html#slo-events">SLO の出来事</a>）。メトリクスは集め方（間引き・まとめ）で値が変わるので、数える元にしない</li>
-<li>常駐の fleet が 5 分ごとに計算し、<code>&lt;root&gt;/runs/slo.json</code> に書く。その場で計算するには <code>python -m application_creator.runner slo --root &lt;root&gt;</code></li>
+<li>常駐の fleet が 5 分ごとに計算し、<code>&lt;root&gt;/runs/slo.json</code> に書く。その場で計算するには <code>python -m buildia.runner slo --root &lt;root&gt;</code></li>
 <li>鳴り始めたときと止んだときだけ、<code>&lt;root&gt;/runs/alerts.jsonl</code> に 1 行足す（鳴り続けている間は書かない）</li>
 </ul>
 </section>
@@ -252,7 +252,7 @@
 </ul>
 </section>
 
-<footer class="doc-footer">Application Creator · docs/slo.md</footer>
+<footer class="doc-footer">Buildia · docs/slo.md</footer>
 
 </main>
 </div>

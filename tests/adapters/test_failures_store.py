@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from application_creator.adapters.state import StateStore
+from buildia.adapters.state import StateStore
 
 
 def test_failures_are_kept_in_order(tmp_path: Path) -> None:

@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from application_creator.core import slo
+from buildia.core import slo
 
 DAY = 86400.0
 NOW = 100 * DAY

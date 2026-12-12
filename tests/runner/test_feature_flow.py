@@ -6,12 +6,12 @@ import json
 import subprocess
 from pathlib import Path
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.feature import ExecPlan, ProjectInfo, TaskList
-from application_creator.core.models import FakeAction
-from application_creator.core.plan import Plan, TaskSpec
-from application_creator.roles import feature_flow, feature_tasks
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core.feature import ExecPlan, ProjectInfo, TaskList
+from buildia.core.models import FakeAction
+from buildia.core.plan import Plan, TaskSpec
+from buildia.roles import feature_flow, feature_tasks
+from buildia.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, foundation_files, make_origin
 
 REQUEST = "テキストを 2 つ読み、まとめて出したい。\n"

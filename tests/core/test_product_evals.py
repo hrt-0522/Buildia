@@ -18,10 +18,10 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from application_creator.core.feature import PROJECT_FILE, ProjectInfo
-from application_creator.core.fingerprint import eval_fingerprint, slo_fingerprint
-from application_creator.core.improvement import SIGNAL_LABEL, eval_of
-from application_creator.core.product_evals import (
+from buildia.core.feature import PROJECT_FILE, ProjectInfo
+from buildia.core.fingerprint import eval_fingerprint, slo_fingerprint
+from buildia.core.improvement import SIGNAL_LABEL, eval_of
+from buildia.core.product_evals import (
     EVAL_BASELINE,
     EVAL_RESULTS,
     EVAL_SUITE,
@@ -34,8 +34,8 @@ from application_creator.core.product_evals import (
     evals_fixed_part,
     evals_template,
 )
-from application_creator.core.validators import validate
-from application_creator.roles import foundation_prompt_values, instructions
+from buildia.core.validators import validate
+from buildia.roles import foundation_prompt_values, instructions
 from tests.helpers import write_ai_foundation, write_foundation
 
 SUITE: dict[str, Any] = {
@@ -433,9 +433,9 @@ def test_strange_metric_names_are_refused(tmp_path: Path, fake_gh: Path, bad: st
 
 
 def test_the_eval_mark_is_read_from_the_issue() -> None:
-    assert eval_of("<!-- application-creator-eval: b,a -->") == ["a", "b"]
+    assert eval_of("<!-- buildia-eval: b,a -->") == ["a", "b"]
     assert eval_of("ふつうの Issue") is None
-    assert eval_of("<!-- application-creator-eval: ../x -->") is None
+    assert eval_of("<!-- buildia-eval: ../x -->") is None
 
 
 def test_the_same_metrics_are_the_same_failure() -> None:

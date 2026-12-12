@@ -6,7 +6,7 @@ import httpx
 import pytest
 import try_adopt
 
-from application_creator.adapters.github import GitHub
+from buildia.adapters.github import GitHub
 
 
 def test_the_tool_needs_a_repository_a_title_and_a_body() -> None:
@@ -22,8 +22,8 @@ def test_an_issue_is_opened_with_the_label() -> None:
         return httpx.Response(201, json={"number": 12})
 
     gh = GitHub("o", "r", "tok", transport=httpx.MockTransport(answer))
-    assert gh.open_issue("ボタンを直す", "押しても動かない", ["application-creator"]) == 12
-    assert sent == [{"title": "ボタンを直す", "body": "押しても動かない", "labels": ["application-creator"]}]
+    assert gh.open_issue("ボタンを直す", "押しても動かない", ["buildia"]) == 12
+    assert sent == [{"title": "ボタンを直す", "body": "押しても動かない", "labels": ["buildia"]}]
 
 
 def test_the_expected_kind_must_be_fix_or_feature() -> None:

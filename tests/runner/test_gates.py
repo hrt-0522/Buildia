@@ -3,11 +3,11 @@
 import json
 from pathlib import Path
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.feature import FINDINGS_SCHEMA
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core.feature import FINDINGS_SCHEMA
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.runner.loop import Runner
 from tests.helpers import InlineExecutor, make_repo
 
 AUTHOR = RoleSpec(name="要件定義役", writable=["docs/baton/*"])

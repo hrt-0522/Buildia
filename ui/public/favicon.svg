@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- Application Creator のしるし：「A」の脚と、横棒の代わりの積み木（ADR 0105） -->
+  <!-- Buildia のしるし：「A」の脚と、横棒の代わりの積み木（ADR 0105） -->
   <style>
     .tile { fill: #145ec1; }
     .mark { stroke: #ffffff; fill: none; }

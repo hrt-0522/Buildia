@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.core.doc_catalog import CATALOG, HEADER, validate_catalog
+from buildia.core.doc_catalog import CATALOG, HEADER, validate_catalog
 
 
 def table(rows: dict[str, str]) -> str:

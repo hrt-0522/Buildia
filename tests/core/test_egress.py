@@ -2,8 +2,8 @@
 
 import pytest
 
-from application_creator.core import egress
-from application_creator.core.env import forbidden_keys
+from buildia.core import egress
+from buildia.core.env import forbidden_keys
 
 
 @pytest.mark.parametrize("host", ["api.anthropic.com", "pypi.org", "files.pythonhosted.org", "registry.npmjs.org"])

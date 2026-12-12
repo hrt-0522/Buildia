@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from application_creator.adapters import products
-from application_creator.server import launchd
-from application_creator.server.app import create_root_app
+from buildia.adapters import products
+from buildia.server import launchd
+from buildia.server.app import create_root_app
 from tests.server.signin import signed_in, with_cookie
 
 

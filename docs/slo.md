@@ -1,7 +1,7 @@
 ---
 title: 監視の目標（SLO）
-kicker: APPLICATION CREATOR · 監視の目標
-lead: Application Creator の何を見て、どこまでを良しとし、外れそうなときにどう知らせるか。5 つの SLO と、誤差の予算の減り方で知らせる決まり。
+kicker: BUILDIA · 監視の目標
+lead: Buildia の何を見て、どこまでを良しとし、外れそうなときにどう知らせるか。5 つの SLO と、誤差の予算の減り方で知らせる決まり。
 numbered: true
 meta:
   - [状態, '<span class="badge draft">M12 で作っている</span> 目標の値は仮。28 日を 2 回測ってから見直す']
@@ -11,7 +11,7 @@ meta:
 {#about}
 ## この文書について
 
-Application Creator（道具そのもの）を動かし続けるための目標を表す。目標や知らせ方を変えた PR で一緒に直す。記録の出し方と置き場は [観測の設計](observability.md)、止まったときにすることは [運用の手順](operations.md)、起きたことの記録は [障害の振り返り](postmortems.md) にある。お手本は Textbook Creator の監視の目標（docs/operations/slo.md）。
+Buildia（道具そのもの）を動かし続けるための目標を表す。目標や知らせ方を変えた PR で一緒に直す。記録の出し方と置き場は [観測の設計](observability.md)、止まったときにすることは [運用の手順](operations.md)、起きたことの記録は [障害の振り返り](postmortems.md) にある。お手本は Textbook Creator の監視の目標（docs/operations/slo.md）。
 
 {#principles}
 ## 考え方
@@ -32,9 +32,9 @@ Application Creator（道具そのもの）を動かし続けるための目標�
 |---|---|---|---|---|
 | `fleet_up` | fleet が止まらない | 最初の印から今までの 1 分ずつのうち、fleet の生きている印があった 1 分。印が無くても、決まった形で止めたあと（止めた印から次に起きるまで）と、Mac が眠っていた間は数えない。利用枠・メモリ・ディスクの待ちのあいだも fleet は回るので、良いほうに入る | 99%（予算は約 6.7 時間） | 出来事 `app_creator.fleet.heartbeat`・`stopped`・`slept` |
 | `recovery` | 落ちても 2 分以内に続きから戻る | fleet の再起動のうち、2 分以内に、中断していたタスクを続きから動かし直した回数 | 99% | 出来事 `app_creator.runner.recovered`（前の最後の生きている印から、続きを動かし始めるまでの秒） |
-| `intake` | 入口の Issue を 15 分以内に仕分ける | 入口の Issue（ラベル `application-creator`）のうち、立ってから 15 分以内に仕分けた（[11.1](basic-design.md#improvement) の 4 つのどれかにした）もの。止めるスイッチと 1 日の上限で手を付けずに残したものは数えない | 99% | 出来事 `app_creator.intake.triaged`（Issue を作ってから仕分けるまでの秒） |
+| `intake` | 入口の Issue を 15 分以内に仕分ける | 入口の Issue（ラベル `buildia`）のうち、立ってから 15 分以内に仕分けた（[11.1](basic-design.md#improvement) の 4 つのどれかにした）もの。止めるスイッチと 1 日の上限で手を付けずに残したものは数えない | 99% | 出来事 `app_creator.intake.triaged`（Issue を作ってから仕分けるまでの秒） |
 | `merge_on_green` | CI が通っていないコミットをマージしない | ランナーがした main へのマージのうち、マージしたコミットで CI のチェックがすべて成功していたもの | 100%（破ったら必ず振り返る） | 出来事 `app_creator.task.merged`（マージしたコミットと、CI が通ったコミットが同じか） |
-| `fresh_deploy` | 新しいコードで動く | Application Creator の main へのマージのうち、24 時間以内に常駐（サーバーと fleet）がそのコードで動き出したもの | 95% | 出来事 `app_creator.service.started`（動かすコードのコミットの時刻）と、手元の git の `origin/main` のコミットの時刻（squash マージなので 1 コミット = 1 マージ） |
+| `fresh_deploy` | 新しいコードで動く | Buildia の main へのマージのうち、24 時間以内に常駐（サーバーと fleet）がそのコードで動き出したもの | 95% | 出来事 `app_creator.service.started`（動かすコードのコミットの時刻）と、手元の git の `origin/main` のコミットの時刻（squash マージなので 1 コミット = 1 マージ） |
 
 `merge_on_green` は予算を持たない。1 件でも破れたら、その場で知らせ、振り返りを書く。
 
@@ -42,9 +42,9 @@ Application Creator（道具そのもの）を動かし続けるための目標�
 ## 計算のしかた
 
 - 計算はプログラムがする（合否をエージェントに決めさせない）。Collector が書いた OTLP の JSON Lines のファイル（`<root>/telemetry/{traces,metrics,logs}.jsonl`。[集め方と置き場](observability.md#store)）を DuckDB で読む
-- 置き場は `src/application_creator/adapters/analysis.py`（DuckDB でファイルを読む）と `src/application_creator/core/slo.py`（SLO の定義と、予算と減り方の計算。ほかに依存しない）
+- 置き場は `src/buildia/adapters/analysis.py`（DuckDB でファイルを読む）と `src/buildia/core/slo.py`（SLO の定義と、予算と減り方の計算。ほかに依存しない）
 - 元にするのは、名前の付いた OTLP のログ（[SLO の出来事](observability.md#slo-events)）。メトリクスは集め方（間引き・まとめ）で値が変わるので、数える元にしない
-- 常駐の fleet が 5 分ごとに計算し、`<root>/runs/slo.json` に書く。その場で計算するには `python -m application_creator.runner slo --root <root>`
+- 常駐の fleet が 5 分ごとに計算し、`<root>/runs/slo.json` に書く。その場で計算するには `python -m buildia.runner slo --root <root>`
 - 鳴り始めたときと止んだときだけ、`<root>/runs/alerts.jsonl` に 1 行足す（鳴り続けている間は書かない）
 
 {#alerting}

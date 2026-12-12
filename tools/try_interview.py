@@ -26,13 +26,13 @@ from typing import Any
 import httpx
 import uvicorn
 
-from application_creator.adapters.github import GitHub
-from application_creator.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
-from application_creator.adapters.state import StateStore
-from application_creator.runner.__main__ import main as runner_main
-from application_creator.runner.product import init_product_repo
-from application_creator.server.app import create_app
-from application_creator.server.keys import KeyStore
+from buildia.adapters.github import GitHub
+from buildia.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
+from buildia.adapters.state import StateStore
+from buildia.runner.__main__ import main as runner_main
+from buildia.runner.product import init_product_repo
+from buildia.server.app import create_app
+from buildia.server.keys import KeyStore
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M6-try"

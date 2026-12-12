@@ -6,11 +6,11 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.feature import ExecPlan, ProjectInfo, TaskList, check_exec_plan
-from application_creator.core.plan import Plan
-from application_creator.core.validators import validate
-from application_creator.roles import feature_tasks
+from buildia.adapters.state import StateStore
+from buildia.core.feature import ExecPlan, ProjectInfo, TaskList, check_exec_plan
+from buildia.core.plan import Plan
+from buildia.core.validators import validate
+from buildia.roles import feature_tasks
 from tests.helpers import write_foundation
 
 

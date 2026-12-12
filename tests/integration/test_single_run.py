@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.core.models import FakeAction, RoleSpec, RunSpec
-from application_creator.runner.executors import DockerExecutor
-from application_creator.runner.single_run import run_once
+from buildia.core.models import FakeAction, RoleSpec, RunSpec
+from buildia.runner.executors import DockerExecutor
+from buildia.runner.single_run import run_once
 
 IMPLEMENTER = RoleSpec(
     name="実装役（作り物）",
@@ -128,7 +128,7 @@ def test_fake_role_has_no_network(agent_image: str, worktree: Path, tmp_path: Pa
 def test_container_is_removed(agent_image: str, worktree: Path, tmp_path: Path) -> None:
     run_once(spec(run_id="A-test-remove"), worktree, tmp_path / "run", image=agent_image)
     out = subprocess.run(
-        ["docker", "ps", "-a", "--filter", "label=application_creator.run_id=A-test-remove", "-q"],
+        ["docker", "ps", "-a", "--filter", "label=buildia.run_id=A-test-remove", "-q"],
         capture_output=True,
         text=True,
         check=True,
@@ -143,7 +143,7 @@ def test_cleanup_removes_containers_left_by_a_dead_runner(agent_image: str) -> N
             "run",
             "-d",
             "--label",
-            "application_creator.run_id=A-orphan",
+            "buildia.run_id=A-orphan",
             "--entrypoint",
             "sleep",
             agent_image,
@@ -154,7 +154,7 @@ def test_cleanup_removes_containers_left_by_a_dead_runner(agent_image: str) -> N
     )
     DockerExecutor(agent_image).cleanup(["A-orphan"])
     out = subprocess.run(
-        ["docker", "ps", "-a", "-q", "--filter", "label=application_creator.run_id=A-orphan"],
+        ["docker", "ps", "-a", "-q", "--filter", "label=buildia.run_id=A-orphan"],
         capture_output=True,
         text=True,
         check=True,
@@ -163,7 +163,7 @@ def test_cleanup_removes_containers_left_by_a_dead_runner(agent_image: str) -> N
 
 
 def test_free_memory_of_the_vm_can_be_read(agent_image: str) -> None:
-    from application_creator.adapters.containers import vm_available_mb  # noqa: PLC0415
+    from buildia.adapters.containers import vm_available_mb  # noqa: PLC0415
 
     free = vm_available_mb(agent_image)
     assert free is not None

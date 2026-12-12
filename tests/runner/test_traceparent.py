@@ -9,18 +9,18 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters import interviews, products
-from application_creator.adapters.state import StateStore
-from application_creator.agent.__main__ import run as agent_run
-from application_creator.core.interview import InboxItem
-from application_creator.core.models import RoleSpec, RunRecord, RunSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.core.products import ProductInfo, ProductRequest
-from application_creator.core.telemetry import format_traceparent, parse_traceparent
-from application_creator.core.trace import new_span_id, new_trace_id
-from application_creator.runner.fleet import Fleet
-from application_creator.runner.loop import Runner
-from application_creator.server.app import create_root_app
+from buildia.adapters import interviews, products
+from buildia.adapters.state import StateStore
+from buildia.agent.__main__ import run as agent_run
+from buildia.core.interview import InboxItem
+from buildia.core.models import RoleSpec, RunRecord, RunSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.core.products import ProductInfo, ProductRequest
+from buildia.core.telemetry import format_traceparent, parse_traceparent
+from buildia.core.trace import new_span_id, new_trace_id
+from buildia.runner.fleet import Fleet
+from buildia.runner.loop import Runner
+from buildia.server.app import create_root_app
 from tests.helpers import InlineExecutor, RecordingTelemetry, make_repo
 from tests.server.signin import signed_in
 

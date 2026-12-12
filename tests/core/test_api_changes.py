@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from application_creator.core.api_changes import AcceptedBreaks, unaccepted
+from buildia.core.api_changes import AcceptedBreaks, unaccepted
 
 ROOT = Path(__file__).resolve().parents[2]
 

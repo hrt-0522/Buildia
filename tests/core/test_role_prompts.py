@@ -5,11 +5,11 @@ from string import Template
 
 import pytest
 
-from application_creator.roles import UNTRUSTED_INPUT_RULE, instructions
+from buildia.roles import UNTRUSTED_INPUT_RULE, instructions
 
 ROLES = sorted(
     p.name.removesuffix(".md")
-    for p in files("application_creator.roles").iterdir()
+    for p in files("buildia.roles").iterdir()
     if p.name.endswith(".md") and not p.name.startswith("_")
 )
 
@@ -22,7 +22,7 @@ def test_all_roles_are_listed() -> None:
 
 @pytest.mark.parametrize("role", ROLES)
 def test_every_role_refuses_instructions_in_fetched_text(role: str) -> None:
-    text = (files("application_creator.roles") / f"{role}.md").read_text(encoding="utf-8")
+    text = (files("buildia.roles") / f"{role}.md").read_text(encoding="utf-8")
     values = {name: "x" for name in Template(text).get_identifiers()}
 
     prompt = instructions(role, **values)

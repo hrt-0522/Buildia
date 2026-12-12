@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 import yaml
 
-from application_creator.core.feature import contracts_template
+from buildia.core.feature import contracts_template
 from tests.integration.conftest import docker_available
 
 IDENT = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
@@ -20,8 +20,8 @@ IDENT = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
 @pytest.fixture(autouse=True)
 def need_docker() -> None:
     if not docker_available():
-        if os.environ.get("APPLICATION_CREATOR_REQUIRE_DOCKER") == "1":
-            pytest.fail("Docker が使えない（APPLICATION_CREATOR_REQUIRE_DOCKER=1）")
+        if os.environ.get("BUILDIA_REQUIRE_DOCKER") == "1":
+            pytest.fail("Docker が使えない（BUILDIA_REQUIRE_DOCKER=1）")
         pytest.skip("Docker が使えない")
 
 

@@ -1,14 +1,14 @@
 ---
 title: 使い方
-kicker: APPLICATION CREATOR · 使い方
-lead: Application Creator を使う人（本人 1 人）のための手引き。画面の開き方、アプリの作り方・取り込み方、要求定義の対話、止め方、困ったときに見るところ。
+kicker: BUILDIA · 使い方
+lead: Buildia を使う人（本人 1 人）のための手引き。画面の開き方、アプリの作り方・取り込み方、要求定義の対話、止め方、困ったときに見るところ。
 numbered: true
 meta:
   - [関係する文書, '[運用の手順](operations.md)・[API の設計](api.md)・[利用者と関係者](stakeholders.md)']
 ---
 
 {#about}
-## Application Creator とは
+## Buildia とは
 
 あなたが決めた新しい機能を、AI エージェントが要求定義から main へのマージまで、自分で進める道具。Mac に常駐して動く。
 
@@ -56,7 +56,7 @@ meta:
 
 - **新しいアプリ**：名前（英小文字・数字・ハイフン）と題を入れる。名前が GitHub のリポジトリの名前になる（private で作る）。できたら要求定義から始められる
 - **既存のリポジトリを取り込む**：`owner/名前` を入れる。取り込み役がリポジトリを読み、テストのコマンドなどの約束を書く。CI が無ければ最小の CI を足す。取り込みが main に入ると、Issue を見始める
-- 取り込んだリポジトリで直してほしいこと・足してほしい機能は、Issue を立ててラベル `application-creator` を付ける。ラベルの無い Issue は見ない。直しか機能の追加かは、エージェントが決める
+- 取り込んだリポジトリで直してほしいこと・足してほしい機能は、Issue を立ててラベル `buildia` を付ける。ラベルの無い Issue は見ない。直しか機能の追加かは、エージェントが決める
 
 {#interview}
 ## 要求定義の対話
@@ -96,12 +96,12 @@ meta:
 画面でできることは、CLI と MCP からもできる。どれも同じ API を通る（[画面設計書：入口ごと](screens.md#entries)）。
 
 - **鍵**：画面の「鍵」で、入口（CLI か MCP）を選んで作る。鍵そのものは作ったときに一度だけ出るので、すぐに写す。漏れたら、同じ画面で取り消す
-- **CLI**：Application Creator の置き場所で `uv run application-creator <コマンド>`。コマンドは API の操作と 1 つずつ対応する（`list-products`、`update-product-settings` など。一覧は `--help`）。鍵は環境変数 `APPLICATION_CREATOR_KEY` か、macOS のキーチェーン（`security add-generic-password -s application-creator -a cli -w <鍵>`）。つなぎ先は `APPLICATION_CREATOR_URL`（既定 `http://127.0.0.1:8765`）
+- **CLI**：Buildia の置き場所で `uv run buildia <コマンド>`。コマンドは API の操作と 1 つずつ対応する（`list-products`、`update-product-settings` など。一覧は `--help`）。鍵は環境変数 `BUILDIA_KEY` か、macOS のキーチェーン（`security add-generic-password -s buildia -a cli -w <鍵>`）。つなぎ先は `BUILDIA_URL`（既定 `http://127.0.0.1:8765`）
 - **MCP**：Claude Code に次の 1 行で足す。本番の設定と鍵の操作は MCP には出ない（人が画面で決める）
 
 ```sh
-claude mcp add application-creator -e APPLICATION_CREATOR_KEY=<MCP の鍵> -e APPLICATION_CREATOR_URL=<画面の URL> \
-  -- uv run --directory ~/Private/Tech/Dev/application-creator python -m application_creator.client.mcp
+claude mcp add buildia -e BUILDIA_KEY=<MCP の鍵> -e BUILDIA_URL=<画面の URL> \
+  -- uv run --directory ~/Private/Tech/Dev/buildia python -m buildia.client.mcp
 ```
 
 {#waiting}

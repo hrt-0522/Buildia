@@ -6,9 +6,9 @@ Colima がコンテナに見せるのはホームの下（と /tmp/colima）だ�
 import subprocess
 from pathlib import Path
 
-from application_creator.adapters.containers import ContainerOutcome, ContainerSpec
-from application_creator.core.models import RoleSpec, RunSpec
-from application_creator.runner.single_run import run_once
+from buildia.adapters.containers import ContainerOutcome, ContainerSpec
+from buildia.core.models import RoleSpec, RunSpec
+from buildia.runner.single_run import run_once
 
 
 class Recorder:

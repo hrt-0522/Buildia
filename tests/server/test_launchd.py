@@ -1,4 +1,4 @@
-"""Application Creator サーバーを launchd で常駐させる（基本設計書 2 節）。plist の中身を確かめる。"""
+"""Buildia サーバーを launchd で常駐させる（基本設計書 2 節）。plist の中身を確かめる。"""
 
 import plistlib
 import socket
@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.server import launchd
-from application_creator.server.launchd import (
+from buildia.server import launchd
+from buildia.server.launchd import (
     LABEL,
     PortInUseError,
     install,
     instance_of,
-    is_application_creator_health,
+    is_buildia_health,
     plist_bytes,
 )
 
@@ -27,7 +27,7 @@ def test_plist_runs_the_server_and_keeps_it_alive(tmp_path: Path) -> None:
     assert data["ProgramArguments"] == [
         "/x/.venv/bin/python",
         "-m",
-        "application_creator.server",
+        "buildia.server",
         "serve",
         "--home",
         str(tmp_path / "home"),
@@ -53,10 +53,10 @@ def test_install_refuses_a_port_someone_else_uses(tmp_path: Path, monkeypatch: p
             install(tmp_path / "home", port)
 
 
-def test_health_proves_it_is_this_application_creator(tmp_path: Path) -> None:
-    assert is_application_creator_health({"ok": True, "instance": instance_of(tmp_path)}, tmp_path)
-    assert not is_application_creator_health({"ok": True, "instance": instance_of(tmp_path / "x")}, tmp_path)
-    assert not is_application_creator_health("<html>ほかのアプリ</html>", tmp_path)
+def test_health_proves_it_is_this_buildia(tmp_path: Path) -> None:
+    assert is_buildia_health({"ok": True, "instance": instance_of(tmp_path)}, tmp_path)
+    assert not is_buildia_health({"ok": True, "instance": instance_of(tmp_path / "x")}, tmp_path)
+    assert not is_buildia_health("<html>ほかのアプリ</html>", tmp_path)
 
 
 def test_the_service_runs_the_server_for_a_root() -> None:
@@ -64,7 +64,7 @@ def test_the_service_runs_the_server_for_a_root() -> None:
     assert data["ProgramArguments"] == [
         "/py",
         "-m",
-        "application_creator.server",
+        "buildia.server",
         "serve",
         "--root",
         "/r",
@@ -84,20 +84,21 @@ def test_the_service_gets_the_path_to_find_docker() -> None:
 def test_install_removes_the_server_installed_under_the_old_name(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Baton から Application Creator に名前を変えた。
+    """Baton から Application Creator に名前を変えた（今は Buildia）。
 
     古い名前（dev.baton.server）で置いた常駐が残ると、同じポートを取り合う。
     """
 
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(launchd, "PLIST", tmp_path / f"{launchd.LABEL}.plist")
-    monkeypatch.setattr(launchd, "OLD_PLIST", tmp_path / "dev.baton.server.plist")
-    launchd.OLD_PLIST.write_bytes(b"old")
+    old_plist = tmp_path / "dev.baton.server.plist"
+    monkeypatch.setattr(launchd, "OLD_PLISTS", (old_plist,))
+    old_plist.write_bytes(b"old")
     calls: list[list[str]] = []
     monkeypatch.setattr(subprocess, "run", lambda args, **_: calls.append(args))
     monkeypatch.setattr(launchd, "port_in_use", lambda port: False)
     launchd.install(tmp_path / "home", 8765)
-    assert not launchd.OLD_PLIST.exists()
+    assert not old_plist.exists()
     assert launchd.PLIST.exists()
     assert calls[0][:2] == ["launchctl", "bootout"]
     assert calls[0][-1] == str(tmp_path / "dev.baton.server.plist")

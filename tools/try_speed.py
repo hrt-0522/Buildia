@@ -4,7 +4,7 @@
 
   {"kind": "try", "script": "try_speed.py", "args": ["before"]}
 
-画面の URL は runs/M8-try/checks.json の url。置き場所（既定は ~/Private/Tech/Dev/application-creator-home）に、
+画面の URL は runs/M8-try/checks.json の url。置き場所（既定は ~/Private/Tech/Dev/buildia-home）に、
 測るだけの
 鍵（read）を作り、終わったら取り消す。画面の HTML・JS・CSS と、画面が最初に読む API、アプリごとの主な API を
 3 回ずつ読み、1 回目と、3 回の中の真ん中の時間（ミリ秒）を runs/M8-speed/<名前>.json に残す。
@@ -19,11 +19,11 @@ from pathlib import Path
 
 import httpx2 as httpx
 
-from application_creator.server.keys import KeyStore
+from buildia.server.keys import KeyStore
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M8-speed"
-DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "application-creator-home"
+DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "buildia-home"
 TRIES = 3
 PER_PRODUCT = [
     "",

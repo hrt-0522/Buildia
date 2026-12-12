@@ -1,3 +1,1 @@
-"""Application Creator：要求定義から main へのマージまでを、AI エージェントの自律的なループで回す。"""
-
-__version__ = "0.0.0"
+"""前の名前（Application Creator）の入口だけを残したパッケージ。中身は buildia にある（ADR 0061）。"""

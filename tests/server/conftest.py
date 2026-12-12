@@ -8,13 +8,13 @@ from urllib.parse import urlsplit
 import pytest
 from playwright.sync_api import Page, sync_playwright
 
-from application_creator.adapters import products
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.core.products import ProductInfo, ProductRequest
-from application_creator.runner.loop import Runner
-from application_creator.server.keys import KeyStore
+from buildia.adapters import products
+from buildia.adapters.state import StateStore
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.core.products import ProductInfo, ProductRequest
+from buildia.runner.loop import Runner
+from buildia.server.keys import KeyStore
 from tests.helpers import InlineExecutor, make_repo
 
 ROLE = RoleSpec(name="実装役", writable=["src/*"])
@@ -86,9 +86,9 @@ def page(base_url: str) -> Iterator[Page]:
     with sync_playwright() as p:
         try:
             # 手元に別の版の Chromium しか無いときは、その場所を渡せる
-            browser = p.chromium.launch(executable_path=os.environ.get("APPLICATION_CREATOR_CHROMIUM") or None)
+            browser = p.chromium.launch(executable_path=os.environ.get("BUILDIA_CHROMIUM") or None)
         except Exception as exc:
-            if os.environ.get("APPLICATION_CREATOR_REQUIRE_BROWSER") == "1":
+            if os.environ.get("BUILDIA_REQUIRE_BROWSER") == "1":
                 raise
             pytest.skip(f"Chromium が使えない：{exc}")
         page = browser.new_page(viewport={"width": 1280, "height": 900})

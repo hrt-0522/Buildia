@@ -30,6 +30,7 @@ import httpx
 from application_creator.adapters import git, products
 from application_creator.adapters.github import GitHub
 from application_creator.core.products import ProductInfo
+from application_creator.jobs import retention
 from application_creator.server import launchd
 from application_creator.server.keys import KeyStore
 
@@ -59,17 +60,24 @@ def import_product(root: Path, folder: Path, title: str) -> None:
     products.register(root, info)
 
 
-def stop_old_fleet(root: Path) -> None:
+def stop_old_fleet(root: Path) -> bool:
     """前に起こした fleet を止める（新しいコードで、サーバーに起こし直させる）。途中の実行は、起こし直したあとに
-    ランナーがやり直す（基本設計書 8.3 節）。"""
+    ランナーがやり直す（基本設計書 8.3 節）。止まった（か、もともと動いていなかった）なら True。"""
     try:
         pid = int(json.loads((root / "fleet.json").read_text(encoding="utf-8"))["pid"])
     except (OSError, ValueError, KeyError):
-        return
+        return True
     try:
         os.kill(pid, signal.SIGTERM)
     except ProcessLookupError:
-        return
+        return True
+    for _ in range(60):  # 30 秒まで待つ
+        time.sleep(0.5)
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+    return False
 
 
 def health_of(port: int) -> dict[str, Any] | None:
@@ -236,9 +244,11 @@ def main(argv: list[str]) -> int:
                 import_product(root, folder, title)
         port = choose_port(root)
         plist = launchd.install(root, port, "--root")
-        stop_old_fleet(root)
+        # fleet が止まっている間に、試しのアプリの古いものを removed/ へ移す（最新 3 つを残す。#204、ADR 0107）
+        retired = retention.retire_trial_apps(root, keep=retention.TRIAL_KEEP - 1) if stop_old_fleet(root) else []
         result: dict[str, object] = {
             "root": str(root),
+            "retired_trial_apps": retired,
             "plist": str(plist),
             "url": f"http://127.0.0.1:{port}",
             "login": screen_login(root, port),

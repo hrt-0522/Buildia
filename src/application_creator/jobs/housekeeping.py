@@ -11,7 +11,8 @@ uv のキャッシュも 18GB にふくらんだ。ランナーは起きると�
 - uv のキャッシュ（`uv cache clean`。次の uv sync で取り直すだけ）。
   ただし Claude のデスクトップアプリが動いているあいだは消さない（アプリがそのキャッシュにある道具を使う）。
   uv が動いているあいだも消さない
-観測の記録・プロダクトの記録・作業ツリーには触らない。結果は runs/jobs/housekeeping.json に残す。
+記録は、人が決めた残す期間（retention.py、#204、ADR 0107）を過ぎたものだけを片付ける（実行ごとのログは 60 日など）。
+結果は runs/jobs/housekeeping.json に残す。
 
 決まったコマンドを起こすだけにする（jobs はほかの層を使わない）。
 """
@@ -23,10 +24,13 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from application_creator.jobs import retention
+
 INTERVAL_S = 6 * 3600  # 前の片付けからこれだけ過ぎたら、手が空いたときにまた片付ける
 RETRY_S = 30 * 60  # uv のキャッシュを飛ばしたときは、これだけ過ぎたらまた試す（アプリを閉じている間に消す）
 BUILD_CACHE_KEEP = "24h"  # 今作ったばかりのビルドのキャッシュは残す（次の作り直しを速くする）
 CLAUDE_APP = "Claude.app/Contents/MacOS/Claude"  # デスクトップアプリの本体（pgrep -f で探す）
+HOME = Path.home() / "Private" / "Tech" / "Dev" / "application-creator-home"  # 常駐のアプリの置き場所（M8）
 
 Run = Callable[[list[str]], tuple[int, str]]
 
@@ -44,7 +48,10 @@ class Housekeeper:
         run: Run | None = None,
         interval_s: float = INTERVAL_S,
         clock: Callable[[], float] = time.time,
+        home: Path | None = None,
     ) -> None:
+        self.root = root
+        self.home = home  # アプリの置き場所。None なら記録は片付けない
         self.record = root / "runs" / "jobs" / "housekeeping.json"
         self.uv = uv
         self._command = run or _run
@@ -78,6 +85,15 @@ class Housekeeper:
         code, out = self._call([self.uv, "cache", "clean"])
         return "cleaned" if code == 0 else f"failed: {out[-300:]}"
 
+    def _retention(self) -> dict[str, object]:
+        """残す期間を過ぎた記録を片付ける。失敗しても、ほかの片付けの記録は残す。"""
+        if self.home is None:
+            return {"skipped": "置き場所が無い"}
+        try:
+            return dict(retention.tidy(self.home, self.root, now=self.clock()))
+        except OSError as exc:
+            return {"failed": f"{type(exc).__name__}: {exc}"}
+
     def run(self) -> dict[str, object]:
         report: dict[str, object] = {"at": self.clock(), "mac_free_gb_before": _free_gb()}
         steps = {
@@ -89,6 +105,7 @@ class Housekeeper:
             code, out = self._call(command)
             report[name] = {"exit_code": code, "tail": out[-300:]}
         report["uv_cache"] = self._uv_cache()
+        report["retention"] = self._retention()
         report["mac_free_gb_after"] = _free_gb()
         self.record.parent.mkdir(parents=True, exist_ok=True)
         self.record.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")

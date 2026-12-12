@@ -351,7 +351,7 @@
 <tr>
 <td>ディスクが足りない</td>
 <td>Mac か Colima の VM の空きが 4GB を切り、新しいコンテナを起こさずに待っている。書き込みで <code>No space left on device</code>（Errno 28）</td>
-<td>ランナーは起きるたびに、古いイメージと 24 時間使っていないビルドのキャッシュを消し、VM の空きを Mac に返す（<code>adapters/images.py</code>）。受け口の見張りも、手が空いていれば 6 時間ごとに、名前の無い古い層と 24 時間使っていないビルドのキャッシュを消して VM の空きを Mac に返し、uv のキャッシュを消す（<code>jobs/housekeeping.py</code>。結果は <code>runs/jobs/housekeeping.json</code>）。uv のキャッシュは、Claude のデスクトップアプリか uv が動いている間は消さず、30 分ごとにまた見る。一度だけ動かすなら受け口で <code>try_housekeeping.py</code>（<code>runs/housekeeping-try.json</code>）。それでも足りなければ、受け口で <code>try_cleanup.py</code> を頼む（ビルドのキャッシュを全部消す。結果は <code>runs/cleanup.json</code>）。観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる</td>
+<td>ランナーは起きるたびに、古いイメージと 24 時間使っていないビルドのキャッシュを消し、VM の空きを Mac に返す（<code>adapters/images.py</code>）。受け口の見張りも、手が空いていれば 6 時間ごとに、名前の無い古い層と 24 時間使っていないビルドのキャッシュを消して VM の空きを Mac に返し、uv のキャッシュを消す（<code>jobs/housekeeping.py</code>。結果は <code>runs/jobs/housekeeping.json</code>）。uv のキャッシュは、Claude のデスクトップアプリか uv が動いている間は消さず、30 分ごとにまた見る。一度だけ動かすなら受け口で <code>try_housekeeping.py</code>（<code>runs/housekeeping-try.json</code>）。それでも足りなければ、受け口で <code>try_cleanup.py</code> を頼む（ビルドのキャッシュを全部消す。結果は <code>runs/cleanup.json</code>）。同じときに、記録も決めた期間で片付ける（実行ごとのログは 60 日など。<a href="adr/0107-retention.html">ADR 0107</a>）。それ以外の観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる</td>
 </tr>
 <tr>
 <td>ディスクのあと Docker が I/O エラーを返し続ける</td>

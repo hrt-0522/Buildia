@@ -302,6 +302,13 @@
 <td>案はプログラムが機械の採点だけで出す（LLM の点を使わない）。本番を変えるのは、人が API か画面で採用したときだけ。ランナーと評価は書かない（テストが書く場所と呼ぶ場所を確かめる）。案の基準が今の本番と違えば断る。決めたことは <code>&lt;root&gt;/config/audit.jsonl</code> に残す。採用・見送り・巻き戻しは <code>admin</code> の範囲を求める（<code>server/config_api.py</code> の <code>ADMIN_ONLY</code>）</td>
 <td>ある</td>
 </tr>
+<tr>
+<td>T17</td>
+<td>E・T</td>
+<td>クラウドのセッションで動く役が、GitHub に好きな枝を push する（main・ほかの実行の指示書・<code>.github/</code>）</td>
+<td>書けても届かないようにする：main はルールセットで PR と App のチェックだけ、<code>ac/task-*</code> は App だけ。ランナーは差分の範囲・<code>result.json</code> の形・指示書の枝が自分のコミットのままかを確かめ、合否は CI とプログラムが決める。起こす数と時間に柵（1 時間 10 回・同時 3・60 分）。止めるスイッチと鍵の取り消しで止める（<a href="basic-design.html#sandbox">9.5・10.3</a>、<a href="adr/0060-agent-runs-in-claude-code-cloud.html">ADR 0060</a>）</td>
+<td>まだ（#196・#199）</td>
+</tr>
 </tbody>
 </table>
 </section>
@@ -313,6 +320,7 @@
 <li>エージェントのコンテナに渡すのは Claude のトークンだけ。GitHub の権限と本物の AWS の認証情報は渡さない</li>
 <li>API の鍵は、サーバーには SHA-256 のハッシュだけを残す。鍵そのものは作ったときに一度だけ見せる。作るのは受け口を通して頼み、人にコマンドを打ってもらわない（<a href="api.html#keys">API の設計</a>）</li>
 <li>認証の形（プランのトークンか API キーか）は、設定 1 か所で切り替える（<a href="basic-design.html#sandbox">9.3</a>）</li>
+<li>予定タスクの鍵（<code>/fire</code> の鍵）は人が claude.ai の画面で作り、キーチェーン <code>application-creator-cloud-routine</code> に置く。クラウドの環境の変数と準備の台本には秘密を入れない（平文で残るため）</li>
 </ul>
 </section>
 
@@ -347,6 +355,11 @@
 <td>エージェントが書いたコードに、悪い中身が入って main に入る</td>
 <td>テストと CI が通れば入る。レビュー役の指摘で止まるのは 2 周まで</td>
 <td>範囲の検査と CI で守る。デプロイは本人の側で決める（Application Creator の外）</td>
+</tr>
+<tr>
+<td>クラウドのセッションは、プランの利用者の GitHub の権限で push できる</td>
+<td>push の先を GitHub の側で絞らない（Claude Code のクラウドの作り）</td>
+<td>ルールセットとランナーの検査で、main と合否に届かないようにする（T17）。<code>claude/*</code> の枝は使い捨て。受け入れる</td>
 </tr>
 <tr>
 <td>AWS Emulator は IAM とリソースポリシーを評価しない</td>

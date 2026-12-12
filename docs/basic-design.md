@@ -303,6 +303,9 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
   - /fire が 429 なら `rate_limited`（`Retry-After`、無ければ 1 時間）として利用枠の待ちと同じに扱う。鍵が無効（401・403）やほかの断りは `agent_error`。60 分で結果の枝が来なければ時間切れ（`container_error`）
 - VM は約 4 vCPU・16GB・30GB、Ubuntu、Docker あり（デーモンは役の指示で起こす）。プランの利用枠で動き、VM の別料金は無い
 - 環境は「Buildia」（Limited・パッケージの置き場だけ・MCP の通り道なし）。AWS Emulator を使うなら `downloads.aws.com` を許可に足す。Docker Hub からは匿名で取らない（回数の上限に当たる）。役のイメージは ghcr.io に置き、ダイジェストで取る
+- 予定タスクの指示はリポジトリの `src/buildia/roles/_cloud_session.md`（`roles.cloud_session_prompt()`、外の文に従わない約束つき）が正本。予定タスクには、これを写して置く（リポジトリの名前は書かない）。役の中身は指示書の `prompt` で渡すので、予定タスクは役ごとに分けなくてよい。モデルは予定タスクの設定で決まる（指示書の `model` は記録だけ）
+- ランナーは GitHub への git（指示書の枝の push・結果の枝の取得と片付け）を PAT で行う。PAT は環境変数（`http.extraheader`）で git に渡し、引数や記録に出さない（`adapters/github.git_auth_env`）
+- 本物の流れの試しは `tools/try_cloud_runner.py`（`runs/M19-cloud/runner.json`）。許可していない名前（example.com）が断られ、パッケージの置き場に届くことも確かめる
 - 予定タスクの鍵は人が claude.ai の画面で作り、キーチェーン `buildia-cloud-routine` に「URL と鍵」を置く
 - 起こし方の試しは `tools/try_cloud.py`（`runs/M19-cloud/checks.json`）。`claude --cloud` は端末の無いプログラムからは動かないので、プログラムからは `/fire` だけを使う
 

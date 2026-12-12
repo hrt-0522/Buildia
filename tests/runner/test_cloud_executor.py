@@ -280,3 +280,18 @@ def test_no_more_than_the_session_limit_run_at_once(tmp_path: Path) -> None:
     first.join(5)
     second.join(5)
     assert len(seen) == 2
+
+
+def test_git_runs_with_the_runner_credentials(tmp_path: Path) -> None:
+    # 本物では origin は https://github.com/…。認証は環境変数（http.extraheader）で git に渡す。
+    # ここでは同じ仕組みで、環境変数の insteadOf が無いと届かない URL にして確かめる
+    origin, repo = setup(tmp_path)
+    fake = "https://example.invalid/repo.git"
+    git(repo, "remote", "set-url", "origin", fake)
+    env = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": f"url.{origin}.insteadOf", "GIT_CONFIG_VALUE_0": fake}
+    session = FakeSession(origin, tmp_path / "s", write("src/mul.py", "x = 1\n"))
+    clock = Clock()
+    run = CloudSessionExecutor(
+        session, InlineChecker(), poll_s=1, time_limit_min=1, clock=clock, sleep=clock.sleep, git_env=env
+    )
+    assert run(spec(), repo, tmp_path / "run").verdict == "passed"

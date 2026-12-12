@@ -53,6 +53,11 @@ def _read(role: str) -> str:
 UNTRUSTED_INPUT_RULE = _read("_untrusted")
 
 
+def cloud_session_prompt() -> str:
+    """クラウドの予定タスクに置く指示（M19、基本設計書 9.5）。役の中身は指示書の prompt で渡す。"""
+    return _read("_cloud_session").rstrip() + "\n\n" + UNTRUSTED_INPUT_RULE
+
+
 def instructions(role: str, **values: str) -> str:
     return Template(_read(role)).substitute(values).rstrip() + "\n\n" + UNTRUSTED_INPUT_RULE
 

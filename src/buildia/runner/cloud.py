@@ -8,7 +8,7 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from buildia.adapters import cloud_sessions as cloud
@@ -43,6 +43,7 @@ class CloudSessionExecutor:
         sleep: Callable[[float], None] = time.sleep,
         budget: FireBudget | None = None,
         max_sessions: int = 3,
+        git_env: Mapping[str, str] | None = None,
     ) -> None:
         self.routine = routine
         self.checker = checker
@@ -53,6 +54,7 @@ class CloudSessionExecutor:
         self.sleep = sleep
         self.budget = budget or FireBudget()  # 1 時間に 10 回まで
         self.max_sessions = max_sessions
+        self.git_env = git_env  # GitHub に届くための認証（PAT を http.extraheader で渡す）。コマンドの引数には出さない
         self.slots = threading.BoundedSemaphore(max_sessions)  # 同時に動くセッションは max_sessions まで
 
     def __call__(self, spec: RunSpec, worktree: Path, run_dir: Path) -> RunRecord:
@@ -67,26 +69,28 @@ class CloudSessionExecutor:
             raise RuntimeError(f"作業ツリーにコミットしていない変更がある（クラウドに渡せない）：{dirty[:5]}")
         task = CloudTask.from_run_spec(spec, base_commit=git.head(worktree), time_limit_min=self.time_limit_min)
         (run_dir / "task.json").write_text(task.model_dump_json(indent=2), encoding="utf-8")
-        cloud.delete_remote_branch(worktree, task.result_branch, self.remote)  # 前の回の結果を取り違えない
+        cloud.delete_remote_branch(
+            worktree, task.result_branch, self.remote, self.git_env
+        )  # 前の回の結果を取り違えない
         if (next_at := self.budget.take(time.time())) is not None:
             log.info("%s：1 時間に %d 回の柵に当たった。%s まで待つ", spec.run_id, self.budget.per_hour, next_at)
             limited = cloud.FireOutcome(
                 "rate_limited", retry_after_s=max(next_at - time.time(), 1), detail="起こすのは 1 時間に決めた回数まで"
             )
             return self._without_session(spec, worktree, run_dir, started, limited)
-        task_commit = cloud.push_task(worktree, task, self.remote)
+        task_commit = cloud.push_task(worktree, task, self.remote, self.git_env)
         fired = self.routine.fire(fire_text(task))
         log.info("%s をクラウドで起こした：%s %s", spec.run_id, fired.kind, fired.session_url or "")
         if fired.kind != "started":
             return self._without_session(spec, worktree, run_dir, started, fired)
         logs = [f"session: {fired.session_id} {fired.session_url}", f"task: {task_commit}"]
         deadline = self.clock() + self.time_limit_min * 60
-        while cloud.remote_head(worktree, task.result_branch, self.remote) is None:
+        while cloud.remote_head(worktree, task.result_branch, self.remote, self.git_env) is None:
             if self.clock() >= deadline:
                 logs.append(f"{self.time_limit_min} 分たっても結果の枝が来ない")
                 return self._done(spec, worktree, run_dir, started, logs, timed_out=True, session_url=fired.session_url)
             self.sleep(self.poll_s)
-        result_commit = cloud.fetch_commit(worktree, task.result_branch, self.remote)
+        result_commit = cloud.fetch_commit(worktree, task.result_branch, self.remote, self.git_env)
         logs.append(f"result: {result_commit}")
         if problem := self._integrity(worktree, task, task_commit, result_commit):
             logs.append(problem)
@@ -94,8 +98,8 @@ class CloudSessionExecutor:
         result = self._read_result(worktree, result_commit, spec.run_id)
         cloud.apply_diff(worktree, task_commit, result_commit, exclude=[TASK_DIR.rstrip("/")])
         # 取り込んだら枝を消す（記録は run_dir に残した。指示書の枝は次の回に上書きされるが、残さない）
-        cloud.delete_remote_branch(worktree, task.result_branch, self.remote)
-        cloud.delete_remote_branch(worktree, task_branch(task.run_id), self.remote)
+        cloud.delete_remote_branch(worktree, task.result_branch, self.remote, self.git_env)
+        cloud.delete_remote_branch(worktree, task_branch(task.run_id), self.remote, self.git_env)
         if result is not None:
             (run_dir / layout.RESULT_FILE).write_text(result.to_agent_result().model_dump_json(), encoding="utf-8")
             (run_dir / "cloud-result.json").write_text(result.model_dump_json(indent=2), encoding="utf-8")
@@ -105,7 +109,7 @@ class CloudSessionExecutor:
 
     def _integrity(self, worktree: Path, task: CloudTask, task_commit: str, result_commit: str) -> str | None:
         """結果が、ランナーの置いた指示書の上に積まれているか。指示書の枝と指示書が書き換えられていないか。"""
-        if cloud.remote_head(worktree, task_branch(task.run_id), self.remote) != task_commit:
+        if cloud.remote_head(worktree, task_branch(task.run_id), self.remote, self.git_env) != task_commit:
             return "指示書の枝が書き換えられた"
         if not cloud.is_ancestor(worktree, task_commit, result_commit):
             return "結果が指示書のコミットの上に無い"

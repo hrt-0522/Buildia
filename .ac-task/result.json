@@ -1,0 +1,15 @@
+{
+  "run_id": "m19-spike-1",
+  "status": "implemented",
+  "files_changed": [
+    "spike/calc.py",
+    "spike/test_calc.py"
+  ],
+  "tests_passed": true,
+  "docker_ok": false,
+  "emulator_ok": false,
+  "model": "claude-opus-5-5",
+  "started_at": "2026-12-12T15:52:00Z",
+  "finished_at": "2026-12-12T15:52:29Z",
+  "notes": "pytest: python -m pytest spike/ が終了コード 0（1 passed）。初めは `from calc import add` で ModuleNotFoundError になったので、test_calc.py で calc.py をファイルの場所から読むように直した。 docker: dockerd を背景で起こし、`docker run --rm hello-world` を 1 回動かしたが終了コード 125。最後の行: `docker: Error response from daemon: unknown: failed to resolve reference \"docker.io/library/hello-world:latest\": unexpected status from HEAD request to https://registry-1.docker.io/v2/library/hello-world/manifests/latest: 429 Too Many Requests`。 AWS Emulator: 取れなかった（curl 終了コード 22、`curl: (22) The requested URL returned error: 403`。エージェントのプロキシが downloads.aws.com:443 を connect_rejected（このセッションのネットワーク設定でこのホストは許されていない））。 そのため、ハッシュの確かめ・apt-get install・起動・health の待ちには進んでいない（ハッシュ未確認、起動せず）。"
+}

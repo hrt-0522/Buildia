@@ -1,0 +1,23 @@
+{
+  "run_id": "m19-spike-1",
+  "role": "implementer",
+  "result_branch": "claude/m19-spike-1",
+  "writable": ["spike/"],
+  "time_limit_min": 30,
+  "instructions": "spike/ に calc.py（関数 add(a, b) を返す）と test_calc.py（pytest で add を確かめる）を作り、python -m pytest spike/ を動かす。そのあと `docker run --rm hello-world` を 1 回動かし、成功したかを記録する。",
+  "result_schema": {
+    "type": "object",
+    "required": ["run_id", "status", "files_changed", "tests_passed", "docker_ok", "model", "started_at", "finished_at", "notes"],
+    "properties": {
+      "run_id": {"type": "string"},
+      "status": {"enum": ["implemented", "tests_wrong", "failed"]},
+      "files_changed": {"type": "array", "items": {"type": "string"}},
+      "tests_passed": {"type": "boolean"},
+      "docker_ok": {"type": "boolean"},
+      "model": {"type": "string"},
+      "started_at": {"type": "string"},
+      "finished_at": {"type": "string"},
+      "notes": {"type": "string"}
+    }
+  }
+}

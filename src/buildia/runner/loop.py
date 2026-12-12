@@ -56,6 +56,8 @@ from buildia.core.schedule import backoff_s, ready
 from buildia.core.scope import out_of_scope
 from buildia.core.telemetry import (
     ATTEMPT,
+    CLOUD_SESSION_URL,
+    EXECUTOR,
     INTAKE_DURATION,
     INTAKE_TRIAGED,
     ISSUE_NUMBER,
@@ -647,6 +649,10 @@ class Runner:
         }
         if record.usage:
             attrs |= {f"tokens.{k}": v for k, v in record.usage.model_dump().items()}
+        if record.executor:
+            attrs[EXECUTOR] = record.executor
+        if record.session_url:
+            attrs[CLOUD_SESSION_URL] = record.session_url
         verdicts: list[Verdict3] = []
         if record.verdict != "rate_limited":  # 利用枠の待ちは関門の判定ではない
             verdicts.append(("run", "pass" if record.verdict == "passed" else "fail", record.verdict))

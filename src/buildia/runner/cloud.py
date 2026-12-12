@@ -57,7 +57,8 @@ class CloudSessionExecutor:
 
     def __call__(self, spec: RunSpec, worktree: Path, run_dir: Path) -> RunRecord:
         with self.slots:
-            return self._run(spec, worktree, run_dir)
+            record = self._run(spec, worktree, run_dir)
+        return record
 
     def _run(self, spec: RunSpec, worktree: Path, run_dir: Path) -> RunRecord:
         started = time.monotonic()
@@ -83,21 +84,24 @@ class CloudSessionExecutor:
         while cloud.remote_head(worktree, task.result_branch, self.remote) is None:
             if self.clock() >= deadline:
                 logs.append(f"{self.time_limit_min} 分たっても結果の枝が来ない")
-                return self._done(spec, worktree, run_dir, started, logs, timed_out=True)
+                return self._done(spec, worktree, run_dir, started, logs, timed_out=True, session_url=fired.session_url)
             self.sleep(self.poll_s)
         result_commit = cloud.fetch_commit(worktree, task.result_branch, self.remote)
         logs.append(f"result: {result_commit}")
         if problem := self._integrity(worktree, task, task_commit, result_commit):
             logs.append(problem)
-            return self._done(spec, worktree, run_dir, started, logs)
+            return self._done(spec, worktree, run_dir, started, logs, session_url=fired.session_url)
         result = self._read_result(worktree, result_commit, spec.run_id)
         cloud.apply_diff(worktree, task_commit, result_commit, exclude=[TASK_DIR.rstrip("/")])
+        # 取り込んだら枝を消す（記録は run_dir に残した。指示書の枝は次の回に上書きされるが、残さない）
+        cloud.delete_remote_branch(worktree, task.result_branch, self.remote)
+        cloud.delete_remote_branch(worktree, task_branch(task.run_id), self.remote)
         if result is not None:
             (run_dir / layout.RESULT_FILE).write_text(result.to_agent_result().model_dump_json(), encoding="utf-8")
             (run_dir / "cloud-result.json").write_text(result.model_dump_json(indent=2), encoding="utf-8")
         else:
             logs.append(f"{RESULT_FILE} が無いか、形が合わない")
-        return self._done(spec, worktree, run_dir, started, logs)
+        return self._done(spec, worktree, run_dir, started, logs, session_url=fired.session_url)
 
     def _integrity(self, worktree: Path, task: CloudTask, task_commit: str, result_commit: str) -> str | None:
         """結果が、ランナーの置いた指示書の上に積まれているか。指示書の枝と指示書が書き換えられていないか。"""
@@ -138,11 +142,23 @@ class CloudSessionExecutor:
 
     @staticmethod
     def _done(
-        spec: RunSpec, worktree: Path, run_dir: Path, started: float, logs: list[str], timed_out: bool = False
+        spec: RunSpec,
+        worktree: Path,
+        run_dir: Path,
+        started: float,
+        logs: list[str],
+        timed_out: bool = False,
+        session_url: str | None = None,
     ) -> RunRecord:
         outcome = ContainerOutcome(exit_code=None if timed_out else 0, logs="\n".join(logs) + "\n", timed_out=timed_out)
         (run_dir / "cloud.json").write_text(json.dumps({"logs": logs}, ensure_ascii=False, indent=2), encoding="utf-8")
-        return finalize(spec, worktree, run_dir, outcome, started)
+        record = finalize(spec, worktree, run_dir, outcome, started).model_copy(
+            update={"executor": "cloud", "session_url": session_url}
+        )
+        (run_dir / "record.json").write_text(
+            json.dumps(record.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        return record
 
     def check(
         self, run_id: str, command: str, worktree: Path, run_dir: Path, aws: bool = False, writable: bool = False

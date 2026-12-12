@@ -67,6 +67,8 @@ meta:
 | `app_creator.product.git_sha` | その時点のプロダクトの main のコミット |
 | `app_creator.config.version` | 設定のバージョン（下） |
 | `service.version` | Buildia 自身のコミット（リソースの属性） |
+| `app_creator.executor` | 役の実行のスパンだけ。クラウドのセッションで動いたら `cloud`（M19） |
+| `app_creator.cloud.session_url` | 役の実行のスパンだけ。クラウドのセッションの URL |
 
 **設定のバージョン**：結果を左右する設定を決まった順に並べた JSON の SHA-256 の頭 12 桁。含めるのは、役ごとの指示の文面・モデル・使える道具・書いてよい場所、上限（試行の数・周の数）、スキルの中身、設計書の種類の一覧。何を入れるかは `roles.config_snapshot()` が決める。元の JSON は、ランナーが起きるたびに、バージョンごとに一度だけ `<root>/telemetry/configs/<バージョン>.json` に残す。理由：評価で「どの設定が良いか」を比べるとき、結果を左右するものが 1 つでも抜けると、違う設定を同じバージョンとして比べてしまう。コードの直しは指示の文面と別に効くので、`service.version` は別に持つ。
 

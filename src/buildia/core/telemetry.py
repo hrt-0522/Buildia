@@ -56,6 +56,8 @@ ISSUE_LEAD_TIME = "app_creator.issue.lead_time"
 CONTAINER_MEMORY_MAX = "app_creator.container.memory.max"
 DISK_FREE = "app_creator.disk.free"
 # メトリクスの属性（値の種類が少ないものだけ）
+EXECUTOR = "app_creator.executor"  # docker・cloud（M19）
+CLOUD_SESSION_URL = "app_creator.cloud.session_url"
 CI_RESULT = "app_creator.ci.result"  # success・failure・missing
 FINGERPRINT_KIND = "app_creator.fingerprint.kind"  # test・lint・ci など（core/fingerprint.py）
 ISSUE_KIND = "app_creator.issue.kind"  # fix・feature

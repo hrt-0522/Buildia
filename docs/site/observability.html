@@ -208,6 +208,14 @@
 <td><code>service.version</code></td>
 <td>Buildia 自身のコミット（リソースの属性）</td>
 </tr>
+<tr>
+<td><code>app_creator.executor</code></td>
+<td>役の実行のスパンだけ。クラウドのセッションで動いたら <code>cloud</code>（M19）</td>
+</tr>
+<tr>
+<td><code>app_creator.cloud.session_url</code></td>
+<td>役の実行のスパンだけ。クラウドのセッションの URL</td>
+</tr>
 </tbody>
 </table>
 <p><strong>設定のバージョン</strong>：結果を左右する設定を決まった順に並べた JSON の SHA-256 の頭 12 桁。含めるのは、役ごとの指示の文面・モデル・使える道具・書いてよい場所、上限（試行の数・周の数）、スキルの中身、設計書の種類の一覧。何を入れるかは <code>roles.config_snapshot()</code> が決める。元の JSON は、ランナーが起きるたびに、バージョンごとに一度だけ <code>&lt;root&gt;/telemetry/configs/&lt;バージョン&gt;.json</code> に残す。理由：評価で「どの設定が良いか」を比べるとき、結果を左右するものが 1 つでも抜けると、違う設定を同じバージョンとして比べてしまう。コードの直しは指示の文面と別に効くので、<code>service.version</code> は別に持つ。</p>

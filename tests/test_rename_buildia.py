@@ -10,10 +10,12 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
+import docker.errors
 import pytest
 
-from buildia.adapters import images, keychain
+from buildia.adapters import collector, egress, images, keychain
 from buildia.client import api
 from buildia.core import improvement
 from buildia.jobs import launchd as jobs_launchd
@@ -131,3 +133,33 @@ def test_documents_point_at_the_renamed_repository() -> None:
         if path.name == "postmortems.md":
             continue
         assert "hrt-0522/application-creator" not in path.read_text(encoding="utf-8").lower(), path
+
+
+def _docker_with(names: dict[str, MagicMock]) -> MagicMock:
+    client = MagicMock()
+    client.networks.list.return_value = []
+
+    def get(name: str) -> MagicMock:
+        if name in names:
+            return names[name]
+        raise docker.errors.NotFound("無い")
+
+    client.containers.get.side_effect = get
+    return client
+
+
+def test_the_collector_under_the_previous_name_is_removed_so_its_port_is_free(tmp_path: Path) -> None:
+    """前の名前の Collector が残ると、Mac の側の受け口（14318）を取り合って、新しい方が起きない。"""
+    old = MagicMock()
+    client = _docker_with({"application-creator-collector": old})
+    collector.ensure(tmp_path, client=client)
+    old.remove.assert_called_once_with(force=True)
+    client.containers.run.assert_called_once()
+
+
+def test_the_egress_proxy_under_the_previous_name_is_removed() -> None:
+    """前の名前のプロキシが残ると、古いイメージをつかんだままになり、片付けで消せない。"""
+    old = MagicMock()
+    client = _docker_with({"application-creator-egress": old})
+    egress.ensure("buildia-agent:new", client=client)
+    old.remove.assert_called_once_with(force=True)

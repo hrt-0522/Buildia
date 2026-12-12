@@ -46,10 +46,13 @@ def test_the_receiver_listens_inside_the_container_on_otlp_http() -> None:
 def fake_client(existing: MagicMock | None = None) -> MagicMock:
     client = MagicMock()
     client.networks.list.return_value = []
-    if existing is None:
-        client.containers.get.side_effect = docker.errors.NotFound("無い")
-    else:
-        client.containers.get.return_value = existing
+
+    def get(name: str) -> MagicMock:
+        if existing is None or name in collector.OLD_NAMES:
+            raise docker.errors.NotFound("無い")
+        return existing
+
+    client.containers.get.side_effect = get
     return client
 
 

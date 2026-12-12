@@ -20,6 +20,7 @@ from buildia.adapters.containers import DockerContainers
 from buildia.core import egress as rules
 
 NAME = "buildia-egress"
+OLD_NAMES = ("application-creator-egress",)  # 前の名前（ADR 0061）。残ると古いイメージをつかんだままになる
 NETWORK = "buildia-agents"
 OUTSIDE = collector.NETWORK
 MEMORY = "64m"  # 8GB の Mac のため小さく（Python の asyncio だけ）
@@ -83,6 +84,8 @@ def ensure(
     _ensure_network(docker_client, network, internal=True)
     _ensure_network(docker_client, OUTSIDE, internal=False)
     allow = ",".join(extra_hosts)
+    if name == NAME:
+        collector.remove_old(docker_client, OLD_NAMES)
     current = _existing(docker_client, name)
     if current is None or not _same(current, image, allow, network):
         if current is not None:

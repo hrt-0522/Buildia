@@ -23,6 +23,7 @@ IMAGE = (
     "@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f"
 )
 NAME = "buildia-collector"
+OLD_NAMES = ("application-creator-collector",)  # 前の名前（ADR 0061）。残ると Mac の側の受け口を取り合う
 NETWORK = "buildia"
 ALIAS = "collector"
 MOUNT = "/telemetry"
@@ -55,6 +56,14 @@ def _existing(client: docker.DockerClient, name: str) -> Container | None:
         return None
 
 
+def remove_old(client: docker.DockerClient, names: tuple[str, ...]) -> None:
+    """前の名前で起こしたコンテナを消す（名前を変えたあと、受け口やイメージをつかんだまま残らないように）。"""
+    for old in names:
+        found = _existing(client, old)
+        if found is not None:
+            found.remove(force=True)
+
+
 def _host_port(container: Container) -> int | None:
     bindings = (container.attrs.get("HostConfig") or {}).get("PortBindings") or {}
     for binding in bindings.get(f"{PORT}/tcp") or []:
@@ -74,6 +83,8 @@ def ensure(root: Path, *, client: docker.DockerClient | None = None, port: int =
     folder.chmod(0o777)  # Collector はコンテナの中のふつうのユーザーで書く
     config = folder / "collector.yaml"
     config.write_text(config_text(), encoding="utf-8")
+    if name == NAME:
+        remove_old(docker_client, OLD_NAMES)
     current = _existing(docker_client, name)
     if (
         current is not None

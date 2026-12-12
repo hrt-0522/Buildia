@@ -906,6 +906,7 @@
 </tbody>
 </table>
 <ul>
+<li>指示書と結果の型は <code>core/cloud_task.py</code> の <code>CloudTask</code> と <code>CloudResult</code>（JSON Schema は <code>schemas/cloud-task.schema.json</code> と <code>schemas/cloud-result.schema.json</code>）。指示書は <code>RunSpec</code> から作り、作り物の役は送らない。結果は Docker の道と同じ <code>AgentResult</code> に直して、合否の決め方を 1 つに保つ。実行の ID は枝の名前にできるものだけを通す</li>
 <li>VM は約 4 vCPU・16GB・30GB、Ubuntu、Docker あり（デーモンは役の指示で起こす）。プランの利用枠で動き、VM の別料金は無い</li>
 <li>環境は「Application Creator」（Limited・パッケージの置き場だけ・MCP の通り道なし）。AWS Emulator を使うなら <code>downloads.aws.com</code> を許可に足す。Docker Hub からは匿名で取らない（回数の上限に当たる）。役のイメージは ghcr.io に置き、ダイジェストで取る</li>
 <li>予定タスクの鍵は人が claude.ai の画面で作り、キーチェーン <code>application-creator-cloud-routine</code> に「URL と鍵」を置く</li>

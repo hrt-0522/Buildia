@@ -11,6 +11,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from application_creator.core.api_changes import AcceptedBreaks
+from application_creator.core.cloud_task import CloudResult, CloudTask
 from application_creator.core.evaluation import EvalConfig, ExperimentResults, Problem, Ratings
 from application_creator.core.feature import ExecPlan, Findings, ImplementationReport, ProjectInfo, TaskList
 from application_creator.core.interview import ListenerTurn, ResearchNotes
@@ -34,6 +35,8 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "config-active.schema.json": ActiveConfig,
     "eval-ratings.schema.json": Ratings,
     "api-breaking-changes.schema.json": AcceptedBreaks,
+    "cloud-task.schema.json": CloudTask,
+    "cloud-result.schema.json": CloudResult,
 }
 
 

@@ -6,6 +6,7 @@ uv のキャッシュは、Claude のデスクトップアプリが動いてい�
 """
 
 import json
+import os
 from pathlib import Path
 
 from application_creator.jobs.housekeeping import INTERVAL_S, RETRY_S, Housekeeper
@@ -108,3 +109,22 @@ def test_the_watcher_cleans_up_when_idle_but_never_before_a_waiting_job(tmp_path
     assert w.step() == "housekeeping"  # 手が空いたら片付ける
     assert ["uv", "cache", "clean"] in mac.calls
     assert w.step() is None  # 決まった時間が過ぎるまで、もうしない
+
+
+def test_old_records_are_tidied_with_the_caches(tmp_path: Path) -> None:
+    """残す期間を過ぎた記録も、同じ片付けで消す（#204）。結果は housekeeping.json の retention。"""
+    home = tmp_path / "home"
+    old = home / "products" / "app" / "home" / "runs" / "T1-impl" / "container.log"
+    old.parent.mkdir(parents=True)
+    old.write_text("x", encoding="utf-8")
+    os.utime(old, (0, 0))
+    report = Housekeeper(tmp_path, uv="uv", run=FakeMac(), clock=lambda: 1_000_000_000.0, home=home).run()
+    assert not old.parent.exists()
+    assert report["retention"]["run_logs"] == ["products/app/home/runs/T1-impl"]  # type: ignore[index]
+    saved = json.loads((tmp_path / "runs" / "jobs" / "housekeeping.json").read_text(encoding="utf-8"))
+    assert saved["retention"]["run_logs"] == ["products/app/home/runs/T1-impl"]
+
+
+def test_without_a_home_records_are_not_touched(tmp_path: Path) -> None:
+    report = keeper(tmp_path, FakeMac()).run()
+    assert report["retention"] == {"skipped": "置き場所が無い"}

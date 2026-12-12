@@ -11,6 +11,7 @@ from pathlib import Path
 
 from application_creator.adapters.state import StateStore
 from application_creator.core.errors import RepoGoneError
+from application_creator.core.products import ProductInfo
 from application_creator.runner.loop import Runner
 from tests.helpers import InlineChecker, make_origin
 from tests.runner.test_dependabot import FILES, BotForge, make_dependency
@@ -113,3 +114,16 @@ def test_a_deleted_repository_stops_the_product(tmp_path: Path) -> None:
     assert r.stop.is_set()
     assert len(gone) == 1
     assert "404" in gone[0]
+
+
+def test_settings_changed_through_the_api_are_read_before_each_look(tmp_path: Path) -> None:
+    """人が API で変えた設定（product.json。#174）は、ランナーを起こし直さなくても、次に入口を見るときに効く。"""
+    settings = {"info": ProductInfo(name="demo", title="t", repo_url=None, created_at=1, dependabot=False)}
+    r, forge = bot_runner(tmp_path, take_dependabot=True, reload_settings=lambda: settings["info"])
+    pr = bump(forge, 1)
+    r.take_signals(force=True)
+    assert forge.prs[pr]["merged"] is False  # 読み直した設定では扱わない
+    settings["info"] = settings["info"].model_copy(update={"dependabot": True})
+    for _ in range(3):  # 作り物の CI は、1 回目は「動いている途中」と答えることがある
+        r.take_signals(force=True)
+    assert forge.prs[pr]["merged"] is True

@@ -5,10 +5,12 @@
 
 import json
 import sqlite3
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from types import TracebackType
 from typing import Any
 
 from application_creator.core.flow import Progress
@@ -135,7 +137,7 @@ class MessageRow:
     at: float
 
 
-def add_links(db: sqlite3.Connection, columns: set[str]) -> None:
+def add_links(db: "sqlite3.Connection | _LockedDb", columns: set[str]) -> None:
     """リンク（#136）より前に作った状態に、列を足す。ほかの接続が同時に足していても落ちない。"""
     if "links" in columns:
         return
@@ -146,12 +148,62 @@ def add_links(db: sqlite3.Connection, columns: set[str]) -> None:
             raise
 
 
+class _Rows:
+    """読み終えた行。カーソルの代わり（fetchone・fetchall・for で読める）。"""
+
+    def __init__(self, rows: list[Any]) -> None:
+        self._rows = rows
+
+    def fetchone(self) -> Any:
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self) -> list[Any]:
+        return self._rows
+
+    def __iter__(self) -> Any:
+        return iter(self._rows)
+
+
+class _LockedDb:
+    """1 つの接続を、いくつものスレッドから順に使う（サーバーは 1 つの StateStore を同時に読む）。
+
+    文はロックの中で最後まで読み切る。with の間（書き込みのまとまり）はロックを持ち続ける。
+    """
+
+    def __init__(self, db: sqlite3.Connection) -> None:
+        self._db = db
+        self._lock = threading.RLock()
+
+    def execute(self, sql: str, params: Any = ()) -> _Rows:
+        with self._lock:
+            return _Rows(self._db.execute(sql, params).fetchall())
+
+    def executescript(self, sql: str) -> None:
+        with self._lock:
+            self._db.executescript(sql)
+
+    def __enter__(self) -> "_LockedDb":
+        self._lock.acquire()
+        try:
+            self._db.__enter__()
+        except BaseException:
+            self._lock.release()
+            raise
+        return self
+
+    def __exit__(self, kind: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None) -> None:
+        try:
+            self._db.__exit__(kind, exc, tb)
+        finally:
+            self._lock.release()
+
+
 class StateStore:
     def __init__(self, path: Path) -> None:
         # 読み出すタスクに当てる変換（本番の設定の差分。ランナーが置く）。状態に書いた中身は変えない
         self.spec_transform: Callable[[TaskSpec], TaskSpec] | None = None
         path.parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+        self._db = _LockedDb(sqlite3.connect(path, isolation_level=None, check_same_thread=False))
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA busy_timeout=5000")
         self._db.executescript(SCHEMA)

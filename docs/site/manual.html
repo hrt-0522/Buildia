@@ -22,6 +22,7 @@
       <li><a href="crosscutting.html">横断の考え方</a></li>
       <li><a href="security.html">セキュリティ</a></li>
       <li><a href="api.html">API の設計</a></li>
+      <li><a href="screens.html">画面設計書</a></li>
       <li><a href="observability.html">観測の設計</a></li>
       <li><a href="evaluation.html">評価の設計</a></li>
       <li><a href="quality.html">品質の要件</a></li>
@@ -37,8 +38,10 @@
           <li><a href="#products">4. アプリを作る・取り込む</a></li>
           <li><a href="#interview">5. 要求定義の対話</a></li>
           <li><a href="#pause">6. 止める・動かす</a></li>
-          <li><a href="#waiting">7. 確認待ち</a></li>
-          <li><a href="#stuck">8. 困ったとき</a></li>
+          <li><a href="#settings">7. アプリの設定</a></li>
+          <li><a href="#cli-mcp">8. CLI と MCP から使う</a></li>
+          <li><a href="#waiting">9. 確認待ち</a></li>
+          <li><a href="#stuck">10. 困ったとき</a></li>
         </ol>
       </li>
       <li><a href="dependencies.html">依存とライセンス</a></li>
@@ -157,13 +160,37 @@
 </ul>
 </section>
 
+<section id="settings">
+<h2><span class="num">7</span>アプリの設定</h2>
+<p>アプリごとに、自動の仕事をどこまで許すかを変えられる（画面の「設定」、CLI の <code>update-product-settings</code>、API の <code>PATCH /api/v1/products/&lt;名前&gt;/settings</code>）。</p>
+<ul>
+<li>題</li>
+<li>Dependabot の PR を扱うか。取り込んだリポジトリは、既定で扱わない</li>
+<li>1 日の上限：24 時間に自動で始める直しと、Dependabot のマージの数（0〜100。0 なら自動で始めない）</li>
+<li>変えた設定は、ランナーが次に Issue と PR を見るときに効く。起こし直さなくてよい</li>
+</ul>
+</section>
+
+<section id="cli-mcp">
+<h2><span class="num">8</span>CLI と MCP から使う</h2>
+<p>画面でできることは、CLI と MCP からもできる。どれも同じ API を通る（<a href="screens.html#entries">画面設計書：入口ごと</a>）。</p>
+<ul>
+<li><strong>鍵</strong>：画面の「鍵」で、入口（CLI か MCP）を選んで作る。鍵そのものは作ったときに一度だけ出るので、すぐに写す。漏れたら、同じ画面で取り消す</li>
+<li><strong>CLI</strong>：Application Creator の置き場所で <code>uv run application-creator &lt;コマンド&gt;</code>。コマンドは API の操作と 1 つずつ対応する（<code>list-products</code>、<code>update-product-settings</code> など。一覧は <code>--help</code>）。鍵は環境変数 <code>APPLICATION_CREATOR_KEY</code> か、macOS のキーチェーン（<code>security add-generic-password -s application-creator -a cli -w &lt;鍵&gt;</code>）。つなぎ先は <code>APPLICATION_CREATOR_URL</code>（既定 <code>http://127.0.0.1:8765</code>）</li>
+<li><strong>MCP</strong>：Claude Code に次の 1 行で足す。本番の設定と鍵の操作は MCP には出ない（人が画面で決める）</li>
+</ul>
+<pre><code class="language-sh">claude mcp add application-creator -e APPLICATION_CREATOR_KEY=&lt;MCP の鍵&gt; -e APPLICATION_CREATOR_URL=&lt;画面の URL&gt; \
+  -- uv run --directory ~/Private/Tech/Dev/baton python -m application_creator.client.mcp
+</code></pre>
+</section>
+
 <section id="waiting">
-<h2><span class="num">7</span>確認待ち</h2>
+<h2><span class="num">9</span>確認待ち</h2>
 <p>決まった回数を超えても合格しなかったタスクと、同じ失敗の繰り返しで止まったタスクは、「確認待ち」に出る。ここだけは、あなたが中身を見て決める。</p>
 </section>
 
 <section id="stuck">
-<h2><span class="num">8</span>困ったとき</h2>
+<h2><span class="num">10</span>困ったとき</h2>
 <ul>
 <li>画面が開かない、ランナーが止まっている、ディスクが足りないなどは、<a href="operations.html#trouble">運用の手順：止まったとき・おかしいとき</a> を表の順に見る</li>
 <li>利用枠の上限で待っているときは、何もしなくてよい。戻る時刻に続きから動く</li>

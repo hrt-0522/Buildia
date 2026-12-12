@@ -19,9 +19,9 @@ const PHASE: Record<string, string> = {
 };
 
 const DOT: Record<string, string> = {
-  done: "bg-emerald-500",
-  current: "bg-sky-500 ring-4 ring-sky-100",
-  todo: "bg-slate-300",
+  done: "bg-good",
+  current: "bg-busy ring-4 ring-busy-soft",
+  todo: "bg-border-strong",
 };
 
 export function FeaturesPage() {
@@ -31,18 +31,18 @@ export function FeaturesPage() {
     <>
       <Title note="機能ごとのフェーズの進み具合と、設計物（HTML）。設計物は、main に入る前は作業中のものを出す。">機能</Title>
       {data.length === 0 ? (
-        <p className="text-sm text-slate-600">機能はまだありません。</p>
+        <p className="text-sm text-muted">機能はまだありません。</p>
       ) : (
         <ol className="space-y-6">
           {data.map((f) => (
-            <li key={f.feature_id} data-testid={`feature-${f.feature_id}`} className="rounded border border-slate-200 bg-white p-4">
+            <li key={f.feature_id} data-testid={`feature-${f.feature_id}`} className="rounded-lg border border-border bg-surface p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-bold">{f.feature_id}</span>
                 <span>{f.title}</span>
                 <Badge tone={f.status === "done" ? "good" : f.status === "waiting_human" ? "bad" : "busy"}>
                   {TASK_STATUS[f.status] ?? f.status}
                 </Badge>
-                <span className="text-sm text-slate-600">
+                <span className="text-sm text-muted">
                   タスク {f.tasks.done} / {f.tasks.total} 終わった
                 </span>
               </div>
@@ -57,11 +57,11 @@ export function FeaturesPage() {
               <p className="mt-3 flex flex-wrap gap-3 text-sm">
                 {f.pages.map((p) =>
                   p.available ? (
-                    <a key={p.name} className="text-sky-700 underline" href={withBase(`/site/${f.feature_id}/${p.name}.html`)}>
+                    <a key={p.name} className="text-accent hover:underline" href={withBase(`/site/${f.feature_id}/${p.name}.html`)}>
                       {p.label}
                     </a>
                   ) : (
-                    <span key={p.name} className="text-slate-400">
+                    <span key={p.name} className="text-subtle">
                       {p.label}（まだ無い）
                     </span>
                   ),

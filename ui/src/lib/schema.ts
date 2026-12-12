@@ -1,11 +1,25 @@
 // API の型（tools/build_openapi.py が api/openapi.json から作る。手で直さない）
 
+/** API の道（/api/v1 の後ろ）。画面は、この道だけを呼ぶ（api/openapi.json に無い道は型の検査で落ちる）。 */
+export type RootRoute = `/products/${string}/overview` | `/products/${string}/runs` | `/products/${string}/runs/${string}` | `/products/${string}/traces` | `/products/${string}/metrics/roles` | `/products/${string}/metrics/tasks` | `/products/${string}` | `/products/${string}/settings` | `/products/${string}/tasks` | `/products/${string}/waiting` | `/products/${string}/failures` | `/products/${string}/features` | `/products/${string}/improvements` | `/products/${string}/interviews` | `/products/${string}/interviews/${string}` | `/products/${string}/interviews/${string}/messages` | `/products/${string}/interviews/${string}/start` | `/products/${string}/log` | `/products/${string}/events` | `/products/${string}/quality` | `/products/${string}/evaluation` | "/experiments" | `/experiments/${string}/ratings` | "/proposals" | `/proposals/${string}` | `/proposals/${string}/adopt` | `/proposals/${string}/reject` | "/config" | "/config/rollback" | "/health" | "/fleet" | "/products" | "/adoptions" | `/products/${string}/pause` | `/products/${string}/resume` | "/session" | "/keys" | `/keys/${string}`;
+
+/** アプリの中の API の道（/api/v1/products/{product} の後ろ）。 */
+export type ProductRoute = "/overview" | "/runs" | `/runs/${string}` | "/traces" | "/metrics/roles" | "/metrics/tasks" | "" | "/settings" | "/tasks" | "/waiting" | "/failures" | "/features" | "/improvements" | "/interviews" | `/interviews/${string}` | `/interviews/${string}/messages` | `/interviews/${string}/start` | "/log" | "/events" | "/quality" | "/evaluation" | "/pause" | "/resume";
+
 /** 受け付けた（ランナーが後で拾う）。 */
 export type Accepted = { name: string; };
 
 export type AdoptProposal = { note?: string | null; accept_fake_evidence?: boolean; };
 
 export type Adoption = { repo: string; title?: string; };
+
+/** 入口の鍵 1 つ。鍵そのものとハッシュは返さない。 */
+export type ApiKey = { key_id: string; name: string; entry: "screen" | "cli" | "mcp"; scopes: ("read" | "operate" | "admin")[]; created_at: number; last_used_at: number | null; revoked_at: number | null; };
+
+/** 作った鍵。secret は、この答えでしか見られない。 */
+export type ApiKeyCreated = { key: ApiKey; secret: string; };
+
+export type ApiKeyPage = { items: ApiKey[]; next_cursor: string | null; };
 
 export type Attempts = { merged: number; mean: number | null; };
 
@@ -98,6 +112,8 @@ export type MemoryPeak = { role: string; count: number; max_mb: number | null; }
 
 export type Message = { speaker: string; text: string; at: number; };
 
+export type NewApiKey = { name: string; entry: "screen" | "cli" | "mcp"; scopes: ("read" | "operate" | "admin")[]; };
+
 export type NewInterview = { title: string; text: string; };
 
 export type NewProduct = { name: string; title: string; };
@@ -129,6 +145,12 @@ export type Product = { name: string; title: string; repo_url: string | null; cr
 export type ProductDetail = { name: string; title: string; repo_url: string | null; created_at: number; adopted: boolean; tasks: number; done: number; running: number; waiting: number; paused: Paused | null; };
 
 export type ProductPage = { items: Product[]; next_cursor: string | null; };
+
+/** アプリの設定のうち、人が変えてよいもの（product.json。基本設計書 11.3・11.5 節）。 */
+export type ProductSettings = { title: string; dependabot: boolean; daily_limit: number; };
+
+/** 変える項目だけを送る。送らなかった項目は今のまま。 */
+export type ProductSettingsChange = { title?: string | null; dependabot?: boolean | null; daily_limit?: number | null; };
 
 /** 今の本番の設定。ランナー（fleet）は起きるときにこれを読む。 */
 export type ProductionConfig = { version: string; name: string | null; proposal_id: string | null; adopted_at: number | null; decided_by: string | null; diff: ConfigChange; can_roll_back: boolean; };

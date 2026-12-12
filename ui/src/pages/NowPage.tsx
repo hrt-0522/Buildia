@@ -23,7 +23,7 @@ export function NowPage() {
         ) : (
           <Badge tone="bad">ランナーは止まっている</Badge>
         )}
-        <span className="ml-2 text-slate-600">
+        <span className="ml-2 text-muted">
           {data.runner.heartbeat === null
             ? "まだ一度も動いていない。"
             : data.runner.alive
@@ -32,35 +32,36 @@ export function NowPage() {
         </span>
       </p>
       {waiting && (
-        <p className="mb-6 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm">
+        <p className="mb-6 rounded-lg border border-wait/40 bg-wait-soft px-4 py-3 text-sm">
           {data.blocked_reason ?? "利用枠の上限"}。{clock(data.blocked_until)} まで新しい実行を起こさずに待っています。
         </p>
       )}
       <Section title="枠">
         <div className="grid grid-cols-2 gap-4">
           {slots.map((run, i) => (
-            <div key={i} data-testid="slot" className="rounded border border-slate-200 bg-white p-4">
-              <div className="text-xs text-slate-500">枠 {i + 1}</div>
+            <div key={i} data-testid="slot" className="rounded-lg border border-border bg-surface p-4">
+              <div className="text-xs text-muted">枠 {i + 1}</div>
               {run ? (
                 <div className="mt-1">
                   <Link href={`/runs/${run.run_id}`} className="font-mono font-bold underline">
                     {run.run_id}
                   </Link>
-                  <div className="mt-1 text-sm text-slate-600">
+                  <div className="mt-1 text-sm text-muted">
                     {run.role}・{clock(run.started_at)} から
                   </div>
                 </div>
               ) : (
-                <div className="mt-1 text-sm text-slate-400">空き</div>
+                <div className="mt-1 text-sm text-subtle">空き</div>
               )}
             </div>
           ))}
         </div>
       </Section>
       <Section title="タスク">
+        <div className="overflow-x-auto">
         <table className="w-full table-fixed border-collapse text-sm">
           <thead>
-            <tr className="border-b border-slate-300 text-left text-slate-600">
+            <tr className="border-b border-border-strong text-left text-muted">
               <th className="w-24 py-2">タスク</th>
               <th className="w-56 py-2">状態</th>
               <th className="py-2">ノード</th>
@@ -69,22 +70,23 @@ export function NowPage() {
           </thead>
           <tbody>
             {data.tasks.map((t) => (
-              <tr key={t.task_id} data-testid={`task-${t.task_id}`} className="border-b border-slate-200 align-top">
+              <tr key={t.task_id} data-testid={`task-${t.task_id}`} className="border-b border-border align-top">
                 <td className="py-2 font-mono">{t.task_id}</td>
                 <td className="py-2">{statusOf(t)}</td>
                 <td className="break-words py-2">
                   {t.nodes.map((n, i) => (
-                    <span key={n} className={i < t.next_node ? "text-slate-400" : i === t.next_node && t.status !== "done" ? "font-bold" : ""}>
+                    <span key={n} className={i < t.next_node ? "text-subtle" : i === t.next_node && t.status !== "done" ? "font-bold" : ""}>
                       {i > 0 && " → "}
                       {n}
                     </span>
                   ))}
                 </td>
-                <td className="py-2 font-mono text-slate-600">{t.deps.join("、") || "—"}</td>
+                <td className="py-2 font-mono text-muted">{t.deps.join("、") || "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
+</div>
       </Section>
     </>
   );

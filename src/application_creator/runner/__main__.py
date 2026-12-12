@@ -276,6 +276,7 @@ def build_fleet(
             name=f"p:{info.name}",
             daily_limit=info.daily_limit,
             take_dependabot=info.dependabot,
+            reload_settings=lambda: products.find(root, info.name),
             start_feature=feature_starter(info),
             on_repo_gone=lambda reason: products.pause(
                 root, info.name, f"GitHub のリポジトリが見つからない：{reason}", time.time()

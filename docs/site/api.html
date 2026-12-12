@@ -34,6 +34,7 @@
           <li><a href="#future">9. これから</a></li>
         </ol>
       </li>
+      <li><a href="screens.html">画面設計書</a></li>
       <li><a href="observability.html">観測の設計</a></li>
       <li><a href="evaluation.html">評価の設計</a></li>
       <li><a href="quality.html">品質の要件</a></li>
@@ -56,7 +57,7 @@
   <h1>API の設計</h1>
   <p class="lead">画面・CLI・これからの MCP が通る、1 つの型付きの API（/api/v1）の決まり。バージョン・型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト。</p>
   <dl class="meta">
-    <dt>状態</dt><dd><span class="badge ok">今</span> /api/v1・型・失敗の形・一覧・約束の検査・鍵・操作の記録は済。MCP の入口はこれから</dd>
+    <dt>状態</dt><dd><span class="badge ok">今</span> /api/v1・型・失敗の形・一覧・約束の検査・鍵・操作の記録・CLI と MCP の入口は済</dd>
     <dt>関係する文書</dt><dd><a href="security.html">セキュリティ</a>・<a href="requirements.html#fr">要件定義書：機能の要件の番号</a>・<a href="observability.html">観測の設計</a></dd>
   </dl>
 </header>
@@ -64,7 +65,7 @@
 <section id="about">
 <h2><span class="num">1</span>この文書について</h2>
 <p>API の設計を表す。今は決まりを先に書いた段階で、コードは M13（#115）で作っている。コードを変えた PR で一緒に直す。お手本は Textbook Creator の API と入口（docs/design/api.md）。</p>
-<p>サーバーがすることは、すべて 1 つの型付きの API（<code>/api/v1</code>、OpenAPI）として約束する。入口（画面・CLI・これからの MCP）は、どれもこの API だけを使う。入口の中に判断を置かない。</p>
+<p>サーバーがすることは、すべて 1 つの型付きの API（<code>/api/v1</code>、OpenAPI）として約束する。入口（画面・CLI・MCP）は、どれもこの API だけを使う。入口の中に判断を置かない。画面でしかできない操作を作らない。画面が呼べる道は OpenAPI から作った型（<code>ui/src/lib/schema.ts</code> の <code>RootRoute</code>・<code>ProductRoute</code>）だけで、無い道は画面の型の検査で落ちる。fetch を呼ぶのは <code>ui/src/lib/api.ts</code> だけ（<code>tests/server/test_ui_uses_only_the_api.py</code>）。入口の形は<a href="screens.html">画面設計書</a>。</p>
 <pre><code class="language-text">画面（ブラウザ）        CLI・道具          MCP（これから）
   クッキー               Bearer の鍵        鍵
      \                     |               /
@@ -118,7 +119,7 @@
 </tr>
 <tr>
 <td>operation_id</td>
-<td>Python の関数の名前（snake_case）。重ねない。CLI のコマンドとこれからの MCP の道具の名前の元</td>
+<td>Python の関数の名前（snake_case）。重ねない。CLI のコマンド（<code>_</code> を <code>-</code> に）と MCP の道具の名前の元（<a href="https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0102-cli-and-mcp-from-operations.md">ADR 0102</a>）</td>
 <td>Spectral・テスト</td>
 <td>済（#115）</td>
 </tr>
@@ -225,8 +226,8 @@
 </tr>
 <tr>
 <td>products</td>
-<td><code>/api/v1/products</code>・<code>/api/v1/adoptions</code>・<code>/api/v1/products/{product}</code>（<code>pause</code>・<code>resume</code>）</td>
-<td>アプリの一覧・作る・取り込む・止める</td>
+<td><code>/api/v1/products</code>・<code>/api/v1/adoptions</code>・<code>/api/v1/products/{product}</code>（<code>pause</code>・<code>resume</code>・<code>settings</code>）</td>
+<td>アプリの一覧・作る・取り込む・止める・設定（題・Dependabot の PR を扱うか・1 日の上限）を読む・変える</td>
 </tr>
 <tr>
 <td>state</td>
@@ -247,6 +248,11 @@
 <td>observe</td>
 <td><code>…/traces</code>・<code>metrics/roles</code>・<code>metrics/tasks</code>・<code>quality</code>・<code>evaluation</code>、<code>/api/v1/experiments</code>・<code>/api/v1/experiments/{experiment_id}/ratings</code></td>
 <td>トレース・メトリクス・品質と費用・評価。評価の実験の一覧と、人の採点（下の表）</td>
+</tr>
+<tr>
+<td>keys</td>
+<td><code>GET /api/v1/keys</code>・<code>POST /api/v1/keys</code>・<code>DELETE /api/v1/keys/{key_id}</code></td>
+<td>入口ごとの鍵を並べる・作る・取り消す（admin。<a href="#keys">鍵</a>）</td>
 </tr>
 <tr>
 <td>config</td>
@@ -307,11 +313,11 @@
 </tr>
 <tr>
 <td><code>operate</code></td>
-<td>仕事を動かす操作。プロダクトを作る・取り込む、要求定義の対話に発言する・始める、止めるスイッチ</td>
+<td>仕事を動かす操作。プロダクトを作る・取り込む、要求定義の対話に発言する・始める、止めるスイッチ、プロダクトの設定を変える</td>
 </tr>
 <tr>
 <td><code>admin</code></td>
-<td>鍵を作る・取り消す。本番の設定を変える（案の採用・見送り・巻き戻し）</td>
+<td>鍵を並べる・作る・取り消す。本番の設定を変える（案の採用・見送り・巻き戻し）</td>
 </tr>
 </tbody>
 </table>
@@ -325,7 +331,7 @@
 <li><strong>鍵が要らない操作</strong>：<code>GET /api/v1/health</code>（生きているか）、<code>POST /api/v1/session</code>（鍵をクッキーに替える）、<code>DELETE /api/v1/session</code>（ログアウト）だけ。<code>GET /api/v1/session</code> は今の鍵の名前と範囲を返す</li>
 <li><strong>約束での書き方</strong>：各操作の <code>x-scope</code>（read・operate・admin・public）と <code>security</code>（bearer か cookie）。Spectral が書き漏れを落とす</li>
 <li><strong>範囲の足りない鍵</strong>：401（鍵が無い・違う・取り消し）と 403（範囲が足りない）を分ける</li>
-<li><strong>admin</strong>：鍵を作る・取り消すのは、今は受け口の CLI だけ（API の操作はまだ作らない）</li>
+<li><strong>鍵の操作</strong>：<code>GET /api/v1/keys</code>（一覧。鍵そのものとハッシュは出さない）、<code>POST /api/v1/keys</code>（作る。鍵そのものは答えに一度だけ入る）、<code>DELETE /api/v1/keys/{key_id}</code>（取り消す）。範囲は admin だけ。今使っている鍵は API からは取り消せない（409。入れなくなるため）。受け口の CLI（<code>python -m application_creator.server keys</code>）でも同じことができる（<a href="https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0103-settings-and-keys-through-the-api.md">ADR 0103</a>）</li>
 </ul>
 </section>
 
@@ -415,18 +421,25 @@
 <td>済（#115）</td>
 </tr>
 <tr>
-<td>CLI と道具（<code>tools/try_*.py</code> など）</td>
-<td>本人・受け口の台本</td>
+<td>CLI（<code>application-creator</code>）</td>
+<td>本人・スクリプト</td>
+<td>read・operate</td>
+<td>環境変数 <code>APPLICATION_CREATOR_KEY</code> か macOS のキーチェーン</td>
+<td>済（#171。<a href="screens.html#entries">画面設計書：入口ごと</a>）</td>
+</tr>
+<tr>
+<td>試しの道具（<code>tools/try_*.py</code>）</td>
+<td>受け口の台本</td>
 <td>作るときに選ぶ（要るものだけ）</td>
-<td>試しの道具は、動く間だけ鍵を作って終わりに取り消す</td>
+<td>動く間だけ鍵を作って終わりに取り消す</td>
 <td>済（#115）</td>
 </tr>
 <tr>
-<td>MCP</td>
+<td>MCP（<code>python -m application_creator.client.mcp</code>、stdio）</td>
 <td>Claude などのエージェント</td>
-<td>read・operate</td>
+<td>read・operate（admin の操作は道具に出さない）</td>
 <td>つなぐ側の MCP の設定</td>
-<td>これから（Issue はまだない）</td>
+<td>済（#171。<a href="screens.html#entries">画面設計書：入口ごと</a>）</td>
 </tr>
 <tr>
 <td>クラウドで動かす入口</td>

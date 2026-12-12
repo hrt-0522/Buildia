@@ -22,6 +22,7 @@
       <li><a href="../crosscutting.html">横断の考え方</a></li>
       <li><a href="../security.html">セキュリティ</a></li>
       <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
       <li><a href="../observability.html">観測の設計</a></li>
       <li><a href="../evaluation.html">評価の設計</a></li>
       <li><a href="../quality.html">品質の要件</a></li>
@@ -423,6 +424,36 @@
 <tr>
 <td><a href="0058-adr-for-every-decision.html">0058</a></td>
 <td><a href="0058-adr-for-every-decision.html">設計の判断をしたら、その場で ADR を 1 枚書く</a></td>
+<td>accepted</td>
+<td>2026-12-12</td>
+</tr>
+<tr>
+<td><a href="0100-thin-clients-from-openapi.html">0100</a></td>
+<td><a href="0100-thin-clients-from-openapi.html">入口が使う「薄い客」を OpenAPI から作り、外に配る SDK は作らない</a></td>
+<td>accepted</td>
+<td>2026-12-12</td>
+</tr>
+<tr>
+<td><a href="0101-screen-design-principles.html">0101</a></td>
+<td><a href="0101-screen-design-principles.html">画面は、世の中で確かめられた UI・UX の原則に沿って作り直す</a></td>
+<td>accepted</td>
+<td>2026-12-12</td>
+</tr>
+<tr>
+<td><a href="0102-cli-and-mcp-from-operations.html">0102</a></td>
+<td><a href="0102-cli-and-mcp-from-operations.html">CLI のコマンドと MCP の道具は、OpenAPI の操作 1 つから 1 つずつ作る</a></td>
+<td>accepted</td>
+<td>2026-12-12</td>
+</tr>
+<tr>
+<td><a href="0103-settings-and-keys-through-the-api.html">0103</a></td>
+<td><a href="0103-settings-and-keys-through-the-api.html">画面でしか変えられなかった設定と鍵も、API の操作にする</a></td>
+<td>accepted</td>
+<td>2026-12-12</td>
+</tr>
+<tr>
+<td><a href="0104-one-state-connection-behind-a-lock.html">0104</a></td>
+<td><a href="0104-one-state-connection-behind-a-lock.html">状態の DB の 1 つの接続を、ロックで順に使う</a></td>
 <td>accepted</td>
 <td>2026-12-12</td>
 </tr>

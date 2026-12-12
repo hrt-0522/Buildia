@@ -81,3 +81,8 @@ meta:
 | [0056](0056-exclusive-task-groups.md) | [同じファイルを書き換えそうなタスクは、並べて動かさない組（exclusive）にする](0056-exclusive-task-groups.md) | accepted | 2026-11-18 |
 | [0057](0057-server-runner-separate.md) | [サーバーとランナーを別のプロセスにし、サーバーがランナーを見張って起こし直す](0057-server-runner-separate.md) | accepted | 2026-11-17 |
 | [0058](0058-adr-for-every-decision.md) | [設計の判断をしたら、その場で ADR を 1 枚書く](0058-adr-for-every-decision.md) | accepted | 2026-12-12 |
+| [0100](0100-thin-clients-from-openapi.md) | [入口が使う「薄い客」を OpenAPI から作り、外に配る SDK は作らない](0100-thin-clients-from-openapi.md) | accepted | 2026-12-12 |
+| [0101](0101-screen-design-principles.md) | [画面は、世の中で確かめられた UI・UX の原則に沿って作り直す](0101-screen-design-principles.md) | accepted | 2026-12-12 |
+| [0102](0102-cli-and-mcp-from-operations.md) | [CLI のコマンドと MCP の道具は、OpenAPI の操作 1 つから 1 つずつ作る](0102-cli-and-mcp-from-operations.md) | accepted | 2026-12-12 |
+| [0103](0103-settings-and-keys-through-the-api.md) | [画面でしか変えられなかった設定と鍵も、API の操作にする](0103-settings-and-keys-through-the-api.md) | accepted | 2026-12-12 |
+| [0104](0104-one-state-connection-behind-a-lock.md) | [状態の DB の 1 つの接続を、ロックで順に使う](0104-one-state-connection-behind-a-lock.md) | accepted | 2026-12-12 |

@@ -1,10 +1,153 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+/* 見た目の決まり（デザイントークン。docs/screens.md#principles、ADR 0101）
+   画面は、ここに決めた名前（bg-surface・text-muted・border-border など）だけを使う。
+   色は OKLCH（明るさがそろって見える）。明るい・暗いの 2 組。既定は OS の設定に合わせる（main.tsx が data-theme を付ける） */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --canvas: oklch(98.4% 0.003 255);
+  --sidebar: oklch(97.2% 0.005 255);
+  --surface: oklch(100% 0 0);
+  --surface-2: oklch(96.4% 0.006 255);
+  --surface-hover: oklch(94.6% 0.008 255);
+  --border: oklch(91.5% 0.008 255);
+  --border-strong: oklch(84% 0.012 255);
+  --fg: oklch(23% 0.02 262);
+  --muted: oklch(44% 0.02 262);
+  --subtle: oklch(52% 0.018 262);
+  --accent: oklch(50% 0.17 258);
+  --accent-hover: oklch(45% 0.17 258);
+  --accent-fg: oklch(99% 0 0);
+  --accent-soft: oklch(95.5% 0.03 258);
+  --good: oklch(46% 0.12 155);
+  --good-soft: oklch(95.5% 0.045 155);
+  --bad: oklch(50% 0.19 25);
+  --bad-soft: oklch(95.5% 0.03 25);
+  --wait: oklch(48% 0.11 65);
+  --wait-soft: oklch(96% 0.05 85);
+  --busy: oklch(48% 0.13 240);
+  --busy-soft: oklch(95.5% 0.03 240);
+  --code-bg: oklch(22% 0.015 262);
+  --code-fg: oklch(93% 0.005 262);
+  --focus: oklch(60% 0.17 258);
+  --shadow-color: oklch(25% 0.02 262 / 0.12);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: oklch(17.5% 0.01 262);
+  --sidebar: oklch(15.5% 0.01 262);
+  --surface: oklch(20.5% 0.012 262);
+  --surface-2: oklch(23.5% 0.013 262);
+  --surface-hover: oklch(26.5% 0.014 262);
+  --border: oklch(29% 0.014 262);
+  --border-strong: oklch(37% 0.016 262);
+  --fg: oklch(94% 0.006 262);
+  --muted: oklch(75% 0.012 262);
+  --subtle: oklch(66% 0.012 262);
+  --accent: oklch(72% 0.14 258);
+  --accent-hover: oklch(77% 0.13 258);
+  --accent-fg: oklch(17% 0.02 262);
+  --accent-soft: oklch(30% 0.07 258);
+  --good: oklch(77% 0.14 155);
+  --good-soft: oklch(29% 0.055 155);
+  --bad: oklch(74% 0.15 25);
+  --bad-soft: oklch(30% 0.07 25);
+  --wait: oklch(81% 0.13 80);
+  --wait-soft: oklch(31% 0.055 80);
+  --busy: oklch(76% 0.12 240);
+  --busy-soft: oklch(30% 0.06 240);
+  --code-bg: oklch(13.5% 0.01 262);
+  --code-fg: oklch(92% 0.005 262);
+  --focus: oklch(72% 0.14 258);
+  --shadow-color: oklch(5% 0 0 / 0.5);
+}
+
+@theme inline {
+  --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --color-canvas: var(--canvas);
+  --color-sidebar: var(--sidebar);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-wait: var(--wait);
+  --color-wait-soft: var(--wait-soft);
+  --color-busy: var(--busy);
+  --color-busy-soft: var(--busy-soft);
+  --color-code-bg: var(--code-bg);
+  --color-code-fg: var(--code-fg);
+  --color-focus: var(--focus);
+  --shadow-sm: 0 1px 2px 0 var(--shadow-color);
+  --shadow-lg: 0 10px 30px -8px var(--shadow-color), 0 2px 6px -2px var(--shadow-color);
+  --radius-md: 6px;
+  --radius-lg: 8px;
 }
 
 html {
   overflow-x: hidden;
+  background: var(--canvas);
+  color: var(--fg);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+}
+
+/* フォーカスが見える（WCAG 2.4.7）。マウスのときは出さない */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+a {
+  text-underline-offset: 2px;
+}
+
+/* 動きを減らす設定なら動かさない */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+dialog::backdrop {
+  background: oklch(15% 0.01 262 / 0.45);
+}
+
+@keyframes ac-shimmer {
+  from {
+    background-position: -200px 0;
+  }
+  to {
+    background-position: 200px 0;
+  }
+}
+
+.ac-skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-hover) 50%, var(--surface-2) 100%);
+  background-size: 400px 100%;
+  animation: ac-shimmer 1.2s linear infinite;
 }

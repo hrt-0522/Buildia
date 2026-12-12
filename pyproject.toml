@@ -14,7 +14,13 @@ dependencies = [
     "opentelemetry-sdk>=1.46",
     "opentelemetry-exporter-otlp-proto-http>=1.46",
     "duckdb>=2.0.1",
+    # 入口の客（CLI と MCP。ADR 0100・0102）。httpx2 は MCP の SDK と Starlette の TestClient が使うもの
+    "httpx2>=2.10",
+    "mcp>=2.3",
 ]
+
+[project.scripts]
+application-creator = "application_creator.client.cli:main"
 
 [project.optional-dependencies]
 # エージェントのコンテナの中だけで使う（Claude Code の CLI を同梱していて大きい）
@@ -122,6 +128,12 @@ name = "Mac の受け口（jobs）は、決まったコマンドを起こすだ�
 type = "forbidden"
 source_modules = ["application_creator.jobs"]
 forbidden_modules = ["application_creator.core", "application_creator.agent", "application_creator.adapters", "application_creator.runner", "application_creator.server", "application_creator.roles", "application_creator.evaluation"]
+
+[[tool.importlinter.contracts]]
+name = "入口の客（client。CLI と MCP）は HTTP で API を呼ぶだけ。サーバーとランナーのコードを使わない（ADR 0100）"
+type = "forbidden"
+source_modules = ["application_creator.client"]
+forbidden_modules = ["application_creator.core", "application_creator.agent", "application_creator.adapters", "application_creator.runner", "application_creator.server", "application_creator.roles", "application_creator.evaluation", "application_creator.jobs"]
 
 [[tool.importlinter.contracts]]
 name = "サーバーとランナーは互いを import しない（サーバーはグラフを動かさない）"

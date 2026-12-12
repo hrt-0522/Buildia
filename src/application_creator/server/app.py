@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Request
+from fastapi import Path as PathParam
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -182,6 +183,44 @@ def delete_session(request: Request, response: Response) -> s.Ok:
         check_origin(request)
     response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
     return s.Ok(ok=True)
+
+
+# 入口ごとの鍵（admin）。docs/api.md#keys。受け口の CLI（python -m application_creator.server keys）と同じことをする
+
+KeyId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{8}$", description="鍵の番号")]
+
+
+def _key_out(key: Key) -> s.ApiKey:
+    return s.ApiKey.model_validate(key.model_dump(exclude={"sha256"}))
+
+
+@router.get("/keys", **requirements("FR-30", tag="keys", scope="admin"))
+def list_keys(request: Request, cursor: Cursor = None, limit: Limit = 50) -> s.ApiKeyPage:
+    """鍵の一覧（取り消したものも、新しい順）。鍵そのものとハッシュは出さない。"""
+    keys = sorted(key_store(request).listed(), key=lambda k: k.created_at, reverse=True)
+    return paged(s.ApiKeyPage, [_key_out(k) for k in keys], cursor, limit)
+
+
+@router.post("/keys", status_code=201, **requirements("FR-30", tag="keys", scope="admin"))
+def create_key(body: s.NewApiKey, request: Request) -> s.ApiKeyCreated:
+    """鍵を作る。鍵そのもの（secret）は、この答えでしか見られない。CLI と MCP の鍵を画面から出すため。"""
+    secret, key = key_store(request).create(body.name, body.entry, list(body.scopes))
+    return s.ApiKeyCreated(key=_key_out(key), secret=secret)
+
+
+@router.delete(
+    "/keys/{key_id}",
+    responses={409: {"description": "今使っている鍵は、ここからは取り消せない"}},
+    **requirements("FR-30", tag="keys", scope="admin"),
+)
+def revoke_key(key_id: KeyId, request: Request) -> s.ApiKey:
+    """鍵を取り消す。今使っている鍵は取り消せない（取り消すと入れなくなる。受け口の CLI でなら取り消せる）。"""
+    store = key_store(request)
+    if request.state.key.key_id == key_id:
+        raise ApiError(409, "今使っている鍵は、ここからは取り消せない")
+    if not store.revoke(key_id):
+        raise ApiError(404, f"{key_id} という有効な鍵は無い")
+    return _key_out(next(k for k in store.listed() if k.key_id == key_id))
 
 
 def openapi(app: FastAPI) -> dict[str, Any]:

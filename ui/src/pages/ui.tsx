@@ -1,42 +1,48 @@
 import type { ReactNode } from "react";
+import { Badge as ToneBadge, type Tone } from "../components/Badge";
+import { ErrorState, Skeleton } from "../components/States";
 
-export function Title({ children, note }: { children: ReactNode; note?: ReactNode }) {
+// 画面の部品の入口。画面は components/ の部品をここから使う（docs/screens.md#principles）
+
+export function Title({ children, note, actions }: { children: ReactNode; note?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="mb-6">
-      <h1 className="text-2xl font-bold">{children}</h1>
-      {note && <p className="mt-1 text-sm text-slate-600">{note}</p>}
+    <header className="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3">
+      <div className="min-w-0 flex-1">
+        <h1 className="text-xl font-semibold tracking-tight">{children}</h1>
+        {note && <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-muted">{note}</p>}
+      </div>
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
     </header>
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
     <section className="mb-8">
-      <h2 className="mb-3 text-base font-bold">{title}</h2>
+      <div className="mb-3 flex items-center gap-3">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
+      </div>
       {children}
     </section>
   );
 }
 
-const TONE: Record<string, string> = {
-  good: "bg-emerald-100 text-emerald-800",
-  bad: "bg-rose-100 text-rose-800",
-  wait: "bg-amber-100 text-amber-800",
-  busy: "bg-sky-100 text-sky-800",
-  plain: "bg-slate-100 text-slate-700",
-};
-
-export function Badge({ tone, children }: { tone: keyof typeof TONE; children: ReactNode }) {
-  return <span className={`inline-block whitespace-nowrap rounded px-2 py-0.5 text-xs ${TONE[tone]}`}>{children}</span>;
+export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <ToneBadge tone={tone}>{children}</ToneBadge>;
 }
 
-export function Loading({ error }: { error: string | null }) {
-  return <p className="text-sm text-slate-500">{error ? `読めませんでした：${error}` : "読んでいます…"}</p>;
+// 読み込み中は骨組み、読めなければ理由とやり直すボタン
+export function Loading({ error, rows }: { error: unknown; rows?: number }) {
+  return error ? <ErrorState error={error} /> : <Skeleton rows={rows} />;
 }
 
-export function verdictTone(verdict: string | null): keyof typeof TONE {
+export function verdictTone(verdict: string | null): Tone {
   if (verdict === "passed") return "good";
   if (verdict === "rate_limited") return "wait";
   if (verdict === null) return "busy";
   return "bad";
 }
+
+// 押せる文字のリンクの見た目
+export const LINK = "text-accent underline-offset-2 hover:underline";

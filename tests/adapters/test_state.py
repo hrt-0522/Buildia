@@ -1,6 +1,7 @@
 """今の状態（SQLite）。ノードの切れ目ごとに書き、ランナーが止まっても続きから動けるようにする。"""
 
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from application_creator.adapters.state import StateStore, add_links
@@ -124,3 +125,24 @@ def test_two_connections_can_both_bring_an_old_state_up_to_date(tmp_path: Path) 
     add_links(raw, columns=set())  # 列を読んだ後に、ほかの接続が先に足した
     raw.close()
     assert store.spans() == []
+
+
+def test_one_store_can_be_read_from_many_threads_at_once(tmp_path: Path) -> None:
+    """サーバーは 1 つの StateStore を、いくつものスレッドで同時に読む（画面は一度に何本も API を呼ぶ）。
+
+    1 つの接続のカーソルが混ざると、行の形が崩れる（IndexError など）。どのスレッドでも正しい答えが返る。
+    """
+    store = StateStore(tmp_path / "state.db")
+    store.load_plan(plan())
+    for i in range(30):
+        run_id = store.start_run("T1", node_index=0, node_name="n1")
+        store.finish_run(run_id, record(run_id, verdict="agent_error" if i % 2 else "passed"))
+
+    def read(i: int) -> tuple[int, int]:
+        if i % 20 == 0:  # 書き込みも混ぜる
+            store.set_blocked_until(None, None)
+        return len(store.tasks()), len(store.runs("T1"))
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        results = list(pool.map(read, range(400)))
+    assert set(results) == {(2, 30)}

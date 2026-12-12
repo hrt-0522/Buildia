@@ -86,6 +86,12 @@ def test_an_app_can_be_paused_and_resumed_from_the_screen(page: Page, base_url: 
     page.goto(base_url + "/")
     card = page.get_by_test_id("product-empty-app")
     card.get_by_role("button", name="自動の仕事を止める").click()
+    # 元に戻しにくい操作なので、確かめの対話を通る（docs/screens.md）。やめれば送らない
+    dialog = page.get_by_test_id("confirm-dialog")
+    dialog.get_by_role("button", name="やめる").click()
+    assert products.paused(root, "empty-app") is None
+    card.get_by_role("button", name="自動の仕事を止める").click()
+    dialog.get_by_role("button", name="止める").click()
     card.get_by_text("止めている").wait_for()
     assert products.paused(root, "empty-app") is not None
     card.get_by_role("button", name="自動の仕事を動かす").click()

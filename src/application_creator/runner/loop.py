@@ -51,6 +51,7 @@ from application_creator.core.improvement import ImprovementItem, item_markdown,
 from application_creator.core.interview import MAX_RESEARCH_PER_MESSAGE, InboxItem, ListenerTurn, ResearchNotes
 from application_creator.core.models import RoleSpec, RunRecord, RunSpec
 from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from application_creator.core.products import ProductInfo
 from application_creator.core.schedule import backoff_s, ready
 from application_creator.core.scope import out_of_scope
 from application_creator.core.telemetry import (
@@ -193,6 +194,7 @@ class Runner:
         daily_limit: int | None = None,
         daily_window_s: float = DAY_S,
         take_dependabot: bool = True,
+        reload_settings: Callable[[], ProductInfo | None] | None = None,
         on_repo_gone: Callable[[str], None] | None = None,
         disk_probe: Callable[[], DiskReading] | None = None,
         disk_check_s: float = 60.0,
@@ -232,6 +234,7 @@ class Runner:
         self.daily_limit = daily_limit  # None なら数えない
         self.daily_window_s = daily_window_s
         self.take_dependabot = take_dependabot
+        self.reload_settings = reload_settings  # 人が API で変えた設定（product.json）を、入口を見るたびに読み直す
         self.on_repo_gone = on_repo_gone
         self.disk_probe = disk_probe
         self.disk_check_s = disk_check_s
@@ -941,6 +944,7 @@ class Runner:
         if self.forge is None or (not force and time.time() < self._signals_at):
             return
         self._signals_at = time.time() + self.signal_poll_s
+        self._reload_settings()
         try:
             signals = [s for s in self.forge.signals() if self.store.improvement(int(s["number"])) is None]
             bumps = []
@@ -999,6 +1003,19 @@ class Runner:
                     attributes=attrs,
                 ),
             )
+
+    def _reload_settings(self) -> None:
+        """人が変えた設定（Dependabot の PR を扱うか・1 日の上限。#174）を、入口を見る前に読み直す。"""
+        if self.reload_settings is None:
+            return
+        try:
+            info = self.reload_settings()
+        except Exception:
+            log.exception("プロダクトの設定を読み直せなかった。前の設定のまま続ける")
+            return
+        if info is not None:
+            self.daily_limit = info.daily_limit
+            self.take_dependabot = info.dependabot
 
     def _within_daily_limit(self) -> bool:
         """自動で始めた改善項目と Dependabot のマージが、直近の窓で上限に届いていないか（基本設計書 11.5 節）。"""

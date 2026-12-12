@@ -51,6 +51,7 @@ TAGS = {
     "interviews": "要求定義の対話",
     "observe": "トレース・メトリクス・品質と費用・評価",
     "config": "設定の直しの案・採用・本番の設定",
+    "keys": "入口ごとの鍵を作る・並べる・取り消す",
 }
 
 
@@ -118,6 +119,10 @@ class Registry:
         has_state = product in self._stores or (self.home_of(product) / "state.db").exists()
         return self.store(product) if has_state else None
 
+    def save(self, info: ProductInfo) -> None:
+        """登録した情報（product.json）を書き直す。ランナーは次に入口を見るときに読み直す。"""
+        products.register(self.root, info)
+
     def get(self, product: str) -> ProductHome:
         info = self.find(product)
         if info is None:
@@ -149,6 +154,9 @@ class SingleHome(Registry):
 
     def observed(self, product: str) -> str | None:
         return None
+
+    def save(self, info: ProductInfo) -> None:
+        raise ApiError(409, "1 つだけ見る形（serve --home）には product.json が無いので、設定を変えられない")
 
 
 def product_row(root: Path, info: ProductInfo, store: StateStore | None) -> dict[str, Any]:
@@ -386,6 +394,28 @@ def get_product(p: Home, root: Root) -> s.ProductDetail:
     row = product_row(root, p.info, p.store)
     row["repo_url"] = row["repo_url"] or repo_url(p.home)
     return s.ProductDetail.model_validate(row)
+
+
+def _settings(info: ProductInfo) -> s.ProductSettings:
+    return s.ProductSettings(title=info.title, dependabot=info.dependabot, daily_limit=info.daily_limit)
+
+
+@router.get("/products/{product}/settings", **requirements("FR-20", "FR-22", tag="products"))
+def get_product_settings(p: Home) -> s.ProductSettings:
+    """アプリの設定のうち、人が変えてよいもの（題・Dependabot の PR を扱うか・1 日の上限）。"""
+    return _settings(p.info)
+
+
+@router.patch(
+    "/products/{product}/settings",
+    responses={409: {"description": "1 つだけ見る形なので、変えられない"}},
+    **requirements("FR-20", "FR-22", tag="products", scope="operate"),
+)
+def update_product_settings(p: Home, body: s.ProductSettingsChange, registry: Products) -> s.ProductSettings:
+    """アプリの設定を変える。送った項目だけを変え、product.json に書く。ランナーは次に入口を見るときに読み直す。"""
+    changed = p.info.model_copy(update=body.model_dump(exclude_none=True))
+    registry.save(ProductInfo.model_validate(changed.model_dump()))
+    return _settings(changed)
 
 
 @router.get("/products/{product}/tasks", **requirements("FR-24", tag="work"))

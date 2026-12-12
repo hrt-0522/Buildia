@@ -113,6 +113,27 @@ class PauseState(Out):
     paused: bool
 
 
+class ProductSettings(Out):
+    """アプリの設定のうち、人が変えてよいもの（product.json。基本設計書 11.3・11.5 節）。"""
+
+    title: str = Field(description="人が読む題")
+    dependabot: bool = Field(description="Dependabot の PR を扱うか（取り込んだものは既定で false）")
+    daily_limit: int = Field(description="24 時間に自動で始める改善項目と Dependabot のマージの数")
+
+
+class ProductSettingsChange(Body):
+    """変える項目だけを送る。送らなかった項目は今のまま。"""
+
+    title: str | None = Field(default=None, min_length=1, max_length=80, description="人が読む題")
+    dependabot: bool | None = Field(default=None, description="Dependabot の PR を扱うか")
+    daily_limit: int | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="24 時間に自動で始める改善項目と Dependabot のマージの数（0 で始めない）",
+    )
+
+
 # プロダクトの中：状態
 
 
@@ -346,6 +367,35 @@ class Session(Out):
 
 class Ok(Out):
     ok: bool
+
+
+class ApiKey(Out):
+    """入口の鍵 1 つ。鍵そのものとハッシュは返さない。"""
+
+    key_id: str
+    name: str
+    entry: Literal["screen", "cli", "mcp"]
+    scopes: list[Literal["read", "operate", "admin"]]
+    created_at: float
+    last_used_at: float | None = Field(description="最後に使った時刻（1 分ごとに書き直す）")
+    revoked_at: float | None = Field(description="取り消した時刻。有効なら null")
+
+
+class ApiKeyPage(Page[ApiKey]):
+    pass
+
+
+class NewApiKey(Body):
+    name: str = Field(min_length=1, max_length=80, description="鍵の名前（入口の名前。人の名前やメールは書かない）")
+    entry: Literal["screen", "cli", "mcp"] = Field(description="使う入口")
+    scopes: list[Literal["read", "operate", "admin"]] = Field(min_length=1, max_length=3, description="範囲")
+
+
+class ApiKeyCreated(Out):
+    """作った鍵。secret は、この答えでしか見られない。"""
+
+    key: ApiKey
+    secret: str = Field(description="鍵そのもの。Bearer で送る。サーバーはハッシュしか持たない")
 
 
 class LogChunk(Out):

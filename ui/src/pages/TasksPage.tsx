@@ -18,20 +18,20 @@ function tone(t: TaskItem) {
 
 function Card({ t, repo }: { t: TaskItem; repo: string | null }) {
   return (
-    <div className="flex h-full flex-col gap-1 rounded border border-slate-300 bg-white p-2 text-xs shadow-sm">
+    <div className="flex h-full flex-col gap-1 rounded-lg border border-border-strong bg-surface p-2 text-xs shadow-sm">
       <div className="flex items-center justify-between gap-1">
         <span className="font-bold">{t.task_id}</span>
         <Badge tone={tone(t)}>{t.blocked ? "止まっている" : (TASK_STATUS[t.status] ?? t.status)}</Badge>
       </div>
-      {t.title && <div className="truncate text-slate-700">{t.title}</div>}
-      <div className="truncate text-slate-500">
+      {t.title && <div className="truncate text-muted">{t.title}</div>}
+      <div className="truncate text-muted">
         {t.status === "done" ? "" : `ノード：${t.node ?? "—"}・試行 ${t.attempt}`}
       </div>
-      <div className="mt-auto flex items-center justify-between text-slate-500">
+      <div className="mt-auto flex items-center justify-between text-muted">
         <span className="truncate">{t.stack_on ? `${t.stack_on} に積む` : t.branch}</span>
         {t.pr_number !== null &&
           (repo ? (
-            <a className="text-sky-700 underline" href={`${repo}/pull/${t.pr_number}`}>
+            <a className="text-accent hover:underline" href={`${repo}/pull/${t.pr_number}`}>
               PR #{t.pr_number}
             </a>
           ) : (
@@ -61,7 +61,7 @@ export function TasksPage() {
         タスクの図
       </Title>
       {data.length === 0 ? (
-        <p className="text-sm text-slate-600">タスクはまだありません。</p>
+        <p className="text-sm text-muted">タスクはまだありません。</p>
       ) : (
         <div className="overflow-x-auto pb-2">
           <div className="relative" style={{ width, height }}>
@@ -85,7 +85,7 @@ export function TasksPage() {
                         data-to={t.task_id}
                         d={`M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`}
                         fill="none"
-                        stroke="#94a3b8"
+                        stroke="var(--border-strong)"
                         strokeWidth={1.5}
                         strokeDasharray={t.stack_on === d ? "4 3" : undefined}
                       />

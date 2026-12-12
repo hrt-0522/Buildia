@@ -1,6 +1,6 @@
 import { api } from "../lib/base";
 import { useEffect, useRef, useState } from "react";
-import { useVersion } from "../lib/api";
+import { getJson, useVersion, type LogChunk } from "../lib/api";
 import { Title } from "./ui";
 
 export function LogPage() {
@@ -17,12 +17,12 @@ export function LogPage() {
         return;
       }
       busy.current = true;
-      fetch(api(`/log?offset=${offset.current}`))
-        .then((r) => r.json() as Promise<{ text: string; offset: number }>)
+      getJson<LogChunk>(api(`/log?offset=${offset.current}`))
         .then((d) => {
           offset.current = d.offset;
           if (d.text) setText((t) => t + d.text);
         })
+        .catch(() => undefined) // 読めなければ、次の知らせでまた読む
         .finally(() => {
           busy.current = false;
           if (again.current) {
@@ -36,7 +36,7 @@ export function LogPage() {
   return (
     <>
       <Title note="ランナーが書く runner.log。新しい行は自動で足される。">ランナーのログ</Title>
-      <pre className="whitespace-pre-wrap break-all rounded bg-slate-900 p-4 font-mono text-xs leading-5 text-slate-100">
+      <pre className="whitespace-pre-wrap break-all rounded-lg bg-code-bg p-4 font-mono text-xs leading-5 text-code-fg">
         {text || "（まだありません）"}
       </pre>
     </>

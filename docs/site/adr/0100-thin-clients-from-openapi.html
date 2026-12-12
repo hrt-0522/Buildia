@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0100：入口が使う「薄い客」を OpenAPI から作り、外に配る SDK は作らない</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0100-thin-clients-from-openapi.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 設計判断の記録（ADR）</div>
+  <h1>ADR 0100：入口が使う「薄い客」を OpenAPI から作り、外に配る SDK は作らない</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-12-12</dd>
+    <dt>書いた日</dt><dd>2026-12-12</dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>サーバーがすることは、すべて型付きの <code>/api/v1</code>（OpenAPI、<code>api/openapi.json</code>）にした（#115）。けれど、それを使う入口は画面だけだった。CLI と MCP の入口を作るにあたり、本人から「SDK は要るのか、要らないのか」と聞かれた（2026-12-12）。</p>
+<p>入口が API を呼ぶ方法は 3 つ考えられる。</p>
+<ol>
+<li>入口ごとに、HTTP の呼び方を手で書く</li>
+<li>入口が共有する「客」（クライアントのライブラリ）を 1 つ作る</li>
+<li>外の人にも配る SDK（パッケージ）を作る</li>
+</ol>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<ul>
+<li><strong>入口が共有する薄い客を 1 つ作る。外に配る SDK は作らない。</strong></li>
+<li>Python の客は <code>application_creator.client</code>。同じパッケージに入れた OpenAPI（<code>client/openapi.json</code>。<code>tools/build_openapi.py</code> が <code>api/openapi.json</code> と一緒に書き出す）を読み、operation_id で操作を呼ぶ。鍵・つなぎ先・失敗の形（Problem Details の <code>code</code>）・一覧のページ送りは、ここに 1 つだけ書く</li>
+<li>CLI（<code>application-creator</code>）と MCP（<code>python -m application_creator.client.mcp</code>）は、どちらもこの客だけを使う。コマンドと道具は OpenAPI の操作から作り、手で 1 つずつ書かない</li>
+<li>画面（TypeScript）は、同じ書き出しの道具が作る型（<code>ui/src/lib/schema.ts</code>）を使う。答えの型に加え、呼べる道の型（<code>RootRoute</code>・<code>ProductRoute</code>）も作り、OpenAPI に無い道は型の検査で落とす（#174）</li>
+<li>客は判断を持たない。合否・状態の移り方・範囲の確かめは、サーバーが決める</li>
+</ul>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li><strong>入口ごとに手で書く</strong>：最初は早いが、操作が増えるとずれる。ずれを止める仕組みも入口ごとに要る</li>
+<li><strong>openapi-python-client で型付きの客を作る</strong>（Textbook Creator の形）：型の検査が効くが、作ったコードが大きい。今の入口（CLI と MCP）は、操作を名前で引いて動くので、型のクラスを使う場面がない</li>
+<li><strong>外に配る SDK</strong>：外のプログラムが API を使うようになったら考える。そのときも、同じ <code>api/openapi.json</code> から作る</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<ul>
+<li>手で書くと、入口が増えるたびに写しと抜けが増える。API に操作を足しても、CLI と MCP に出し忘れる</li>
+<li>客を 1 つにすれば、API に足した操作は、作り直すだけで CLI のコマンドと MCP の道具に出る。全部の操作が出ていることもテストで確かめられる</li>
+<li>使う人は本人 1 人で、外のプログラムが API を呼ぶ予定はない。外に配る SDK は、版の約束・配り方・説明書の手間に見合わない</li>
+<li>型の生成（openapi-python-client など）で数千行のコードを作ってコミットするより、約束そのもの（OpenAPI）を読んで動く方が小さく、ずれも <code>--check</code> 1 つで止まる。CLI の引数と MCP の道具の入力は、どのみち OpenAPI から作るので、型のクラスは要らない。中身の型の確かめはサーバー（Pydantic、<code>extra=&quot;forbid&quot;</code>）が行う</li>
+</ul>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li><code>src/application_creator/client/</code> を足し、import-linter で server・runner・adapters・evaluation を import しないことを縛る</li>
+<li>CLI と MCP の詳しい形は <a href="0102-cli-and-mcp-from-operations.html">0102</a></li>
+<li>外に配る SDK が要るようになったら、この ADR を置き換える</li>
+</ul>
+<p>出典：</p>
+<ul>
+<li>本人の言葉（2026-12-12）：「UI とか CLI とか MCP とか SDK とか、クライアントツール結構大事だから」「SDK もあった方がいいのか、なくていいのかな」</li>
+<li><a href="https://github.com/hrt-0522/application-creator/issues/171">#171</a>・<a href="https://github.com/hrt-0522/application-creator/issues/174">#174</a></li>
+<li>Textbook Creator の入口の設計（docs/design/clients/）</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/adr/0100-thin-clients-from-openapi.md</footer>
+
+</main>
+</div>
+</body>
+</html>

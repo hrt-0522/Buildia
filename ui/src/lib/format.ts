@@ -89,3 +89,8 @@ export const IMPROVEMENT_VERDICT: Record<string, string> = {
   dependency_failed: "依存の更新で CI が落ちた（改善項目にした）",
   error: "改善項目にできなかった",
 };
+
+export function dateTime(epochSeconds: number | null | undefined): string {
+  if (epochSeconds == null) return "—";
+  return new Date(epochSeconds * 1000).toLocaleString("ja-JP", { hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+}

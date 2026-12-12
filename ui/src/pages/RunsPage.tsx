@@ -9,9 +9,10 @@ export function RunsPage() {
   return (
     <>
       <Title note="エージェントの実行 1 回が 1 行。新しいものが上。">実行の一覧</Title>
+      <div className="overflow-x-auto">
       <table className="w-full table-fixed border-collapse text-sm">
         <thead>
-          <tr className="border-b border-slate-300 text-left text-slate-600">
+          <tr className="border-b border-border-strong text-left text-muted">
             <th className="w-40 py-2">実行</th>
             <th className="py-2">役</th>
             <th className="w-36 py-2">結果</th>
@@ -23,7 +24,7 @@ export function RunsPage() {
         </thead>
         <tbody>
           {data.map((r) => (
-            <tr key={r.run_id} data-testid="run-row" className="border-b border-slate-200">
+            <tr key={r.run_id} data-testid="run-row" className="border-b border-border">
               <td className="truncate py-2 font-mono" data-testid={`run-${r.run_id}`}>
                 <Link href={`/runs/${r.run_id}`} className="underline">
                   {r.run_id}
@@ -45,6 +46,7 @@ export function RunsPage() {
           ))}
         </tbody>
       </table>
+</div>
     </>
   );
 }

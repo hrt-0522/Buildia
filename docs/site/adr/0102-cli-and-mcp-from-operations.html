@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0102：CLI のコマンドと MCP の道具は、OpenAPI の操作 1 つから 1 つずつ作る</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0102-cli-and-mcp-from-operations.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 設計判断の記録（ADR）</div>
+  <h1>ADR 0102：CLI のコマンドと MCP の道具は、OpenAPI の操作 1 つから 1 つずつ作る</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-12-12</dd>
+    <dt>書いた日</dt><dd>2026-12-12</dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>M18（#171）で、画面以外の入口として CLI と MCP を作る。どちらも <a href="0100-thin-clients-from-openapi.html">0100</a> の薄い客を使う。決めることは、コマンドと道具をどう切るか、鍵をどう渡すか、どこまでの範囲を出すか。</p>
+<p>MCP の道具の作り方には、2 つの流れがある。</p>
+<ul>
+<li>API の操作 1 つを道具 1 つにする</li>
+<li>仕事の流れでまとめた、少ない道具にする（Block の MCP の設計の手引き。道具が多いと、モデルが選び間違える）</li>
+</ul>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<p><strong>CLI</strong></p>
+<ul>
+<li>コマンドは <code>application-creator &lt;operation_id の _ を - にしたもの&gt;</code>（例：<code>list-products</code>、<code>create-product</code>、<code>update-product-settings</code>）。全部の操作を出す。外すのは、ブラウザのクッキーのための <code>create_session</code>・<code>delete_session</code> だけ</li>
+<li>道の引数（<code>{product}</code> など）は、道に出る順の位置の引数。問い合わせの引数と送る中身の項目は <code>--名前</code>。送る中身をまるごと渡すときは <code>--body '&lt;JSON&gt;'</code> か <code>--body @ファイル</code></li>
+<li>答えは JSON（標準出力）。失敗は Problem Details を標準エラーに出す。終わりのコード：0 うまくいった、1 使い方の誤り、2 API が断った（4xx）、3 サーバーの失敗・つながらない</li>
+<li>一覧の操作は <code>--all</code> で最後のページまで読む。知らせの流れ（<code>stream-events</code>）は、届いた行をそのまま出し続ける</li>
+<li>つなぎ先は <code>APPLICATION_CREATOR_URL</code>（既定 <code>http://127.0.0.1:8765</code>）。鍵は <code>APPLICATION_CREATOR_KEY</code>、無ければ macOS のキーチェーン（サービス名 <code>application-creator</code>、アカウント名は入口の名前 <code>cli</code>）</li>
+</ul>
+<p><strong>MCP</strong></p>
+<ul>
+<li>手元の stdio の MCP サーバー（<code>python -m application_creator.client.mcp</code>）。Claude Code などが子のプロセスとして起こす</li>
+<li>道具は API の操作 1 つに 1 つ。名前は operation_id、説明は OpenAPI の説明、入力の型は道・問い合わせ・送る中身の型から作る</li>
+<li>出すのは範囲が read と operate の操作だけ。admin の操作（本番の設定の採用・見送り・巻き戻し、鍵）は出さない。知らせの流れ（終わらない）と、ブラウザのための session の操作も出さない</li>
+<li>道具には MCP の注記を付ける：読むだけの操作は <code>readOnlyHint</code>、書き換える操作は <code>readOnlyHint: false</code>、止める操作（<code>pause_product</code>）は <code>destructiveHint</code></li>
+<li>鍵は MCP の設定の環境変数 <code>APPLICATION_CREATOR_KEY</code>（入口 <code>mcp</code>、範囲 read・operate）。鍵は画面の「鍵」で作れる</li>
+<li>失敗は、道具の結果を誤り（<code>isError</code>）にし、Problem Details の <code>code</code> と <code>detail</code> を中身に入れる。エージェントが <code>code</code> を見て次の手を選べるようにする</li>
+</ul>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li><strong>仕事の流れでまとめた道具</strong>（<code>products</code>・<code>interviews</code> などに <code>action</code> を持たせる）：道具の数は減るが、入力の型がゆるくなり、読む操作と書く操作が 1 つの道具に混ざる。選び間違いが評価で見えたら、ここに戻る</li>
+<li><strong>CLI を <code>&lt;資源&gt; &lt;動詞&gt;</code> の形にする</strong>（Textbook Creator の形）：人には読みやすいが、操作と名前の対応を手で持つことになる。operation_id はもともと「CLI のコマンドの名前の元」と決めていた（docs/api.md の決まり）</li>
+<li><strong>リモートの HTTP の MCP</strong>：claude.ai のコネクタから使えるが、外に出すことと OAuth 2.1 が要る。今はしない</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<ul>
+<li>操作 1 つ = コマンド 1 つ = 道具 1 つにすると、対応を手で持たなくてよい。API に足した操作は作り直すだけで出て、「全部出ている」「admin は MCP に出ない」をテストで確かめられる</li>
+<li>Claude Code は、つないだ MCP の道具が多いときに、道具を探して読み込む仕組み（tool search）を持つ。今の数（MCP に出すのは 30 ほど）なら、まとめるより、入力の型が正確な方が選び間違いが少ないと考えた（推測。評価の実験で確かめられる）</li>
+<li>admin を MCP に出さないのは、本番の設定を変えるのは人が決めること（要件定義書の約束、<code>tests/test_no_automatic_adoption.py</code>）だから。鍵の範囲でも断るが、道具の一覧にも出さない</li>
+<li>stdio にしたのは、使うのが同じ Mac の上の Claude Code だから。ネットワーク越しの MCP は OAuth 2.1 が要る（docs/api.md の「これから」）</li>
+</ul>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li><code>application_creator.client.cli</code> と <code>application_creator.client.mcp</code>。<code>pyproject.toml</code> に <code>application-creator</code> のコマンドを足す</li>
+<li>テスト：全部の操作が CLI のコマンドになる、admin 以外が MCP の道具になる、admin が MCP に出ない。どちらも、作り物の置き場所で動かしたサーバーに本当に呼んで確かめる</li>
+</ul>
+<p>出典：</p>
+<ul>
+<li><a href="https://github.com/hrt-0522/application-creator/issues/171">#171</a></li>
+<li>Block, <a href="https://engineering.block.xyz/blog/blocks-playbook-for-designing-mcp-servers">Block's playbook for designing MCP servers</a></li>
+<li>Model Context Protocol の仕様（道具の注記 <code>readOnlyHint</code>・<code>destructiveHint</code>）</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/adr/0102-cli-and-mcp-from-operations.md</footer>
+
+</main>
+</div>
+</body>
+</html>

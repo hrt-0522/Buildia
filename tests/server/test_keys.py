@@ -24,6 +24,7 @@ VALUES = {
     "interview_id": "I001",
     "experiment_id": "e1",
     "proposal_id": "e1-careful",
+    "key_id": "abcd1234",
 }
 
 

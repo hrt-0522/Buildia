@@ -22,6 +22,7 @@
       <li><a href="crosscutting.html">横断の考え方</a></li>
       <li><a href="security.html">セキュリティ</a></li>
       <li><a href="api.html">API の設計</a></li>
+      <li><a href="screens.html">画面設計書</a></li>
       <li><a href="observability.html">観測の設計</a></li>
       <li><a href="evaluation.html">評価の設計</a></li>
       <li><a href="quality.html">品質の要件</a></li>
@@ -248,7 +249,8 @@
 <p>画面と API は鍵が要る（<a href="api.html#keys">API の設計：鍵</a>）。</p>
 <ul>
 <li><code>try_service.py</code> は、画面の鍵がまだ無ければ作り、ログインの URL を <code>runs/M8-try/login.txt</code>（本人だけが読める）に書く。ポートが変わったときは、同じ鍵のまま URL のポートだけを書き直す。確かめに使う既存のアプリは、登録されているものから選ぶ（無ければ飛ばす）。fleet が起きるのは最大 15 分待つ（役のイメージを作り直すため）。画面のポートは、動いている自分のサーバーのもの、なければ前に使ったもの（<code>checks.json</code> の <code>url</code>）を選び、URL がなるべく変わらないようにする。その URL を一度開けば、ブラウザがクッキーで覚える（30 日）</li>
-<li>鍵を無くした・漏れたときは、受け口で <code>python -m application_creator.server keys list --root &lt;root&gt;</code> と <code>keys revoke</code> を頼み、もう一度 <code>try_service.py</code> を頼む</li>
+<li>CLI と MCP の鍵は、画面の「鍵」（<code>/keys</code>、admin の操作）で作る・取り消す（<a href="manual.html#cli-mcp">使い方：CLI と MCP から使う</a>）</li>
+<li>鍵を無くした・漏れたときは、画面の「鍵」で取り消す。画面の鍵そのものが漏れたとき（画面から自分の鍵は取り消せない）は、受け口で <code>python -m application_creator.server keys list --root &lt;root&gt;</code> と <code>keys revoke</code> を頼み、もう一度 <code>try_service.py</code> を頼む</li>
 <li>試しの道具（<code>try_*.py</code>）は、動く間だけ使う CLI の鍵を作り、終わったら取り消す</li>
 <li>書き換える操作は <code>&lt;root&gt;/audit.jsonl</code> に残る（断ったものも）</li>
 </ul>

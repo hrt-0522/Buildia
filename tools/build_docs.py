@@ -40,6 +40,7 @@ PAGES: list[tuple[str, str]] = [
     ("crosscutting", "横断の考え方"),
     ("security", "セキュリティ"),
     ("api", "API の設計"),
+    ("screens", "画面設計書"),
     ("observability", "観測の設計"),
     ("evaluation", "評価の設計"),
     ("quality", "品質の要件"),

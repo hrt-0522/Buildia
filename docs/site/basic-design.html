@@ -40,6 +40,7 @@
       <li><a href="crosscutting.html">横断の考え方</a></li>
       <li><a href="security.html">セキュリティ</a></li>
       <li><a href="api.html">API の設計</a></li>
+      <li><a href="screens.html">画面設計書</a></li>
       <li><a href="observability.html">観測の設計</a></li>
       <li><a href="evaluation.html">評価の設計</a></li>
       <li><a href="quality.html">品質の要件</a></li>
@@ -163,6 +164,11 @@
 <td>エージェントのコンテナ</td>
 <td>1 つの役の 1 つのタスクだけをする。終わったら結果のファイルを残して破棄される</td>
 <td>GitHub に書き込まない。ほかのコンテナの作業を見ない</td>
+</tr>
+<tr>
+<td>入口（画面・CLI・MCP）</td>
+<td>人とエージェントが Application Creator を操作する。画面は <code>ui/</code>、CLI（<code>application-creator</code>）と MCP（stdio）は <code>application_creator.client</code>。どれも <code>/api/v1</code> だけを、入口ごとの鍵で呼ぶ（<a href="screens.html#entries">画面設計書</a>）</td>
+<td>判断しない。サーバー・ランナーのコードを使わない（import-linter）</td>
 </tr>
 <tr>
 <td>状態と記録</td>
@@ -1001,7 +1007,7 @@
 <li>登録したら、ランナーは取り込みのタスク（<code>A001</code>）を 1 つ積む。取り込み役が、リポジトリを読んで <code>docs/baton/project.json</code>（依存を入れる・書式・テストのコマンド）を書く。CI のワークフローが無ければ、テストを動かす最小の CI も書く。ランナーは <code>project.json</code> の形を検査し、ふだんの関門（7 節）でテストを動かしてから PR を出す。CI が通ればマージする（10.2）</li>
 <li>取り込み役はアプリのコードを直さない。もともとテストが落ちているリポジトリは、2 回落ちたところで人の確認待ちにする（11.2 の止める規則）</li>
 <li>取り込みのタスクがマージされるまで、入口の Issue は見ない（改善項目には <code>project.json</code> が要るため）</li>
-<li>取り込んだリポジトリでは、Dependabot の PR を既定で扱わない（<code>product.json</code> の <code>dependabot</code> を false）。土台役が書いた、更新をまとめる設定が無いため。画面で入れられる</li>
+<li>取り込んだリポジトリでは、Dependabot の PR を既定で扱わない（<code>product.json</code> の <code>dependabot</code> を false）。土台役が書いた、更新をまとめる設定が無いため。API（<code>PATCH /api/v1/products/&lt;名前&gt;/settings</code>）で入れられる。1 日の上限（<code>daily_limit</code>）も同じ。変えた設定は、ランナーが次に入口を見る前に読み直す（#174）</li>
 <li>取り込んだリポジトリで機能を作るときも、土台役は <code>.github/dependabot.yml</code> を足さない・変えない（依存の更新は持ち主が決める）。形の検査もそれを求めない（<code>project_adopted</code>）</li>
 </ul>
 <h3>11.4 直しと機能の追加を分ける（v1.9）</h3>
@@ -1027,7 +1033,7 @@
 </tr>
 <tr>
 <td>1 日の上限</td>
-<td>プロダクトごとに、24 時間に自動で始める改善項目・機能と、Dependabot の PR のマージを数える（既定 5。<code>product.json</code> の <code>daily_limit</code>）。上限に届いたら、Issue や PR に手を付けずに残し、空いたら拾う。届いたことは記録と画面に出す</td>
+<td>プロダクトごとに、24 時間に自動で始める改善項目・機能と、Dependabot の PR のマージを数える（既定 5。<code>product.json</code> の <code>daily_limit</code>。API の <code>…/settings</code> で変えられる）。上限に届いたら、Issue や PR に手を付けずに残し、空いたら拾う。届いたことは記録と画面に出す</td>
 </tr>
 <tr>
 <td>ディスクの空き</td>
@@ -1177,7 +1183,7 @@
 </tbody>
 </table>
 <h3>12.2 画面</h3>
-<p>画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（<code>/api/v1/products/&lt;名前&gt;/quality</code>・<code>…/evaluation</code>、<code>adapters/analysis.py</code>）。画面は API（<a href="api.html">API の設計</a>）だけを読む。API は入口ごとの鍵で守る（<code>server/keys.py</code>・<code>server/auth.py</code>。画面はログインでクッキーに替える）。書き換える操作は <code>&lt;root&gt;/audit.jsonl</code> に残す。答えの型は OpenAPI（<code>api/openapi.json</code>）から作った <code>ui/src/lib/schema.ts</code> を使う。</p>
+<p>画面は「答える問い」で 4 つに分けて並べる（#114）：状態（今だれが何を待っているか）、トレース（このタスクはなぜ落ちたか）、品質と費用（良くなっているか）、評価（どの設定が良いか）。品質と費用・評価は、観測の記録（Collector のファイル）を DuckDB で読む（<code>/api/v1/products/&lt;名前&gt;/quality</code>・<code>…/evaluation</code>、<code>adapters/analysis.py</code>）。画面は API（<a href="api.html">API の設計</a>）だけを読む。API は入口ごとの鍵で守る（<code>server/keys.py</code>・<code>server/auth.py</code>。画面はログインでクッキーに替える）。書き換える操作は <code>&lt;root&gt;/audit.jsonl</code> に残す。答えの型と、呼べる道の型は、OpenAPI（<code>api/openapi.json</code>）から作った <code>ui/src/lib/schema.ts</code> を使う。画面の形（設計の原則・配置・部品・画面ごとの項目と操作）は<a href="screens.html">画面設計書</a>にある。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -1237,6 +1243,14 @@
 <tr>
 <td>要求定義</td>
 <td>聞き手との対話と、要求書の下書き</td>
+</tr>
+<tr>
+<td>アプリの設定</td>
+<td>題・Dependabot の PR を扱うか・1 日の上限・止めるスイッチ（<code>…/settings</code>。#174）</td>
+</tr>
+<tr>
+<td>鍵</td>
+<td>入口ごとの鍵の一覧・作る・取り消す（admin。<code>/keys</code>。#174）</td>
 </tr>
 </tbody>
 </table>
@@ -1480,6 +1494,11 @@
 <td>D11</td>
 <td>評価の結果で本番の設定をどう変えるか（2026-12-10）</td>
 <td>案はプログラムが機械の採点だけで出す。本番を変えるのは人の採用だけで、1 つ前に戻せる。案の基準が今の本番と違えば採用できない（12.4）。合否をエージェントに判断させないため。採用は、ランナーが次に起きたときに効く</td>
+</tr>
+<tr>
+<td>D12</td>
+<td>入口が API をどう呼ぶか・SDK を作るか（2026-12-12）</td>
+<td>入口が共有する薄い客（<code>application_creator.client</code>）を OpenAPI から作り、CLI と MCP はそれだけを使う。外に配る SDK は作らない。画面は同じ書き出しの型（答えと道）を使う。使う人が本人 1 人で、外のプログラムが API を呼ぶ予定が無いため（<a href="https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0100-thin-clients-from-openapi.md">ADR 0100</a>。決めたことの詳しい記録は <code>docs/adr/</code>）</td>
 </tr>
 </tbody>
 </table>

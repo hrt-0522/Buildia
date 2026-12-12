@@ -836,6 +836,232 @@
         ]
       }
     },
+    "/api/v1/products/{product}/settings": {
+      "get": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Get Product Settings",
+        "description": "アプリの設定のうち、人が変えてよいもの（題・Dependabot の PR を扱うか・1 日の上限）。",
+        "operationId": "get_product_settings",
+        "parameters": [
+          {
+            "name": "product",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$",
+              "description": "アプリの名前",
+              "title": "Product"
+            },
+            "description": "アプリの名前"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductSettings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "無い",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-20",
+          "FR-22"
+        ],
+        "x-scope": "read",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Update Product Settings",
+        "description": "アプリの設定を変える。送った項目だけを変え、product.json に書く。ランナーは次に入口を見るときに読み直す。",
+        "operationId": "update_product_settings",
+        "parameters": [
+          {
+            "name": "product",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$",
+              "description": "アプリの名前",
+              "title": "Product"
+            },
+            "description": "アプリの名前"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductSettingsChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductSettings"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "1 つだけ見る形なので、変えられない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "送った中身が JSON として読めない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "無い",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-20",
+          "FR-22"
+        ],
+        "x-scope": "operate",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/products/{product}/tasks": {
       "get": {
         "tags": [
@@ -4311,6 +4537,315 @@
         "x-scope": "public",
         "security": []
       }
+    },
+    "/api/v1/keys": {
+      "get": {
+        "tags": [
+          "keys"
+        ],
+        "summary": "List Keys",
+        "description": "鍵の一覧（取り消したものも、新しい順）。鍵そのものとハッシュは出さない。",
+        "operationId": "list_keys",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,9}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "前の答えの next_cursor。最初のページでは付けない",
+              "title": "Cursor"
+            },
+            "description": "前の答えの next_cursor。最初のページでは付けない"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "1 ページの数（1〜200）",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "1 ページの数（1〜200）"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-30"
+        ],
+        "x-scope": "admin",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "keys"
+        ],
+        "summary": "Create Key",
+        "description": "鍵を作る。鍵そのもの（secret）は、この答えでしか見られない。CLI と MCP の鍵を画面から出すため。",
+        "operationId": "create_key",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewApiKey"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "送った中身が JSON として読めない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-30"
+        ],
+        "x-scope": "admin",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/keys/{key_id}": {
+      "delete": {
+        "tags": [
+          "keys"
+        ],
+        "summary": "Revoke Key",
+        "description": "鍵を取り消す。今使っている鍵は取り消せない（取り消すと入れなくなる。受け口の CLI でなら取り消せる）。",
+        "operationId": "revoke_key",
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}$",
+              "description": "鍵の番号",
+              "title": "Key Id"
+            },
+            "description": "鍵の番号"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKey"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "今使っている鍵は、ここからは取り消せない",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "無い",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-30"
+        ],
+        "x-scope": "admin",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4377,6 +4912,127 @@
           "repo"
         ],
         "title": "Adoption"
+      },
+      "ApiKey": {
+        "properties": {
+          "key_id": {
+            "type": "string",
+            "title": "Key Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "entry": {
+            "type": "string",
+            "enum": [
+              "screen",
+              "cli",
+              "mcp"
+            ],
+            "title": "Entry"
+          },
+          "scopes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "operate",
+                "admin"
+              ]
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "created_at": {
+            "type": "number",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At",
+            "description": "最後に使った時刻（1 分ごとに書き直す）"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At",
+            "description": "取り消した時刻。有効なら null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key_id",
+          "name",
+          "entry",
+          "scopes",
+          "created_at",
+          "last_used_at",
+          "revoked_at"
+        ],
+        "title": "ApiKey",
+        "description": "入口の鍵 1 つ。鍵そのものとハッシュは返さない。"
+      },
+      "ApiKeyCreated": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/ApiKey"
+          },
+          "secret": {
+            "type": "string",
+            "title": "Secret",
+            "description": "鍵そのもの。Bearer で送る。サーバーはハッシュしか持たない"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "secret"
+        ],
+        "title": "ApiKeyCreated",
+        "description": "作った鍵。secret は、この答えでしか見られない。"
+      },
+      "ApiKeyPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ApiKey"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "次のページを読むときに cursor に渡す。無ければ null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ApiKeyPage"
       },
       "Attempts": {
         "properties": {
@@ -5934,6 +6590,50 @@
         ],
         "title": "Message"
       },
+      "NewApiKey": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "description": "鍵の名前（入口の名前。人の名前やメールは書かない）"
+          },
+          "entry": {
+            "type": "string",
+            "enum": [
+              "screen",
+              "cli",
+              "mcp"
+            ],
+            "title": "Entry",
+            "description": "使う入口"
+          },
+          "scopes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "read",
+                "operate",
+                "admin"
+              ]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Scopes",
+            "description": "範囲"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "entry",
+          "scopes"
+        ],
+        "title": "NewApiKey"
+      },
       "NewInterview": {
         "properties": {
           "title": {
@@ -6414,6 +7114,81 @@
           "next_cursor"
         ],
         "title": "ProductPage"
+      },
+      "ProductSettings": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "人が読む題"
+          },
+          "dependabot": {
+            "type": "boolean",
+            "title": "Dependabot",
+            "description": "Dependabot の PR を扱うか（取り込んだものは既定で false）"
+          },
+          "daily_limit": {
+            "type": "integer",
+            "title": "Daily Limit",
+            "description": "24 時間に自動で始める改善項目と Dependabot のマージの数"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "dependabot",
+          "daily_limit"
+        ],
+        "title": "ProductSettings",
+        "description": "アプリの設定のうち、人が変えてよいもの（product.json。基本設計書 11.3・11.5 節）。"
+      },
+      "ProductSettingsChange": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "人が読む題"
+          },
+          "dependabot": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependabot",
+            "description": "Dependabot の PR を扱うか"
+          },
+          "daily_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Limit",
+            "description": "24 時間に自動で始める改善項目と Dependabot のマージの数（0 で始めない）"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ProductSettingsChange",
+        "description": "変える項目だけを送る。送らなかった項目は今のまま。"
       },
       "ProductionConfig": {
         "properties": {
@@ -7974,6 +8749,10 @@
     {
       "name": "config",
       "description": "設定の直しの案・採用・本番の設定"
+    },
+    {
+      "name": "keys",
+      "description": "入口ごとの鍵を作る・並べる・取り消す"
     }
   ]
 }

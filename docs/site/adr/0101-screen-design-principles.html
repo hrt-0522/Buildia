@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0101：画面は、世の中で確かめられた UI・UX の原則に沿って作り直す</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0101-screen-design-principles.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 設計判断の記録（ADR）</div>
+  <h1>ADR 0101：画面は、世の中で確かめられた UI・UX の原則に沿って作り直す</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-12-12</dd>
+    <dt>書いた日</dt><dd>2026-12-12</dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>画面（<code>ui/</code>）は、観測と評価の基盤（#114）で問いごとに分けたが、作りは簡素なままだった。左のペインは <code>w-56</code> の固定幅で、幅を変えられず、たためない。本文は <code>max-w-5xl</code> で、広い画面でも表や図が狭い。部品は 4 つだけで、表・空のとき・失敗のとき・ボタンが画面ごとにばらばら。読み込み中は文字だけ、失敗は 1 行だけ。元に戻しにくい操作（本番の設定の採用など）も、押せばすぐ送られる。</p>
+<p>本人の声（2026-12-11・12）：「チープすぎる」「幅も変わらない」「世の中に溢れてる UI、UX デザインの設計原則みたいなの、ちゃんと乗っ取ってやってね」。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<p>画面の作りを、次の確かめられた原則にそろえる。中身は <a href="../screens.html#principles">画面設計書</a>。</p>
+<ul>
+<li><strong>使いやすさの 10 の原則</strong>（Nielsen の heuristics）を、画面ごとの確かめの表にする。とくに「状態が見える」（読み込み・つながり・保存の結果）、「誤りを防ぐ」（元に戻しにくい操作は確かめの対話）、「覚えなくてよい」（今いる場所のパンくず、アプリの切り替え、コマンドパレット）、「誤りから戻れる」（失敗の理由とやり直すボタン）</li>
+<li><strong>配置は「逆 L 字」</strong>（Linear・GitHub・VS Code と同じ）。左に移動のペイン、上にパンくずと画面の操作、残りを本文にする。左のペインは、ドラッグで幅を変えられ、たためて、幅と状態をブラウザに覚える。区切りは WAI-ARIA の Window Splitter の形（<code>role=&quot;separator&quot;</code>、矢印キー・Enter・Home・End）。狭い画面（768px 未満）では引き出し式にする</li>
+<li><strong>見た目の決まり（デザイントークン）</strong>：色・余白・角丸・影・文字の大きさを <code>ui/src/index.css</code> に 1 か所で決め、画面はそれだけを使う。色は OKLCH で、明るさがそろって見えるようにする。明るい・暗いの 2 つを持ち、既定は OS の設定に合わせる</li>
+<li><strong>アクセシビリティは WCAG 2.2 の AA</strong>：文字のコントラスト 4.5:1、キーボードだけで全部の操作ができる、フォーカスが見える、状態を色だけで伝えない。axe で重大な違反が無いことを CI で確かめる</li>
+<li><strong>部品をそろえる</strong>：表（並べ替え・絞り込み・空のとき）、カード、状態のバッジ、ボタン（主・副・危ない）、確かめの対話、知らせ（トースト）、読み込み中の骨組み、失敗の表示。<code>ui/src/components/</code> に置く</li>
+<li><strong>外の大きな UI の部品集（MUI など）は入れない</strong>。Mac では Node なしで書き出したものを配るので、大きさも見る。アイコンも自前の小さな SVG にする</li>
+<li>画面は今までどおり <strong>API の薄い客</strong>。画面の中に判断や計算を足さない。画面でしかできない操作を作らない（<a href="0103-settings-and-keys-through-the-api.html">0103</a>）</li>
+</ul>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li><strong>MUI・Ant Design などの部品集</strong>：見た目はすぐそろうが、書き出しが大きく、見た目の決まりが部品集のものになる</li>
+<li><strong>Radix などの見た目を持たない部品</strong>：対話やメニューのアクセシビリティを任せられる。今の数（対話・メニュー・コマンドパレット）なら自前で足りるので入れない。部品が増えて手に負えなくなったら入れる</li>
+<li><strong>左のペインを固定のまま、たためるだけにする</strong>：作るのは小さいが、本人の「幅も変わらない」に答えていない</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<ul>
+<li>原則に沿っているかを、人の好みではなく、表と自動の検査（ブラウザのテスト・axe）で確かめられる</li>
+<li>逆 L 字の配置と、幅を変えられる左のペインは、毎日使う道具（エディタ・課題の管理・CI の画面）で広く慣れた形。新しく覚えることが少ない</li>
+<li>トークンを 1 か所にすると、画面ごとのばらつきが消え、暗い色の画面も足すだけで済む</li>
+</ul>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li>画面の作り直しは #173。完了の条件は、ブラウザのテスト（幅を変える・たたむ・狭い画面・失敗とやり直す・確かめの対話）と axe</li>
+<li>画面設計書（<a href="../screens.html">screens.md</a>）を、標準の 12 種類の「画面設計書」の形で書いた</li>
+</ul>
+<p>出典：</p>
+<ul>
+<li>Jakob Nielsen, <a href="https://www.nngroup.com/articles/ten-usability-heuristics/">10 Usability Heuristics for User Interface Design</a></li>
+<li>W3C, <a href="https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/">WAI-ARIA Authoring Practices: Window Splitter</a></li>
+<li>W3C, <a href="https://www.w3.org/TR/WCAG22/">WCAG 2.2</a></li>
+<li>Linear, <a href="https://linear.app/now/how-we-redesigned-the-linear-ui">How we redesigned the Linear UI</a>（逆 L 字の配置、LCH の色、明るい・暗い）</li>
+<li><a href="https://github.com/hrt-0522/application-creator/issues/173">#173</a></li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/adr/0101-screen-design-principles.md</footer>
+
+</main>
+</div>
+</body>
+</html>

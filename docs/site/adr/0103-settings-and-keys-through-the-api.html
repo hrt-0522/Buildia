@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0103：画面でしか変えられなかった設定と鍵も、API の操作にする</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0103-settings-and-keys-through-the-api.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 設計判断の記録（ADR）</div>
+  <h1>ADR 0103：画面でしか変えられなかった設定と鍵も、API の操作にする</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-12-12</dd>
+    <dt>書いた日</dt><dd>2026-12-12</dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>決まりでは「入口は API だけを使う。画面でしかできない操作を作らない」（docs/api.md）。けれど、次の 2 つは API に無かった。</p>
+<ul>
+<li>プロダクトの設定：基本設計書 11.3 に「Dependabot の PR を扱うか（<code>product.json</code> の <code>dependabot</code>）は画面で入れられる」とあるのに、画面にも API にも無かった。1 日の上限（<code>daily_limit</code>）も同じで、変える道が無かった</li>
+<li>鍵を作る・取り消す：受け口の CLI（<code>python -m application_creator.server keys</code>）だけで、API に無かった。CLI と MCP の鍵を出すたびに、受け口に頼む必要があった</li>
+</ul>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<ul>
+<li><strong>設定</strong>：<code>GET /api/v1/products/{product}/settings</code>（read）と <code>PATCH /api/v1/products/{product}/settings</code>（operate）。変えてよいのは、題・<code>dependabot</code>・<code>daily_limit</code>（0〜100）だけ。送った項目だけを変え、知らない項目は断る。書き換えは操作の記録に残る</li>
+<li>変えた設定は、ランナーを起こし直さなくても、ランナーが次に入口（Issue と Dependabot の PR）を見る前に読み直す</li>
+<li>1 つだけ見る形（<code>serve --home</code>）には <code>product.json</code> が無いので、読めるが変えられない（409）</li>
+<li><strong>鍵</strong>：<code>GET /api/v1/keys</code>・<code>POST /api/v1/keys</code>・<code>DELETE /api/v1/keys/{key_id}</code>。範囲は admin だけ。鍵そのものは、作ったときの答えに一度だけ入る。一覧にはハッシュも出さない</li>
+<li>今使っている鍵は、API からは取り消せない（409）。取り消すと、その入口から入れなくなるため。受け口の CLI でなら取り消せる</li>
+<li>画面が呼ぶ道は、OpenAPI から作った型（<code>RootRoute</code>・<code>ProductRoute</code>）だけにし、無い道は型の検査で落とす。fetch を呼んでよいのは <code>ui/src/lib/api.ts</code> だけにし、テストで確かめる（<code>tests/server/test_ui_uses_only_the_api.py</code>）</li>
+</ul>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li><strong>鍵の操作は API にしない</strong>（今までの形）：受け口にいちいち頼むことになり、画面から入口を増やせない</li>
+<li><strong>設定を変えたらランナーを起こし直す</strong>：確実だが、動いているタスクの切れ目を待つ仕組みが要る。設定が効くのは入口を見るときだけなので、そこで読み直せば足りる</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<ul>
+<li>設定を変える道が文書にしか無いのは、文書と実体のずれ。CLI と MCP から変えられないと、入口を分けた意味が無い</li>
+<li>鍵を API にすると、画面から CLI と MCP の鍵を出せる。人にコマンドを打ってもらわなくて済む（CLAUDE.md の約束）</li>
+<li>鍵を出すのは強い操作なので、admin の範囲に限る。MCP には admin を出さない（<a href="0102-cli-and-mcp-from-operations.html">0102</a>）ので、エージェントが自分で鍵を増やすことはできない</li>
+</ul>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li>先に落ちたテスト：<code>tests/server/test_settings_api.py</code>・<code>tests/server/test_keys_api.py</code>・<code>tests/runner/test_safety.py</code> の読み直し・<code>tests/server/test_ui_uses_only_the_api.py</code>（ランナーのログの画面が fetch を直に呼んでいたのを見つけた）</li>
+<li>画面の「設定」「鍵」は #173 で作る</li>
+</ul>
+<p>出典：</p>
+<ul>
+<li><a href="https://github.com/hrt-0522/application-creator/issues/174">#174</a></li>
+<li>本人の言葉（2026-12-11）：「UI からだけじゃなくて、他からも操作できるようにしないと意味ない」</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/adr/0103-settings-and-keys-through-the-api.md</footer>
+
+</main>
+</div>
+</body>
+</html>

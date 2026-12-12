@@ -59,11 +59,11 @@ function Agreement({ a }: { a: JudgeAgreement }) {
       <p>
         {a.status === "verified" ? <Badge tone="good">人の点と合う</Badge> : <Badge tone="wait">確かめていない</Badge>}
       </p>
-      <p className="text-slate-600">
+      <p className="text-muted">
         LLM と人の両方の点がある回：{a.rated} / {a.min_rated}（{a.pairs} 組）・差が 1 以内：{pct(a.within_one)}
         ・重み付きのカッパ：{num(a.kappa)}（{a.min_kappa} 以上で合うとみなす）
       </p>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         LLM の点は参考です。関門にも、設定を選ぶ決め手にも使いません。回が {a.min_rated}{" "}
         つに足りないか、カッパが {a.min_kappa} を下回るあいだは「確かめていない」と出します。
       </p>
@@ -113,10 +113,10 @@ function RateForm({ e, r, onSaved }: { e: Experiment; r: ExperimentRun; onSaved:
   return (
     <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
       {CRITERIA.map((c) => (
-        <label key={c.key} className="text-xs text-slate-600">
+        <label key={c.key} className="text-xs text-muted">
           {c.label}{" "}
           <select
-            className="rounded border border-slate-300 px-1 py-0.5"
+            className="rounded-lg border border-border-strong px-1 py-0.5"
             value={values[c.key]}
             onChange={(ev) => setValues((v) => ({ ...v, [c.key]: ev.target.value }))}
           >
@@ -128,10 +128,10 @@ function RateForm({ e, r, onSaved }: { e: Experiment; r: ExperimentRun; onSaved:
           </select>
         </label>
       ))}
-      <button type="submit" className="rounded bg-slate-800 px-2 py-0.5 text-xs text-white">
+      <button type="submit" className="rounded bg-code-bg px-2 py-0.5 text-xs text-accent-fg">
         人の点を残す
       </button>
-      {message && <span className="text-xs text-rose-700">{message}</span>}
+      {message && <span className="text-xs text-bad">{message}</span>}
     </form>
   );
 }
@@ -150,7 +150,7 @@ function Experiments() {
     };
   }, [v, reload]);
   if (!state.data) return <Loading error={state.error} />;
-  if (state.data.length === 0) return <p className="text-sm text-slate-500">まだ実験がありません。</p>;
+  if (state.data.length === 0) return <p className="text-sm text-muted">まだ実験がありません。</p>;
   return (
     <div className="space-y-6">
       {state.data.map((e) => (
@@ -160,8 +160,9 @@ function Experiments() {
             {e.fake ? "・作り物の役" : ""}）
           </h3>
           <div className="overflow-x-auto">
+            <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs text-slate-500">
+              <thead className="text-xs text-muted">
                 <tr>
                   <th className="py-1 pr-3">問題</th>
                   <th className="pr-3">設定</th>
@@ -173,7 +174,7 @@ function Experiments() {
               </thead>
               <tbody>
                 {e.runs.map((r) => (
-                  <tr key={runKey(e, r)} data-testid={`run-${runKey(e, r)}`} className="border-t border-slate-200 align-top">
+                  <tr key={runKey(e, r)} data-testid={`run-${runKey(e, r)}`} className="border-t border-border align-top">
                     <td className="py-1.5 pr-3">{r.problem}</td>
                     <td className="pr-3">
                       {r.config}
@@ -181,7 +182,7 @@ function Experiments() {
                     </td>
                     <td className="pr-3">{OUTCOME[r.outcome]}</td>
                     <td className="pr-3">{pct(r.hidden_tests)}</td>
-                    <td className="pr-3 text-slate-600">
+                    <td className="pr-3 text-muted">
                       {r.judge === null ? (
                         "—"
                       ) : (
@@ -189,7 +190,7 @@ function Experiments() {
                           {CRITERIA.map((c) => (
                             <li key={c.key} title={r.judge?.[c.key].reason}>
                               {c.short} {r.judge?.[c.key].score}
-                              <span className="ml-1 text-xs text-slate-500">{r.judge?.[c.key].reason}</span>
+                              <span className="ml-1 text-xs text-muted">{r.judge?.[c.key].reason}</span>
                             </li>
                           ))}
                         </ul>
@@ -209,6 +210,7 @@ function Experiments() {
                 ))}
               </tbody>
             </table>
+</div>
           </div>
         </div>
       ))}
@@ -237,14 +239,15 @@ export function EvaluationPage() {
       </Title>
       <Section title="設定のバージョンごと">
         {data.configs.length === 0 ? (
-          <p className="text-sm text-slate-500">まだ記録がありません。</p>
+          <p className="text-sm text-muted">まだ記録がありません。</p>
         ) : (
           <div className="overflow-x-auto">
+            <div className="overflow-x-auto">
             <table
               className="w-full text-left text-sm"
               data-testid="config-table"
             >
-              <thead className="text-xs text-slate-500">
+              <thead className="text-xs text-muted">
                 <tr>
                   <th className="py-1 pr-3" rowSpan={2}>
                     設定のバージョン
@@ -274,7 +277,7 @@ export function EvaluationPage() {
                     <tr
                       key={c.config_version}
                       data-testid={`config-${c.config_version}`}
-                      className="border-t border-slate-200"
+                      className="border-t border-border"
                     >
                       <td className="py-1.5 pr-3 font-mono">
                         {c.config_version}
@@ -286,7 +289,7 @@ export function EvaluationPage() {
                       <td className="pr-3">{num(c.attempts_mean)}</td>
                       {e === null ? (
                         <td
-                          className="pr-3 text-slate-500"
+                          className="pr-3 text-muted"
                           colSpan={EXTERNAL_COLUMNS.length}
                         >
                           実験なし
@@ -304,7 +307,7 @@ export function EvaluationPage() {
                           <td className="pr-3">{pct(e.gate_leak_rate)}</td>
                           <td className="pr-3">{usd(e.cost_usd_mean)}</td>
                           <td className="pr-3">{seconds(e.duration_s_mean)}</td>
-                          <td className="pr-3 text-slate-500">
+                          <td className="pr-3 text-muted">
                             {judge(e)}{" "}
                             {Object.keys(e.judge).length > 0 && (
                               <Unverified agreement={data.judge_agreement} />
@@ -317,6 +320,7 @@ export function EvaluationPage() {
                 })}
               </tbody>
             </table>
+</div>
           </div>
         )}
       </Section>
@@ -324,7 +328,7 @@ export function EvaluationPage() {
         <Agreement a={data.judge_agreement} />
       </Section>
       <Section title="実験の問題と、人の採点">
-        <p className="mb-2 text-xs text-slate-500">
+        <p className="mb-2 text-xs text-muted">
           マージまで行った回に、LLM の採点役と同じ観点で 1〜5 の点を付けます（5 が良い。設計書との食い違いは、食い違いが無ければ 5）。
         </p>
         <Experiments />

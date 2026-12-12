@@ -15,7 +15,7 @@ const TONE: Record<string, "good" | "bad" | "wait" | "busy" | "plain"> = {
 function IssueLink({ n, repo }: { n: number; repo: string | null }) {
   if (!repo) return <span>#{n}</span>;
   return (
-    <a href={`${repo}/issues/${n}`} className="text-sky-700 underline" target="_blank" rel="noreferrer">
+    <a href={`${repo}/issues/${n}`} className="text-accent hover:underline" target="_blank" rel="noreferrer">
       #{n}
     </a>
   );
@@ -32,22 +32,22 @@ export function ImprovementsPage() {
         改善項目
       </Title>
       {data.length === 0 ? (
-        <p className="text-sm text-slate-600">まだ入口の Issue はありません。</p>
+        <p className="text-sm text-muted">まだ入口の Issue はありません。</p>
       ) : (
         <ol className="space-y-3">
           {data.map((r) => (
-            <li key={r.issue} data-testid="improvement" className="rounded border border-slate-200 bg-white p-4">
+            <li key={r.issue} data-testid="improvement" className="rounded-lg border border-border bg-surface p-4">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <IssueLink n={r.issue} repo={repo} />
                 <span className="font-bold break-all">{r.title}</span>
                 <Badge tone={TONE[r.verdict] ?? "plain"}>{IMPROVEMENT_VERDICT[r.verdict] ?? r.verdict}</Badge>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted">
                 <span>種類 {r.kind}</span>
                 {r.fingerprint && <span className="font-mono">{r.fingerprint}</span>}
                 {r.task_id && (
                   <span>
-                    タスク <span className="font-bold text-slate-800">{r.task_id}</span>
+                    タスク <span className="font-bold text-fg">{r.task_id}</span>
                     {r.task_status && <span className="ml-1">（{TASK_STATUS[r.task_status] ?? r.task_status}）</span>}
                   </span>
                 )}

@@ -1,3 +1,5 @@
+import type { ProductRoute, RootRoute } from "./schema";
+
 // アプリ（プロダクト）ごとの画面は /p/<名前>/… の下にある（M8）。API と画面の道は、ここで頭を付ける。
 
 const PRODUCT = /^\/p\/([a-z0-9-]+)(\/.*)?$/;
@@ -20,16 +22,20 @@ export function withBase(href: string): string {
 }
 
 // API（/api/v1）の道。アプリの画面の中なら、そのアプリの API（/api/v1/products/<名前>/…）にする
-export function apiPath(pathname: string, path: string): string {
+// 画面が呼べる道は、OpenAPI にある道だけ（schema.ts の型。無い道は型の検査で落ちる。#174）
+export type ProductPath = ProductRoute | `${ProductRoute}?${string}`;
+export type RootPath = RootRoute | `${RootRoute}?${string}`;
+
+export function apiPath(pathname: string, path: ProductPath | RootPath): string {
   const { name } = productOf(pathname);
   return name === null ? `/api/v1${path}` : `/api/v1/products/${name}${path}`;
 }
 
-export function api(path: string): string {
+export function api(path: ProductPath): string {
   return apiPath(typeof window === "undefined" ? "/" : window.location.pathname, path);
 }
 
 // アプリの外の API（アプリの一覧・fleet など）
-export function rootApi(path: string): string {
+export function rootApi(path: RootPath): string {
   return `/api/v1${path}`;
 }

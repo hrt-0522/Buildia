@@ -48,7 +48,7 @@ const DISK: Record<string, string> = {
 };
 
 function Empty() {
-  return <p className="text-sm text-slate-500">まだ記録がありません。</p>;
+  return <p className="text-sm text-muted">まだ記録がありません。</p>;
 }
 
 function pct(x: number | null): string {
@@ -77,12 +77,13 @@ export function QualityPage() {
       </Title>
       <Section title="監視の目標（SLO、28 日）">
         {data.slo === null ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted">
             まだ計算していません（常駐の fleet が動くと出ます）。
           </p>
         ) : (
+          <div className="overflow-x-auto">
           <table className="w-full text-left text-sm" data-testid="slo-table">
-            <thead className="text-xs text-slate-500">
+            <thead className="text-xs text-muted">
               <tr>
                 <th className="py-1 pr-3">目標</th>
                 <th className="pr-3">今</th>
@@ -96,7 +97,7 @@ export function QualityPage() {
                 <tr
                   key={s.key}
                   data-testid={`slo-${s.key}`}
-                  className="border-t border-slate-200"
+                  className="border-t border-border"
                 >
                   <td className="py-1.5 pr-3">{s.title}</td>
                   <td className="pr-3">
@@ -122,14 +123,16 @@ export function QualityPage() {
               ))}
             </tbody>
           </table>
+</div>
         )}
       </Section>
       <Section title="関門の判定">
         {gates.length === 0 ? (
-          <p className="text-sm text-slate-500">まだ記録がありません。</p>
+          <p className="text-sm text-muted">まだ記録がありません。</p>
         ) : (
+          <div className="overflow-x-auto">
           <table className="w-full text-left text-sm" data-testid="gate-table">
-            <thead className="text-xs text-slate-500">
+            <thead className="text-xs text-muted">
               <tr>
                 <th className="py-1 pr-3">関門</th>
                 {Object.values(LABEL).map((l) => (
@@ -144,7 +147,7 @@ export function QualityPage() {
                 <tr
                   key={gate}
                   data-testid={`gate-${gate}`}
-                  className="border-t border-slate-200"
+                  className="border-t border-border"
                 >
                   <td className="py-1.5 pr-3">{GATE[gate] ?? gate}</td>
                   {Object.keys(LABEL).map((l) => (
@@ -156,8 +159,9 @@ export function QualityPage() {
               ))}
             </tbody>
           </table>
+</div>
         )}
-        <p className="mt-2 text-sm text-slate-600" data-testid="attempts">
+        <p className="mt-2 text-sm text-muted" data-testid="attempts">
           マージしたタスク {data.attempts.merged}{" "}
           件。マージまでの試行の数の平均：
           {data.attempts.mean === null ? "—" : data.attempts.mean.toFixed(2)}（1
@@ -181,7 +185,7 @@ export function QualityPage() {
         )}
         <h3 className="mt-3 text-sm font-medium">人の確認待ちで止まった数</h3>
         {data.human_stops.length === 0 ? (
-          <p className="text-sm text-slate-500">止まったタスクはありません。</p>
+          <p className="text-sm text-muted">止まったタスクはありません。</p>
         ) : (
           <ul className="text-sm">
             {data.human_stops.map((h) => (
@@ -240,7 +244,7 @@ export function QualityPage() {
       </Section>
       <Section title="待ち">
         {data.waits.length === 0 ? (
-          <p className="text-sm text-slate-500">待ちはありません。</p>
+          <p className="text-sm text-muted">待ちはありません。</p>
         ) : (
           <ul className="text-sm">
             {data.waits.map((w) => (

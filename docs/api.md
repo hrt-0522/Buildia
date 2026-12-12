@@ -4,7 +4,7 @@ kicker: APPLICATION CREATOR · API の設計
 lead: 画面・CLI・これからの MCP が通る、1 つの型付きの API（/api/v1）の決まり。バージョン・型・失敗の形・一覧・入口ごとの鍵・操作の記録・テスト。
 numbered: true
 meta:
-  - [状態, '<span class="badge ok">今</span> /api/v1・型・失敗の形・一覧・約束の検査・鍵・操作の記録は済。MCP の入口はこれから']
+  - [状態, '<span class="badge ok">今</span> /api/v1・型・失敗の形・一覧・約束の検査・鍵・操作の記録・CLI と MCP の入口は済']
   - [関係する文書, '[セキュリティ](security.md)・[要件定義書：機能の要件の番号](requirements.md#fr)・[観測の設計](observability.md)']
 ---
 
@@ -13,7 +13,7 @@ meta:
 
 API の設計を表す。今は決まりを先に書いた段階で、コードは M13（#115）で作っている。コードを変えた PR で一緒に直す。お手本は Textbook Creator の API と入口（docs/design/api.md）。
 
-サーバーがすることは、すべて 1 つの型付きの API（`/api/v1`、OpenAPI）として約束する。入口（画面・CLI・これからの MCP）は、どれもこの API だけを使う。入口の中に判断を置かない。
+サーバーがすることは、すべて 1 つの型付きの API（`/api/v1`、OpenAPI）として約束する。入口（画面・CLI・MCP）は、どれもこの API だけを使う。入口の中に判断を置かない。画面でしかできない操作を作らない。画面が呼べる道は OpenAPI から作った型（`ui/src/lib/schema.ts` の `RootRoute`・`ProductRoute`）だけで、無い道は画面の型の検査で落ちる。fetch を呼ぶのは `ui/src/lib/api.ts` だけ（`tests/server/test_ui_uses_only_the_api.py`）。入口の形は[画面設計書](screens.md)。
 
 ```text
 画面（ブラウザ）        CLI・道具          MCP（これから）
@@ -39,7 +39,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | バージョン | v1 の中では足す変更だけ。型を変えたいときは新しい項目を足し、古い項目は deprecated で残す。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る。例外は、人が決めた壊す変更だけ：`api/breaking-changes.json` に、規則（oasdiff の id）・方法・パス・理由・PR 番号の行を書く。行はその PR の中でだけ効き、マージの後は記録として残す（消さない）。* や前方一致は書けない（JSON Schema は `schemas/api-breaking-changes.schema.json`） | oasdiff（CI で向け先の `api/openapi.json` と比べ、`tools/check_api_breaking.py` が表と照らす） | 済（#115。最初の例外は #149 の鍵の必須化 36 件） |
 | 約束の正本 | コード（FastAPI と Pydantic、`server/schemas.py`）が正本。`uv run python tools/build_openapi.py` で `api/openapi.json` と画面の型（`ui/src/lib/schema.ts`）に書き出してコミットする。CI は `--check` で食い違いを落とす | CI | 済（#115） |
 | 書き方の検査 | Spectral（`api/spectral.yaml`、ui/ で `npm run api-lint`）：すべての操作に operationId とまとまり（tags）、名前は snake_case、送る中身と答えに型、失敗は problem+json、`x-requirements` に FR の番号、`list_` の操作は cursor と limit を持つ | CI | 済（#115） |
-| operation_id | Python の関数の名前（snake_case）。重ねない。CLI のコマンドとこれからの MCP の道具の名前の元 | Spectral・テスト | 済（#115） |
+| operation_id | Python の関数の名前（snake_case）。重ねない。CLI のコマンド（`_` を `-` に）と MCP の道具の名前の元（[ADR 0102](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0102-cli-and-mcp-from-operations.md)） | Spectral・テスト | 済（#115） |
 | 型 | 送る中身と答えは、全部 Pydantic のモデル。送る中身は知らない項目を断る（`extra="forbid"`） | Spectral・テスト | 済（#115） |
 | 失敗 | Problem Details（RFC 9457、`application/problem+json`）に `code` を足す（下の表） | Spectral・テスト | 済（#115） |
 | 一覧 | `?cursor=&limit=` で区切り、答えは `{items, next_cursor}`。limit は 1〜200、既定 50。次が無ければ `next_cursor` は null | テスト・Schemathesis | 済（#115） |
@@ -69,11 +69,12 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | まとまり（tags） | 道 | 中身 |
 |---|---|---|
 | service | `GET /api/v1/health`・`GET /api/v1/fleet` | 生きているか（health は置き場所の印だけを返し、パスは出さない）、作っている途中のアプリ |
-| products | `/api/v1/products`・`/api/v1/adoptions`・`/api/v1/products/{product}`（`pause`・`resume`） | アプリの一覧・作る・取り込む・止める |
+| products | `/api/v1/products`・`/api/v1/adoptions`・`/api/v1/products/{product}`（`pause`・`resume`・`settings`） | アプリの一覧・作る・取り込む・止める・設定（題・Dependabot の PR を扱うか・1 日の上限）を読む・変える |
 | state | `/api/v1/products/{product}/overview`・`runs`・`log`・`events` | いま動いているもの・実行・ランナーのログ・変わったことの知らせ（Server-Sent Events） |
 | work | `…/tasks`・`waiting`・`failures`・`features`・`improvements` | タスク・確認待ち・失敗・機能・改善項目 |
 | interviews | `…/interviews` | 要求定義の対話 |
 | observe | `…/traces`・`metrics/roles`・`metrics/tasks`・`quality`・`evaluation`、`/api/v1/experiments`・`/api/v1/experiments/{experiment_id}/ratings` | トレース・メトリクス・品質と費用・評価。評価の実験の一覧と、人の採点（下の表） |
+| keys | `GET /api/v1/keys`・`POST /api/v1/keys`・`DELETE /api/v1/keys/{key_id}` | 入口ごとの鍵を並べる・作る・取り消す（admin。[鍵](#keys)） |
 | config | `GET /api/v1/proposals`・`GET /api/v1/proposals/{id}`・`POST …/{id}/adopt`・`POST …/{id}/reject`・`GET /api/v1/config`・`POST /api/v1/config/rollback` | 設定の直しの案を読む・採用する・見送る、今の本番の設定を読む・1 つ前に戻す（[評価の設計](evaluation.md#proposals)）。プロダクトを問わない |
 
 評価の実験はプロダクトを問わないので、プロダクトの下に置かない（[評価の設計](evaluation.md#judge)）。
@@ -99,8 +100,8 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | 範囲 | できること |
 |---|---|
 | `read` | 読むだけ（一覧・状態・トレース・メトリクス・失敗・確認待ち） |
-| `operate` | 仕事を動かす操作。プロダクトを作る・取り込む、要求定義の対話に発言する・始める、止めるスイッチ |
-| `admin` | 鍵を作る・取り消す。本番の設定を変える（案の採用・見送り・巻き戻し） |
+| `operate` | 仕事を動かす操作。プロダクトを作る・取り込む、要求定義の対話に発言する・始める、止めるスイッチ、プロダクトの設定を変える |
+| `admin` | 鍵を並べる・作る・取り消す。本番の設定を変える（案の採用・見送り・巻き戻し） |
 
 - **置き場**：サーバーは鍵の SHA-256 のハッシュだけを `<root>/keys.json` に持つ。1 つの鍵ごとに、名前・入口（`screen`・`cli`・`mcp`）・範囲・作った時刻（`created_at`）・最後に使った時刻（`last_used_at`）
 - **作り方**：`python -m application_creator.server keys create --entry screen --scope read --scope operate --scope admin`（画面は本人なので、設定の案の採用に要る admin も持つ。`try_service.py` も同じ範囲で作る）。鍵そのものは作ったときに一度だけ出す。Mac で動かすので、受け口（`runs/jobs/`）に頼む。人にコマンドを打ってもらわない（[運用の手順](operations.md#rules)）
@@ -111,7 +112,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 - **鍵が要らない操作**：`GET /api/v1/health`（生きているか）、`POST /api/v1/session`（鍵をクッキーに替える）、`DELETE /api/v1/session`（ログアウト）だけ。`GET /api/v1/session` は今の鍵の名前と範囲を返す
 - **約束での書き方**：各操作の `x-scope`（read・operate・admin・public）と `security`（bearer か cookie）。Spectral が書き漏れを落とす
 - **範囲の足りない鍵**：401（鍵が無い・違う・取り消し）と 403（範囲が足りない）を分ける
-- **admin**：鍵を作る・取り消すのは、今は受け口の CLI だけ（API の操作はまだ作らない）
+- **鍵の操作**：`GET /api/v1/keys`（一覧。鍵そのものとハッシュは出さない）、`POST /api/v1/keys`（作る。鍵そのものは答えに一度だけ入る）、`DELETE /api/v1/keys/{key_id}`（取り消す）。範囲は admin だけ。今使っている鍵は API からは取り消せない（409。入れなくなるため）。受け口の CLI（`python -m application_creator.server keys`）でも同じことができる（[ADR 0103](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0103-settings-and-keys-through-the-api.md)）
 
 {#audit}
 ## 操作の記録
@@ -150,8 +151,9 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | 入口 | 使う人 | 鍵の既定の範囲 | 鍵の置き場 | 状態 |
 |---|---|---|---|---|
 | 画面 | 本人（ブラウザ） | read・operate | HttpOnly のクッキー（`ac_key`、30 日。https なら Secure） | 済（#115） |
-| CLI と道具（`tools/try_*.py` など） | 本人・受け口の台本 | 作るときに選ぶ（要るものだけ） | 試しの道具は、動く間だけ鍵を作って終わりに取り消す | 済（#115） |
-| MCP | Claude などのエージェント | read・operate | つなぐ側の MCP の設定 | これから（Issue はまだない） |
+| CLI（`application-creator`） | 本人・スクリプト | read・operate | 環境変数 `APPLICATION_CREATOR_KEY` か macOS のキーチェーン | 済（#171。[画面設計書：入口ごと](screens.md#entries)） |
+| 試しの道具（`tools/try_*.py`） | 受け口の台本 | 作るときに選ぶ（要るものだけ） | 動く間だけ鍵を作って終わりに取り消す | 済（#115） |
+| MCP（`python -m application_creator.client.mcp`、stdio） | Claude などのエージェント | read・operate（admin の操作は道具に出さない） | つなぐ側の MCP の設定 | 済（#171。[画面設計書：入口ごと](screens.md#entries)） |
 | クラウドで動かす入口 | クラウドで運用する人 | ― | ― | これから（決めていない） |
 
 {#products}

@@ -39,10 +39,10 @@ function value(x: number, kind: string): string {
 }
 
 function delta(x: number, kind: string, better: "higher" | "lower") {
-  if (Math.abs(x) < 1e-9) return <span className="text-slate-500">±0</span>;
+  if (Math.abs(x) < 1e-9) return <span className="text-muted">±0</span>;
   const good = better === "higher" ? x > 0 : x < 0;
   const text = `${x > 0 ? "+" : "−"}${value(Math.abs(x), kind)}`;
-  return <span className={good ? "text-emerald-700" : "text-rose-700"}>{text}</span>;
+  return <span className={good ? "text-good" : "text-bad"}>{text}</span>;
 }
 
 function when(t: number | null): string {
@@ -55,7 +55,7 @@ function Diff({ diff }: { diff: ConfigChange }) {
   if (diff.limits.max_attempts !== null) rows.push(`試行の上限：${diff.limits.max_attempts}`);
   if (diff.limits.max_rounds !== null) rows.push(`周の上限：${diff.limits.max_rounds}`);
   for (const [role, text] of Object.entries(diff.prompt_additions)) rows.push(`${role}の指示に足す：${text}`);
-  if (rows.length === 0) return <p className="text-sm text-slate-500">差分なし（コードの設定のまま）</p>;
+  if (rows.length === 0) return <p className="text-sm text-muted">差分なし（コードの設定のまま）</p>;
   return (
     <ul className="list-disc pl-5 text-sm" data-testid="diff">
       {rows.map((r) => (
@@ -70,8 +70,9 @@ function Diff({ diff }: { diff: ConfigChange }) {
 function Evidence({ p }: { p: ConfigProposal }) {
   return (
     <div className="overflow-x-auto">
+      <div className="overflow-x-auto">
       <table className="w-full text-left text-sm" data-testid={`evidence-${p.id}`}>
-        <thead className="text-xs text-slate-500">
+        <thead className="text-xs text-muted">
           <tr>
             <th className="py-1 pr-3">問題</th>
             {SCORES.map((s) => (
@@ -83,10 +84,10 @@ function Evidence({ p }: { p: ConfigProposal }) {
         </thead>
         <tbody>
           {p.evidence.problems.map((row) => (
-            <tr key={row.problem} className="border-t border-slate-200" data-testid={`problem-${row.problem}`}>
+            <tr key={row.problem} className="border-t border-border" data-testid={`problem-${row.problem}`}>
               <td className="py-1.5 pr-3 font-mono">
                 {row.problem}
-                <span className="ml-1 text-xs text-slate-500">×{row.runs}</span>
+                <span className="ml-1 text-xs text-muted">×{row.runs}</span>
               </td>
               {SCORES.map((s) => (
                 <td key={s.key} className="pr-3" title={`${value(row.baseline[s.key], s.kind)} → ${value(row.candidate[s.key], s.kind)}`}>
@@ -95,7 +96,7 @@ function Evidence({ p }: { p: ConfigProposal }) {
               ))}
             </tr>
           ))}
-          <tr className="border-t-2 border-slate-300 font-bold">
+          <tr className="border-t-2 border-border-strong font-bold">
             <td className="py-1.5 pr-3">平均</td>
             {SCORES.map((s) => (
               <td key={s.key} className="pr-3">
@@ -105,6 +106,7 @@ function Evidence({ p }: { p: ConfigProposal }) {
           </tr>
         </tbody>
       </table>
+</div>
     </div>
   );
 }
@@ -131,15 +133,15 @@ function Card({ p, asking, ask, done }: { p: ConfigProposal; asking: Asking; ask
   }
 
   return (
-    <article className="mb-6 rounded border border-slate-200 bg-white p-4" data-testid={`proposal-${p.id}`}>
+    <article className="mb-6 rounded-lg border border-border bg-surface p-4" data-testid={`proposal-${p.id}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-base font-bold">{p.candidate}</h3>
         <Badge tone={status.tone}>{status.label}</Badge>
         {p.fake && <Badge tone="bad">作り物の役の実験</Badge>}
         {p.stale && <Badge tone="bad">基準が今の本番と違う</Badge>}
       </div>
-      <p className="mt-1 text-sm text-slate-600">{p.candidate_description}</p>
-      <p className="mt-1 text-xs text-slate-500">
+      <p className="mt-1 text-sm text-muted">{p.candidate_description}</p>
+      <p className="mt-1 text-xs text-muted">
         実験 <span className="font-mono">{p.experiment_id}</span>・問題のセット {p.suite}・基準 {p.baseline}（
         <span className="font-mono">{p.baseline_version}</span>）→ 採用後 <span className="font-mono">{p.candidate_version}</span>・決まり{" "}
         {p.policy_version}
@@ -152,26 +154,26 @@ function Card({ p, asking, ask, done }: { p: ConfigProposal; asking: Asking; ask
         <Evidence p={p} />
       </div>
       {p.status !== "proposed" && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-muted">
           {when(p.decided_at)}・{p.decided_by ?? "—"}
           {p.note ? `・${p.note}` : ""}
         </p>
       )}
       {p.status === "proposed" && !p.stale && open === null && (
         <div className="mt-3 flex gap-2">
-          <button type="button" className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white" onClick={() => ask({ id: p.id, action: "adopt" })}>
+          <button type="button" className="rounded bg-accent px-3 py-1.5 text-sm text-accent-fg" onClick={() => ask({ id: p.id, action: "adopt" })}>
             採用する
           </button>
-          <button type="button" className="rounded border border-slate-300 px-3 py-1.5 text-sm" onClick={() => ask({ id: p.id, action: "reject" })}>
+          <button type="button" className="rounded-lg border border-border-strong px-3 py-1.5 text-sm" onClick={() => ask({ id: p.id, action: "reject" })}>
             見送る
           </button>
         </div>
       )}
       {p.status === "proposed" && p.stale && (
-        <p className="mt-3 text-sm text-rose-700">今の本番の設定を基準にして、実験をやり直してください。</p>
+        <p className="mt-3 text-sm text-bad">今の本番の設定を基準にして、実験をやり直してください。</p>
       )}
       {open !== null && (
-        <div className="mt-3 rounded bg-slate-100 p-3" role="dialog" aria-label="確かめ" data-testid="confirm">
+        <div className="mt-3 rounded bg-surface-2 p-3" role="dialog" aria-label="確かめ" data-testid="confirm">
           <p className="text-sm font-bold">
             {open === "adopt"
               ? "本番の設定を、この案の差分にします。ランナーが次に起きたときから効きます。"
@@ -185,22 +187,22 @@ function Card({ p, asking, ask, done }: { p: ConfigProposal; asking: Asking; ask
           )}
           <label className="mt-2 block text-sm">
             メモ（任意）
-            <input className="mt-1 block w-full rounded border border-slate-300 px-2 py-1" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+            <input className="mt-1 block w-full rounded-lg border border-border-strong px-2 py-1" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
           </label>
           <div className="mt-2 flex gap-2">
             <button
               type="button"
-              className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
+              className="rounded bg-accent px-3 py-1.5 text-sm text-accent-fg disabled:opacity-40"
               disabled={open === "adopt" && p.fake && !fakeOk}
               onClick={() => decide(open)}
             >
               {open === "adopt" ? "採用を決める" : "見送りを決める"}
             </button>
-            <button type="button" className="rounded border border-slate-300 px-3 py-1.5 text-sm" onClick={() => ask(null)}>
+            <button type="button" className="rounded-lg border border-border-strong px-3 py-1.5 text-sm" onClick={() => ask(null)}>
               やめる
             </button>
           </div>
-          {error && <p className="mt-2 text-sm text-rose-700">{error}</p>}
+          {error && <p className="mt-2 text-sm text-bad">{error}</p>}
         </div>
       )}
     </article>
@@ -242,7 +244,7 @@ export function ProposalsPage() {
         設定の直しの案
       </Title>
       <Section title="今の本番の設定">
-        <div className="rounded border border-slate-200 bg-white p-4" data-testid="production">
+        <div className="rounded-lg border border-border bg-surface p-4" data-testid="production">
           <p className="text-sm">
             {c.name ? `${c.name}（案 ${c.proposal_id ?? "—"}、${when(c.adopted_at)}）` : "コードの設定のまま"}・設定のバージョン{" "}
             <span className="font-mono">{c.version}</span>
@@ -251,29 +253,29 @@ export function ProposalsPage() {
             <Diff diff={c.diff} />
           </div>
           {c.can_roll_back && !rollingBack && (
-            <button type="button" className="mt-3 rounded border border-slate-300 px-3 py-1.5 text-sm" onClick={() => setRollingBack(true)}>
+            <button type="button" className="mt-3 rounded-lg border border-border-strong px-3 py-1.5 text-sm" onClick={() => setRollingBack(true)}>
               1 つ前に戻す
             </button>
           )}
           {rollingBack && (
-            <div className="mt-3 rounded bg-slate-100 p-3" role="dialog" aria-label="巻き戻しの確かめ">
+            <div className="mt-3 rounded bg-surface-2 p-3" role="dialog" aria-label="巻き戻しの確かめ">
               <p className="text-sm font-bold">本番の設定を 1 つ前に戻します。ランナーが次に起きたときから効きます。</p>
               <div className="mt-2 flex gap-2">
-                <button type="button" className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white" onClick={rollback}>
+                <button type="button" className="rounded bg-accent px-3 py-1.5 text-sm text-accent-fg" onClick={rollback}>
                   戻すと決める
                 </button>
-                <button type="button" className="rounded border border-slate-300 px-3 py-1.5 text-sm" onClick={() => setRollingBack(false)}>
+                <button type="button" className="rounded-lg border border-border-strong px-3 py-1.5 text-sm" onClick={() => setRollingBack(false)}>
                   やめる
                 </button>
               </div>
             </div>
           )}
-          {error && <p className="mt-2 text-sm text-rose-700">{error}</p>}
+          {error && <p className="mt-2 text-sm text-bad">{error}</p>}
         </div>
       </Section>
       <Section title="案">
         {state.items.length === 0 ? (
-          <p className="text-sm text-slate-500">まだ案はありません。評価の実験を回すと、基準より良い設定が案として出ます。</p>
+          <p className="text-sm text-muted">まだ案はありません。評価の実験を回すと、基準より良い設定が案として出ます。</p>
         ) : (
           state.items.map((p) => <Card key={p.id} p={p} asking={asking} ask={setAsking} done={reload} />)
         )}

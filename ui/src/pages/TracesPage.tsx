@@ -5,7 +5,7 @@ import { Loading, Section, Title } from "./ui";
 
 type Trace = { trace_id: string; name: string; spans: SpanData[] };
 
-const BAR: Record<string, string> = { good: "bg-emerald-500", bad: "bg-rose-500", wait: "bg-amber-400", busy: "bg-sky-500" };
+const BAR: Record<string, string> = { good: "bg-good", bad: "bg-bad", wait: "bg-wait", busy: "bg-busy" };
 
 // 利用枠の上限は失敗ではないので、待ちの色にする
 function tone(span: SpanData): string {
@@ -31,15 +31,15 @@ export function TracesPage() {
       <Title note="トレースは仕事の単位（タスクの 1 試行、入口の Issue の仕分け 1 回）で分かれ、機能のトレースとリンクでつながる。棒の長さは、そのトレース全体に対する時間。緑は合格、赤は不合格、黄は利用枠の上限で待った実行、青は動いている。">
         トレース
       </Title>
-      {data.length === 0 && <p className="text-sm text-slate-500">まだトレースはありません。</p>}
+      {data.length === 0 && <p className="text-sm text-muted">まだトレースはありません。</p>}
       {data.map((t) => (
         <Section key={t.trace_id} title={t.name}>
-          <div id={`trace-${t.trace_id}`} data-testid="trace" data-name={t.name} className="rounded border border-slate-200 bg-white p-4">
+          <div id={`trace-${t.trace_id}`} data-testid="trace" data-name={t.name} className="rounded-lg border border-border bg-surface p-4">
             {linked(t, names).length > 0 && (
-              <p className="mb-2 text-xs text-slate-500">
+              <p className="mb-2 text-xs text-muted">
                 つながるトレース：
                 {linked(t, names).map((l) => (
-                  <a key={l.trace_id} href={`#trace-${l.trace_id}`} className="ml-2 text-sky-700 underline">
+                  <a key={l.trace_id} href={`#trace-${l.trace_id}`} className="ml-2 text-accent hover:underline">
                     {l.name}
                   </a>
                 ))}

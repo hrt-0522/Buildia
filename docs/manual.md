@@ -80,6 +80,30 @@ meta:
 - 同じところを回り続けているのを見たら、すぐ止める
 - GitHub のリポジトリが消えたときは、ランナーが自分で止める。止めた理由はスイッチに書かれる
 
+{#settings}
+## アプリの設定
+
+アプリごとに、自動の仕事をどこまで許すかを変えられる（画面の「設定」、CLI の `update-product-settings`、API の `PATCH /api/v1/products/<名前>/settings`）。
+
+- 題
+- Dependabot の PR を扱うか。取り込んだリポジトリは、既定で扱わない
+- 1 日の上限：24 時間に自動で始める直しと、Dependabot のマージの数（0〜100。0 なら自動で始めない）
+- 変えた設定は、ランナーが次に Issue と PR を見るときに効く。起こし直さなくてよい
+
+{#cli-mcp}
+## CLI と MCP から使う
+
+画面でできることは、CLI と MCP からもできる。どれも同じ API を通る（[画面設計書：入口ごと](screens.md#entries)）。
+
+- **鍵**：画面の「鍵」で、入口（CLI か MCP）を選んで作る。鍵そのものは作ったときに一度だけ出るので、すぐに写す。漏れたら、同じ画面で取り消す
+- **CLI**：Application Creator の置き場所で `uv run application-creator <コマンド>`。コマンドは API の操作と 1 つずつ対応する（`list-products`、`update-product-settings` など。一覧は `--help`）。鍵は環境変数 `APPLICATION_CREATOR_KEY` か、macOS のキーチェーン（`security add-generic-password -s application-creator -a cli -w <鍵>`）。つなぎ先は `APPLICATION_CREATOR_URL`（既定 `http://127.0.0.1:8765`）
+- **MCP**：Claude Code に次の 1 行で足す。本番の設定と鍵の操作は MCP には出ない（人が画面で決める）
+
+```sh
+claude mcp add application-creator -e APPLICATION_CREATOR_KEY=<MCP の鍵> -e APPLICATION_CREATOR_URL=<画面の URL> \
+  -- uv run --directory ~/Private/Tech/Dev/baton python -m application_creator.client.mcp
+```
+
 {#waiting}
 ## 確認待ち
 

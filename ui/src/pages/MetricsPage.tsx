@@ -9,8 +9,8 @@ function percent(n: number, d: number) {
 function Bar({ value, max }: { value: number; max: number }) {
   const width = max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0;
   return (
-    <div className="h-2 w-full rounded bg-slate-100" aria-hidden="true">
-      <div className="h-2 rounded bg-sky-500" style={{ width: `${width}%` }} />
+    <div className="h-2 w-full rounded bg-surface-2" aria-hidden="true">
+      <div className="h-2 rounded bg-busy" style={{ width: `${width}%` }} />
     </div>
   );
 }
@@ -27,8 +27,9 @@ export function MetricsPage() {
       <Title note="終わった実行だけを数える。額は API の定価に直したもの（プランの利用枠の目安）。">役ごとの数</Title>
       <Section title="役ごと">
         <div className="overflow-x-auto">
+          <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="text-xs text-slate-500">
+            <thead className="text-xs text-muted">
               <tr>
                 <th className="py-1 pr-3">役</th>
                 <th className="pr-3">実行</th>
@@ -42,7 +43,7 @@ export function MetricsPage() {
             </thead>
             <tbody>
               {entries.map(([role, m]) => (
-                <tr key={role} data-testid={`metric-role-${role}`} className="border-t border-slate-200">
+                <tr key={role} data-testid={`metric-role-${role}`} className="border-t border-border">
                   <td className="py-1.5 pr-3 font-medium">{role}</td>
                   <td className="pr-3">
                     {m.runs}（合格 {m.passed}）
@@ -66,12 +67,14 @@ export function MetricsPage() {
               ))}
             </tbody>
           </table>
+</div>
         </div>
       </Section>
       <Section title="タスクごと">
         <div className="overflow-x-auto">
+          <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="text-xs text-slate-500">
+            <thead className="text-xs text-muted">
               <tr>
                 <th className="py-1 pr-3">タスク</th>
                 <th className="pr-3">実行</th>
@@ -83,7 +86,7 @@ export function MetricsPage() {
             </thead>
             <tbody>
               {tasks.data.map((t) => (
-                <tr key={t.task_id} data-testid="metric-task" className="border-t border-slate-200">
+                <tr key={t.task_id} data-testid="metric-task" className="border-t border-border">
                   <td className="py-1.5 pr-3 font-medium">{t.task_id}</td>
                   <td className="pr-3">{t.runs}</td>
                   <td className="pr-3">{t.max_attempt}</td>
@@ -99,6 +102,7 @@ export function MetricsPage() {
               ))}
             </tbody>
           </table>
+</div>
         </div>
       </Section>
     </>

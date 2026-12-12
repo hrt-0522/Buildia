@@ -9,6 +9,8 @@
 
 依頼 1 つずつ、順に動かす。結果は runs/<依頼の ID>.log（出力）と runs/jobs/done/<依頼の ID>.json（終わり方）に残す。
 見張りが生きていることは runs/jobs/status.json に書く。
+
+手が空いているときは、作り直せるキャッシュを定期的に片付ける（housekeeping.py）。依頼があればそちらが先。
 """
 
 import json
@@ -22,8 +24,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from application_creator.jobs.housekeeping import Housekeeper
+
 JOB_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 TRY_SCRIPT = r"^try_[a-z0-9_]+\.py$"
+RECORDS = {"status.json", "housekeeping.json"}  # runs/jobs/ にある見張り自身の記録。依頼ではない
 
 
 class TryJob(BaseModel):
@@ -57,6 +62,7 @@ class Watcher:
         uv: str = "uv",
         restart: Callable[[], None] | None = None,
         env: dict[str, str] | None = None,
+        housekeeper: Housekeeper | None = None,
     ) -> None:
         self.root = root
         self.jobs = root / "runs" / "jobs"
@@ -64,6 +70,7 @@ class Watcher:
         self.restart = restart or (lambda: os._exit(0))  # launchd（KeepAlive）が新しいコードで起こし直す
         self.env = os.environ | (env or {})
         self.heartbeat_s = 10.0  # 依頼を動かしている間も、この間隔で生きている印を書く
+        self.housekeeper = housekeeper
 
     def _status(self, running: str | None) -> None:
         self.jobs.mkdir(parents=True, exist_ok=True)
@@ -112,7 +119,7 @@ class Watcher:
         """依頼を 1 つ動かす。動かした依頼の ID を返す（無ければ None）。"""
         self._status(None)
         pending = sorted(self.jobs.glob("*.json"), key=lambda p: p.stat().st_mtime) if self.jobs.is_dir() else []
-        pending = [p for p in pending if p.name != "status.json"]
+        pending = [p for p in pending if p.name not in RECORDS]
         if not pending:
             return None
         path = pending[0]
@@ -154,7 +161,19 @@ class Watcher:
             self.restart()
         return job_id
 
+    def step(self) -> str | None:
+        """依頼を 1 つ動かす。無ければ、時が来ていれば片付ける（"housekeeping"）。どちらも無ければ None。"""
+        job_id = self.run_once()
+        if job_id is not None:
+            return job_id
+        if self.housekeeper is not None and self.housekeeper.due():
+            self._status("housekeeping")
+            self.housekeeper.run()
+            self._status(None)
+            return "housekeeping"
+        return None
+
     def watch(self, interval_s: float = 2.0) -> None:
         while True:
-            if self.run_once() is None:
+            if self.step() is None:
                 time.sleep(interval_s)

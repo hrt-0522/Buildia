@@ -3,7 +3,8 @@
   uv run python tools/try_real_eval.py [--root <置き場所>]
 
 最初のセット（starter@v1）の 3 問を、設定 baseline と careful（実装役に端の場合を確かめさせる）で 1 回ずつ解かせる。
-置き場所は常駐と同じ baton-home（既定）。実験は <root>/experiments/<ID>/ に残り、常駐の画面の「評価」に出る。
+置き場所は常駐と同じ（既定は application-creator-home）。
+実験は <root>/experiments/<ID>/ に残り、常駐の画面の「評価」に出る。
 人の採点は、その画面で付ける。同時に動かす役は 1 つ（常駐の fleet と合わせて 2 つまで）。
 終わったら、機械の点で設定の直しの案を出す（案を出すだけ。本番の設定は人が採用するまで変わらない）。
 
@@ -28,7 +29,7 @@ from application_creator.runner.__main__ import LOG_FORMAT, start_collector, sta
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M17-real-eval"
-DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "baton-home"
+DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "application-creator-home"
 SUITE = "starter@v1"
 CONFIGS = ["baseline", "careful"]
 PROBLEMS = 3

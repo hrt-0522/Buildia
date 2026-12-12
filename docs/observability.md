@@ -168,6 +168,7 @@ Python のログにトレースの ID とスパンの ID を入れ、OTLP でも
 1. サーバー・ランナー・役のコンテナは、OTLP（HTTP）で Collector に送る。Collector は Colima のコンテナ（`application-creator-collector`、メモリの上限 256MB、イメージはダイジェストで固定）で常駐させ、受け口は Mac の中（`127.0.0.1:14318`）にだけ開く。OTLP の標準の 4318 は、ほかの道具の Collector が使っていることがあるので避ける（#139 で衝突した）。起きたかの確かめは 2xx だけを成功にし、ほかのものがポートにいれば止める。役のコンテナは、通信を絞る内側のネットワーク（`application-creator-agents`、[9.2](basic-design.md#sandbox)）の中で `http://collector:4318` に送る（プロキシを通さない）。設定は `core/collector.yaml`（プロダクトの土台と同じもの）
 2. Collector は、OTLP の JSON Lines でファイルに書く（`<root>/telemetry/{traces,metrics,logs}.jsonl`。100MB を超えたら時刻の付いた名前に回し、古いものも消さない）。Application Creator の git には入れない
 3. 分析と画面は、DuckDB でそのファイルを読む（`adapters/analysis.py`。回したファイルも読み、書きかけの最後の行は飛ばす）。SLO の計算は `core/slo.py`
+   - 画面（品質と費用・評価）のメトリクスは、ファイルごとに読み終えたところを覚え、増えた分だけ読む（`analysis.LATEST`。系列ごとの最後の点だけを持つ）。トレースの外からの採点は、ファイルの大きさと時刻が変わったときだけ読み直す。サーバーは起きたときに先に読んでおく（#186、[ADR 0106](adr/0106-read-telemetry-incrementally.md)）
 4. メモリ 8GB の Mac に合わなければ、SDK からファイルに直接書く形に切り替える。送る側は変わらない
 
 残す期間：観測のファイルは消さない（月ごとに圧縮）。消す決まりは、置き場を Mac の外に移す段で決める。

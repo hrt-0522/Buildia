@@ -20,6 +20,7 @@ from pathlib import Path
 
 import uvicorn
 
+from application_creator.adapters import analysis
 from application_creator.adapters.state import StateStore
 from application_creator.adapters.telemetry import OtelTelemetry, from_env
 from application_creator.core.telemetry import TelemetrySink
@@ -72,6 +73,8 @@ def main(argv: list[str]) -> int:
         root.mkdir(parents=True, exist_ok=True)
         supervisor = Supervisor.for_fleet(root)
         threading.Thread(target=supervisor.run, name="supervisor", daemon=True).start()
+        # 観測の記録を先に読んでおく（最初に「品質と費用」を開いたときに待たせない。#186）
+        threading.Thread(target=analysis.LATEST, args=(root / "telemetry",), name="warm", daemon=True).start()
         telemetry = start_telemetry()
         uvicorn.run(create_root_app(root, telemetry), host="127.0.0.1", port=args.port, log_level="info")
         supervisor.stop.set()

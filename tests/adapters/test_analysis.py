@@ -7,6 +7,8 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
+import pytest
+
 from application_creator.adapters import analysis
 from application_creator.core import slo
 from application_creator.core import telemetry as t
@@ -446,3 +448,95 @@ def test_no_metrics_files(tmp_path: Path) -> None:
         "disk": [],
     }
     assert analysis.evaluation(tmp_path / "missing", product="todo") == []
+
+
+# 増えた分だけ読む（#186、ADR 0106）。画面は数秒ごとに品質と費用・評価を読み直す
+
+
+def _series(i: int, at: float) -> str:
+    return metric_line(t.GATE_VERDICTS, [gate("ci", "pass", i, at, config=f"c{i % 3}")])
+
+
+def _same(cache: analysis.LatestPoints, folder: Path) -> None:
+    """増えた分だけ読んだ答えが、全部読み直した答えと同じ。"""
+
+    def key(p: analysis.Point) -> str:
+        return json.dumps([p.name, p.attributes, p.resource, p.start, p.at, p.value], sort_keys=True)
+
+    assert sorted(map(key, cache(folder))) == sorted(map(key, analysis._latest(analysis.points(folder))))
+
+
+def test_only_the_appended_lines_are_read_again(tmp_path: Path) -> None:
+    cache = analysis.LatestPoints()
+    write(tmp_path, "metrics.jsonl", [_series(i, 10 + i) for i in range(50)])
+    _same(cache, tmp_path)
+    assert cache.lines_read == 50
+    _same(cache, tmp_path)
+    assert cache.lines_read == 50  # 変わっていなければ読まない
+    with (tmp_path / "metrics.jsonl").open("a", encoding="utf-8") as f:
+        f.write("\n".join(_series(i, 100 + i) for i in range(5)) + "\n")
+    _same(cache, tmp_path)
+    assert cache.lines_read == 55  # 足した 5 行だけ
+
+
+def test_a_half_written_last_line_is_read_once_it_is_complete(tmp_path: Path) -> None:
+    cache = analysis.LatestPoints()
+    whole = _series(1, 10)
+    (tmp_path / "metrics.jsonl").write_text(_series(0, 5) + "\n" + whole[:40], encoding="utf-8")
+    _same(cache, tmp_path)
+    with (tmp_path / "metrics.jsonl").open("a", encoding="utf-8") as f:
+        f.write(whole[40:] + "\n")
+    _same(cache, tmp_path)
+    assert {p.value for p in cache(tmp_path)} == {0, 1}
+
+
+def test_a_last_line_without_a_newline_still_counts(tmp_path: Path) -> None:
+    cache = analysis.LatestPoints()
+    (tmp_path / "metrics.jsonl").write_text(_series(0, 5) + "\n" + _series(1, 10), encoding="utf-8")
+    _same(cache, tmp_path)
+    with (tmp_path / "metrics.jsonl").open("a", encoding="utf-8") as f:
+        f.write("\n" + _series(2, 20) + "\n")
+    _same(cache, tmp_path)
+
+
+def test_rotated_and_rewritten_files_are_read_again(tmp_path: Path) -> None:
+    cache = analysis.LatestPoints()
+    write(tmp_path, "metrics.jsonl", [_series(i, 10 + i) for i in range(10)])
+    _same(cache, tmp_path)
+    # 回す：今のファイルは名前が変わり、新しい空のファイルから書き直す
+    (tmp_path / "metrics.jsonl").rename(tmp_path / "metrics-2026-12-12T00-00-00.000.jsonl")
+    write(tmp_path, "metrics.jsonl", [_series(i, 50 + i) for i in range(3)])
+    _same(cache, tmp_path)
+    # 同じ名前のまま、中身を書き換える（大きさが増えても、前に読んだところが変われば頭から読む）
+    write(tmp_path, "metrics.jsonl", [_series(i + 7, 90 + i) for i in range(20)])
+    _same(cache, tmp_path)
+    (tmp_path / "metrics-2026-12-12T00-00-00.000.jsonl").unlink()
+    _same(cache, tmp_path)
+
+
+def test_quality_and_evaluation_use_the_shared_cache(tmp_path: Path) -> None:
+    write(tmp_path, "metrics.jsonl", [_series(i, 10 + i) for i in range(4)])
+    before = analysis.LATEST.lines_read
+    analysis.quality(tmp_path, product="todo", task_ids=set())
+    analysis.evaluation(tmp_path, product="todo")
+    analysis.quality(tmp_path, product="todo", task_ids=set())
+    assert analysis.LATEST.lines_read - before == 4
+
+
+def test_external_scores_are_reread_only_on_change(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    write(tmp_path, "traces.jsonl", [trace_line([[external("judge.readability", 4, "c1")]])])
+    calls: list[int] = []
+    real = analysis._read_external
+
+    def counted(paths: list[str]) -> list[tuple[str, dict[str, analysis.Value]]]:
+        calls.append(1)
+        return real(paths)
+
+    monkeypatch.setattr(analysis, "_read_external", counted)
+    assert len(analysis.external_results(tmp_path)) == 1
+    assert len(analysis.external_results(tmp_path)) == 1
+    assert len(calls) == 1  # 変わっていなければ読み直さない
+    with (tmp_path / "traces.jsonl").open("a", encoding="utf-8") as f:
+        f.write(trace_line([[external("judge.readability", 2, "c2")]]) + "\n")
+    assert len(analysis.external_results(tmp_path)) == 2
+    assert len(calls) == 2

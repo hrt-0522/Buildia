@@ -24,7 +24,7 @@ numbered: false
 | 種類 | 置き場所 | いつ直すか |
 |---|---|---|
 | 今を表す | `docs/*.md` | コードを変えた PR で一緒に直し、いつも最新にする。CI の「文書の鮮度」が確かめる（`tools/check_docs_freshness.py`。直さなくてよいときは PR の本文に `文書の変更なし：<理由>`） |
-| 記録 | 基本設計書の「決めたこと」、障害の振り返り | 書き足すだけ。決めたことが変わったら新しい行を足し、前の行は残す |
+| 記録 | 設計判断の記録（ADR、`docs/adr/`）、基本設計書の「決めたこと」、障害の振り返り | 書き足すだけ。設計の判断をしたら、その PR で ADR を 1 枚足す。決めたことが変わったら新しい 1 枚（行）を足し、前のものは残す（[ADR 0058](adr/0058-adr-for-every-decision.md)） |
 | 時点の見通し | ロードマップ（日付の付いたもの） | あとから書き換えない。新しい見通しは新しく書く |
 | 進み具合 | GitHub の Issue（ラベル `段`・`後回し`） | 残っていることは Issue だけで持つ |
 
@@ -45,7 +45,7 @@ numbered: false
 | アーキテクチャ | 実行時の振る舞い | 主な場面での動き | arc42 6 節 | [基本設計書：フェーズのグラフ](basic-design.md#graph)・[オーケストレーション](basic-design.md#orchestration) |
 | アーキテクチャ | 配置 | どこで何が動くか | arc42 7 節 | [基本設計書：データの置き場所](basic-design.md#data)・[サンドボックス](basic-design.md#sandbox)・[運用の手順：配置](operations.md#deployment) |
 | アーキテクチャ | 横断の考え方 | 秘密・閉じ込め・誤りの扱い・止めない・記録など | arc42 8 節 | [横断の考え方](crosscutting.md) |
-| アーキテクチャ | 決定の記録 | なぜそう決めたかと、どう変わってきたか | arc42 9 節 | [基本設計書：決めたこと](basic-design.md#decisions) |
+| アーキテクチャ | 決定の記録 | なぜそう決めたかと、どう変わってきたか | arc42 9 節 | [設計判断の記録（ADR）](adr/README.md)・[基本設計書：決めたこと](basic-design.md#decisions) |
 | アーキテクチャ | リスクと技術的負債 | 分かっている問題と借り。行ごとに Issue か受け入れる理由 | arc42 11 節 | [基本設計書：リスクと先に確かめること](basic-design.md#risks)・[後回しの Issue](https://github.com/hrt-0522/application-creator/issues?q=label%3A%E5%BE%8C%E5%9B%9E%E3%81%97) |
 | アーキテクチャ | 用語集 | そのアプリの言葉 | arc42 12 節 | [用語集](glossary.md) |
 | 詳細設計 | データの形 | 保存するものの形・バージョン・残す期間 | ― | [基本設計書：扱う単位とデータの置き場所](basic-design.md#data)・[JSON Schema](https://github.com/hrt-0522/application-creator/tree/main/schemas) |

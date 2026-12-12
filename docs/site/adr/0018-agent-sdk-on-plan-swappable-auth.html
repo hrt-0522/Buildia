@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0018：Claude Agent SDK をプランの利用枠で動かし、認証を差し替えられるようにする</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0018-agent-sdk-on-plan-swappable-auth.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 設計判断の記録（ADR）</div>
+  <h1>ADR 0018：Claude Agent SDK をプランの利用枠で動かし、認証を差し替えられるようにする</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-11-15</dd>
+    <dt>書いた日</dt><dd>2026-12-12（あとから書き起こした。当時の比べた記録が無い案は、文書と PR から分かる範囲で書いた）</dd>
+    <dt>出典</dt><dd><a href="../basic-design.html#stack">基本設計書 3・9.3 節</a>・<a href="https://github.com/hrt-0522/application-creator/blob/main/notes/spikes.md">スパイクの結果</a></dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>エージェントを何で動かすか、何で支払うかを決める必要があった。人は Claude のサブスクリプションの利用枠で動かしたい。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<p>コンテナの中で Claude Agent SDK（Python）を動かす。認証はプランのトークン（<code>CLAUDE_CODE_OAUTH_TOKEN</code>、キーチェーンから取り出す）にする。設定 1 か所で、プランのトークンと API キーを切り替えられるようにする。</p>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li>API キーで定価を払う：人がサブスクリプションの枠で動かすと決めた</li>
+<li>自前のエージェントのループ：構造化した出力・フック・メッセージの流れを作り直すことになる</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<p>スパイク 1 で、プランのトークンで動き、構造化した出力とフックが使えると確かめた。Anthropic の方針が変わっても、コードを直さずに切り替えられる。</p>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li>利用枠の上限では待つ（<a href="0021-wait-on-usage-limit.html">ADR 0021</a>）</li>
+<li>評価の実験も同じ枠で回す（<a href="0050-eval-on-current-plan.html">ADR 0050</a>）</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/adr/0018-agent-sdk-on-plan-swappable-auth.md</footer>
+
+</main>
+</div>
+</body>
+</html>

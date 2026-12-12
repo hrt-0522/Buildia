@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設計判断の記録（ADR）</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/README.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#rules">書き方</a></li>
+          <li><a href="#list">一覧</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 設計判断の記録</div>
+  <h1>設計判断の記録（ADR）</h1>
+  <p class="lead">なぜそう決めたかの記録。1 枚に 1 つの判断を書く。書いたら消さず、変えるときは新しい 1 枚を足す。</p>
+  <dl class="meta">
+    <dt>関係する文書</dt><dd><a href="../basic-design.html#decisions">基本設計書：決めたこと</a>・<a href="../documents.html">文書の一覧</a></dd>
+  </dl>
+</header>
+
+<section id="rules">
+<h2>書き方</h2>
+<ul>
+<li>設計の判断をしたら、その判断を入れる PR で 1 枚足す（<a href="0058-adr-for-every-decision.html">ADR 0058</a>）</li>
+<li>置き場所は <code>docs/adr/NNNN-&lt;短い英小文字の名前&gt;.md</code>。番号は続き番号。0001〜0099 はこの一覧の続き、0100 から先は画面・CLI・MCP の作業が使う</li>
+<li>前置きに <code>title</code>（<code>ADR NNNN：題</code>）・<code>status</code>・<code>date</code>（決めた日）を書く。<code>status</code> は proposed（案）・accepted（決めた）・superseded（置き換えた）のどれか。置き換えたら、古い方を superseded にして <code>superseded_by</code> に新しい番号を書く</li>
+<li>見出しは 背景・決めたこと・選ばなかったもの・理由・影響 を、この順で 1 つずつ。プロダクトの ADR（<code>docs/design/adr/</code>、スキル <code>adr</code>）と同じ</li>
+<li>書いたら消さない。中身が変わったら、新しい 1 枚を足す</li>
+<li>この一覧に 1 行足す。形と一覧の食い違いは <code>tests/test_adr.py</code> が確かめる</li>
+<li>0001〜0011 は、基本設計書の「決めたこと」の D1〜D11 と同じ判断。0012〜0057 は、2026-12-12 に作業の記録・PR・文書からあとで書き起こした</li>
+</ul>
+</section>
+
+<section id="list">
+<h2>一覧</h2>
+<table>
+<thead>
+<tr>
+<th>番号</th>
+<th>題</th>
+<th>状態</th>
+<th>決めた日</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="0001-no-human-in-requirements.html">0001</a></td>
+<td><a href="0001-no-human-in-requirements.html">要件定義に人は入らない</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0002-design-artifacts-in-product-repo.html">0002</a></td>
+<td><a href="0002-design-artifacts-in-product-repo.html">設計物をプロダクトのリポジトリにも入れる（Docs as Code）</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0003-github-issues-as-entry.html">0003</a></td>
+<td><a href="0003-github-issues-as-entry.html">運用の入口を GitHub Issues にそろえる</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0004-model-per-role.html">0004</a></td>
+<td><a href="0004-model-per-role.html">役ごとにモデルを割り当て、設定で入れ替えられるようにする</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0005-two-concurrent-agents.html">0005</a></td>
+<td><a href="0005-two-concurrent-agents.html">同時に動かすエージェントは全体で 2 つまで</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0006-squash-merge.html">0006</a></td>
+<td><a href="0006-squash-merge.html">マージは squash にする</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0007-one-fleet-for-all-products.html">0007</a></td>
+<td><a href="0007-one-fleet-for-all-products.html">1 つの常駐（fleet）が、登録したプロダクトをまとめて動かす</a></td>
+<td>accepted</td>
+<td>2026-11-21</td>
+</tr>
+<tr>
+<td><a href="0008-twelve-design-doc-kinds.html">0008</a></td>
+<td><a href="0008-twelve-design-doc-kinds.html">プロダクトの設計書は全プロダクトで同じ 12 種類にし、1 種類に 1 スキル</a></td>
+<td>accepted</td>
+<td>2026-12-08</td>
+</tr>
+<tr>
+<td><a href="0009-label-gated-issue-intake.html">0009</a></td>
+<td><a href="0009-label-gated-issue-intake.html">手持ちのリポジトリでは、ラベル application-creator の Issue だけを拾う</a></td>
+<td>accepted</td>
+<td>2026-12-08</td>
+</tr>
+<tr>
+<td><a href="0010-opentelemetry-otlp.html">0010</a></td>
+<td><a href="0010-opentelemetry-otlp.html">観測の記録は、型で固めた約束と OpenTelemetry の OTLP で出す</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0011-human-adopts-config-changes.html">0011</a></td>
+<td><a href="0011-human-adopts-config-changes.html">評価の結果から本番の設定を変えるのは、人の採用だけ</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0012-agent-decides-program-executes.html">0012</a></td>
+<td><a href="0012-agent-decides-program-executes.html">判断はエージェント、決まった手順はプログラム（オーケストレーターはエージェント）</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0013-one-agent-one-task-one-container.html">0013</a></td>
+<td><a href="0013-one-agent-one-task-one-container.html">1 エージェント = 1 タスク = 1 コンテナ（Colima）</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0014-programs-decide-pass-fail.html">0014</a></td>
+<td><a href="0014-programs-decide-pass-fail.html">合否は CI とプログラムが決める。エージェントに判断させない</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0015-three-layer-write-guard.html">0015</a></td>
+<td><a href="0015-three-layer-write-guard.html">書いてよい場所を OS・道具・差分の 3 重で守る</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0016-no-github-write-or-aws-creds-in-containers.html">0016</a></td>
+<td><a href="0016-no-github-write-or-aws-creds-in-containers.html">エージェントのコンテナに GitHub の書き込み権限と本物の AWS の認証情報を渡さない</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0017-aws-emulator-for-aws-tasks.html">0017</a></td>
+<td><a href="0017-aws-emulator-for-aws-tasks.html">AWS には公式の AWS Emulator を使い、AWS を使うタスクでだけ起動する</a></td>
+<td>accepted</td>
+<td>2026-11-16</td>
+</tr>
+<tr>
+<td><a href="0018-agent-sdk-on-plan-swappable-auth.html">0018</a></td>
+<td><a href="0018-agent-sdk-on-plan-swappable-auth.html">Claude Agent SDK をプランの利用枠で動かし、認証を差し替えられるようにする</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0019-tech-stack.html">0019</a></td>
+<td><a href="0019-tech-stack.html">技術の選定：Python と uv、FastAPI、React、SQLite</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0020-sqlite-checkpoints-restart-runs.html">0020</a></td>
+<td><a href="0020-sqlite-checkpoints-restart-runs.html">状態はノードの切れ目ごとに書き、エージェントの実行は途中から再開しない</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0021-wait-on-usage-limit.html">0021</a></td>
+<td><a href="0021-wait-on-usage-limit.html">利用枠の上限では、戻る時刻まで待つ</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0022-stop-on-repeated-failure.html">0022</a></td>
+<td><a href="0022-stop-on-repeated-failure.html">同じ失敗が 2 回続いたら止め、人の確認待ちにする（フィンガープリント）</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0023-tests-must-fail-first.html">0023</a></td>
+<td><a href="0023-tests-must-fail-first.html">テストを先に書き、実装の前に落ちることをゲートで確かめる</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0024-stacked-prs.html">0024</a></td>
+<td><a href="0024-stacked-prs.html">依存するタスクはスタックド PR で進める</a></td>
+<td>accepted</td>
+<td>2026-11-17</td>
+</tr>
+<tr>
+<td><a href="0025-runner-is-merge-gate.html">0025</a></td>
+<td><a href="0025-runner-is-merge-gate.html">マージの関門はブランチ保護ではなくランナーが持つ</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0026-issues-as-progress-source.html">0026</a></td>
+<td><a href="0026-issues-as-progress-source.html">進み具合の正本は GitHub の Issue にする</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0027-same-process-for-products.html">0027</a></td>
+<td><a href="0027-same-process-for-products.html">開発の約束を、Application Creator が作るプロダクトにも当てはめる</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0028-deferred-work-as-issues.html">0028</a></td>
+<td><a href="0028-deferred-work-as-issues.html">後の段に回すことは、回すと決めたその場で Issue にする</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0029-md-source-html-generated-json-for-programs.html">0029</a></td>
+<td><a href="0029-md-source-html-generated-json-for-programs.html">文書は md を正本にし、人が読む HTML を作る。プログラムが検査するものは JSON</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0030-mac-job-inbox.html">0030</a></td>
+<td><a href="0030-mac-job-inbox.html">Mac で動かすものは、つないだフォルダに依頼を置き、常駐の見張りが動かす（Mac の受け口）</a></td>
+<td>accepted</td>
+<td>2026-11-17</td>
+</tr>
+<tr>
+<td><a href="0031-dependabot-merge-on-green.html">0031</a></td>
+<td><a href="0031-dependabot-merge-on-green.html">Dependabot の PR は CI が通ればマージし、落ちたら改善項目にする</a></td>
+<td>accepted</td>
+<td>2026-11-18</td>
+</tr>
+<tr>
+<td><a href="0032-rename-to-application-creator.html">0032</a></td>
+<td><a href="0032-rename-to-application-creator.html">名前を Baton から Application Creator に変える</a></td>
+<td>accepted</td>
+<td>2026-12-08</td>
+</tr>
+<tr>
+<td><a href="0033-loop-stop-safety.html">0033</a></td>
+<td><a href="0033-loop-stop-safety.html">自動の仕事が回り続けない仕組み（止めるスイッチ・1 日の上限 5・ディスクの待ち・消えたリポジトリ）</a></td>
+<td>accepted</td>
+<td>2026-12-08</td>
+</tr>
+<tr>
+<td><a href="0034-no-dependabot-for-adopted-repos.html">0034</a></td>
+<td><a href="0034-no-dependabot-for-adopted-repos.html">取り込んだリポジトリでは、Dependabot を既定で扱わない</a></td>
+<td>accepted</td>
+<td>2026-12-08</td>
+</tr>
+<tr>
+<td><a href="0035-separate-fixes-and-features.html">0035</a></td>
+<td><a href="0035-separate-fixes-and-features.html">直しと機能の追加を分け、機能の追加は要件定義から流す</a></td>
+<td>accepted</td>
+<td>2026-12-08</td>
+</tr>
+<tr>
+<td><a href="0036-cloud-neutral-infra-design.html">0036</a></td>
+<td><a href="0036-cloud-neutral-infra-design.html">インフラの設計書はクラウドに依らない形で書く</a></td>
+<td>accepted</td>
+<td>2026-12-09</td>
+</tr>
+<tr>
+<td><a href="0037-thirty-two-document-catalog.html">0037</a></td>
+<td><a href="0037-thirty-two-document-catalog.html">文書は 32 本の標準の型でそろえ、表の抜けをテストで止める</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0038-docs-freshness-ci.html">0038</a></td>
+<td><a href="0038-docs-freshness-ci.html">コードを変えた PR は、対応する文書も同じ PR で直す（文書の鮮度の CI）</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0039-slo-from-duckdb.html">0039</a></td>
+<td><a href="0039-slo-from-duckdb.html">人から見た 5 つの SLO を、記録から DuckDB で計算し、予算の減り方で知らせる</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0040-layered-packages-import-linter.html">0040</a></td>
+<td><a href="0040-layered-packages-import-linter.html">コードを層に分け、import の向きを検査する</a></td>
+<td>accepted</td>
+<td>2026-11-15</td>
+</tr>
+<tr>
+<td><a href="0041-collector-resident-port-14318.html">0041</a></td>
+<td><a href="0041-collector-resident-port-14318.html">OTel Collector を常駐させ、Mac 側のポートは 14318 にする</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0042-typed-api-v1.html">0042</a></td>
+<td><a href="0042-typed-api-v1.html">API は /api/v1 の型付きの 1 つにし、約束を OpenAPI で検査する</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0043-scoped-api-keys.html">0043</a></td>
+<td><a href="0043-scoped-api-keys.html">API の鍵は入口ごとに read・operate・admin の範囲で出し、操作を記録する</a></td>
+<td>accepted</td>
+<td>2026-12-11</td>
+</tr>
+<tr>
+<td><a href="0044-api-breaking-change-exceptions.html">0044</a></td>
+<td><a href="0044-api-breaking-change-exceptions.html">API の壊す変更は、理由つきの例外の表で通す</a></td>
+<td>accepted</td>
+<td>2026-12-11</td>
+</tr>
+<tr>
+<td><a href="0045-untrusted-text-in-role-prompts.html">0045</a></td>
+<td><a href="0045-untrusted-text-in-role-prompts.html">どの役の指示にも、外から来た文の指示に従わない約束を入れる</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0046-egress-proxy-allowlist.html">0046</a></td>
+<td><a href="0046-egress-proxy-allowlist.html">本物の役のコンテナの通信先を、許可リストのプロキシで絞る</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0047-pin-images-by-digest.html">0047</a></td>
+<td><a href="0047-pin-images-by-digest.html">役の土台のイメージと AWS Emulator の版を、ダイジェストと SHA-256 で固定する</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0048-hidden-acceptance-tests-primary-grader.html">0048</a></td>
+<td><a href="0048-hidden-acceptance-tests-primary-grader.html">外からの採点は、役に隠した受け入れテストを主にし、LLM の採点は参考にだけ使う</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0049-immutable-eval-suites.html">0049</a></td>
+<td><a href="0049-immutable-eval-suites.html">評価の問題のセットは版を付け、一度使ったら書き換えない</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0050-eval-on-current-plan.html">0050</a></td>
+<td><a href="0050-eval-on-current-plan.html">評価の実験は、今のプランの利用枠で回す</a></td>
+<td>accepted</td>
+<td>2026-12-11</td>
+</tr>
+<tr>
+<td><a href="0051-human-ratings-later.html">0051</a></td>
+<td><a href="0051-human-ratings-later.html">人の採点は、成果物がある程度できてから頼む</a></td>
+<td>accepted</td>
+<td>2026-12-11</td>
+</tr>
+<tr>
+<td><a href="0052-keep-service-port.html">0052</a></td>
+<td><a href="0052-keep-service-port.html">常駐の画面のポートは、一度決まったら同じものを使い続ける</a></td>
+<td>accepted</td>
+<td>2026-12-11</td>
+</tr>
+<tr>
+<td><a href="0053-auto-clean-caches.html">0053</a></td>
+<td><a href="0053-auto-clean-caches.html">消してよいキャッシュは自動で消し、空きを Mac に返す</a></td>
+<td>accepted</td>
+<td>2026-12-11</td>
+</tr>
+<tr>
+<td><a href="0054-human-on-the-loop-merges.html">0054</a></td>
+<td><a href="0054-human-on-the-loop-merges.html">Human on the Loop：Application Creator 自身の PR は、CI が通れば Claude の判断でマージする</a></td>
+<td>accepted</td>
+<td>2026-12-10</td>
+</tr>
+<tr>
+<td><a href="0055-tests-wrong-return-path.html">0055</a></td>
+<td><a href="0055-tests-wrong-return-path.html">実装役が「テストが誤り」と返したら、テスト作成役に戻す</a></td>
+<td>accepted</td>
+<td>2026-11-17</td>
+</tr>
+<tr>
+<td><a href="0056-exclusive-task-groups.html">0056</a></td>
+<td><a href="0056-exclusive-task-groups.html">同じファイルを書き換えそうなタスクは、並べて動かさない組（exclusive）にする</a></td>
+<td>accepted</td>
+<td>2026-11-18</td>
+</tr>
+<tr>
+<td><a href="0057-server-runner-separate.html">0057</a></td>
+<td><a href="0057-server-runner-separate.html">サーバーとランナーを別のプロセスにし、サーバーがランナーを見張って起こし直す</a></td>
+<td>accepted</td>
+<td>2026-11-17</td>
+</tr>
+<tr>
+<td><a href="0058-adr-for-every-decision.html">0058</a></td>
+<td><a href="0058-adr-for-every-decision.html">設計の判断をしたら、その場で ADR を 1 枚書く</a></td>
+<td>accepted</td>
+<td>2026-12-12</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/adr/README.md</footer>
+
+</main>
+</div>
+</body>
+</html>

@@ -9,7 +9,9 @@ md の書き方（ふつうの md に、次の約束を足す）
   - 表や段落の前の行に {.label-first} などを書くと、その class が付く
   - 図：<!-- figure: diagrams/xxx.svg | 図の説明 -->  （SVG は docs/diagrams/ に置き、HTML に埋め込む）
   - 流れ：<!-- flow: 要求定義(人) | 要件定義 | … -->  （(人) を付けた段は点線になる）
-  - 別の文書へのリンクは xxx.md と書く。HTML では xxx.html になる
+  - 別の文書へのリンクは xxx.md と書く。HTML では xxx.html になる（README.md は index.html）
+  - 設計判断の記録（ADR）は docs/adr/NNNN-<名前>.md。一覧は docs/adr/README.md。site/adr/ に出す。
+    サイドバーには一覧だけを出し、ADR のページでは一覧を今のページにする。front matter に status・date も書く
 """
 
 from __future__ import annotations
@@ -48,12 +50,16 @@ PAGES: list[tuple[str, str]] = [
     ("manual", "使い方"),
     ("dependencies", "依存とライセンス"),
     ("glossary", "用語集"),
+    ("adr/README", "設計判断の記録（ADR）"),
 ]
+
+# サイドバーに出さず、ある親のページの下に並べるページ：(フォルダ, 親のページ)
+FOLDERS: list[tuple[str, str]] = [("adr", "adr/README")]
 
 FIGURE = re.compile(r"<!--\s*figure:\s*(\S+)\s*\|\s*(.*?)\s*-->")
 FLOW = re.compile(r"<!--\s*flow:\s*(.*?)\s*-->")
 H2 = re.compile(r'<h2 id="([^"]+)">(.*?)</h2>')
-DOC_LINK = re.compile(r'href="([a-z0-9-]+)\.md(#[^"]*)?"')
+DOC_LINK = re.compile(r'href="((?:\.\./|[a-z0-9-]+/)*)([A-Za-z0-9-]+)\.md(#[^"]*)?"')
 TAG = re.compile(r"<[^>]+>")
 
 
@@ -74,9 +80,21 @@ def front_matter(md: MarkdownIt, text: str) -> dict[str, Any]:
     raise SystemExit("front matter がない")
 
 
+def html_name(name: str) -> str:
+    """md の名前（docs からの相対、拡張子なし）から、site の下の HTML の名前。README は index にする。"""
+    head, _, last = name.rpartition("/")
+    last = "index" if last == "README" else last
+    return f"{head}/{last}" if head else last
+
+
+def up(name: str) -> str:
+    """そのページから site の一番上へ戻る相対パス。"""
+    return "../" * name.count("/")
+
+
 def doc_links(text: str) -> str:
-    """別の文書への xxx.md のリンクを xxx.html にする。"""
-    return DOC_LINK.sub(lambda m: f'href="{m.group(1)}.html{m.group(2) or ""}"', text)
+    """別の文書への xxx.md のリンクを xxx.html にする（README.md は index.html）。"""
+    return DOC_LINK.sub(lambda m: f'href="{m.group(1)}{html_name(m.group(2))}.html{m.group(3) or ""}"', text)
 
 
 def figure(docs: Path, match: re.Match[str]) -> str:
@@ -112,16 +130,17 @@ def sections(body: str, numbered: bool) -> tuple[str, list[tuple[str, str]]]:
     return "\n\n".join(out), toc
 
 
-def sidebar(current: str, toc: list[tuple[str, str]]) -> str:
+def sidebar(current: str, toc: list[tuple[str, str]], base: str = "") -> str:
+    """current はサイドバーで今のページとして示すもの。base は site の一番上へ戻る相対パス。"""
     lines = [
         '<aside class="sidebar">',
-        '  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>',
+        f'  <a class="site-title" href="{base}index.html">Application Creator<span>設計文書</span></a>',
         '  <nav aria-label="文書">',
         '    <ol class="site-nav">',
     ]
     for name, title in PAGES:
         if name == current:
-            link = f'<a href="{name}.html" aria-current="page">{html.escape(title)}</a>'
+            link = f'<a href="{base}{html_name(name)}.html" aria-current="page">{html.escape(title)}</a>'
             lines.append(f'      <li class="current">{link}')
             if toc:
                 lines.append('        <ol class="page-toc">')
@@ -129,12 +148,13 @@ def sidebar(current: str, toc: list[tuple[str, str]]) -> str:
                 lines.append("        </ol>")
             lines.append("      </li>")
         else:
-            lines.append(f'      <li><a href="{name}.html">{html.escape(title)}</a></li>')
+            lines.append(f'      <li><a href="{base}{html_name(name)}.html">{html.escape(title)}</a></li>')
     lines += ["    </ol>", "  </nav>", "</aside>"]
     return "\n".join(lines)
 
 
-def build_page(md: MarkdownIt, docs: Path, name: str) -> str:
+def build_page(md: MarkdownIt, docs: Path, name: str, nav: str | None = None) -> str:
+    """nav は、サイドバーで今のページとして示すもの（既定は name 自身）。"""
     text = (docs / f"{name}.md").read_text(encoding="utf-8")
     fm = front_matter(md, text)
     body = md.render(text)
@@ -157,12 +177,12 @@ def build_page(md: MarkdownIt, docs: Path, name: str) -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(fm["title"])}</title>
-<link rel="stylesheet" href="assets/docs.css">
+<link rel="stylesheet" href="{up(name)}assets/docs.css">
 </head>
 <body>
 <!-- docs/{name}.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
-{sidebar(name, toc)}
+{sidebar(nav or name, toc, up(name))}
 
 <main class="content">
 
@@ -186,7 +206,12 @@ def build(docs: Path) -> dict[Path, str]:
     """作るべきファイル（docs/site の下の絶対パス）と中身。"""
     md = markdown()
     site = docs / "site"
-    outputs = {site / f"{name}.html": build_page(md, docs, name) for name, _ in PAGES}
+    outputs = {site / f"{html_name(name)}.html": build_page(md, docs, name) for name, _ in PAGES}
+    for folder, parent in FOLDERS:
+        for path in sorted((docs / folder).glob("*.md")):
+            name = f"{folder}/{path.stem}"
+            if path.stem != "README":
+                outputs[site / f"{html_name(name)}.html"] = build_page(md, docs, name, nav=parent)
     outputs[site / "assets" / "docs.css"] = (docs / "assets" / "docs.css").read_text(encoding="utf-8")
     return outputs
 

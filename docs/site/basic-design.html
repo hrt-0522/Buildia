@@ -885,7 +885,7 @@
 </tr>
 <tr>
 <td>2. 起こす</td>
-<td>役ごとの予定タスクを <code>POST /v1/claude_code/routines/&lt;ID&gt;/fire</code> で起こす。渡す文は結果の枝の名前だけ（信用しないデータとして包まれて届く）</td>
+<td>役ごとの予定タスクを <code>POST /v1/claude_code/routines/&lt;ID&gt;/fire</code> で起こす。渡す文は指示書の枝と結果の枝の名前だけ（信用しないデータとして包まれて届く）</td>
 <td>ランナー</td>
 </tr>
 <tr>
@@ -907,6 +907,15 @@
 </table>
 <ul>
 <li>指示書と結果の型は <code>core/cloud_task.py</code> の <code>CloudTask</code> と <code>CloudResult</code>（JSON Schema は <code>schemas/cloud-task.schema.json</code> と <code>schemas/cloud-result.schema.json</code>）。指示書は <code>RunSpec</code> から作り、作り物の役は送らない。結果は Docker の道と同じ <code>AgentResult</code> に直して、合否の決め方を 1 つに保つ。実行の ID は枝の名前にできるものだけを通す</li>
+<li>道具は <code>runner/cloud.py</code> の <code>CloudSessionExecutor</code>、外とのつなぎは <code>adapters/cloud_sessions.py</code>。ランナーを <code>--executor cloud</code> で起こすと、役をクラウドで動かす（いまは fleet 全体で 1 つ。プロダクトごとに選ぶのは #210）。テストのゲート（<code>check</code>）は今までどおり Mac の Docker で動かす
+<ul>
+<li>指示書の枝は、作業ツリーと index に触らずに作る（一時の index と <code>commit-tree</code>）。前の回の結果の枝は、起こす前に消す（取り違えない）</li>
+<li>予定タスクに渡す文は <code>task_branch: …</code> と <code>result_branch: …</code> の 2 行だけ</li>
+<li>結果の枝は、指示書のコミットの上に積まれていること・指示書の枝が書き換えられていないこと・<code>.ac-task/</code> の中で変えたのが <code>result.json</code> だけであることを確かめる。外れたら <code>container_error</code></li>
+<li>差分は <code>.ac-task/</code> を除いて作業ツリーに重ね、Docker の道と同じ <code>finalize</code> で範囲の検査と合否を決める。<code>result.json</code> は <code>AgentResult</code> に直して置く</li>
+<li>/fire が 429 なら <code>rate_limited</code>（<code>Retry-After</code>、無ければ 1 時間）として利用枠の待ちと同じに扱う。鍵が無効（401・403）やほかの断りは <code>agent_error</code>。60 分で結果の枝が来なければ時間切れ（<code>container_error</code>）</li>
+</ul>
+</li>
 <li>VM は約 4 vCPU・16GB・30GB、Ubuntu、Docker あり（デーモンは役の指示で起こす）。プランの利用枠で動き、VM の別料金は無い</li>
 <li>環境は「Application Creator」（Limited・パッケージの置き場だけ・MCP の通り道なし）。AWS Emulator を使うなら <code>downloads.aws.com</code> を許可に足す。Docker Hub からは匿名で取らない（回数の上限に当たる）。役のイメージは ghcr.io に置き、ダイジェストで取る</li>
 <li>予定タスクの鍵は人が claude.ai の画面で作り、キーチェーン <code>application-creator-cloud-routine</code> に「URL と鍵」を置く</li>

@@ -31,6 +31,7 @@ from functools import partial
 from pathlib import Path
 
 from application_creator.adapters import analysis, collector, egress, git, products, proposals
+from application_creator.adapters.cloud_sessions import routine_from_keychain
 from application_creator.adapters.containers import DiskReading, disk_problem, vm_available_mb, vm_free_disk_mb
 from application_creator.adapters.github import GitHub
 from application_creator.adapters.images import (
@@ -48,8 +49,9 @@ from application_creator.core.plan import Plan, TaskSpec
 from application_creator.core.products import ProductInfo, ProductRequest
 from application_creator.core.telemetry import TelemetrySink, agent_env, config_version
 from application_creator.roles import config_snapshot, feature_flow
+from application_creator.runner.cloud import CloudSessionExecutor
 from application_creator.runner.daemon import Heartbeat, acquire_lock
-from application_creator.runner.executors import DockerExecutor, Executor
+from application_creator.runner.executors import Checker, DockerExecutor, Executor
 from application_creator.runner.fleet import Fleet
 from application_creator.runner.loop import Runner
 from application_creator.runner.product import init_product_repo
@@ -195,6 +197,12 @@ def make_executor(name: str, plan: Plan | None, repo: Path, feature: bool = Fals
             return docker_executor, base
         image = build_product_image(repo, base=base)
         return DockerExecutor(image, token, telemetry_env=_agent_telemetry(), egress_network=network), image
+    if name == "cloud":
+        # 役はクラウドのセッションで動かす（M19、基本設計書 9.5）。テストのゲートは今までどおり Mac の Docker で動かす
+        checker, gate_image = make_executor("docker", plan, repo, feature=feature)
+        if not isinstance(checker, Checker):
+            raise TypeError("docker の道具にゲートが無い")
+        return CloudSessionExecutor(routine_from_keychain(), checker), gate_image
     module, _, attr = name.partition(":")
     factory = getattr(importlib.import_module(module), attr)
     executor: Executor = factory()
@@ -334,7 +342,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--plan", type=Path, required=True)
     run.add_argument("--repo", type=Path, required=True)
     run.add_argument("--home", type=Path, default=DEFAULT_HOME)
-    run.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
+    run.add_argument("--executor", default="docker", help="docker・cloud か、テスト用の module:attr")
     run.add_argument("--telemetry", action="store_true", help="観測の Collector を起こし、記録を OTLP で送る")
     run.add_argument("--max-parallel", type=int, default=2)
     run.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（PAT はキーチェーン）")
@@ -345,14 +353,14 @@ def _parser() -> argparse.ArgumentParser:
     feat.add_argument("--repo", type=Path, required=True)
     feat.add_argument("--new", action="store_true", help="GitHub にリポジトリを作る（名前は --repo のフォルダの名前）")
     feat.add_argument("--home", type=Path, help="状態の置き場所。無ければ <既定の場所>/products/<--repo の名前>")
-    feat.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
+    feat.add_argument("--executor", default="docker", help="docker・cloud か、テスト用の module:attr")
     feat.add_argument("--telemetry", action="store_true", help="観測の Collector を起こし、記録を OTLP で送る")
     feat.add_argument("--max-parallel", type=int, default=2)
     feat.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（機能では必須）")
     dmn = sub.add_parser("daemon", help="常駐して、home/inbox の計画を拾って動かす")
     dmn.add_argument("--repo", type=Path, required=True)
     dmn.add_argument("--home", type=Path, default=DEFAULT_HOME)
-    dmn.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
+    dmn.add_argument("--executor", default="docker", help="docker・cloud か、テスト用の module:attr")
     dmn.add_argument("--telemetry", action="store_true", help="観測の Collector を起こし、記録を OTLP で送る")
     dmn.add_argument("--max-parallel", type=int, default=2)
     dmn.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（PAT はキーチェーン）")
@@ -364,7 +372,7 @@ def _parser() -> argparse.ArgumentParser:
     flt.add_argument(
         "--root", type=Path, default=DEFAULT_HOME, help="Application Creator の置き場所（products/ と inbox/）"
     )
-    flt.add_argument("--executor", default="docker", help="docker か、テスト用の module:attr")
+    flt.add_argument("--executor", default="docker", help="docker・cloud か、テスト用の module:attr")
     flt.add_argument("--telemetry", action="store_true", help="観測の Collector を起こし、記録を OTLP で送る")
     flt.add_argument("--max-parallel", type=int, default=2, help="同時に動かすコンテナの数（全部のプロダクトで）")
     flt.add_argument("--github", action="store_true", help="PR・CI・マージとリポジトリの作成を本物の GitHub で行う")

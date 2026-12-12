@@ -30,6 +30,17 @@ REMOTE = re.compile(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$")
 CiState = Literal["missing", "pending", "success", "failure"]
 
 
+def git_auth_env(token: str) -> dict[str, str]:
+    """github.com への git の認証を、環境変数（http.extraheader）だけで渡す。コマンドの引数や記録に出さない。"""
+    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    return {
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+        "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}",
+        "GIT_TERMINAL_PROMPT": "0",
+    }
+
+
 class GitHubError(RuntimeError):
     """GitHub の API が失敗した。GitHub が返した理由（message）を入れる。"""
 
@@ -89,13 +100,7 @@ class GitHub:
 
     def git_env(self) -> dict[str, str]:
         """トークンはコマンドの引数に出さず、環境変数で git に認証のヘッダーとして渡す。"""
-        basic = base64.b64encode(f"x-access-token:{self._token}".encode()).decode()
-        return os.environ | {
-            "GIT_CONFIG_COUNT": "1",
-            "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
-            "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}",
-            "GIT_TERMINAL_PROMPT": "0",
-        }
+        return os.environ | git_auth_env(self._token)
 
     def fetch(self, repo: Path) -> None:
         subprocess.run(

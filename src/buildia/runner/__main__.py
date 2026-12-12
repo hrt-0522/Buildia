@@ -33,7 +33,7 @@ from pathlib import Path
 from buildia.adapters import analysis, collector, egress, git, products, proposals
 from buildia.adapters.cloud_sessions import routine_from_keychain
 from buildia.adapters.containers import DiskReading, disk_problem, vm_available_mb, vm_free_disk_mb
-from buildia.adapters.github import GitHub
+from buildia.adapters.github import GitHub, git_auth_env
 from buildia.adapters.images import (
     build_product_image,
     ensure_agent_image,
@@ -203,7 +203,12 @@ def make_executor(name: str, plan: Plan | None, repo: Path, feature: bool = Fals
         checker, gate_image = make_executor("docker", plan, repo, feature=feature)
         if not isinstance(checker, Checker):
             raise TypeError("docker の道具にゲートが無い")
-        return CloudSessionExecutor(routine_from_keychain(), checker, budget=FireBudget(path=CLOUD_FIRES)), gate_image
+        return CloudSessionExecutor(
+            routine_from_keychain(),
+            checker,
+            budget=FireBudget(path=CLOUD_FIRES),
+            git_env=git_auth_env(read_secret(GITHUB_PAT_SERVICE)),
+        ), gate_image
     module, _, attr = name.partition(":")
     factory = getattr(importlib.import_module(module), attr)
     executor: Executor = factory()

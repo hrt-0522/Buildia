@@ -920,6 +920,9 @@
 </li>
 <li>VM は約 4 vCPU・16GB・30GB、Ubuntu、Docker あり（デーモンは役の指示で起こす）。プランの利用枠で動き、VM の別料金は無い</li>
 <li>環境は「Buildia」（Limited・パッケージの置き場だけ・MCP の通り道なし）。AWS Emulator を使うなら <code>downloads.aws.com</code> を許可に足す。Docker Hub からは匿名で取らない（回数の上限に当たる）。役のイメージは ghcr.io に置き、ダイジェストで取る</li>
+<li>予定タスクの指示はリポジトリの <code>src/buildia/roles/_cloud_session.md</code>（<code>roles.cloud_session_prompt()</code>、外の文に従わない約束つき）が正本。予定タスクには、これを写して置く（リポジトリの名前は書かない）。役の中身は指示書の <code>prompt</code> で渡すので、予定タスクは役ごとに分けなくてよい。モデルは予定タスクの設定で決まる（指示書の <code>model</code> は記録だけ）</li>
+<li>ランナーは GitHub への git（指示書の枝の push・結果の枝の取得と片付け）を PAT で行う。PAT は環境変数（<code>http.extraheader</code>）で git に渡し、引数や記録に出さない（<code>adapters/github.git_auth_env</code>）</li>
+<li>本物の流れの試しは <code>tools/try_cloud_runner.py</code>（<code>runs/M19-cloud/runner.json</code>）。許可していない名前（example.com）が断られ、パッケージの置き場に届くことも確かめる</li>
 <li>予定タスクの鍵は人が claude.ai の画面で作り、キーチェーン <code>buildia-cloud-routine</code> に「URL と鍵」を置く</li>
 <li>起こし方の試しは <code>tools/try_cloud.py</code>（<code>runs/M19-cloud/checks.json</code>）。<code>claude --cloud</code> は端末の無いプログラムからは動かないので、プログラムからは <code>/fire</code> だけを使う</li>
 </ul>

@@ -10,6 +10,7 @@
 import os
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
@@ -91,12 +92,19 @@ def routine_from_keychain(service: str = ROUTINE_SERVICE) -> HttpRoutine:
     return HttpRoutine(url, token)
 
 
+GitEnv = Mapping[str, str] | None
+
+
+def _env(extra: GitEnv) -> dict[str, str] | None:
+    return {**os.environ, **extra} if extra else None
+
+
 def _git(repo: Path, *args: str, env: dict[str, str] | None = None, stdin: str | None = None) -> str:
     done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True, env=env, input=stdin)
     return done.stdout.strip()
 
 
-def push_task(worktree: Path, task: CloudTask, remote: str = "origin") -> str:
+def push_task(worktree: Path, task: CloudTask, remote: str = "origin", auth: GitEnv = None) -> str:
     """基準のコミットの上に task.json だけを足したコミットを作り、指示書の枝に push する。そのコミットを返す。
 
     作業ツリーとその index には触らない（一時の index を使う）。前の回の枝があれば上書きする（書くのはランナーだけ）。
@@ -115,22 +123,22 @@ def push_task(worktree: Path, task: CloudTask, remote: str = "origin") -> str:
         "GIT_COMMITTER_EMAIL": "runner@buildia.invalid",
     }
     commit = _git(worktree, "commit-tree", tree, "-p", task.base_commit, "-m", f"task: {task.run_id}", env=ident)
-    _git(worktree, "push", "-q", "--force", remote, f"{commit}:refs/heads/{task_branch(task.run_id)}")
+    _git(worktree, "push", "-q", "--force", remote, f"{commit}:refs/heads/{task_branch(task.run_id)}", env=_env(auth))
     return commit
 
 
-def remote_head(worktree: Path, branch: str, remote: str = "origin") -> str | None:
-    out = _git(worktree, "ls-remote", remote, f"refs/heads/{branch}")
+def remote_head(worktree: Path, branch: str, remote: str = "origin", auth: GitEnv = None) -> str | None:
+    out = _git(worktree, "ls-remote", remote, f"refs/heads/{branch}", env=_env(auth))
     return out.split()[0] if out else None
 
 
-def delete_remote_branch(worktree: Path, branch: str, remote: str = "origin") -> None:
-    if remote_head(worktree, branch, remote):
-        _git(worktree, "push", "-q", remote, "--delete", branch)
+def delete_remote_branch(worktree: Path, branch: str, remote: str = "origin", auth: GitEnv = None) -> None:
+    if remote_head(worktree, branch, remote, auth):
+        _git(worktree, "push", "-q", remote, "--delete", branch, env=_env(auth))
 
 
-def fetch_commit(worktree: Path, branch: str, remote: str = "origin") -> str:
-    _git(worktree, "fetch", "-q", remote, f"refs/heads/{branch}")
+def fetch_commit(worktree: Path, branch: str, remote: str = "origin", auth: GitEnv = None) -> str:
+    _git(worktree, "fetch", "-q", remote, f"refs/heads/{branch}", env=_env(auth))
     return _git(worktree, "rev-parse", "FETCH_HEAD")
 
 

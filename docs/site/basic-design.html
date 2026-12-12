@@ -83,6 +83,7 @@
 <section id="overview">
 <h2><span class="num">2</span>全体の構成</h2>
 <p>Mac の上で、常駐するサーバーとランナーが動き、エージェントは 1 つずつ別のコンテナで動く。GitHub への書き込みはコンテナの外（ランナー）だけが行う。</p>
+<p>役は、Mac のコンテナの代わりに Claude Code のクラウドのセッションでも動かせる（M19、<a href="adr/0060-agent-runs-in-claude-code-cloud.html">ADR 0060</a>）。そのときは役も自分の枝に push するが、main とマージに届くのはランナーだけにする（9.5・10.3）。</p>
 <figure class="diagram">
 <svg aria-label="Application Creator の全体構成図" role="img" viewbox="0 0 860 420">
 <defs>
@@ -772,6 +773,7 @@
 <li>ランナーは、VM の空きメモリが足りないときは、上限の 2 に届いていなくても次のコンテナを起こさずに待つ</li>
 <li>決めた値（2026-11-17、Mac での M4 の確かめで測った）：役のコンテナのメモリの最大は、小さなタスクで 225〜300 MB（詳細設計役 253 MB・テスト作成役 225 MB・実装役 301 MB）。コンテナごとの上限は 1.5 GB のままにする（プロダクトのテストやエミュレーターの分を見込む）。VM の空き（MemAvailable）が 2 GB を切ったら、次のコンテナを待たせる。大きなプロダクトのタスクで測ったら、見直す</li>
 <li>AWS Emulator は、AWS を使うタスクのコンテナでだけ起動する</li>
+<li>クラウドのセッション（9.5）で動かす役は、Mac のメモリを使わないので別に数える。同時に 3 つまで、起こすのは 1 時間に 10 回まで（予定タスクの上限は 1 時間に 30 回、アカウントで 100 回）</li>
 </ul>
 <h3>8.3 止めない・再開する</h3>
 <ul>
@@ -865,6 +867,50 @@
 <li>環境に本物の <code>AWS_ACCESS_KEY_ID</code> などがあると、そちらが優先されてすべて 403 になる。ランナーはコンテナを起こすときに、AWS の認証情報の環境変数を必ず消す。サンドボックスに本物の認証情報を持ち込まないことにもなる</li>
 <li>本物と同じく、DynamoDB のテーブルは作った直後は <code>CREATING</code>。テスト作成役の指示に「作った資源は waiter で使えるようになるのを待つ」を入れる</li>
 </ul>
+<h3>9.5 クラウドのセッション（M19）</h3>
+<p>役の 1 回の実行を、Claude Code のクラウドのセッション 1 つで動かす道（<a href="adr/0060-agent-runs-in-claude-code-cloud.html">ADR 0060</a>）。ランナーの <code>CloudSessionExecutor</code> が受け持ち、<code>DockerExecutor</code> と同じ <code>Executor</code> の形にする。</p>
+<table class="label-first">
+<thead>
+<tr>
+<th>段</th>
+<th>すること</th>
+<th>する者</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. 指示書</td>
+<td>タスクの指示書（<code>.ac-task/task.json</code>：実行の ID・役・結果の枝・書いてよい場所・時間・<code>result.json</code> の JSON Schema）を枝 <code>ac/task-&lt;ID&gt;</code> に push する</td>
+<td>ランナー</td>
+</tr>
+<tr>
+<td>2. 起こす</td>
+<td>役ごとの予定タスクを <code>POST /v1/claude_code/routines/&lt;ID&gt;/fire</code> で起こす。渡す文は結果の枝の名前だけ（信用しないデータとして包まれて届く）</td>
+<td>ランナー</td>
+</tr>
+<tr>
+<td>3. 動く</td>
+<td>指示書を読み、書いてよい場所だけを変え、テストを動かし、変更と <code>result.json</code> を枝 <code>claude/&lt;ID&gt;</code> に push する。PR は作らない</td>
+<td>クラウドのセッション</td>
+</tr>
+<tr>
+<td>4. 確かめる</td>
+<td>結果の枝を待ち（時間切れ 60 分）、差分が書いてよい場所と <code>result.json</code> だけか、<code>result.json</code> が形に合うか、指示書の枝が書き換えられていないかを確かめる</td>
+<td>ランナー</td>
+</tr>
+<tr>
+<td>5. 合否とマージ</td>
+<td>今までと同じ関門（テスト先行・CI）で合否を決め、マージする（10.2・10.3）</td>
+<td>ランナー</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>VM は約 4 vCPU・16GB・30GB、Ubuntu、Docker あり（デーモンは役の指示で起こす）。プランの利用枠で動き、VM の別料金は無い</li>
+<li>環境は「Application Creator」（Limited・パッケージの置き場だけ・MCP の通り道なし）。AWS Emulator を使うなら <code>downloads.aws.com</code> を許可に足す。Docker Hub からは匿名で取らない（回数の上限に当たる）。役のイメージは ghcr.io に置き、ダイジェストで取る</li>
+<li>予定タスクの鍵は人が claude.ai の画面で作り、キーチェーン <code>application-creator-cloud-routine</code> に「URL と鍵」を置く</li>
+<li>起こし方の試しは <code>tools/try_cloud.py</code>（<code>runs/M19-cloud/checks.json</code>）。<code>claude --cloud</code> は端末の無いプログラムからは動かないので、プログラムからは <code>/fire</code> だけを使う</li>
+</ul>
 </section>
 
 <section id="github">
@@ -919,6 +965,13 @@
 <li>main に直接 push しない（ランナーも含めて、変更はすべて PR を通す）</li>
 </ul>
 </li>
+</ul>
+<h3>10.3 クラウドのセッションがあるとき（M19）</h3>
+<p>クラウドのセッションは GitHub に push できる。押せる枝を GitHub の側では絞らないので、「書けない」ではなく「書けても main と合否に届かない」で守る（<a href="adr/0060-agent-runs-in-claude-code-cloud.html">ADR 0060</a>）。</p>
+<ul>
+<li>ランナーを GitHub App にする。PR とマージ、指示書の枝への push は App の名前でする</li>
+<li>main はルールセットで「PR だけ・App のチェックが緑のときだけ・誰も飛ばせない」にする。枝 <code>ac/task-*</code> を作り・書けるのは App だけにする</li>
+<li>ランナーは、結果の枝 <code>claude/&lt;ID&gt;</code> を自分で PR にする。PR の中身は検査を通った差分だけ</li>
 </ul>
 </section>
 

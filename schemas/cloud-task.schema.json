@@ -1,0 +1,145 @@
+{
+  "additionalProperties": false,
+  "description": "ランナーが指示書の枝の .ac-task/task.json に置くもの。セッションはこれだけを指示として読む。",
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "role": {
+      "title": "Role",
+      "type": "string"
+    },
+    "node": {
+      "default": "",
+      "title": "Node",
+      "type": "string"
+    },
+    "attempt": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Attempt",
+      "type": "integer"
+    },
+    "prompt": {
+      "title": "Prompt",
+      "type": "string"
+    },
+    "writable": {
+      "description": "書いてよい場所。作業ツリーからの相対パスの glob（* はフォルダもまたぐ）",
+      "items": {
+        "type": "string"
+      },
+      "title": "Writable",
+      "type": "array"
+    },
+    "protected": {
+      "description": "書いてはいけないフォルダ",
+      "items": {
+        "type": "string"
+      },
+      "title": "Protected",
+      "type": "array"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model"
+    },
+    "max_turns": {
+      "default": 30,
+      "minimum": 1,
+      "title": "Max Turns",
+      "type": "integer"
+    },
+    "output_schema": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Output Schema"
+    },
+    "aws": {
+      "default": false,
+      "title": "Aws",
+      "type": "boolean"
+    },
+    "traceparent": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Traceparent"
+    },
+    "base_commit": {
+      "description": "作業を始めるコミット（結果の差分の基準）",
+      "pattern": "^[0-9a-f]{40}$",
+      "title": "Base Commit",
+      "type": "string"
+    },
+    "result_branch": {
+      "title": "Result Branch",
+      "type": "string"
+    },
+    "result_file": {
+      "const": ".ac-task/result.json",
+      "default": ".ac-task/result.json",
+      "title": "Result File",
+      "type": "string"
+    },
+    "result_schema": {
+      "additionalProperties": true,
+      "description": "result.json の JSON Schema",
+      "title": "Result Schema",
+      "type": "object"
+    },
+    "time_limit_min": {
+      "default": 60,
+      "maximum": 120,
+      "minimum": 1,
+      "title": "Time Limit Min",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "run_id",
+    "task_id",
+    "role",
+    "prompt",
+    "writable",
+    "base_commit",
+    "result_branch",
+    "result_schema"
+  ],
+  "title": "CloudTask",
+  "type": "object"
+}

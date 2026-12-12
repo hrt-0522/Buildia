@@ -79,6 +79,15 @@ meta:
 - 明るい・暗いは、既定で OS の設定（`prefers-color-scheme`）に合わせる。左のペインの下で「OS に合わせる・明るい・暗い」を選べ、ブラウザに覚える
 - 動き（開く・閉じる）は 150ms 以内。OS で「動きを減らす」にしていれば動かさない
 
+{#favicon}
+### ファビコン
+
+ブラウザのタブで画面を見分けるしるし（#184、[ADR 0105](adr/0105-favicon.md)）。「A」の 2 本の脚と、横棒の代わりの積み木。地の色は `accent`。
+
+- 正本は `ui/public/favicon.svg`。明るい・暗いを SVG の中の `prefers-color-scheme` で切り替える（暗いときは地を明るい青、しるしを濃い色にする）
+- `favicon.ico`（16・32・48）と `apple-touch-icon.png`（180、角は端末が丸める）は、SVG から `uv run python tools/build_favicon.py` で作る。色は明るい方だけ
+- サーバーは `/favicon.svg`・`/favicon.ico`・`/apple-touch-icon.png` を鍵なしで返す（ログインの画面でも要る）。ほかの道は今までどおり画面
+
 ### 部品
 
 `ui/src/components/` に置く。画面は部品を組み合わせるだけにする。
@@ -254,4 +263,5 @@ OpenAPI の操作 1 つがコマンド 1 つ（[ADR 0102](https://github.com/hrt
 {.label-first}
 | 日付 | 変えたこと |
 |---|---|
+| 2026-12-12 | ファビコンを足した（#184） |
 | 2026-12-12 | 書き始めた。設計の原則・配置・トークン・部品・画面の一覧（設定と鍵を足した）・CLI と MCP（#171・#173・#174） |

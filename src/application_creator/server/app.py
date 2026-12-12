@@ -50,6 +50,7 @@ from application_creator.server.product_api import (
 )
 
 STATIC = Path(__file__).resolve().parent / "static"
+ICONS = {"favicon.svg": "image/svg+xml", "favicon.ico": "image/x-icon", "apple-touch-icon.png": "image/png"}
 log = logging.getLogger("application_creator.server")
 API_VERSION = "1.0.0"
 API_DESCRIPTION = (
@@ -318,6 +319,17 @@ def _create(registry: Registry, telemetry: TelemetrySink) -> FastAPI:
 
     if (STATIC / "assets").exists():
         app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
+
+    # ファビコン（#184、ADR 0105）。ログインの前でも要るので鍵なしで返す。決まった名前だけ
+    for name, media in ICONS.items():
+
+        def icon(name: str = name, media: str = media) -> Response:
+            path = STATIC / name
+            if not path.exists():
+                raise ApiError(404, "画面がまだ作られていない（ui/ で npm run build）")
+            return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=86400"})
+
+        app.add_api_route(f"/{name}", icon, methods=["GET"], include_in_schema=False)
 
     @app.get("/p/{product}/site/{path:path}", include_in_schema=False, dependencies=[Depends(authorize("read"))])
     def site(p: Home, path: str) -> Response:

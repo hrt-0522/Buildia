@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0105：ファビコンは SVG を正本にし、明暗を SVG の中で切り替える</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0105-favicon.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 設計判断の記録（ADR）</div>
+  <h1>ADR 0105：ファビコンは SVG を正本にし、明暗を SVG の中で切り替える</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-12-12</dd>
+    <dt>書いた日</dt><dd>2026-12-12</dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>画面にファビコンが無く、ブラウザのタブで Application Creator の画面を見分けにくかった（#184）。人から「適当に作って」と頼まれた。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<ul>
+<li>しるしは「A」の 2 本の脚と、横棒の代わりの積み木。地は画面の主の色（<code>accent</code>）の角丸の四角</li>
+<li>正本は <code>ui/public/favicon.svg</code> 1 枚。暗いときの色は SVG の中の <code>@media (prefers-color-scheme: dark)</code> で切り替える</li>
+<li>古いブラウザとブックマーク向けに <code>favicon.ico</code>（16・32・48 の PNG を入れる）、ホーム画面向けに <code>apple-touch-icon.png</code>（180）を置く。どちらも SVG から <code>tools/build_favicon.py</code>（Playwright の Chromium で描く）で作り、コミットする</li>
+<li>サーバーはこの 3 つの名前だけを鍵なしで返す（ログインの前のタブにも出すため）。決まった名前だけにし、<code>static/</code> 全体は開けない</li>
+</ul>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li><strong>PNG だけ</strong>：大きさごとに作り直しが要り、暗いタブで沈む色を替えられない</li>
+<li><strong>ウェブアプリの manifest（PWA）まで作る</strong>：入れて使う形にする予定は今は無い。要るときに足す</li>
+<li><strong><code>static/</code> を丸ごと鍵なしで開ける</strong>：画面の外のファイルが増えたときに、意図せず見せてしまう</li>
+<li><strong>画像を作る道具（Pillow・ImageMagick）を足す</strong>：依存が増える。ICO は PNG を並べるだけの形なので、標準の <code>struct</code> で書ける</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<ul>
+<li>今のブラウザ（Chrome・Edge・Firefox・Safari）は SVG のファビコンを読み、SVG の中の <code>prefers-color-scheme</code> も効く</li>
+<li>16px でも読めるよう、線は太め（32 の中で 3.4）にし、細かい形を入れない</li>
+<li>色は画面のトークンと同じ青にし、画面と同じものだと分かるようにする</li>
+</ul>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li>しるしを変えるときは <code>favicon.svg</code> を直し、<code>tools/build_favicon.py</code> を動かして ICO と PNG も作り直す</li>
+<li><code>tests/server/test_favicon.py</code> が、鍵なしで返ること・型・大きさ・index.html から指していることを確かめる</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/adr/0105-favicon.md</footer>
+
+</main>
+</div>
+</body>
+</html>

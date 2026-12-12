@@ -292,6 +292,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 4. 確かめる | 結果の枝を待ち（時間切れ 60 分）、差分が書いてよい場所と `result.json` だけか、`result.json` が形に合うか、指示書の枝が書き換えられていないかを確かめる | ランナー |
 | 5. 合否とマージ | 今までと同じ関門（テスト先行・CI）で合否を決め、マージする（10.2・10.3） | ランナー |
 
+- 指示書と結果の型は `core/cloud_task.py` の `CloudTask` と `CloudResult`（JSON Schema は `schemas/cloud-task.schema.json` と `schemas/cloud-result.schema.json`）。指示書は `RunSpec` から作り、作り物の役は送らない。結果は Docker の道と同じ `AgentResult` に直して、合否の決め方を 1 つに保つ。実行の ID は枝の名前にできるものだけを通す
 - VM は約 4 vCPU・16GB・30GB、Ubuntu、Docker あり（デーモンは役の指示で起こす）。プランの利用枠で動き、VM の別料金は無い
 - 環境は「Application Creator」（Limited・パッケージの置き場だけ・MCP の通り道なし）。AWS Emulator を使うなら `downloads.aws.com` を許可に足す。Docker Hub からは匿名で取らない（回数の上限に当たる）。役のイメージは ghcr.io に置き、ダイジェストで取る
 - 予定タスクの鍵は人が claude.ai の画面で作り、キーチェーン `application-creator-cloud-routine` に「URL と鍵」を置く

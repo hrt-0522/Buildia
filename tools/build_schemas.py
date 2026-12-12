@@ -11,6 +11,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from buildia.core.api_changes import AcceptedBreaks
+from buildia.core.cloud_task import CloudResult, CloudTask
 from buildia.core.evaluation import EvalConfig, ExperimentResults, Problem, Ratings
 from buildia.core.feature import ExecPlan, Findings, ImplementationReport, ProjectInfo, TaskList
 from buildia.core.interview import ListenerTurn, ResearchNotes
@@ -34,6 +35,8 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "config-active.schema.json": ActiveConfig,
     "eval-ratings.schema.json": Ratings,
     "api-breaking-changes.schema.json": AcceptedBreaks,
+    "cloud-task.schema.json": CloudTask,
+    "cloud-result.schema.json": CloudResult,
 }
 
 

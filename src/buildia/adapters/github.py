@@ -131,7 +131,10 @@ class GitHub:
         return int(self._post("/issues", {"title": title, "body": body, "labels": labels})["number"])
 
     def signals(self) -> list[dict[str, Any]]:
-        """運用のシグナル：開いている、ラベル buildia（前の名前 application-creator・baton も）の Issue。PR は除く（11.1）。"""
+        """運用のシグナル：開いている、ラベル buildia（前の名前の application-creator・baton も）の Issue。
+
+        PR は除く（11.1）。
+        """
         found: dict[int, dict[str, Any]] = {}
         for label in SIGNAL_LABELS:
             try:

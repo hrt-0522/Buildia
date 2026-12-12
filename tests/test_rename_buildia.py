@@ -121,3 +121,13 @@ def test_images_under_the_previous_name_are_cleaned_up() -> None:
         "application-creator-agent:old",
         "baton-agent:x",
     ]
+
+
+def test_documents_point_at_the_renamed_repository() -> None:
+    """リポジトリを hrt-0522/buildia に変える。決める前の記録（ADR・ふりかえり）は、そのときの事実なので残す。"""
+    root = Path(__file__).resolve().parent.parent
+    paths = [root / "CLAUDE.md", *(root / "docs").glob("*.md"), *(root / "tools").glob("try_*.py")]
+    for path in paths:
+        if path.name == "postmortems.md":
+            continue
+        assert "hrt-0522/application-creator" not in path.read_text(encoding="utf-8").lower(), path

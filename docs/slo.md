@@ -101,4 +101,4 @@ Google の SRE Workbook の方法（複数の窓での予算の減り方）に�
 
 - [Google SRE Workbook：Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/)（予算の減り方で知らせる方法）
 - [観測と評価の基盤 設計とロードマップ（2026-12-10、本人了承）](https://claude.ai/artifact/9UdDiRjV4jyDzGTxotTCNi)
-- [#114](https://github.com/hrt-0522/application-creator/issues/114)
+- [#114](https://github.com/hrt-0522/buildia/issues/114)

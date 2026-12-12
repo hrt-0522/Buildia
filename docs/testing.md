@@ -67,7 +67,7 @@ Docker や Chromium が無い手元では、そのテストを飛ばす。CI で
 ## 直している間
 
 - 直している間は、落ちたテストだけを動かし直す（`uv run pytest --lf`、または落ちたファイルやテストの名前を指す）。全部を毎回は回さない
-- 直ったら、最後に CI と同じ検査をすべて手元で通してから PR を出す（[CLAUDE.md](https://github.com/hrt-0522/application-creator/blob/main/CLAUDE.md) のコマンド）
+- 直ったら、最後に CI と同じ検査をすべて手元で通してから PR を出す（[CLAUDE.md](https://github.com/hrt-0522/buildia/blob/main/CLAUDE.md) のコマンド）
 
 {#ci}
 ## CI で回すもの

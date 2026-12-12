@@ -39,7 +39,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | バージョン | v1 の中では足す変更だけ。型を変えたいときは新しい項目を足し、古い項目は deprecated で残す。壊す変更（項目を消す・型を変える・必須を足す）は v2 を作る。例外は、人が決めた壊す変更だけ：`api/breaking-changes.json` に、規則（oasdiff の id）・方法・パス・理由・PR 番号の行を書く。行はその PR の中でだけ効き、マージの後は記録として残す（消さない）。* や前方一致は書けない（JSON Schema は `schemas/api-breaking-changes.schema.json`） | oasdiff（CI で向け先の `api/openapi.json` と比べ、`tools/check_api_breaking.py` が表と照らす） | 済（#115。最初の例外は #149 の鍵の必須化 36 件） |
 | 約束の正本 | コード（FastAPI と Pydantic、`server/schemas.py`）が正本。`uv run python tools/build_openapi.py` で `api/openapi.json` と画面の型（`ui/src/lib/schema.ts`）に書き出してコミットする。CI は `--check` で食い違いを落とす | CI | 済（#115） |
 | 書き方の検査 | Spectral（`api/spectral.yaml`、ui/ で `npm run api-lint`）：すべての操作に operationId とまとまり（tags）、名前は snake_case、送る中身と答えに型、失敗は problem+json、`x-requirements` に FR の番号、`list_` の操作は cursor と limit を持つ | CI | 済（#115） |
-| operation_id | Python の関数の名前（snake_case）。重ねない。CLI のコマンド（`_` を `-` に）と MCP の道具の名前の元（[ADR 0102](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0102-cli-and-mcp-from-operations.md)） | Spectral・テスト | 済（#115） |
+| operation_id | Python の関数の名前（snake_case）。重ねない。CLI のコマンド（`_` を `-` に）と MCP の道具の名前の元（[ADR 0102](https://github.com/hrt-0522/buildia/blob/main/docs/adr/0102-cli-and-mcp-from-operations.md)） | Spectral・テスト | 済（#115） |
 | 型 | 送る中身と答えは、全部 Pydantic のモデル。送る中身は知らない項目を断る（`extra="forbid"`） | Spectral・テスト | 済（#115） |
 | 失敗 | Problem Details（RFC 9457、`application/problem+json`）に `code` を足す（下の表） | Spectral・テスト | 済（#115） |
 | 一覧 | `?cursor=&limit=` で区切り、答えは `{items, next_cursor}`。limit は 1〜200、既定 50。次が無ければ `next_cursor` は null | テスト・Schemathesis | 済（#115） |
@@ -112,7 +112,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 - **鍵が要らない操作**：`GET /api/v1/health`（生きているか）、`POST /api/v1/session`（鍵をクッキーに替える）、`DELETE /api/v1/session`（ログアウト）だけ。`GET /api/v1/session` は今の鍵の名前と範囲を返す
 - **約束での書き方**：各操作の `x-scope`（read・operate・admin・public）と `security`（bearer か cookie）。Spectral が書き漏れを落とす
 - **範囲の足りない鍵**：401（鍵が無い・違う・取り消し）と 403（範囲が足りない）を分ける
-- **鍵の操作**：`GET /api/v1/keys`（一覧。鍵そのものとハッシュは出さない）、`POST /api/v1/keys`（作る。鍵そのものは答えに一度だけ入る）、`DELETE /api/v1/keys/{key_id}`（取り消す）。範囲は admin だけ。今使っている鍵は API からは取り消せない（409。入れなくなるため）。受け口の CLI（`python -m buildia.server keys`）でも同じことができる（[ADR 0103](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0103-settings-and-keys-through-the-api.md)）
+- **鍵の操作**：`GET /api/v1/keys`（一覧。鍵そのものとハッシュは出さない）、`POST /api/v1/keys`（作る。鍵そのものは答えに一度だけ入る）、`DELETE /api/v1/keys/{key_id}`（取り消す）。範囲は admin だけ。今使っている鍵は API からは取り消せない（409。入れなくなるため）。受け口の CLI（`python -m buildia.server keys`）でも同じことができる（[ADR 0103](https://github.com/hrt-0522/buildia/blob/main/docs/adr/0103-settings-and-keys-through-the-api.md)）
 
 {#audit}
 ## 操作の記録

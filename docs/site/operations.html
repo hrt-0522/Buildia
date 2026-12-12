@@ -132,7 +132,8 @@
 </tr>
 </tbody>
 </table>
-<p>常駐の置き場所（<code>&lt;root&gt;</code>）は <code>~/Private/Tech/Dev/baton-home</code>。Colima がコンテナに見せるのはホームの下だけなので、マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（<code>/var/folders/…</code>）に置かない。</p>
+<p>常駐の置き場所（<code>&lt;root&gt;</code>）は <code>~/Private/Tech/Dev/application-creator-home</code>。Colima がコンテナに見せるのはホームの下だけなので、マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（<code>/var/folders/…</code>）に置かない。</p>
+<p>作業ツリーは <code>~/Private/Tech/Dev/application-creator</code>。2026-12-12 に、前の名前（baton で始まる 2 つのフォルダ）から移した（<a href="adr/0059-rename-local-folders.html">ADR 0059</a>）。フォルダを移すときは、常駐を止め（<code>try_service.py --stop</code>）、<code>mv</code> で移し、置き場所の中の絶対の道（取り込んだプロダクトのシンボリックリンク、git の worktree）を新しい道に直し、<code>uv sync</code> で venv を作り直し、受け口（<code>python -m application_creator.jobs install</code>）と常駐（<code>try_service.py</code>）を置き直す。launchd の plist は絶対の道を持つので、置き直さないと古い道を指したままになる。</p>
 <h3>記録とログの置き場</h3>
 <table class="label-first">
 <thead>
@@ -276,13 +277,13 @@
 <li>作り物の役で器を確かめる：受け口に <code>{&quot;kind&quot;: &quot;try&quot;, &quot;script&quot;: &quot;try_eval.py&quot;, &quot;args&quot;: []}</code>。<code>runs/M15-eval/checks.json</code> の <code>ok</code> を見る。利用枠は使わない</li>
 <li>手で回す：<code>python -m application_creator.evaluation run --suite starter@v1 --config baseline --config sloppy --fake --root &lt;実験の root&gt;</code>。<code>--repeat N</code> でくり返し、<code>--problem &lt;名前&gt;</code> で問題を絞る</li>
 <li>本物の役で回す：<code>--fake</code> を外す。Colima とキーチェーンの Claude の鍵が要り、利用枠を使う。どの枠で回すかは人が決めてから（#117）。実験の root はホームの下に置く（Colima が見せるのはホームの下だけ）</li>
-<li>画面に出す：<code>--telemetry</code> を付けると Collector に送る。常駐と同じ root（<code>baton-home</code>）を使えば、評価の画面に設定のバージョンごとの外からの採点が並ぶ</li>
+<li>画面に出す：<code>--telemetry</code> を付けると Collector に送る。常駐と同じ root（<code>application-creator-home</code>）を使えば、評価の画面に設定のバージョンごとの外からの採点が並ぶ</li>
 <li>問題を直したいとき：版のフォルダは書き換えない。<code>v&lt;N+1&gt;</code> を作り、<code>uv run python tools/lock_suite.py &lt;名前&gt;@v&lt;N+1&gt;</code> で台帳に足す</li>
 </ul>
 <h3>設定の直しの案を決める</h3>
 <p>評価の結果から出た案を、人が読んで決める（<a href="evaluation.html#proposals">評価の設計</a>）。本番の設定が変わるのは、ここで採用したときだけ。</p>
 <ul>
-<li>案が出るところ：評価の実験の終わり（<code>run</code>）。基準は <code>--baseline</code>（今の本番と同じ差分の設定。本番がコードのままなら <code>baseline</code>）。出し直すのは <code>python -m application_creator.evaluation propose --experiment &lt;ID&gt; --root &lt;root&gt;</code>。実験の root は、常駐と同じ root（<code>baton-home</code>）にする（案を画面に出すため）</li>
+<li>案が出るところ：評価の実験の終わり（<code>run</code>）。基準は <code>--baseline</code>（今の本番と同じ差分の設定。本番がコードのままなら <code>baseline</code>）。出し直すのは <code>python -m application_creator.evaluation propose --experiment &lt;ID&gt; --root &lt;root&gt;</code>。実験の root は、常駐と同じ root（<code>application-creator-home</code>）にする（案を画面に出すため）</li>
 <li>読む：画面の「評価」の「設定の直しの案」。問題ごとの点の差（緑は良くなった、赤は悪くなった）と、差分の中身を見る。作り物の役の実験の案には印が付く</li>
 <li>採用する：「採用する」→ 確かめ → 「採用を決める」。<code>&lt;root&gt;/config/active.json</code> が変わる。<strong>効くのは fleet が次に起きたとき</strong>なので、受け口で <code>try_service.py</code> を頼んで起こし直す。fleet のログ（<code>&lt;root&gt;/fleet.log</code>）に「本番の設定：差分 …」と、新しい設定のバージョンが出る</li>
 <li>見送る：「見送る」→ 確かめ。本番は変わらない</li>

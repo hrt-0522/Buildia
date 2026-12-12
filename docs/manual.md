@@ -101,7 +101,7 @@ meta:
 
 ```sh
 claude mcp add application-creator -e APPLICATION_CREATOR_KEY=<MCP の鍵> -e APPLICATION_CREATOR_URL=<画面の URL> \
-  -- uv run --directory ~/Private/Tech/Dev/baton python -m application_creator.client.mcp
+  -- uv run --directory ~/Private/Tech/Dev/application-creator python -m application_creator.client.mcp
 ```
 
 {#waiting}

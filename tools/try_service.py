@@ -2,7 +2,7 @@
 
   {"kind": "try", "script": "try_service.py", "args": []}
 
-1. 置き場所（--root。既定は ~/Private/Tech/Dev/baton-home）に、tools/try_product.py で作ったプロダクトを、
+1. 置き場所（--root。既定は ~/Private/Tech/Dev/application-creator-home）に、tools/try_product.py で作ったプロダクトを、
    動かしたときの場所のまま登録する（--import。作業ツリーが絶対の道で元を指すので、動かさずにつなぐ）
 2. サーバーを launchd で常駐させる（serve --root）。サーバーが fleet（ランナー）を起こす。前の fleet が
    動いていれば止め、新しいコードで起こし直させる（main を新しくしたら、この道具をもう一度動かす）
@@ -35,7 +35,7 @@ from application_creator.server.keys import KeyStore
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M8-try"
-DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "baton-home"
+DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "application-creator-home"
 IMPORTS = [(ROOT / "runs" / "products" / "lightcycle-game", "光のバイクのネット対戦")]
 PORTS = range(8765, 8776)
 # fleet が起きるのを待つ時間。main を新しくした後は、役のイメージを作り直すので何分もかかる

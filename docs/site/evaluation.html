@@ -385,7 +385,7 @@
 <section id="money">
 <h2><span class="num">11</span>実験の利用枠</h2>
 <p>本物の役で実験を回すと、Claude の利用枠を使う。どの枠で回すか（本番と同じプランの枠か、実験だけ別の鍵か）は、始める前に人が決める（M15 の Issue #117）。</p>
-<p>2026-12-11 に人が決めた：<strong>本番と同じ Claude のプランの枠で回す</strong>。別の鍵や上限は作らない。そのぶん、実験は小さく始める。最初の実験（#165）は <code>starter@v1</code> の 3 問を <code>baseline</code> と <code>careful</code> で 1 回ずつ（6 回）、同時に動かす役は 1 つ（常駐の fleet と合わせて 2 つまで）。Mac の受け口で <code>tools/try_real_eval.py</code> を動かす。置き場所は常駐と同じ baton-home なので、結果は常駐の画面の「評価」に出て、人はそこで点を付ける。利用枠の上限に当たった回は、その回の結果（止まった・時間切れ）として残る。</p>
+<p>2026-12-11 に人が決めた：<strong>本番と同じ Claude のプランの枠で回す</strong>。別の鍵や上限は作らない。そのぶん、実験は小さく始める。最初の実験（#165）は <code>starter@v1</code> の 3 問を <code>baseline</code> と <code>careful</code> で 1 回ずつ（6 回）、同時に動かす役は 1 つ（常駐の fleet と合わせて 2 つまで）。Mac の受け口で <code>tools/try_real_eval.py</code> を動かす。置き場所は常駐と同じ application-creator-home なので、結果は常駐の画面の「評価」に出て、人はそこで点を付ける。利用枠の上限に当たった回は、その回の結果（止まった・時間切れ）として残る。</p>
 </section>
 
 <section id="first-real">

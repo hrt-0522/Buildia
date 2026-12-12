@@ -36,7 +36,9 @@ Application Creator を動かし続けるための今の手順を表す。コー
 | 通信を絞るプロキシ | Colima の Docker | 本物の役のコンテナから外へ出る、ただ 1 つの道。Anthropic の API とパッケージの置き場だけを通す（調査役の口は、公開の名前の 443 番ならどこでも）。Mac の側にはポートを開かない | コンテナ `application-creator-egress`（エージェントのイメージ）、ネットワーク `application-creator` と `application-creator-agents`、メモリの上限 64MB、落ちたら Docker が起こし直す |
 | 秘密 | Mac のキーチェーン | GitHub の PAT と Claude のトークン。fleet が取り出す | ファイルにも画面にも出さない |
 
-常駐の置き場所（`<root>`）は `~/Private/Tech/Dev/baton-home`。Colima がコンテナに見せるのはホームの下だけなので、マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（`/var/folders/…`）に置かない。
+常駐の置き場所（`<root>`）は `~/Private/Tech/Dev/application-creator-home`。Colima がコンテナに見せるのはホームの下だけなので、マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（`/var/folders/…`）に置かない。
+
+作業ツリーは `~/Private/Tech/Dev/application-creator`。2026-12-12 に、前の名前（baton で始まる 2 つのフォルダ）から移した（[ADR 0059](adr/0059-rename-local-folders.md)）。フォルダを移すときは、常駐を止め（`try_service.py --stop`）、`mv` で移し、置き場所の中の絶対の道（取り込んだプロダクトのシンボリックリンク、git の worktree）を新しい道に直し、`uv sync` で venv を作り直し、受け口（`python -m application_creator.jobs install`）と常駐（`try_service.py`）を置き直す。launchd の plist は絶対の道を持つので、置き直さないと古い道を指したままになる。
 
 ### 記録とログの置き場
 
@@ -112,14 +114,14 @@ Application Creator を動かし続けるための今の手順を表す。コー
 - 作り物の役で器を確かめる：受け口に `{"kind": "try", "script": "try_eval.py", "args": []}`。`runs/M15-eval/checks.json` の `ok` を見る。利用枠は使わない
 - 手で回す：`python -m application_creator.evaluation run --suite starter@v1 --config baseline --config sloppy --fake --root <実験の root>`。`--repeat N` でくり返し、`--problem <名前>` で問題を絞る
 - 本物の役で回す：`--fake` を外す。Colima とキーチェーンの Claude の鍵が要り、利用枠を使う。どの枠で回すかは人が決めてから（#117）。実験の root はホームの下に置く（Colima が見せるのはホームの下だけ）
-- 画面に出す：`--telemetry` を付けると Collector に送る。常駐と同じ root（`baton-home`）を使えば、評価の画面に設定のバージョンごとの外からの採点が並ぶ
+- 画面に出す：`--telemetry` を付けると Collector に送る。常駐と同じ root（`application-creator-home`）を使えば、評価の画面に設定のバージョンごとの外からの採点が並ぶ
 - 問題を直したいとき：版のフォルダは書き換えない。`v<N+1>` を作り、`uv run python tools/lock_suite.py <名前>@v<N+1>` で台帳に足す
 
 ### 設定の直しの案を決める
 
 評価の結果から出た案を、人が読んで決める（[評価の設計](evaluation.md#proposals)）。本番の設定が変わるのは、ここで採用したときだけ。
 
-- 案が出るところ：評価の実験の終わり（`run`）。基準は `--baseline`（今の本番と同じ差分の設定。本番がコードのままなら `baseline`）。出し直すのは `python -m application_creator.evaluation propose --experiment <ID> --root <root>`。実験の root は、常駐と同じ root（`baton-home`）にする（案を画面に出すため）
+- 案が出るところ：評価の実験の終わり（`run`）。基準は `--baseline`（今の本番と同じ差分の設定。本番がコードのままなら `baseline`）。出し直すのは `python -m application_creator.evaluation propose --experiment <ID> --root <root>`。実験の root は、常駐と同じ root（`application-creator-home`）にする（案を画面に出すため）
 - 読む：画面の「評価」の「設定の直しの案」。問題ごとの点の差（緑は良くなった、赤は悪くなった）と、差分の中身を見る。作り物の役の実験の案には印が付く
 - 採用する：「採用する」→ 確かめ → 「採用を決める」。`<root>/config/active.json` が変わる。**効くのは fleet が次に起きたとき**なので、受け口で `try_service.py` を頼んで起こし直す。fleet のログ（`<root>/fleet.log`）に「本番の設定：差分 …」と、新しい設定のバージョンが出る
 - 見送る：「見送る」→ 確かめ。本番は変わらない

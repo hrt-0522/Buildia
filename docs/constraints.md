@@ -35,7 +35,7 @@ Application Creator を作るときに選べないことを 1 枚にまとめる
 |---|---|---|---|
 | C-10 | 本人の Mac 1 台（MacBook Air M3、メモリ 8GB）で動かす | サーバーと受け口の見張りは launchd で常駐。fleet はサーバーが起こす | [実行環境](requirements.md#runtime)・[運用の手順：配置](operations.md#deployment) |
 | C-11 | 同時に動かすエージェントは、全体で 2 つまで（プロダクトの数によらない） | Colima の VM は CPU 4・メモリ 4GB から。コンテナごとのメモリの上限 1.5GB。VM の空きが 2GB を切ったら待つ | [8.2](basic-design.md#orchestration) |
-| C-12 | コンテナは Colima（Linux）で動かす。Colima がコンテナに見せるのは、ホームの下だけ | 置き場所は `~/Private/Tech/Dev/baton-home`。マウントするものを `/var/folders/…` に置かない | [サンドボックス](requirements.md#sandbox)・[運用の手順：配置](operations.md#deployment) |
+| C-12 | コンテナは Colima（Linux）で動かす。Colima がコンテナに見せるのは、ホームの下だけ | 置き場所は `~/Private/Tech/Dev/application-creator-home`。マウントするものを `/var/folders/…` に置かない | [サンドボックス](requirements.md#sandbox)・[運用の手順：配置](operations.md#deployment) |
 | C-13 | 蓋を閉じた Mac は止まる | 蓋が開いている間は caffeinate で眠らせない。開いたら続きから動く | [実行環境](requirements.md#runtime) |
 | C-14 | ディスクに限りがある（2026-11-26 に満杯になった） | Mac と VM の空きが 4GB を切ったら、新しいコンテナを起こさずに待つ | [11.5](basic-design.md#improvement)・[障害の振り返り](postmortems.md) |
 | C-15 | エージェントのコンテナに、GitHub の書き込み権限と本物の AWS の認証情報を渡さない | push・PR・マージはランナーだけ。コンテナを起こすとき AWS の環境変数を消す | [サンドボックス](requirements.md#sandbox)・[セキュリティ](security.md) |

@@ -35,7 +35,7 @@
 4. 確かめる
 
    ```bash
-   cd ~/Private/Tech/Dev/baton
+   cd ~/Private/Tech/Dev/application-creator
    ./spikes/01-agent-sdk-colima/run.sh
    ```
 

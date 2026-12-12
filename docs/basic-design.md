@@ -298,6 +298,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
   - 予定タスクに渡す文は `task_branch: …` と `result_branch: …` の 2 行だけ
   - 結果の枝は、指示書のコミットの上に積まれていること・指示書の枝が書き換えられていないこと・`.ac-task/` の中で変えたのが `result.json` だけであることを確かめる。外れたら `container_error`
   - 差分は `.ac-task/` を除いて作業ツリーに重ね、Docker の道と同じ `finalize` で範囲の検査と合否を決める。`result.json` は `AgentResult` に直して置く
+  - 柵（#199）：起こすのは 1 時間に 10 回まで（`core/cloud_budget.py`。起こした時刻を `~/.buildia/cloud-fires.json` に残し、ランナーを起こし直しても数え直さない）。超えたら起こさずに `rate_limited` として、利用枠の待ちと同じに次に使える時刻まで待つ。同時に動くセッションは 3 つまで（道具の中の枠）。止めるのは今までどおりプロダクトの止めるスイッチ（`paused.json`、11.5）。すぐ止めたいときは claude.ai で予定タスクの鍵を消す
   - /fire が 429 なら `rate_limited`（`Retry-After`、無ければ 1 時間）として利用枠の待ちと同じに扱う。鍵が無効（401・403）やほかの断りは `agent_error`。60 分で結果の枝が来なければ時間切れ（`container_error`）
 - VM は約 4 vCPU・16GB・30GB、Ubuntu、Docker あり（デーモンは役の指示で起こす）。プランの利用枠で動き、VM の別料金は無い
 - 環境は「Buildia」（Limited・パッケージの置き場だけ・MCP の通り道なし）。AWS Emulator を使うなら `downloads.aws.com` を許可に足す。Docker Hub からは匿名で取らない（回数の上限に当たる）。役のイメージは ghcr.io に置き、ダイジェストで取る

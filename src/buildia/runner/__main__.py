@@ -42,6 +42,7 @@ from buildia.adapters.images import (
 from buildia.adapters.keychain import CLAUDE_TOKEN_SERVICE, GITHUB_PAT_SERVICE, read_secret
 from buildia.adapters.state import StateStore
 from buildia.adapters.telemetry import OtelTelemetry, from_env, save_config, service_commit_time
+from buildia.core.cloud_budget import FireBudget
 from buildia.core.config_diff import ConfigDiff, apply_diff
 from buildia.core.egress import ALLOW_ENV, parse_allow
 from buildia.core.liveness import HEARTBEAT_S
@@ -58,6 +59,8 @@ from buildia.runner.product import init_product_repo
 
 DEFAULT_HOME = Path.home() / "Library" / "Application Support" / "baton"
 LOG_FORMAT = "%(asctime)s %(levelname)s %(message)s"
+# クラウドのセッションを起こした時刻（1 時間の回数の柵）。予定タスクの上限はアカウントごとなので、Mac に 1 つ
+CLOUD_FIRES = Path.home() / ".buildia" / "cloud-fires.json"
 
 
 def feature_plan(request: Path, feature_id: str, title: str) -> Plan:
@@ -200,7 +203,7 @@ def make_executor(name: str, plan: Plan | None, repo: Path, feature: bool = Fals
         checker, gate_image = make_executor("docker", plan, repo, feature=feature)
         if not isinstance(checker, Checker):
             raise TypeError("docker の道具にゲートが無い")
-        return CloudSessionExecutor(routine_from_keychain(), checker), gate_image
+        return CloudSessionExecutor(routine_from_keychain(), checker, budget=FireBudget(path=CLOUD_FIRES)), gate_image
     module, _, attr = name.partition(":")
     factory = getattr(importlib.import_module(module), attr)
     executor: Executor = factory()

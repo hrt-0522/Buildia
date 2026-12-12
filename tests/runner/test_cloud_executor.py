@@ -6,11 +6,13 @@
 
 import json
 import subprocess
+import threading
 from collections.abc import Callable
 from pathlib import Path
 
 from buildia.adapters.cloud_sessions import FireOutcome, parse_fire
 from buildia.adapters.state import StateStore
+from buildia.core.cloud_budget import FireBudget
 from buildia.core.cloud_task import RESULT_FILE, TASK_FILE, CloudTask, result_branch, task_branch
 from buildia.core.models import RoleSpec, RunSpec
 from buildia.core.plan import NodeSpec, Plan, TaskSpec
@@ -202,3 +204,49 @@ def test_a_task_graph_runs_to_main_with_cloud_sessions(tmp_path: Path) -> None:
     assert git(origin, "show", "main:tests/test_mul.py") + "\n" == TEST
     assert len(session.texts) == 2
     assert ".ac-task" not in git(origin, "ls-tree", "-r", "--name-only", "main")
+
+
+def test_the_hourly_budget_stops_firing_and_waits_like_the_quota(tmp_path: Path) -> None:
+    _, repo = setup(tmp_path)
+    session = Refusing(FireOutcome("started"))
+    clock = Clock()
+    run = CloudSessionExecutor(
+        session,
+        InlineChecker(),
+        poll_s=1,
+        time_limit_min=1,
+        clock=clock,
+        sleep=clock.sleep,
+        budget=FireBudget(per_hour=0),
+    )
+    record = run(spec(), repo, tmp_path / "run")
+    assert record.verdict == "rate_limited"
+    assert record.resets_at is not None
+    assert "1 時間" in record.summary
+
+
+def test_no_more_than_the_session_limit_run_at_once(tmp_path: Path) -> None:
+    origin, _ = setup(tmp_path)
+    repos = [make_origin(tmp_path / f"r{i}", {"a.txt": "a\n"})[1] for i in range(2)]
+    started, release = threading.Event(), threading.Event()
+    seen: list[str] = []
+
+    class Slow(FakeSession):
+        def fire(self, text: str) -> FireOutcome:
+            seen.append(text)
+            started.set()
+            release.wait(5)
+            return FireOutcome("refused", detail="x")
+
+    run = CloudSessionExecutor(Slow(origin, tmp_path / "s", None), InlineChecker(), max_sessions=1)
+    first = threading.Thread(target=run, args=(spec(), repos[0], tmp_path / "run1"))
+    first.start()
+    assert started.wait(5)
+    second = threading.Thread(target=run, args=(spec(), repos[1], tmp_path / "run2"))
+    second.start()
+    second.join(0.5)
+    assert len(seen) == 1  # 枠が空くまで 2 つめは起こさない
+    release.set()
+    first.join(5)
+    second.join(5)
+    assert len(seen) == 2

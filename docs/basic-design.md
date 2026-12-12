@@ -287,21 +287,18 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 段 | すること | する者 |
 |---|---|---|
 | 1. 指示書 | タスクの指示書（`.ac-task/task.json`：実行の ID・役・結果の枝・書いてよい場所・時間・`result.json` の JSON Schema）を枝 `ac/task-<ID>` に push する | ランナー |
-| 2. 起こす | 役ごとの予定タスクを `POST /v1/claude_code/routines/<ID>/fire` で起こす。渡す文は結果の枝の名前だけ（信用しないデータとして包まれて届く） | ランナー |
+| 2. 起こす | 役ごとの予定タスクを `POST /v1/claude_code/routines/<ID>/fire` で起こす。渡す文は指示書の枝と結果の枝の名前だけ（信用しないデータとして包まれて届く） | ランナー |
 | 3. 動く | 指示書を読み、書いてよい場所だけを変え、テストを動かし、変更と `result.json` を枝 `claude/<ID>` に push する。PR は作らない | クラウドのセッション |
 | 4. 確かめる | 結果の枝を待ち（時間切れ 60 分）、差分が書いてよい場所と `result.json` だけか、`result.json` が形に合うか、指示書の枝が書き換えられていないかを確かめる | ランナー |
 | 5. 合否とマージ | 今までと同じ関門（テスト先行・CI）で合否を決め、マージする（10.2・10.3） | ランナー |
 
 - 指示書と結果の型は `core/cloud_task.py` の `CloudTask` と `CloudResult`（JSON Schema は `schemas/cloud-task.schema.json` と `schemas/cloud-result.schema.json`）。指示書は `RunSpec` から作り、作り物の役は送らない。結果は Docker の道と同じ `AgentResult` に直して、合否の決め方を 1 つに保つ。実行の ID は枝の名前にできるものだけを通す
-<<<<<<< HEAD
 - 道具は `runner/cloud.py` の `CloudSessionExecutor`、外とのつなぎは `adapters/cloud_sessions.py`。ランナーを `--executor cloud` で起こすと、役をクラウドで動かす（いまは fleet 全体で 1 つ。プロダクトごとに選ぶのは #210）。テストのゲート（`check`）は今までどおり Mac の Docker で動かす
   - 指示書の枝は、作業ツリーと index に触らずに作る（一時の index と `commit-tree`）。前の回の結果の枝は、起こす前に消す（取り違えない）
   - 予定タスクに渡す文は `task_branch: …` と `result_branch: …` の 2 行だけ
   - 結果の枝は、指示書のコミットの上に積まれていること・指示書の枝が書き換えられていないこと・`.ac-task/` の中で変えたのが `result.json` だけであることを確かめる。外れたら `container_error`
   - 差分は `.ac-task/` を除いて作業ツリーに重ね、Docker の道と同じ `finalize` で範囲の検査と合否を決める。`result.json` は `AgentResult` に直して置く
   - /fire が 429 なら `rate_limited`（`Retry-After`、無ければ 1 時間）として利用枠の待ちと同じに扱う。鍵が無効（401・403）やほかの断りは `agent_error`。60 分で結果の枝が来なければ時間切れ（`container_error`）
-=======
->>>>>>> origin/main
 - VM は約 4 vCPU・16GB・30GB、Ubuntu、Docker あり（デーモンは役の指示で起こす）。プランの利用枠で動き、VM の別料金は無い
 - 環境は「Application Creator」（Limited・パッケージの置き場だけ・MCP の通り道なし）。AWS Emulator を使うなら `downloads.aws.com` を許可に足す。Docker Hub からは匿名で取らない（回数の上限に当たる）。役のイメージは ghcr.io に置き、ダイジェストで取る
 - 予定タスクの鍵は人が claude.ai の画面で作り、キーチェーン `application-creator-cloud-routine` に「URL と鍵」を置く

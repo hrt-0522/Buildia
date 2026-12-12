@@ -110,3 +110,7 @@ class RunRecord(Model):
     usage: Usage | None = None
     memory_peak_mb: float | None = None
     structured: Any = None
+    executor: Literal["docker", "cloud"] | None = Field(
+        default=None, description="どこで動いたか（クラウドの道だけが書く）"
+    )
+    session_url: str | None = Field(default=None, description="クラウドのセッションの URL（claude.ai）")

@@ -13,12 +13,12 @@ from pathlib import Path
 from buildia.adapters.cloud_sessions import FireOutcome, parse_fire
 from buildia.adapters.state import StateStore
 from buildia.core.cloud_budget import FireBudget
-from buildia.core.cloud_task import RESULT_FILE, TASK_FILE, CloudTask, result_branch, task_branch
+from buildia.core.cloud_task import RESULT_FILE, TASK_FILE, CloudTask, result_branch
 from buildia.core.models import RoleSpec, RunSpec
 from buildia.core.plan import NodeSpec, Plan, TaskSpec
 from buildia.runner.cloud import CloudSessionExecutor, fire_text
 from buildia.runner.loop import Runner
-from tests.helpers import FakeForge, InlineChecker, make_origin
+from tests.helpers import FakeForge, InlineChecker, RecordingTelemetry, make_origin
 
 Behave = Callable[[Path, CloudTask], None]
 IDENT = ["-c", "user.name=s", "-c", "user.email=s@example.com"]
@@ -96,9 +96,39 @@ def test_a_session_result_lands_in_the_worktree_and_passes(tmp_path: Path) -> No
     assert record.summary == "した"
     assert not (repo / ".ac-task").exists()  # 指示書と結果は作業ツリーに入れない
     assert session.texts == [fire_text(CloudTask.model_validate_json((tmp_path / "run" / "task.json").read_text()))]
-    assert git(origin, "rev-parse", "--verify", f"refs/heads/{task_branch('T1-implement')}")
-    task = json.loads(git(origin, "show", f"{task_branch('T1-implement')}:{TASK_FILE}"))
+    task = json.loads((tmp_path / "run" / "task.json").read_text())
     assert task["base_commit"] == git(repo, "rev-parse", "HEAD")
+
+
+def test_a_cloud_run_records_where_it_ran_and_cleans_up_its_branches(tmp_path: Path) -> None:
+    origin, repo = setup(tmp_path)
+    session = FakeSession(origin, tmp_path / "s", write("src/mul.py", "x = 1\n"))
+    record = executor(session)(spec(), repo, tmp_path / "run")
+    assert record.executor == "cloud"
+    assert record.session_url == "https://claude.ai/code/cse_x"
+    saved = json.loads((tmp_path / "run" / "record.json").read_text())
+    assert saved["session_url"] == "https://claude.ai/code/cse_x"
+    heads = git(origin, "for-each-ref", "--format=%(refname)", "refs/heads/")
+    assert "claude/" not in heads  # 取り込んだら結果の枝を消す
+    assert "ac/task-" not in heads
+
+
+def test_the_run_span_carries_the_executor_and_session(tmp_path: Path) -> None:
+    origin, repo = make_origin(tmp_path, FILES)
+    tester = RoleSpec(name="tester", writable=["tests/*"])
+    session = FakeSession(origin, tmp_path / "s", {"tester": write("tests/test_mul.py", TEST)})
+    one = TaskSpec(task_id="T1", title="t", nodes=[NodeSpec(name="tests", role=tester, prompt="書く")])
+    home = tmp_path / "home"
+    store = StateStore(home / "state.db")
+    store.load_plan(Plan(plan_id="F001", tasks=[one]))
+    sink = RecordingTelemetry()
+    forge = FakeForge(origin, CI)
+    Runner(
+        store=store, repo=repo, home=home, executor=executor(session), forge=forge, poll_s=0.05, telemetry=sink
+    ).run()
+    (span,) = [s for s, _, _ in sink.spans if s.name.startswith("run ")]
+    assert span.attributes["app_creator.executor"] == "cloud"
+    assert span.attributes["app_creator.cloud.session_url"] == "https://claude.ai/code/cse_x"
 
 
 def test_writing_outside_the_role_is_out_of_scope(tmp_path: Path) -> None:

@@ -38,7 +38,7 @@ Buildia を動かし続けるための今の手順を表す。コードや動か
 
 常駐の置き場所（`<root>`）は `~/Private/Tech/Dev/buildia-home`。Colima がコンテナに見せるのはホームの下だけなので、マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（`/var/folders/…`）に置かない。
 
-作業ツリーは `~/Private/Tech/Dev/buildia`、常駐の置き場所は `~/Private/Tech/Dev/buildia-home`。2026-12-12 に、baton で始まる 2 つのフォルダから application-creator で始まるフォルダへ（[ADR 0059](adr/0059-rename-local-folders.md)）、さらに名前を Buildia に変えて今のフォルダへ移した（[ADR 0061](adr/0061-rename-to-buildia.md)）。フォルダを移すときは、常駐を止め（`try_service.py --stop`）、`mv` で移し、置き場所の中の絶対の道（取り込んだプロダクトのシンボリックリンク、git の worktree）を新しい道に直し、`uv sync` で venv を作り直し、受け口（`python -m buildia.jobs install`）と常駐（`try_service.py`）を置き直す。launchd の plist は絶対の道を持つので、置き直さないと古い道を指したままになる。
+作業ツリーは `~/Private/Tech/Dev/buildia`、常駐の置き場所は `~/Private/Tech/Dev/buildia-home`。2026-12-12 に、baton で始まる 2 つのフォルダから application-creator で始まるフォルダへ（[ADR 0059](adr/0059-rename-local-folders.md)）、さらに名前を Buildia に変えて今のフォルダへ移した（[ADR 0061](adr/0061-rename-to-buildia.md)）。フォルダを移すときは、常駐を止め（`try_service.py --stop`）、`mv` で移し、置き場所の中の絶対の道（取り込んだプロダクトのシンボリックリンク、git の worktree）を新しい道に直し、`uv sync` で venv を作り直し、受け口（`python -m buildia.jobs install`）と常駐（`try_service.py`）を置き直す。launchd の plist は絶対の道を持つので、置き直さないと古い道を指したままになる。前の名前で起こした Collector とプロキシのコンテナ（`application-creator-collector`・`application-creator-egress`）は、新しい方を起こすときに消す（残ると Mac の側の受け口 14318 を取り合い、古いイメージもつかんだままになる）。
 
 ### 記録とログの置き場
 

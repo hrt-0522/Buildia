@@ -76,7 +76,10 @@ class Watcher:
         self.jobs.mkdir(parents=True, exist_ok=True)
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.root, capture_output=True, text=True, check=False)
         status = {"at": time.time(), "pid": os.getpid(), "running": running, "commit": head.stdout.strip() or None}
-        (self.jobs / "status.json").write_text(json.dumps(status, ensure_ascii=False), encoding="utf-8")
+        # 書きかけを読まれないように、別の名前に書いてから置き換える（試しが status.json を読むことがある）
+        tmp = self.jobs / "status.json.tmp"
+        tmp.write_text(json.dumps(status, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(self.jobs / "status.json")
 
     def _finish(self, job_id: str, result: dict[str, object]) -> None:
         out = self.jobs / "done"

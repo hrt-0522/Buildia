@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0002：設計物をプロダクトのリポジトリにも入れる（Docs as Code）</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0002-design-artifacts-in-product-repo.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Application Creator<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">APPLICATION CREATOR · 設計判断の記録（ADR）</div>
+  <h1>ADR 0002：設計物をプロダクトのリポジトリにも入れる（Docs as Code）</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-11-15</dd>
+    <dt>書いた日</dt><dd>2026-12-12（あとから書き起こした。当時の比べた記録が無い案は、文書と PR から分かる範囲で書いた）</dd>
+    <dt>出典</dt><dd><a href="../basic-design.html#decisions">基本設計書 D2</a></dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>要件定義書・設計書・タスク一覧などの設計物を、どこに置くかを決める必要があった。Application Creator の置き場だけに持つと、プロダクトのコードと設計がずれていく。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<p>設計物は、プロダクトのリポジトリ（<code>docs/baton/</code>）にも入れる。コードと同じ PR で変え、同じ履歴で追えるようにする。人が読む HTML も、ランナーが同じコミットに入れる。</p>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li>Application Creator の置き場（<code>&lt;root&gt;</code>）だけに持つ：プロダクトだけを見た人や別の道具から設計が見えない</li>
+<li>Wiki や外のサービスに置く：コードの変更と一緒に直せず、古くなる</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<p>Docs as Code にそろえると、設計の変更もレビューと CI の対象になる。フェーズの間は設計物だけを受け渡す、という方針とも合う。</p>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li>役ごとの「書いてよい場所」に <code>docs/baton/</code> が入る</li>
+<li>並べて動かすタスクが同じ HTML を書かないよう、作るのは変わったページだけにした（基本設計書 8.1）</li>
+<li>フォルダの名前 <code>docs/baton/</code> は前の名前のまま。変えるかは <a href="https://github.com/hrt-0522/application-creator/issues/94">Issue #94</a> で扱う</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Application Creator · docs/adr/0002-design-artifacts-in-product-repo.md</footer>
+
+</main>
+</div>
+</body>
+</html>

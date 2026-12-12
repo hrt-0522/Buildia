@@ -70,3 +70,24 @@ def test_rebuild_removes_files_not_generated(docs: Path) -> None:
     assert build_docs.main(["--check"], docs) == 1
     assert build_docs.main([], docs) == 0
     assert not stray.exists()
+
+
+def test_adr_pages_live_under_site_adr_with_relative_links(docs: Path) -> None:
+    """docs/adr/ の ADR（#179）は site/adr/ に出し、CSS・サイドバー・別の文書へのリンクを 1 つ上から辿る。"""
+    (docs / "adr" / "0099-sample.md").write_text(
+        "---\ntitle: ADR 0099：試し\nkicker: ADR\nstatus: accepted\ndate: 2026-12-12\n---\n\n"
+        "[基本設計書](../basic-design.md#decisions)・[一覧](README.md)・[前](0001-x.md)\n",
+        encoding="utf-8",
+    )
+    outputs = build_docs.build(docs)
+    site = docs / "site"
+    assert site / "adr" / "index.html" in outputs, "README.md は adr/index.html になる"
+    page = outputs[site / "adr" / "0099-sample.html"]
+    assert 'href="../assets/docs.css"' in page
+    assert 'href="../basic-design.html#decisions"' in page
+    assert 'href="index.html"' in page
+    assert 'href="0001-x.html"' in page
+    assert 'href="../index.html"' in page, "サイドバーのリンクも 1 つ上から"
+    assert 'aria-current="page"' in page, "ADR のページでは、サイドバーの ADR の一覧が今のページになる"
+    top = outputs[site / "documents.html"]
+    assert 'href="adr/index.html"' in top

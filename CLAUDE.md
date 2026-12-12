@@ -21,6 +21,7 @@
 - **AI が読むだけの文書は md だけ**（`notes/` と、このファイル）。HTML は作らない
 - **プログラムが検査するものは JSON**（JSON Schema 付き）。JSON Schema は `schemas/` に、pydantic のモデルから `tools/build_schemas.py` で作る。人に見せるときは JSON から HTML を作る
 - 人に見せる文書は平易な日本語で、1 文を短く
+- **設計の判断は ADR に残す**：設計の判断（作りの選択、前の選択の置き換え、人が決めた方針）をしたら、その判断を入れる PR で `docs/adr/NNNN-<名前>.md` を 1 枚足し、`docs/adr/README.md` の一覧に 1 行足す。見出しは 背景・決めたこと・選ばなかったもの・理由・影響。書いたら消さず、変えるときは新しい 1 枚を足して古い方を superseded にする（形は `tests/test_adr.py`）。番号 0001〜0099 は続き番号、0100 から先は画面・CLI・MCP の作業の分。人はあとで ADR をまとめて読む
 - **文書の鮮度**：コードを変えた PR は、対応する文書も同じ PR で直す（構成 → `docs/basic-design.md`、振る舞い → `docs/*.md`、開発の決まり → このファイルか `docs/documents.md`）。CI が `tools/check_docs_freshness.py` で確かめる。直さなくてよいときは PR の本文に `文書の変更なし：<理由>` を 1 行書く
 
 ## 絶対に守ること（要件定義書より）

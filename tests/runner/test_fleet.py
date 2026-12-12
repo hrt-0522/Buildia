@@ -9,14 +9,14 @@ import threading
 import time
 from pathlib import Path
 
-from application_creator.adapters import products
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import FakeAction, RoleSpec, RunRecord
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.core.products import ProductInfo, ProductRequest
-from application_creator.runner.__main__ import build_fleet
-from application_creator.runner.fleet import Fleet
-from application_creator.runner.loop import Runner
+from buildia.adapters import products
+from buildia.adapters.state import StateStore
+from buildia.core.models import FakeAction, RoleSpec, RunRecord
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.core.products import ProductInfo, ProductRequest
+from buildia.runner.__main__ import build_fleet
+from buildia.runner.fleet import Fleet
+from buildia.runner.loop import Runner
 from tests.helpers import InlineExecutor, make_repo
 
 
@@ -153,7 +153,7 @@ def test_containers_stay_within_two_across_products(tmp_path: Path) -> None:
 
 
 def test_the_fleet_command_runs_each_product_with_its_own_log(tmp_path: Path) -> None:
-    """python -m application_creator.runner fleet --root：登録したプロダクトの inbox の計画を拾って動かし、
+    """python -m buildia.runner fleet --root：登録したプロダクトの inbox の計画を拾って動かし、
     そのプロダクトの記録（runner.log・state.db）は、そのプロダクトの home に残る。
     """
     root = tmp_path / "root"

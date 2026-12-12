@@ -1,6 +1,6 @@
 ---
 title: 画面設計書
-kicker: APPLICATION CREATOR · 画面設計書
+kicker: BUILDIA · 画面設計書
 lead: 人が触る入口（画面・CLI・MCP）の形。設計の原則、画面の一覧と遷移、画面ごとの項目と操作。どの入口も /api/v1 だけを通る。
 numbered: true
 meta:
@@ -26,7 +26,7 @@ meta:
 | 原則 | この画面での形 |
 |---|---|
 | 状態が見える | 読み込み中は形だけの骨組み。サーバーとのつながり（知らせの流れ）と fleet が生きているかを、左のペインの下に出す。操作の結果は知らせ（トースト）で出す |
-| 実際の言葉に合わせる | 画面の言葉は「答える問い」（今だれが何を待っているか、など）と、Application Creator の言葉（タスク・関門・改善項目）。HTTP の状態の数は人に見せない |
+| 実際の言葉に合わせる | 画面の言葉は「答える問い」（今だれが何を待っているか、など）と、Buildia の言葉（タスク・関門・改善項目）。HTTP の状態の数は人に見せない |
 | 人が主導権を持つ | 引き出しと対話は Esc で閉じる。止めるスイッチは、もう一度押せば戻る。本番の設定は 1 つ前に戻せる |
 | 一貫している | ボタン・表・バッジ・空のとき・失敗のときを部品にし、全部の画面で同じものを使う。色・余白・文字の大きさはトークンだけ |
 | 誤りを防ぐ | 元に戻しにくい操作（案の採用・見送り、巻き戻し、鍵の取り消し、止める）は、確かめの対話を通らないと送らない。入力は送る前に形を確かめる（名前の形、1 日の上限の範囲） |
@@ -135,23 +135,23 @@ URL はブックマークできる。アプリの外の画面は `/…`、アプ
 | 評価 | 設定の直しの案 | `…/proposals` | 案を採用するか | `list_proposals`・`get_production_config`・`adopt_proposal`・`reject_proposal`・`rollback_production_config` |
 | 設定 | アプリの設定 | `…/settings` | このアプリの自動の仕事をどこまで許すか | `get_product_settings`・`update_product_settings`・`pause_product`・`resume_product` |
 
-### CLI（`application-creator`）
+### CLI（`buildia`）
 
 OpenAPI の操作 1 つがコマンド 1 つ（[ADR 0102](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0102-cli-and-mcp-from-operations.md)）。名前は operation_id の `_` を `-` にしたもの。
 
 {.label-first}
 | 例 | すること |
 |---|---|
-| `application-creator list-products --all` | アプリの一覧（全部のページ） |
-| `application-creator create-product --name my-app --title "わたしのアプリ"` | 新しいアプリを作る依頼を置く |
-| `application-creator pause-product my-app`・`resume-product my-app` | 止める・動かす |
-| `application-creator update-product-settings my-app --daily-limit 3 --dependabot false` | 設定を変える |
-| `application-creator create-interview my-app --body @要求.json` | 要求定義の対話を始める（送る中身をファイルから） |
-| `application-creator list-experiments` | 評価の実験の一覧 |
-| `application-creator stream-events my-app` | 変わったことの知らせを流し続ける |
-| `application-creator --help`・`<コマンド> --help` | コマンドの一覧と、引数（OpenAPI の説明から作る） |
+| `buildia list-products --all` | アプリの一覧（全部のページ） |
+| `buildia create-product --name my-app --title "わたしのアプリ"` | 新しいアプリを作る依頼を置く |
+| `buildia pause-product my-app`・`resume-product my-app` | 止める・動かす |
+| `buildia update-product-settings my-app --daily-limit 3 --dependabot false` | 設定を変える |
+| `buildia create-interview my-app --body @要求.json` | 要求定義の対話を始める（送る中身をファイルから） |
+| `buildia list-experiments` | 評価の実験の一覧 |
+| `buildia stream-events my-app` | 変わったことの知らせを流し続ける |
+| `buildia --help`・`<コマンド> --help` | コマンドの一覧と、引数（OpenAPI の説明から作る） |
 
-### MCP（`python -m application_creator.client.mcp`）
+### MCP（`python -m buildia.client.mcp`）
 
 道具は OpenAPI の操作 1 つに 1 つ。範囲が read と operate のものだけ出す。admin（本番の設定・鍵）と、知らせの流れ・session は出さない。
 
@@ -251,9 +251,9 @@ OpenAPI の操作 1 つがコマンド 1 つ（[ADR 0102](https://github.com/hrt
 |---|---|---|---|
 | 使う人 | 本人（ブラウザ） | 本人・スクリプト | Claude Code などのエージェント |
 | できる操作 | 全部 | 全部（session を除く） | read・operate の範囲（admin・知らせの流れ・session を除く） |
-| 作り | `ui/`（React・TypeScript・Vite・Tailwind） | `application_creator.client.cli` | `application_creator.client.mcp`（stdio） |
-| 客 | `ui/src/lib/api.ts`（型は `schema.ts`） | `application_creator.client` | `application_creator.client` |
-| 鍵 | ログインでクッキー | `APPLICATION_CREATOR_KEY` かキーチェーン | MCP の設定の `APPLICATION_CREATOR_KEY` |
+| 作り | `ui/`（React・TypeScript・Vite・Tailwind） | `buildia.client.cli` | `buildia.client.mcp`（stdio） |
+| 客 | `ui/src/lib/api.ts`（型は `schema.ts`） | `buildia.client` | `buildia.client` |
+| 鍵 | ログインでクッキー | `BUILDIA_KEY` かキーチェーン | MCP の設定の `BUILDIA_KEY` |
 | 変化の受け取り | `…/events` | `stream-events` | 読み直す（道具を呼ぶ） |
 | テスト | 本物のブラウザ（`tests/server/test_screens.py`）と axe | 作り物の置き場所のサーバーに本当に呼ぶ | 同じ。MCP の客から道具の一覧と呼び出し |
 

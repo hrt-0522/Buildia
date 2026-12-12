@@ -7,8 +7,8 @@ import build_openapi
 import pytest
 from fastapi.testclient import TestClient
 
-from application_creator.adapters.state import StateStore
-from application_creator.server.app import create_app, create_root_app
+from buildia.adapters.state import StateStore
+from buildia.server.app import create_app, create_root_app
 from tests.server.signin import signed_in
 
 ROOT = Path(__file__).resolve().parents[2]

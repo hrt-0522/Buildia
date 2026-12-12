@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from application_creator.adapters import products
-from application_creator.client import Client
-from application_creator.core.products import ProductInfo
-from application_creator.server.app import create_root_app
-from application_creator.server.keys import KeyStore, Scope
+from buildia.adapters import products
+from buildia.client import Client
+from buildia.core.products import ProductInfo
+from buildia.server.app import create_root_app
+from buildia.server.keys import KeyStore, Scope
 
 
 @pytest.fixture

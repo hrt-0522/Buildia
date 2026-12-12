@@ -10,7 +10,7 @@
 <!-- docs/crosscutting.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -53,7 +53,7 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">APPLICATION CREATOR · 横断の考え方</div>
+  <div class="kicker">BUILDIA · 横断の考え方</div>
   <h1>横断の考え方</h1>
   <p class="lead">どの部品にも共通する決まり。秘密・閉じ込め・合否の決め方・誤りの扱い・止めない・記録・設定のバージョン。</p>
 </header>
@@ -117,7 +117,7 @@
 <section id="records">
 <h2><span class="num">7</span>記録</h2>
 <ul>
-<li>どの記録にも、何の、どのバージョンについてかの印（プロダクト・機能・タスク・試行・コミット・設定のバージョン・Application Creator のコミット）を付ける（<a href="observability.html#contracts">約束 1</a>）</li>
+<li>どの記録にも、何の、どのバージョンについてかの印（プロダクト・機能・タスク・試行・コミット・設定のバージョン・Buildia のコミット）を付ける（<a href="observability.html#contracts">約束 1</a>）</li>
 <li>送り方は OTLP。トレースは仕事の単位で切り、サーバーの操作とランナーの仕事は <code>traceparent</code> でつなぐ（<a href="observability.html#traces">観測の設計</a>）</li>
 <li>記録は消さない。前の回の試行の記録も残す（<code>-2</code>、<code>-3</code> …）</li>
 </ul>
@@ -140,7 +140,7 @@
 </ul>
 </section>
 
-<footer class="doc-footer">Application Creator · docs/crosscutting.md</footer>
+<footer class="doc-footer">Buildia · docs/crosscutting.md</footer>
 
 </main>
 </div>

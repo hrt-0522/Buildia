@@ -9,13 +9,13 @@ import json
 import subprocess
 from pathlib import Path
 
-from application_creator.adapters.interviews import post
-from application_creator.adapters.state import StateStore
-from application_creator.core.interview import InboxItem
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, TaskSpec
-from application_creator.roles import interview_task
-from application_creator.runner.loop import Runner
+from buildia.adapters.interviews import post
+from buildia.adapters.state import StateStore
+from buildia.core.interview import InboxItem
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, TaskSpec
+from buildia.roles import interview_task
+from buildia.runner.loop import Runner
 from tests.helpers import InlineExecutor, make_repo
 
 

@@ -1,12 +1,12 @@
-"""Application Creator サーバーの API。状態（SQLite）と記録（runs/）を読むだけで、グラフは動かさない。"""
+"""Buildia サーバーの API。状態（SQLite）と記録（runs/）を読むだけで、グラフは動かさない。"""
 
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from application_creator.server import launchd
-from application_creator.server.app import create_app
+from buildia.server import launchd
+from buildia.server.app import create_app
 from tests.server.signin import signed_in
 
 

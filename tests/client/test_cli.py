@@ -1,4 +1,4 @@
-"""CLI（application-creator、ADR 0102）：OpenAPI の操作 1 つがコマンド 1 つ。作り物のサーバーに本当に呼ぶ。"""
+"""CLI（buildia、ADR 0102）：OpenAPI の操作 1 つがコマンド 1 つ。作り物のサーバーに本当に呼ぶ。"""
 
 import io
 import json
@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters import products
-from application_creator.client import operations
-from application_creator.client.cli import EXCLUDED, build_parser, command_name, commands, run
+from buildia.adapters import products
+from buildia.client import operations
+from buildia.client.cli import EXCLUDED, build_parser, command_name, commands, run
 from tests.client.conftest import connect
 
 

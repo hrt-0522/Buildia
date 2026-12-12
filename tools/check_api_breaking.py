@@ -5,7 +5,7 @@
 
 oasdiff の出した壊す変更（level 3）のうち、api/breaking-changes.json に「この PR（--pr）で壊すと決めた」
 行が無いものが 1 つでもあれば 1 で終わる。--pr が無い（手元）ときは、表は効かない。
-表の読み方と約束は src/application_creator/core/api_changes.py にある。
+表の読み方と約束は src/buildia/core/api_changes.py にある。
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import json
 import sys
 from pathlib import Path
 
-from application_creator.core.api_changes import AcceptedBreaks, unaccepted
+from buildia.core.api_changes import AcceptedBreaks, unaccepted
 
 ROOT = Path(__file__).resolve().parent.parent
 TABLE = ROOT / "api" / "breaking-changes.json"

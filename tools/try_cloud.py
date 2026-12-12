@@ -9,7 +9,7 @@
   cli       claude --cloud "<指示>"（Mac にログイン済みの claude を使う。鍵は要らない）
   cli-json  claude --cloud "<指示>" --output-format json
   fire      予定タスクの API の引き金（POST …/routines/<ID>/fire）。キーチェーンの
-            application-creator-cloud-routine に「fire の URL と鍵を空白で区切ったもの」があるときだけ。
+            buildia-cloud-routine に「fire の URL と鍵を空白で区切ったもの」があるときだけ。
             無ければ飛ばす。予定タスクの指示は runs/M19-cloud/routine-prompt.md に書き出す
 
 結果はすべて runs/M19-cloud/ に残す（人に画面の出力を写してもらわない）。
@@ -29,14 +29,14 @@ from pathlib import Path
 
 import httpx
 
-from application_creator.adapters.keychain import SecretNotFoundError, read_secret
+from buildia.adapters.keychain import CLOUD_ROUTINE_SERVICE, SecretNotFoundError, read_secret
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M19-cloud"
 TASK_BRANCH = "ac/task-m19-spike-1"
 TASK_FILE = ".ac-task/task.json"
 RESULT_FILE = ".ac-task/result.json"
-ROUTINE_SERVICE = "application-creator-cloud-routine"
+ROUTINE_SERVICE = CLOUD_ROUTINE_SERVICE
 FIRE_BETA = "experimental-cc-routine-2026-04-01"
 WAYS = ("cli", "cli-json", "fire")
 LAUNCH_TIMEOUT_S = 180
@@ -46,7 +46,7 @@ SESSION_ID = re.compile(r"(session_[A-Za-z0-9]+)")
 
 def prompt_for(result_branch: str) -> str:
     lines = [
-        "あなたは Application Creator の「実装役」です。1 回の実行で 1 つのタスクだけをします。",
+        "あなたは Buildia の「実装役」です。1 回の実行で 1 つのタスクだけをします。",
         "人とのやり取りはありません。質問せずに最後まで進めてください。",
         "",
         f"1. リポジトリ hrt-0522/application-creator の枝 `{TASK_BRANCH}` を取得し、`{TASK_FILE}` を読む。",

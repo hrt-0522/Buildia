@@ -10,7 +10,7 @@
 <!-- docs/constraints.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -50,9 +50,9 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">APPLICATION CREATOR · 制約</div>
+  <div class="kicker">BUILDIA · 制約</div>
   <h1>制約</h1>
-  <p class="lead">Application Creator を作るときに選べないこと。規約とお金・動く環境・外のサービス・人と決まり。</p>
+  <p class="lead">Buildia を作るときに選べないこと。規約とお金・動く環境・外のサービス・人と決まり。</p>
   <dl class="meta">
     <dt>関係する文書</dt><dd><a href="requirements.html">要件定義書</a>・<a href="stakeholders.html">利用者と関係者</a>・<a href="security.html">セキュリティ</a></dd>
   </dl>
@@ -60,7 +60,7 @@
 
 <section id="about">
 <h2><span class="num">1</span>この文書について</h2>
-<p>Application Creator を作るときに選べないことを 1 枚にまとめる（arc42 の 2 節）。今を表す文書なので、制約が変わったら一緒に直す。</p>
+<p>Buildia を作るときに選べないことを 1 枚にまとめる（arc42 の 2 節）。今を表す文書なので、制約が変わったら一緒に直す。</p>
 <p>制約は、設計で選んだこととは違う。「ほかの案を選べない、選ぶと大きな代わりを払う」ものだけを書く。設計で選んだことは <a href="basic-design.html">基本設計書</a> にある。番号は消さない。やめた制約は「やめた」と書いて残す。</p>
 </section>
 
@@ -143,7 +143,7 @@
 <tr>
 <td>C-12</td>
 <td>コンテナは Colima（Linux）で動かす。Colima がコンテナに見せるのは、ホームの下だけ</td>
-<td>置き場所は <code>~/Private/Tech/Dev/application-creator-home</code>。マウントするものを <code>/var/folders/…</code> に置かない</td>
+<td>置き場所は <code>~/Private/Tech/Dev/buildia-home</code>。マウントするものを <code>/var/folders/…</code> に置かない</td>
 <td><a href="requirements.html#sandbox">サンドボックス</a>・<a href="operations.html#deployment">運用の手順：配置</a></td>
 </tr>
 <tr>
@@ -215,7 +215,7 @@
 <tr>
 <td>C-21</td>
 <td>GitHub</td>
-<td>プロダクトのリポジトリ・Issue・PR・Actions・Dependabot。Application Creator 自身の開発</td>
+<td>プロダクトのリポジトリ・Issue・PR・Actions・Dependabot。Buildia 自身の開発</td>
 <td>fine-grained PAT で、新しいリポジトリを作るので対象は「All repositories」。ブランチの保護が使えない（C-06）</td>
 <td><a href="basic-design.html#github">10.1</a></td>
 </tr>
@@ -260,7 +260,7 @@
 </tr>
 <tr>
 <td>C-32</td>
-<td>新機能を決めること・デプロイ・リリースブランチへのコピーは人がする。Application Creator はしない</td>
+<td>新機能を決めること・デプロイ・リリースブランチへのコピーは人がする。Buildia はしない</td>
 <td><a href="requirements.html#scope">範囲</a></td>
 </tr>
 <tr>
@@ -280,7 +280,7 @@
 </tr>
 <tr>
 <td>C-36</td>
-<td>手持ちのリポジトリでは、ラベル <code>application-creator</code> を付けた Issue だけを扱う</td>
+<td>手持ちのリポジトリでは、ラベル <code>buildia</code> を付けた Issue だけを扱う</td>
 <td><a href="basic-design.html#decisions">D9</a></td>
 </tr>
 </tbody>
@@ -309,7 +309,7 @@
 </table>
 </section>
 
-<footer class="doc-footer">Application Creator · docs/constraints.md</footer>
+<footer class="doc-footer">Buildia · docs/constraints.md</footer>
 
 </main>
 </div>

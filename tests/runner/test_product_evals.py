@@ -16,14 +16,14 @@ from typing import Any
 import pytest
 import yaml
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.feature import PROJECT_FILE, contracts_template
-from application_creator.core.improvement import SIGNAL_LABEL, eval_of
-from application_creator.core.plan import Plan
-from application_creator.core.product_evals import EVAL_BASELINE, EVALS_WORKFLOW, evals_template
-from application_creator.core.validators import validate
-from application_creator.roles import feature_flow
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core.feature import PROJECT_FILE, contracts_template
+from buildia.core.improvement import SIGNAL_LABEL, eval_of
+from buildia.core.plan import Plan
+from buildia.core.product_evals import EVAL_BASELINE, EVALS_WORKFLOW, evals_template
+from buildia.core.validators import validate
+from buildia.roles import feature_flow
+from buildia.runner.loop import Runner
 from tests.helpers import InlineChecker, evals_files, foundation_files, make_origin
 from tests.runner.test_feature_flow import FEATURE_SCRIPTS, REQUEST, TEST_COMMAND, build, w, with_fakes
 from tests.runner.test_improvement import SignalForge

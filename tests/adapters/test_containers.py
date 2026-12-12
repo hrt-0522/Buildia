@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from application_creator.adapters import containers
+from buildia.adapters import containers
 
 
 def test_docker_host_env_wins(monkeypatch: pytest.MonkeyPatch) -> None:

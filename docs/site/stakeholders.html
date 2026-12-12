@@ -10,7 +10,7 @@
 <!-- docs/stakeholders.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -50,9 +50,9 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">APPLICATION CREATOR · 利用者と関係者</div>
+  <div class="kicker">BUILDIA · 利用者と関係者</div>
   <h1>利用者と関係者</h1>
-  <p class="lead">Application Creator を誰が、どんな場面で使い、何を期待するか。関係する外のサービスと、守ることも書く。</p>
+  <p class="lead">Buildia を誰が、どんな場面で使い、何を期待するか。関係する外のサービスと、守ることも書く。</p>
   <dl class="meta">
     <dt>関係する文書</dt><dd><a href="requirements.html">要件定義書</a>・<a href="constraints.html">制約</a>・<a href="security.html">セキュリティ</a>・<a href="api.html">API の設計</a></dd>
   </dl>
@@ -60,7 +60,7 @@
 
 <section id="about">
 <h2><span class="num">1</span>この文書について</h2>
-<p>Application Creator を使う人と、関わる人・もの・サービスを表す。今を表す文書なので、利用者や関係者が変わったら一緒に直す。できることの全部は <a href="requirements.html#fr">要件定義書の機能の要件</a>、選べないことは <a href="constraints.html">制約</a> にある。お手本は Textbook Creator の利用者と関係者（docs/product/stakeholders.md）。</p>
+<p>Buildia を使う人と、関わる人・もの・サービスを表す。今を表す文書なので、利用者や関係者が変わったら一緒に直す。できることの全部は <a href="requirements.html#fr">要件定義書の機能の要件</a>、選べないことは <a href="constraints.html">制約</a> にある。お手本は Textbook Creator の利用者と関係者（docs/product/stakeholders.md）。</p>
 </section>
 
 <section id="list">
@@ -94,7 +94,7 @@
 <td>本人（開発する人）</td>
 <td>利用者</td>
 <td>いる</td>
-<td>Application Creator 自身の Issue を書き、コードと文書を直す（Claude Code と一緒に）</td>
+<td>Buildia 自身の Issue を書き、コードと文書を直す（Claude Code と一緒に）</td>
 <td>文書が標準の型でそろい、抜けを CI が止める（<a href="documents.html">文書の一覧</a>）</td>
 </tr>
 <tr>
@@ -122,21 +122,21 @@
 <td>Textbook Creator</td>
 <td>関係するプロダクト</td>
 <td>まだ</td>
-<td>本人のもう 1 つの道具。Application Creator を「Issue から自分を直すエージェント」として関係者に挙げている</td>
-<td>取り込んだリポジトリとして、<code>application-creator</code> のラベルの Issue を直してもらう（<a href="basic-design.html#improvement">取り込み</a>）</td>
+<td>本人のもう 1 つの道具。Buildia を「Issue から自分を直すエージェント」として関係者に挙げている</td>
+<td>取り込んだリポジトリとして、<code>buildia</code> のラベルの Issue を直してもらう（<a href="basic-design.html#improvement">取り込み</a>）</td>
 </tr>
 <tr>
 <td>プロダクトの利用者</td>
 <td>間接の利用者</td>
 <td>プロダクトによる</td>
-<td>Application Creator が作ったソフトウェアを使う</td>
-<td>プロダクトが要求どおりに動く。デプロイは本人の側で、Application Creator の外</td>
+<td>Buildia が作ったソフトウェアを使う</td>
+<td>プロダクトが要求どおりに動く。デプロイは本人の側で、Buildia の外</td>
 </tr>
 <tr>
 <td>GitHub</td>
 <td>外のサービス</td>
 <td>いる</td>
-<td>プロダクトのリポジトリ・Issue・PR・Actions（CI）・Dependabot。Application Creator 自身のリポジトリと CI</td>
+<td>プロダクトのリポジトリ・Issue・PR・Actions（CI）・Dependabot。Buildia 自身のリポジトリと CI</td>
 <td>―</td>
 </tr>
 <tr>
@@ -157,7 +157,7 @@
 <td>クラウドで運用する人</td>
 <td>利用者</td>
 <td>まだ</td>
-<td>Mac の外（クラウド）で Application Creator を動かす</td>
+<td>Mac の外（クラウド）で Buildia を動かす</td>
 <td>入口ごとの鍵と、人ごとの区別（<a href="api.html#future">API の設計</a>）</td>
 </tr>
 </tbody>
@@ -176,10 +176,10 @@
 <h3>本人が Issue で直してほしいことを伝える</h3>
 <ul>
 <li><strong>どこで</strong>：プロダクトのリポジトリの GitHub の Issue</li>
-<li><strong>何を</strong>：Issue を立て、ラベル <code>application-creator</code> を付ける。ラベルの無い Issue は見ない（<a href="basic-design.html#decisions">D9</a>）</li>
+<li><strong>何を</strong>：Issue を立て、ラベル <code>buildia</code> を付ける。ラベルの無い Issue は見ない（<a href="basic-design.html#decisions">D9</a>）</li>
 <li><strong>期待</strong>：15 分以内に仕分けられ（<a href="slo.html#slos">SLO <code>intake</code></a>）、直しなら改善項目に、機能の追加なら要件定義から流れる</li>
 </ul>
-<h3>本人が Application Creator を運用する</h3>
+<h3>本人が Buildia を運用する</h3>
 <ul>
 <li><strong>どこで</strong>：接続済みのフォルダの <code>runs/jobs/</code>（Mac の受け口）</li>
 <li><strong>何を</strong>：<code>update</code> と <code>try_service.py</code> の依頼を置き、結果の <code>runs/&lt;ID&gt;.log</code> を読む</li>
@@ -217,7 +217,7 @@
 <tr>
 <td>本人</td>
 <td>手持ちのリポジトリで、頼んでいない Issue に手を付けない。依存の更新を勝手に扱わない</td>
-<td>ラベル <code>application-creator</code> だけを見る。取り込んだリポジトリでは Dependabot を既定で扱わない（<a href="basic-design.html#improvement">11.3</a>）</td>
+<td>ラベル <code>buildia</code> だけを見る。取り込んだリポジトリでは Dependabot を既定で扱わない（<a href="basic-design.html#improvement">11.3</a>）</td>
 </tr>
 <tr>
 <td>GitHub</td>
@@ -281,7 +281,7 @@
 <tbody>
 <tr>
 <td>Textbook Creator を取り込んで直すのをいつ始めるか</td>
-<td>取り込み（M9）の確かめが済んでいるので、Textbook Creator の側で <code>application-creator</code> のラベルを付けた Issue から始める。始める時期は本人が決める</td>
+<td>取り込み（M9）の確かめが済んでいるので、Textbook Creator の側で <code>buildia</code> のラベルを付けた Issue から始める。始める時期は本人が決める</td>
 </tr>
 <tr>
 <td>道具を人に配るか</td>
@@ -291,7 +291,7 @@
 </table>
 </section>
 
-<footer class="doc-footer">Application Creator · docs/stakeholders.md</footer>
+<footer class="doc-footer">Buildia · docs/stakeholders.md</footer>
 
 </main>
 </div>

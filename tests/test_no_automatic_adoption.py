@@ -8,7 +8,7 @@ import ast
 import re
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "application_creator"
+SRC = Path(__file__).resolve().parents[1] / "src" / "buildia"
 STORE = SRC / "adapters" / "proposals.py"
 WRITERS = {"adopt", "rollback"}
 

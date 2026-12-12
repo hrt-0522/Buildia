@@ -15,7 +15,7 @@
 Colima が動いていれば、これだけ。
 
 ```bash
-cd ~/Private/Tech/Dev/application-creator
+cd ~/Private/Tech/Dev/buildia
 ./spikes/02-aws-emulator-arm64/run.sh
 ```
 

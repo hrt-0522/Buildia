@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from application_creator.server.app import STATIC, create_root_app
+from buildia.server.app import STATIC, create_root_app
 
 UI = Path(__file__).resolve().parents[2] / "ui"
 

@@ -1,14 +1,14 @@
 ---
 title: 文書の一覧
 kicker: DOCUMENTS
-lead: Application Creator の文書を、32 本の標準の型でそろえる。どの文書も「ある」「まだ」「要らない」のどれかを書き、テストが確かめる。
+lead: Buildia の文書を、32 本の標準の型でそろえる。どの文書も「ある」「まだ」「要らない」のどれかを書き、テストが確かめる。
 numbered: false
 ---
 
 {#rules}
 ## 決まり
 
-型は Textbook Creator と同じ。arc42 の 12 節に、品質（ISO/IEC 25010）・要件（ISO/IEC/IEEE 29148）・運用と守りの文書・観測と評価とデータの設計を足したもの。Application Creator が作るプロダクトにも、同じ表を持ち込む（M10、#112）。
+型は Textbook Creator と同じ。arc42 の 12 節に、品質（ISO/IEC 25010）・要件（ISO/IEC/IEEE 29148）・運用と守りの文書・観測と評価とデータの設計を足したもの。Buildia が作るプロダクトにも、同じ表を持ち込む（M10、#112）。
 
 「場所」の列には、次のどれかを必ず書く。書き忘れと「要らないと決めたもの」を区別するため。
 
@@ -16,7 +16,7 @@ numbered: false
 - まだ：`まだ：#Issue の番号`。足りない部分がある文書は、リンクと「まだ」を両方書く
 - 要らない：`要らない：理由`
 
-表の形と抜けは `tests/test_documents.py` が確かめる（一覧と検査は `src/application_creator/core/doc_catalog.py`）。
+表の形と抜けは `tests/test_documents.py` が確かめる（一覧と検査は `src/buildia/core/doc_catalog.py`）。
 
 文書は「いつ古くなるか」で分けて置く。
 

@@ -10,8 +10,8 @@ from collections.abc import AsyncIterator
 
 import pytest
 
-from application_creator.agent.egress import EgressProxy
-from application_creator.core.egress import Policy, public_address
+from buildia.agent.egress import EgressProxy
+from buildia.core.egress import Policy, public_address
 
 
 async def echo(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -109,7 +109,7 @@ def test_a_name_that_resolves_to_a_private_address_is_refused() -> None:
 
 
 def test_the_log_has_host_and_port_but_never_headers(caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.INFO, logger="application_creator.agent.egress")
+    caplog.set_level(logging.INFO, logger="buildia.agent.egress")
 
     async def scenario() -> None:
         async for h in harness_for({"allowed.test"}):

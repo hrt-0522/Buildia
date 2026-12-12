@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters import analysis
-from application_creator.core import slo
-from application_creator.core import telemetry as t
+from buildia.adapters import analysis
+from buildia.core import slo
+from buildia.core import telemetry as t
 
 NOW = 1_800_000_000.0
 Record = tuple[float, str, dict[str, object]]
@@ -35,7 +35,7 @@ def log_line(*records: Record, version: str = "abc") -> str:
                     "resource": {"attributes": [{"key": t.SERVICE_VERSION, "value": _value(version)}]},
                     "scopeLogs": [
                         {
-                            "scope": {"name": "application_creator"},
+                            "scope": {"name": "buildia"},
                             "logRecords": [
                                 {
                                     "timeUnixNano": str(int(at * 1e9)),
@@ -348,10 +348,10 @@ def trace_line(spans: list[list[dict[str, object]]]) -> str:
         {
             "resourceSpans": [
                 {
-                    "resource": {"attributes": [{"key": t.SERVICE_NAME, "value": _value("application-creator")}]},
+                    "resource": {"attributes": [{"key": t.SERVICE_NAME, "value": _value("buildia")}]},
                     "scopeSpans": [
                         {
-                            "scope": {"name": "application_creator"},
+                            "scope": {"name": "buildia"},
                             "spans": [
                                 {
                                     "traceId": f"{i:032x}",

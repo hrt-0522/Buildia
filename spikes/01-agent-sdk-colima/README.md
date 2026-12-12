@@ -35,7 +35,7 @@
 4. 確かめる
 
    ```bash
-   cd ~/Private/Tech/Dev/application-creator
+   cd ~/Private/Tech/Dev/buildia
    ./spikes/01-agent-sdk-colima/run.sh
    ```
 

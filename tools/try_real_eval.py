@@ -3,7 +3,7 @@
   uv run python tools/try_real_eval.py [--root <置き場所>]
 
 最初のセット（starter@v1）の 3 問を、設定 baseline と careful（実装役に端の場合を確かめさせる）で 1 回ずつ解かせる。
-置き場所は常駐と同じ（既定は application-creator-home）。
+置き場所は常駐と同じ（既定は buildia-home）。
 実験は <root>/experiments/<ID>/ に残り、常駐の画面の「評価」に出る。
 人の採点は、その画面で付ける。同時に動かす役は 1 つ（常駐の fleet と合わせて 2 つまで）。
 終わったら、機械の点で設定の直しの案を出す（案を出すだけ。本番の設定は人が採用するまで変わらない）。
@@ -20,16 +20,16 @@ import sys
 import traceback
 from pathlib import Path
 
-from application_creator.core.evaluation import ExperimentResults
-from application_creator.evaluation.__main__ import real_backend
-from application_creator.evaluation.harness import run_experiment
-from application_creator.evaluation.proposals import Considered, propose
-from application_creator.evaluation.suites import DEFAULT_EVALS
-from application_creator.runner.__main__ import LOG_FORMAT, start_collector, start_telemetry
+from buildia.core.evaluation import ExperimentResults
+from buildia.evaluation.__main__ import real_backend
+from buildia.evaluation.harness import run_experiment
+from buildia.evaluation.proposals import Considered, propose
+from buildia.evaluation.suites import DEFAULT_EVALS
+from buildia.runner.__main__ import LOG_FORMAT, start_collector, start_telemetry
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M17-real-eval"
-DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "application-creator-home"
+DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "buildia-home"
 SUITE = "starter@v1"
 CONFIGS = ["baseline", "careful"]
 PROBLEMS = 3

@@ -16,10 +16,10 @@ import time
 import traceback
 from pathlib import Path
 
-from application_creator.adapters.github import GitHub, GitHubError
-from application_creator.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
-from application_creator.adapters.state import StateStore
-from application_creator.runner.__main__ import main as runner_main
+from buildia.adapters.github import GitHub, GitHubError
+from buildia.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
+from buildia.adapters.state import StateStore
+from buildia.runner.__main__ import main as runner_main
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_ROOT = ROOT / "runs" / "products"

@@ -5,11 +5,11 @@ import importlib
 import pytest
 
 LAYERS = [
-    "application_creator.core",
-    "application_creator.agent",
-    "application_creator.adapters",
-    "application_creator.runner",
-    "application_creator.server",
+    "buildia.core",
+    "buildia.agent",
+    "buildia.adapters",
+    "buildia.runner",
+    "buildia.server",
 ]
 
 

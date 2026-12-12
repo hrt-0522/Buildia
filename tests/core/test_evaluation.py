@@ -5,8 +5,8 @@ from fractions import Fraction
 import pytest
 from pydantic import ValidationError
 
-from application_creator.core.config_diff import ConfigDiff, Limits, apply_diff
-from application_creator.core.evaluation import (
+from buildia.core.config_diff import ConfigDiff, Limits, apply_diff
+from buildia.core.evaluation import (
     JUDGE_CRITERIA,
     JUDGE_SCHEMA,
     MIN_KAPPA,
@@ -24,8 +24,8 @@ from application_creator.core.evaluation import (
     score,
     within_one,
 )
-from application_creator.core.telemetry import config_version
-from application_creator.roles import config_snapshot
+from buildia.core.telemetry import config_version
+from buildia.roles import config_snapshot
 
 
 def test_an_empty_diff_is_the_production_config_version() -> None:

@@ -9,13 +9,13 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from application_creator.adapters.cloud_sessions import FireOutcome, parse_fire
-from application_creator.adapters.state import StateStore
-from application_creator.core.cloud_task import RESULT_FILE, TASK_FILE, CloudTask, result_branch, task_branch
-from application_creator.core.models import RoleSpec, RunSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.runner.cloud import CloudSessionExecutor, fire_text
-from application_creator.runner.loop import Runner
+from buildia.adapters.cloud_sessions import FireOutcome, parse_fire
+from buildia.adapters.state import StateStore
+from buildia.core.cloud_task import RESULT_FILE, TASK_FILE, CloudTask, result_branch, task_branch
+from buildia.core.models import RoleSpec, RunSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.runner.cloud import CloudSessionExecutor, fire_text
+from buildia.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, make_origin
 
 Behave = Callable[[Path, CloudTask], None]

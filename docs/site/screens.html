@@ -10,7 +10,7 @@
 <!-- docs/screens.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -51,7 +51,7 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">APPLICATION CREATOR · 画面設計書</div>
+  <div class="kicker">BUILDIA · 画面設計書</div>
   <h1>画面設計書</h1>
   <p class="lead">人が触る入口（画面・CLI・MCP）の形。設計の原則、画面の一覧と遷移、画面ごとの項目と操作。どの入口も /api/v1 だけを通る。</p>
   <dl class="meta">
@@ -84,7 +84,7 @@
 </tr>
 <tr>
 <td>実際の言葉に合わせる</td>
-<td>画面の言葉は「答える問い」（今だれが何を待っているか、など）と、Application Creator の言葉（タスク・関門・改善項目）。HTTP の状態の数は人に見せない</td>
+<td>画面の言葉は「答える問い」（今だれが何を待っているか、など）と、Buildia の言葉（タスク・関門・改善項目）。HTTP の状態の数は人に見せない</td>
 </tr>
 <tr>
 <td>人が主導権を持つ</td>
@@ -406,7 +406,7 @@
 </tr>
 </tbody>
 </table>
-<h3>CLI（<code>application-creator</code>）</h3>
+<h3>CLI（<code>buildia</code>）</h3>
 <p>OpenAPI の操作 1 つがコマンド 1 つ（<a href="https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0102-cli-and-mcp-from-operations.md">ADR 0102</a>）。名前は operation_id の <code>_</code> を <code>-</code> にしたもの。</p>
 <table class="label-first">
 <thead>
@@ -417,40 +417,40 @@
 </thead>
 <tbody>
 <tr>
-<td><code>application-creator list-products --all</code></td>
+<td><code>buildia list-products --all</code></td>
 <td>アプリの一覧（全部のページ）</td>
 </tr>
 <tr>
-<td><code>application-creator create-product --name my-app --title &quot;わたしのアプリ&quot;</code></td>
+<td><code>buildia create-product --name my-app --title &quot;わたしのアプリ&quot;</code></td>
 <td>新しいアプリを作る依頼を置く</td>
 </tr>
 <tr>
-<td><code>application-creator pause-product my-app</code>・<code>resume-product my-app</code></td>
+<td><code>buildia pause-product my-app</code>・<code>resume-product my-app</code></td>
 <td>止める・動かす</td>
 </tr>
 <tr>
-<td><code>application-creator update-product-settings my-app --daily-limit 3 --dependabot false</code></td>
+<td><code>buildia update-product-settings my-app --daily-limit 3 --dependabot false</code></td>
 <td>設定を変える</td>
 </tr>
 <tr>
-<td><code>application-creator create-interview my-app --body @要求.json</code></td>
+<td><code>buildia create-interview my-app --body @要求.json</code></td>
 <td>要求定義の対話を始める（送る中身をファイルから）</td>
 </tr>
 <tr>
-<td><code>application-creator list-experiments</code></td>
+<td><code>buildia list-experiments</code></td>
 <td>評価の実験の一覧</td>
 </tr>
 <tr>
-<td><code>application-creator stream-events my-app</code></td>
+<td><code>buildia stream-events my-app</code></td>
 <td>変わったことの知らせを流し続ける</td>
 </tr>
 <tr>
-<td><code>application-creator --help</code>・<code>&lt;コマンド&gt; --help</code></td>
+<td><code>buildia --help</code>・<code>&lt;コマンド&gt; --help</code></td>
 <td>コマンドの一覧と、引数（OpenAPI の説明から作る）</td>
 </tr>
 </tbody>
 </table>
-<h3>MCP（<code>python -m application_creator.client.mcp</code>）</h3>
+<h3>MCP（<code>python -m buildia.client.mcp</code>）</h3>
 <p>道具は OpenAPI の操作 1 つに 1 つ。範囲が read と operate のものだけ出す。admin（本番の設定・鍵）と、知らせの流れ・session は出さない。</p>
 <table class="label-first">
 <thead>
@@ -584,20 +584,20 @@
 <tr>
 <td>作り</td>
 <td><code>ui/</code>（React・TypeScript・Vite・Tailwind）</td>
-<td><code>application_creator.client.cli</code></td>
-<td><code>application_creator.client.mcp</code>（stdio）</td>
+<td><code>buildia.client.cli</code></td>
+<td><code>buildia.client.mcp</code>（stdio）</td>
 </tr>
 <tr>
 <td>客</td>
 <td><code>ui/src/lib/api.ts</code>（型は <code>schema.ts</code>）</td>
-<td><code>application_creator.client</code></td>
-<td><code>application_creator.client</code></td>
+<td><code>buildia.client</code></td>
+<td><code>buildia.client</code></td>
 </tr>
 <tr>
 <td>鍵</td>
 <td>ログインでクッキー</td>
-<td><code>APPLICATION_CREATOR_KEY</code> かキーチェーン</td>
-<td>MCP の設定の <code>APPLICATION_CREATOR_KEY</code></td>
+<td><code>BUILDIA_KEY</code> かキーチェーン</td>
+<td>MCP の設定の <code>BUILDIA_KEY</code></td>
 </tr>
 <tr>
 <td>変化の受け取り</td>
@@ -637,7 +637,7 @@
 </table>
 </section>
 
-<footer class="doc-footer">Application Creator · docs/screens.md</footer>
+<footer class="doc-footer">Buildia · docs/screens.md</footer>
 
 </main>
 </div>

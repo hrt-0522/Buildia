@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters import products
-from application_creator.core.products import ProductInfo
-from application_creator.server.app import create_app, create_root_app
+from buildia.adapters import products
+from buildia.core.products import ProductInfo
+from buildia.server.app import create_app, create_root_app
 from tests.server.signin import signed_in
 
 URL = "/api/v1/products/demo/settings"

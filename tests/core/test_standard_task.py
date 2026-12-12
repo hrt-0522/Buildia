@@ -1,9 +1,9 @@
 """標準のタスクのグラフ（基本設計書 5 節）：詳細設計 → テスト作成 → テストが先に落ちる → 実装 → PR → CI → マージ。"""
 
-from application_creator.core.feature import IMPLEMENTATION_SCHEMA, ExecPlan, ProjectInfo, TaskList
-from application_creator.core.plan import TaskSpec
-from application_creator.core.scope import out_of_scope
-from application_creator.roles import feature_flow, feature_tasks, standard_task
+from buildia.core.feature import IMPLEMENTATION_SCHEMA, ExecPlan, ProjectInfo, TaskList
+from buildia.core.plan import TaskSpec
+from buildia.core.scope import out_of_scope
+from buildia.roles import feature_flow, feature_tasks, standard_task
 
 
 def make() -> TaskSpec:

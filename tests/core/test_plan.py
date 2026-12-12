@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from application_creator.core.models import RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.core.models import RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
 
 ROLE = RoleSpec(name="r", writable=["*"])
 SCHEMA = Path(__file__).resolve().parents[2] / "schemas" / "plan.schema.json"

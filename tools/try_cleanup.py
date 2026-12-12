@@ -1,10 +1,10 @@
-"""Mac のディスクを空ける：Application Creator が作った Docker のイメージと、ビルドのキャッシュを消す。
+"""Mac のディスクを空ける：Buildia が作った Docker のイメージと、ビルドのキャッシュを消す。
 
 受け口から動かす。
 
   {"kind": "try", "script": "try_cleanup.py", "args": []}
 
-消すのは Application Creator のイメージ（application-creator-agent・application-creator-product）と、
+消すのは Buildia のイメージ（buildia-agent・buildia-product）と、
 ビルドのキャッシュ（次のビルドで作り直されるだけ）。
 ほかのイメージやコンテナには触らない。最後に Colima の VM の空きを Mac に返す（fstrim）。
 前後のディスクの空きと、消したものを runs/cleanup.json に残す。
@@ -17,7 +17,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from application_creator.adapters.images import prune_application_creator_images
+from buildia.adapters.images import prune_buildia_images
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "cleanup.json"
@@ -40,7 +40,7 @@ def measure() -> dict[str, object]:
 def main() -> int:
     report: dict[str, object] = {"before": measure()}
     try:
-        report["removed_images"] = prune_application_creator_images(keep=set())
+        report["removed_images"] = prune_buildia_images(keep=set())
         report["builder_prune"] = run("docker", "builder", "prune", "-af")[-300:]
         report["fstrim"] = run("colima", "ssh", "--", "sudo", "fstrim", "-av")
     except Exception:

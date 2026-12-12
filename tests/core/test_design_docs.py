@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.core.design_docs import (
+from buildia.core.design_docs import (
     ADR_DIR,
     DESIGN_DOCS,
     PRODUCT_DOCUMENTS,
@@ -22,15 +22,15 @@ TASK = "F001-T001"
 
 
 def template(doc: DesignDoc) -> str:
-    return (files("application_creator.skills") / doc.key / "template.md").read_text(encoding="utf-8")
+    return (files("buildia.skills") / doc.key / "template.md").read_text(encoding="utf-8")
 
 
 def skill(doc: DesignDoc) -> str:
-    return (files("application_creator.skills") / doc.key / "SKILL.md").read_text(encoding="utf-8")
+    return (files("buildia.skills") / doc.key / "SKILL.md").read_text(encoding="utf-8")
 
 
 def documents_template() -> str:
-    return (files("application_creator.skills") / "documents" / "template.md").read_text(encoding="utf-8")
+    return (files("buildia.skills") / "documents" / "template.md").read_text(encoding="utf-8")
 
 
 def write_full_set(root: Path) -> None:

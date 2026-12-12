@@ -1,7 +1,7 @@
 ---
 title: 評価の設計
-kicker: APPLICATION CREATOR · 評価の設計
-lead: Application Creator が前より上手にアプリを作れるようになったか、設定 A と B のどちらが良いかを、外から確かめる仕組み。ループの中の関門とは別に、隠した受け入れテストで採点する。
+kicker: BUILDIA · 評価の設計
+lead: Buildia が前より上手にアプリを作れるようになったか、設定 A と B のどちらが良いかを、外から確かめる仕組み。ループの中の関門とは別に、隠した受け入れテストで採点する。
 numbered: true
 meta:
   - [状態, '<span class="badge ok">今</span> 問題のセット・設定・実験・機械の採点・LLM の採点と人の採点・合い方・画面（M15）、プロダクトの評価（M16）、設定の直しの案と人の採用（M17）ができた。作り物の役で確かめたあと、本物の役で最初の実験を回した（#165）。人の採点は成果物ができてから（#170）']
@@ -11,7 +11,7 @@ meta:
 {#about}
 ## この文書について
 
-Application Creator（道具そのもの）の出来を測る仕組みを表す。ループの中の関門（CI・テストが先に落ちたか・差分の範囲・形の検査・レビュー役）は [基本設計書の品質ゲート](basic-design.md#gates) にある。ここで書くのは、ループの外から結果を採点する「外からの採点」。記録の形は [観測の設計](observability.md) の約束 3（`gen_ai.evaluation.result`）に合わせる。お手本は Textbook Creator の評価の設計（docs/design/evaluation.md）。
+Buildia（道具そのもの）の出来を測る仕組みを表す。ループの中の関門（CI・テストが先に落ちたか・差分の範囲・形の検査・レビュー役）は [基本設計書の品質ゲート](basic-design.md#gates) にある。ここで書くのは、ループの外から結果を採点する「外からの採点」。記録の形は [観測の設計](observability.md) の約束 3（`gen_ai.evaluation.result`）に合わせる。お手本は Textbook Creator の評価の設計（docs/design/evaluation.md）。
 
 {#question}
 ## 答える問い
@@ -74,7 +74,7 @@ problem.json の形は `schemas/eval-problem.schema.json`（`core/evaluation.py`
 
 <!-- flow: 問題のセットと設定を選ぶ(人) | 置き場を作る | 役がふだんどおり解く | 隠したテストで採点 | 記録に出す | 画面で比べる(人) -->
 
-1. `python -m application_creator.evaluation run --suite <名前>@v<版> --config <A> --config <B> --root <置き場所> [--fake] [--repeat N]` で始める。どの問題も、設定ごとに 1 回ずつ解く（くり返しの回数は `--repeat` で増やせる）。台帳にない版と、中身が台帳と違う版は断る
+1. `python -m buildia.evaluation run --suite <名前>@v<版> --config <A> --config <B> --root <置き場所> [--fake] [--repeat N]` で始める。どの問題も、設定ごとに 1 回ずつ解く（くり返しの回数は `--repeat` で増やせる）。台帳にない版と、中身が台帳と違う版は断る
 2. 問題 × 設定 × くり返しごとに、実験の置き場（`runs/<問題>/<設定>/r<N>/`）に手元の git（bare）を作り、`issue` なら seed を入れる。`request` は要求書から機能のグラフを、`issue` は Issue の本文から改善項目を始める。PR・CI・マージは、手元の git の上で本番と同じ流れで動く（`adapters/local_forge.py`。CI は、そのコミットの project.json の `test_command` を、本物の回ではネットワークを切ったコンテナで動かす）
 3. 役が仕事を終えたら（マージか、人の確認待ちか、時間切れ）、main を新しく clone し、`hidden/` を写して、受け入れテストを動かす（本物の回ではネットワークを切ったコンテナ）。出力は `accept.log`
 4. 採点を観測に出し（下の表）、実験の置き場に `results.json` を残す（形は `schemas/eval-results.schema.json`）
@@ -129,7 +129,7 @@ LLM の採点役（`roles/judge.md`）は、設計書とコードを読み、決
 {#screen}
 ## 画面
 
-評価の画面（`/p/<アプリ>/evaluation`）は、設定のバージョンごとの行で、関門の結果（今の枠）に外からの採点を足す。外からの採点は、観測の記録（トレースの中の評価の記録）から設定のバージョンごとに平均する（`adapters/analysis.py`）。実験は Application Creator の設定を比べるもので、プロダクトを問わないので、プロダクトでは絞らない。
+評価の画面（`/p/<アプリ>/evaluation`）は、設定のバージョンごとの行で、関門の結果（今の枠）に外からの採点を足す。外からの採点は、観測の記録（トレースの中の評価の記録）から設定のバージョンごとに平均する（`adapters/analysis.py`）。実験は Buildia の設定を比べるもので、プロダクトを問わないので、プロダクトでは絞らない。
 
 - 行：設定のバージョン（名前があれば名前）
 - 列：受け入れテストの合格の割合・マージまで行った割合・試行の平均・人の確認待ちの割合・関門の甘さ・額・時間・LLM の点（確かめていなければその旨）
@@ -160,7 +160,7 @@ LLM の採点役（`roles/judge.md`）は、設計書とコードを読み、決
 - LLM の採点役の点（`judge.*`）は読まない。合否はエージェントに判断させない
 - 案は `<root>/proposals/<ID>.json`（形は `schemas/config-proposal.schema.json`）。ID は `<実験>-<設定>`。同じ案を出し直しても、人が決めたことは上書きしない
 - 根拠として、問題ごとの点（基準・案・差）と全体の平均、良くなった点の名前を残す
-- 出し直すときは `python -m application_creator.evaluation propose --experiment <ID> --root <置き場所> [--baseline <名前>]`
+- 出し直すときは `python -m buildia.evaluation propose --experiment <ID> --root <置き場所> [--baseline <名前>]`
 
 ### 人が決める
 
@@ -188,7 +188,7 @@ LLM の採点役（`roles/judge.md`）は、設計書とコードを読み、決
 
 本物の役で実験を回すと、Claude の利用枠を使う。どの枠で回すか（本番と同じプランの枠か、実験だけ別の鍵か）は、始める前に人が決める（M15 の Issue #117）。
 
-2026-12-11 に人が決めた：**本番と同じ Claude のプランの枠で回す**。別の鍵や上限は作らない。そのぶん、実験は小さく始める。最初の実験（#165）は `starter@v1` の 3 問を `baseline` と `careful` で 1 回ずつ（6 回）、同時に動かす役は 1 つ（常駐の fleet と合わせて 2 つまで）。Mac の受け口で `tools/try_real_eval.py` を動かす。置き場所は常駐と同じ application-creator-home なので、結果は常駐の画面の「評価」に出て、人はそこで点を付ける。利用枠の上限に当たった回は、その回の結果（止まった・時間切れ）として残る。
+2026-12-11 に人が決めた：**本番と同じ Claude のプランの枠で回す**。別の鍵や上限は作らない。そのぶん、実験は小さく始める。最初の実験（#165）は `starter@v1` の 3 問を `baseline` と `careful` で 1 回ずつ（6 回）、同時に動かす役は 1 つ（常駐の fleet と合わせて 2 つまで）。Mac の受け口で `tools/try_real_eval.py` を動かす。置き場所は常駐と同じ buildia-home なので、結果は常駐の画面の「評価」に出て、人はそこで点を付ける。利用枠の上限に当たった回は、その回の結果（止まった・時間切れ）として残る。
 
 {#first-real}
 ## 本物の役での最初の実験（#165）
@@ -215,7 +215,7 @@ LLM の採点役（`roles/judge.md`）は、設計書とコードを読み、決
 {#products}
 ## プロダクトの評価（M16）
 
-Application Creator が作るプロダクトが AI のモデルを使うなら、同じ考え方の評価を、土台役が最初から作る（[基本設計書 11.7](basic-design.md#improvement)）。
+Buildia が作るプロダクトが AI のモデルを使うなら、同じ考え方の評価を、土台役が最初から作る（[基本設計書 11.7](basic-design.md#improvement)）。
 
 {.label-first}
 | 考え方 | プロダクトでは |

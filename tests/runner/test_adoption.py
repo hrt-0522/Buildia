@@ -9,15 +9,15 @@ import json
 import threading
 from pathlib import Path
 
-from application_creator.adapters import products
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import FakeAction
-from application_creator.core.plan import Plan
-from application_creator.core.products import ProductInfo, ProductRequest, name_from_repo
-from application_creator.core.validators import validate
-from application_creator.roles import ADOPTION_ID, adoption_task
-from application_creator.runner.fleet import Fleet
-from application_creator.runner.loop import Runner
+from buildia.adapters import products
+from buildia.adapters.state import StateStore
+from buildia.core.models import FakeAction
+from buildia.core.plan import Plan
+from buildia.core.products import ProductInfo, ProductRequest, name_from_repo
+from buildia.core.validators import validate
+from buildia.roles import ADOPTION_ID, adoption_task
+from buildia.runner.fleet import Fleet
+from buildia.runner.loop import Runner
 from tests.helpers import InlineChecker, make_origin, make_repo
 from tests.runner.test_fleet import FakeRunner
 from tests.runner.test_improvement import SignalForge

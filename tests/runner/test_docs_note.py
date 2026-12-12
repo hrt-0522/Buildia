@@ -11,12 +11,12 @@ from pathlib import Path
 
 import yaml
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.feature import contracts_template
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.roles import feature_flow
-from application_creator.runner.loop import Runner, pr_body
+from buildia.adapters.state import StateStore
+from buildia.core.feature import contracts_template
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.roles import feature_flow
+from buildia.runner.loop import Runner, pr_body
 from tests.helpers import FakeForge, InlineChecker, make_origin
 
 IMPLEMENTER = RoleSpec(name="実装役", writable=["*"], protected=["tests", ".github", "docs/baton"])
@@ -104,7 +104,7 @@ def test_no_reason_is_written_when_the_docs_were_changed(tmp_path: Path) -> None
 def test_a_reason_is_one_line() -> None:
     body = pr_body("T1", "直す", 3, "1 行目\n2 行目")
     assert "\n文書の変更なし：1 行目 2 行目" in body
-    assert pr_body("T1", "直す", 3, "") == "Application Creator のタスク T1：直す\n\nCloses #3"
+    assert pr_body("T1", "直す", 3, "") == "Buildia のタスク T1：直す\n\nCloses #3"
 
 
 def test_the_feature_pr_carries_a_fixed_reason() -> None:

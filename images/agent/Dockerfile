@@ -9,7 +9,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # AWS Emulator（Linux 版、基本設計書 9.4 節）。CPU に合うもの（Apple シリコンの Colima では arm64）を入れる。
-# AWS を使うタスクのコンテナでだけ起動する（python -m application_creator.agent.emulator）
+# AWS を使うタスクのコンテナでだけ起動する（python -m buildia.agent.emulator）
 # 版を固定し、取ってきたものを SHA-256 で確かめる（#146）。版の一覧は LTS/versions.json。
 # セキュリティの直しは最新版にしか出ないので、上げるときは版と 2 つのハッシュを一緒に変える（docs/dependencies.md）
 ARG AWS_EMULATOR_VERSION=1.0.1172-1
@@ -35,7 +35,7 @@ RUN --mount=type=secret,id=extra_ca \
     fi
 
 # uv.lock から書き出した版をそのまま入れる（requirements.txt は build_agent_image が渡す）
-# extra_ca は、TLS を検査するプロキシの内側でビルドするときだけ渡す証明書（APPLICATION_CREATOR_EXTRA_CA_CERT）。ふだんは空
+# extra_ca は、TLS を検査するプロキシの内側でビルドするときだけ渡す証明書（BUILDIA_EXTRA_CA_CERT）。ふだんは空
 COPY --from=reqs requirements.txt /tmp/requirements.txt
 RUN --mount=type=secret,id=extra_ca \
     if [ -s /run/secrets/extra_ca ]; then export PIP_CERT=/run/secrets/extra_ca; fi; \
@@ -43,13 +43,13 @@ RUN --mount=type=secret,id=extra_ca \
 
 # ふつうのユーザーで動かす。読み取り専用のマウントは root でも書けないが、権限も小さくしておく
 RUN useradd --uid 1000 --create-home agent \
- && mkdir -p /work /application-creator/input /application-creator/output \
- && chown agent:agent /work /application-creator/output
+ && mkdir -p /work /buildia/input /buildia/output \
+ && chown agent:agent /work /buildia/output
 
-COPY src/application_creator /opt/application_creator/application_creator
-ENV PYTHONPATH=/opt/application_creator \
+COPY src/buildia /opt/buildia/buildia
+ENV PYTHONPATH=/opt/buildia \
     PYTHONDONTWRITEBYTECODE=1
 
 USER agent
 WORKDIR /work
-ENTRYPOINT ["python", "-m", "application_creator.agent"]
+ENTRYPOINT ["python", "-m", "buildia.agent"]

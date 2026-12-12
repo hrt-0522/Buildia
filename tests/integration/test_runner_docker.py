@@ -6,11 +6,11 @@
 import subprocess
 from pathlib import Path
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import FakeAction, RoleSpec, RunRecord, RunSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.runner.executors import DockerExecutor
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core.models import FakeAction, RoleSpec, RunRecord, RunSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.runner.executors import DockerExecutor
+from buildia.runner.loop import Runner
 from tests.helpers import make_repo
 
 ROLE = RoleSpec(name="実装役", writable=["src/*"], protected=["tests"])

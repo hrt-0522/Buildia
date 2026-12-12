@@ -1,8 +1,8 @@
-"""M8：Application Creator を Mac に常駐させ、画面（API）からアプリを作って直せるかを確かめる。受け口から動かす：
+"""M8：Buildia を Mac に常駐させ、画面（API）からアプリを作って直せるかを確かめる。受け口から動かす：
 
   {"kind": "try", "script": "try_service.py", "args": []}
 
-1. 置き場所（--root。既定は ~/Private/Tech/Dev/application-creator-home）に、tools/try_product.py で作ったプロダクトを、
+1. 置き場所（--root。既定は ~/Private/Tech/Dev/buildia-home）に、tools/try_product.py で作ったプロダクトを、
    動かしたときの場所のまま登録する（--import。作業ツリーが絶対の道で元を指すので、動かさずにつなぐ）
 2. サーバーを launchd で常駐させる（serve --root）。サーバーが fleet（ランナー）を起こす。前の fleet が
    動いていれば止め、新しいコードで起こし直させる（main を新しくしたら、この道具をもう一度動かす）
@@ -27,16 +27,16 @@ from typing import Any
 
 import httpx
 
-from application_creator.adapters import git, products
-from application_creator.adapters.github import GitHub
-from application_creator.core.products import ProductInfo
-from application_creator.jobs import retention
-from application_creator.server import launchd
-from application_creator.server.keys import KeyStore
+from buildia.adapters import git, products
+from buildia.adapters.github import GitHub
+from buildia.core.products import ProductInfo
+from buildia.jobs import retention
+from buildia.server import launchd
+from buildia.server.keys import KeyStore
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M8-try"
-DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "application-creator-home"
+DEFAULT_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "buildia-home"
 IMPORTS = [(ROOT / "runs" / "products" / "lightcycle-game", "光のバイクのネット対戦")]
 PORTS = range(8765, 8776)
 # fleet が起きるのを待つ時間。main を新しくした後は、役のイメージを作り直すので何分もかかる
@@ -95,13 +95,13 @@ def health_of(port: int) -> dict[str, Any] | None:
 def choose_port(root: Path) -> int:
     """画面のポート。URL がなるべく変わらないように選ぶ。
 
-    1. この root の Application Creator がもう動いていれば、そのポート（手前に空きがあっても移らない）
+    1. この root の Buildia がもう動いていれば、そのポート（手前に空きがあっても移らない）
     2. 前に使ったポート（checks.json の url）が空いていれば、それ
     3. 最初に空いているポート
     """
     used = [port for port in PORTS if launchd.port_in_use(port)]
     for port in used:
-        if launchd.is_application_creator_health(health_of(port), root):
+        if launchd.is_buildia_health(health_of(port), root):
             return port
     last = last_port()
     if last is not None and last in PORTS and last not in used:
@@ -203,14 +203,11 @@ def checked(root: Path, port: int, secret: str) -> dict[str, object]:
         return rows.get(new)
 
     made = wait_for(registered, 5 * 60, 5)
-    text = (
-        "（Application Creator の動作の確かめです）この対話は M8 の確かめのためのものです。"
-        "最初の返事をもらえれば十分です。"
-    )
+    text = "（Buildia の動作の確かめです）この対話は M8 の確かめのためのものです。最初の返事をもらえれば十分です。"
     fresh = interview_answered(http, new, "M8 の確かめ", text)
     old = existing_product(listed["products"], new)
     checks: dict[str, bool] = {
-        "サーバーが常駐した（この root）": launchd.is_application_creator_health(health, root),
+        "サーバーが常駐した（この root）": launchd.is_buildia_health(health, root),
         "ランナー（fleet）が動いている": listed["fleet_alive"] is True,
         "新しいアプリのリポジトリができた": bool(made.get("repo_url")),
         "新しいアプリで要求定義の対話が始まった": fresh["status"] == "waiting_input",

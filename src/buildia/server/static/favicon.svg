@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Buildia のしるし：「A」の脚と、横棒の代わりの積み木（ADR 0105） -->
+  <style>
+    .tile { fill: #145ec1; }
+    .mark { stroke: #ffffff; fill: none; }
+    .block { fill: #ffffff; }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #6ba5fb; }
+      .mark { stroke: #0a1018; }
+      .block { fill: #0a1018; }
+    }
+  </style>
+  <rect class="tile" width="32" height="32" rx="7"/>
+  <path class="mark" d="M8.5 24.5 16 7.5l7.5 17" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect class="block" x="13.4" y="16.6" width="5.2" height="5.2" rx="1"/>
+</svg>

@@ -18,10 +18,10 @@ import sys
 import traceback
 from pathlib import Path
 
-from application_creator.core.evaluation import ExperimentResults, ProblemResult
-from application_creator.evaluation.harness import run_experiment
-from application_creator.evaluation.inline import InlineChecker
-from application_creator.evaluation.suites import DEFAULT_EVALS
+from buildia.core.evaluation import ExperimentResults, ProblemResult
+from buildia.evaluation.harness import run_experiment
+from buildia.evaluation.inline import InlineChecker
+from buildia.evaluation.suites import DEFAULT_EVALS
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M15-eval"

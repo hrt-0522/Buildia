@@ -4,7 +4,7 @@ from typing import Any
 
 from try_real_eval import judge, report
 
-from application_creator.core.evaluation import ExperimentResults, Outcome, TestCounts, score
+from buildia.core.evaluation import ExperimentResults, Outcome, TestCounts, score
 
 
 def judged(value: int) -> dict[str, object]:

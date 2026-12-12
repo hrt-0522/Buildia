@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from application_creator.server.keys import Scope
+from buildia.server.keys import Scope
 
 
 def key_for(app: FastAPI, scopes: Sequence[Scope] = ("read", "operate"), entry: str = "cli") -> str:

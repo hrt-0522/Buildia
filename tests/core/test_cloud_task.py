@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from application_creator.core.cloud_task import (
+from buildia.core.cloud_task import (
     RESULT_FILE,
     TASK_FILE,
     CloudResult,
@@ -14,7 +14,7 @@ from application_creator.core.cloud_task import (
     result_branch,
     task_branch,
 )
-from application_creator.core.models import FakeAction, RoleSpec, RunSpec
+from buildia.core.models import FakeAction, RoleSpec, RunSpec
 
 ROOT = Path(__file__).resolve().parents[2]
 

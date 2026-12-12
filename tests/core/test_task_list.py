@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from application_creator.core.feature import TaskList
-from application_creator.core.validators import validate
+from buildia.core.feature import TaskList
+from buildia.core.validators import validate
 
 SCHEMA = Path(__file__).resolve().parents[2] / "schemas" / "tasks.schema.json"
 

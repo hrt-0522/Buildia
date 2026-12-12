@@ -10,9 +10,9 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from application_creator.adapters import proposals as store
-from application_creator.core.config_diff import ConfigDiff
-from application_creator.core.proposals import Evidence, Proposal, ScoreMeans, production_version
+from buildia.adapters import proposals as store
+from buildia.core.config_diff import ConfigDiff
+from buildia.core.proposals import Evidence, Proposal, ScoreMeans, production_version
 
 SNAPSHOT: dict[str, Any] = {"models": {"default": "m", "research": "r"}, "limits": {"max_attempts": 2, "max_rounds": 2}}
 CAREFUL = ConfigDiff(prompt_additions={"実装役": "端の場合を確かめる"})

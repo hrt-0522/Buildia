@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.evaluation.suites import (
+from buildia.evaluation.suites import (
     DEFAULT_EVALS,
     SuiteError,
     add_to_lock,

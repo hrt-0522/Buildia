@@ -10,7 +10,7 @@ import docker.errors
 import pytest
 import yaml
 
-from application_creator.adapters import collector
+from buildia.adapters import collector
 
 
 def config() -> dict[str, Any]:

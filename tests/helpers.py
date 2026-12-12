@@ -6,9 +6,9 @@ import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
-from application_creator.adapters.local_forge import LocalForge
-from application_creator.core.feature import PROJECT_FILE
-from application_creator.core.product_evals import (
+from buildia.adapters.local_forge import LocalForge
+from buildia.core.feature import PROJECT_FILE
+from buildia.core.product_evals import (
     EVAL_BASELINE,
     EVAL_SUITE,
     EVALS_COMPARE,
@@ -16,11 +16,11 @@ from application_creator.core.product_evals import (
     evals_compare_script,
     evals_template,
 )
-from application_creator.core.telemetry import EvaluationResult, VersionStamp
-from application_creator.core.trace import Span
-from application_creator.evaluation.fakes import FILL, foundation_files
-from application_creator.evaluation.inline import InlineChecker, InlineExecutor, run_inline
-from application_creator.runner.forge import CiState
+from buildia.core.telemetry import EvaluationResult, VersionStamp
+from buildia.core.trace import Span
+from buildia.evaluation.fakes import FILL, foundation_files
+from buildia.evaluation.inline import InlineChecker, InlineExecutor, run_inline
+from buildia.runner.forge import CiState
 
 __all__ = [
     "FakeForge",

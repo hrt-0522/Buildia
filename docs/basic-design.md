@@ -1,6 +1,6 @@
 ---
-title: Application Creator 基本設計書
-kicker: APPLICATION CREATOR · 基本設計書
+title: Buildia 基本設計書
+kicker: BUILDIA · 基本設計書
 lead: 要件定義書 v1.9 を、どんな部品で、どう動かして満たすかを決める。
 numbered: true
 meta:
@@ -32,12 +32,12 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 {.label-first}
 | 部品 | すること | しないこと |
 |---|---|---|
-| Application Creator サーバー | 画面と API を出す。プロダクトの一覧と、新しいプロダクトの依頼を受ける。プロダクトごとに要求定義の対話を受ける。ランナーが動いているかを見張り、落ちていたら起こし直す。launchd で常駐する | グラフを動かさない（サーバーを再起動してもループは止まらない）。GitHub に書き込まない（リポジトリの作成もランナーがする） |
+| Buildia サーバー | 画面と API を出す。プロダクトの一覧と、新しいプロダクトの依頼を受ける。プロダクトごとに要求定義の対話を受ける。ランナーが動いているかを見張り、落ちていたら起こし直す。launchd で常駐する | グラフを動かさない（サーバーを再起動してもループは止まらない）。GitHub に書き込まない（リポジトリの作成もランナーがする） |
 | ランナー | 登録したプロダクトごとに、フェーズのグラフを動かす（1 つのプロセスでまとめて動かす。8.3）。同時に動かすエージェントを全体で 2 つまでに保つ。新しいプロダクトの依頼を受けて、リポジトリを作る。コンテナの起動と破棄、チェックポイント、利用枠の待ち、push・PR・CI の結果の取得・マージ | 推論しない。判断が要るところは、その役のエージェントを起こす |
 | エージェントのコンテナ | 1 つの役の 1 つのタスクだけをする。終わったら結果のファイルを残して破棄される | GitHub に書き込まない。ほかのコンテナの作業を見ない |
-| 入口（画面・CLI・MCP） | 人とエージェントが Application Creator を操作する。画面は `ui/`、CLI（`application-creator`）と MCP（stdio）は `application_creator.client`。どれも `/api/v1` だけを、入口ごとの鍵で呼ぶ（[画面設計書](screens.md#entries)） | 判断しない。サーバー・ランナーのコードを使わない（import-linter） |
+| 入口（画面・CLI・MCP） | 人とエージェントが Buildia を操作する。画面は `ui/`、CLI（`buildia`）と MCP（stdio）は `buildia.client`。どれも `/api/v1` だけを、入口ごとの鍵で呼ぶ（[画面設計書](screens.md#entries)） | 判断しない。サーバー・ランナーのコードを使わない（import-linter） |
 | 状態と記録 | 今の状態（SQLite）と、設計物・ログ・トレース（ファイル） | ― |
-| 評価の実験 | 問題のセットを、比べる設定ごとにランナーで解かせ、役から隠した受け入れテストで採点する（`python -m application_creator.evaluation`。12.3 と [評価の設計](evaluation.md)）。基準より良い設定を、設定の直しの案として置く（12.4） | 本番の状態・記録・GitHub に触れない。手元の git と別の置き場（`<root>/experiments/<ID>/`）だけを使う。本番の設定を変えない |
+| 評価の実験 | 問題のセットを、比べる設定ごとにランナーで解かせ、役から隠した受け入れテストで採点する（`python -m buildia.evaluation`。12.3 と [評価の設計](evaluation.md)）。基準より良い設定を、設定の直しの案として置く（12.4） | 本番の状態・記録・GitHub に触れない。手元の git と別の置き場（`<root>/experiments/<ID>/`）だけを使う。本番の設定を変えない |
 
 {#stack}
 ## 技術の選定
@@ -50,7 +50,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | サーバー | FastAPI | API と画面の配信。非同期でランナーの様子を流せる |
 | 画面 | React + TypeScript + Vite + Tailwind | タスクの依存関係の図、トレースの時間軸など、動きのある画面が要る |
 | 状態 | SQLite（WAL） | 同時に動く状態の更新と、画面からの絞り込みに耐える。ファイル 1 つで、外のサービスが要らない |
-| 設計物の HTML | markdown-it-py で md から、JSON は決まった表の形で作る（Jinja2 は使わない。表が小さく、テンプレートの道具を足すほどではないため） | 要件どおり、人と AI が読む設計書は md、プログラムが検査するものは JSON を正本にし、HTML は決まった手順で作る。Application Creator 自身の文書と同じ道具を使う |
+| 設計物の HTML | markdown-it-py で md から、JSON は決まった表の形で作る（Jinja2 は使わない。表が小さく、テンプレートの道具を足すほどではないため） | 要件どおり、人と AI が読む設計書は md、プログラムが検査するものは JSON を正本にし、HTML は決まった手順で作る。Buildia 自身の文書と同じ道具を使う |
 | コンテナ | Colima と Docker の API（Python の docker ライブラリ） | 要件で決めた Colima。ランナーから起動・破棄・ログの取得をする |
 | GitHub | REST API（httpx）と git | リポジトリの作成、PR、CI の結果、マージ、Issues |
 | トレース | OpenTelemetry（SDK、OTLP で Collector に送る）。移るあいだは SQLite にも書く | 標準の送り方にそろえ、置き場や見る道具を替えても送る側を変えずに済む（D10） |
@@ -63,7 +63,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 {.label-first}
 | 単位 | 中身 | ID の例 |
 |---|---|---|
-| プロダクト | Application Creator が作る、または取り込んだ 1 つのソフトウェア。GitHub のリポジトリ 1 つに対応する | `weather-cli` |
+| プロダクト | Buildia が作る、または取り込んだ 1 つのソフトウェア。GitHub のリポジトリ 1 つに対応する | `weather-cli` |
 | 機能 | あなたが持ち込む新機能 1 つ。要求定義から始まる。最初の機能でリポジトリを作る | `F001` |
 | タスク | 要件定義で機能を分けた 1 つ。Issue・ブランチ・PR が 1 つずつ | `F001-T003` |
 | 改善項目 | 運用から起票された直し 1 つ。タスクと同じ流れで直す | `I012` |
@@ -84,7 +84,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 設定の直しの案 | `<root>/proposals/<ID>.json` | 評価が出した案と、人が決めたこと（12.4） |
 | 本番の設定の差分 | `<root>/config/active.json`・`<root>/config/audit.jsonl` | 人が採用した差分と、変えた記録。無ければコードの設定のまま。書くのは人の採用と巻き戻しだけ（12.4） |
 
-`<root>` は Application Creator の置き場所（既定は `~/Library/Application Support/baton`。変えられる）。Colima がマウントできるよう、ホームの下に置く。
+`<root>` は Buildia の置き場所（既定は `~/Library/Application Support/baton`。変えられる）。Colima がマウントできるよう、ホームの下に置く。
 
 {#graph}
 ## フェーズのグラフ
@@ -134,9 +134,9 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 12 | 設計判断の記録（ADR） | 大きな選択のたび | できない（最低 1 枚） |
 
 - 置き場所は、プロダクトのリポジトリの `docs/design/` に 1 組。機能ごとに書き足し、各設計書の「変更の記録」に 1 行残す
-- 1 種類に 1 つのスキル（`src/application_creator/skills/<種類>/` の `SKILL.md` とひな形 `template.md`）がある。1 回の実行で書く設計書は 1 つだけにする
-- 種類・見出し・検査は `src/application_creator/core/design_docs.py`。役の流れへの組み込みは #97
-- 設計書は、もっと大きな「32 本の標準の文書の表」（Textbook Creator と同じ型。arc42・ISO/IEC 25010・ISO/IEC/IEEE 29148・運用の文書）の一部にあたる。表と検査は `src/application_creator/core/doc_catalog.py`。Application Creator 自身の表は [文書の一覧](documents.md)
+- 1 種類に 1 つのスキル（`src/buildia/skills/<種類>/` の `SKILL.md` とひな形 `template.md`）がある。1 回の実行で書く設計書は 1 つだけにする
+- 種類・見出し・検査は `src/buildia/core/design_docs.py`。役の流れへの組み込みは #97
+- 設計書は、もっと大きな「32 本の標準の文書の表」（Textbook Creator と同じ型。arc42・ISO/IEC 25010・ISO/IEC/IEEE 29148・運用の文書）の一部にあたる。表と検査は `src/buildia/core/doc_catalog.py`。Buildia 自身の表は [文書の一覧](documents.md)
 - プロダクトも `docs/documents.md` に同じ 32 本の表を持つ（スキル `documents` にひな形）。設計書が受け持つ行（構成要素 → 基本設計書とクラス図、実行時の振る舞い → シーケンス図、観測・SLO・運用の手順 → 運用・監視設計書 など）には設計書へのリンクを書く。対応は `core/design_docs.py` の `COVERED_BY`。表の検査は `validate_documents`（どのプロダクトにも同じ。取り込んだリポジトリの `docs/README.md` の表も読む。11.8）、設計書へのリンクの検査は設計書の 1 組の検査（`validate_design_set`）
 
 {#roles}
@@ -217,7 +217,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 
 動かす Mac が MacBook Air（M3、メモリ 8GB）なので、要件の 3 から 2 に下げた（2026-11-15）。
 
-- Colima の VM に割り当てるのは CPU 4、メモリ 4GB から始める（残りを macOS・ブラウザ・Application Creator に残す）。スパイクで測って調整する
+- Colima の VM に割り当てるのは CPU 4、メモリ 4GB から始める（残りを macOS・ブラウザ・Buildia に残す）。スパイクで測って調整する
 - コンテナ 1 つごとにメモリの上限を付ける。テストの道具やエミュレーターが暴れても、ほかのコンテナを巻き込まない
 - ランナーは、VM の空きメモリが足りないときは、上限の 2 に届いていなくても次のコンテナを起こさずに待つ
 - 決めた値（2026-11-17、Mac での M4 の確かめで測った）：役のコンテナのメモリの最大は、小さなタスクで 225〜300 MB（詳細設計役 253 MB・テスト作成役 225 MB・実装役 301 MB）。コンテナごとの上限は 1.5 GB のままにする（プロダクトのテストやエミュレーターの分を見込む）。VM の空き（MemAvailable）が 2 GB を切ったら、次のコンテナを待たせる。大きなプロダクトのタスクで測ったら、見直す
@@ -230,7 +230,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 - エージェントの実行は途中から再開しない。中断したら、コンテナを捨て、作業ツリーをその実行の前のコミットに戻して、最初からやり直す。前の回の記録は消さずに残す（`-2`、`-3` …）
 - 利用枠の上限の返事が来たら、ランナー全体で新しい実行を起こすのを止め、戻る時刻まで待つ。戻る時刻が分からないときは、間隔を延ばしながら確かめる
 - Mac の蓋が開いている間は、ランナーが caffeinate を持ち続ける
-- ランナーは常駐し（`python -m application_creator.runner fleet --root <root>`）、登録したプロダクトごとにグラフを動かす。プロダクトごとの home の `inbox/` に置かれた計画を拾って動かす。root ごとに 1 つだけ動く（ファイルのロック）
+- ランナーは常駐し（`python -m buildia.runner fleet --root <root>`）、登録したプロダクトごとにグラフを動かす。プロダクトごとの home の `inbox/` に置かれた計画を拾って動かす。root ごとに 1 つだけ動く（ファイルのロック）
 - 新しいプロダクトは、サーバーが `<root>/inbox/products/` に依頼（名前と題）を置き、ランナーが GitHub にリポジトリを作って登録する。作れなければ、理由を書いて `inbox/products/bad/` に移す。登録したら、そのプロダクトのグラフを動かし始める（要求定義の対話から）
 - 1 つのプロダクトの home だけを動かす形（`daemon`）も残す（試しと、1 つだけ動かしたいとき）
 - 止めるスイッチ（`paused.json`、11.5）のあるプロダクトは、fleet がランナーを起こさない。動いていれば止める（動いている実行は終わるまで待つ）。スイッチを外せば、次の周で起こす
@@ -241,7 +241,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 
 ### 9.1 イメージ
 
-- **土台のイメージ**：Linux、git、Claude Code、Agent SDK、Application Creator のエージェント用の小さな起動プログラム、AWS Emulator（Linux 版）
+- **土台のイメージ**：Linux、git、Claude Code、Agent SDK、Buildia のエージェント用の小さな起動プログラム、AWS Emulator（Linux 版）
 - **プロダクトのイメージ**：土台の上に、プロダクトの devcontainer（または Dockerfile）で言語と道具を足す。基本設計の土台役が書き、ランナーがビルドしてキャッシュする
 
 ### 9.2 コンテナに渡すもの
@@ -254,16 +254,16 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 | 出力（結果の JSON、メッセージの記録） | 書き込み専用のフォルダをマウント |
 | Claude のトークン | 環境変数 `CLAUDE_CODE_OAUTH_TOKEN`（キーチェーンからランナーが取り出す） |
 | GitHub の権限 | 渡さない |
-| ネットワーク | 作り物の役は使わない。本物の役は、外へ直接出られない Docker のネットワーク `application-creator-agents`（internal）にだけ入る。外へは同じネットワークのプロキシ（名前 `egress`）を `HTTPS_PROXY` で通る。Collector もこのネットワークにつなぐ |
+| ネットワーク | 作り物の役は使わない。本物の役は、外へ直接出られない Docker のネットワーク `buildia-agents`（internal）にだけ入る。外へは同じネットワークのプロキシ（名前 `egress`）を `HTTPS_PROXY` で通る。Collector もこのネットワークにつなぐ |
 
 {.label-first}
 | プロキシの口 | 使う役 | 通すもの |
 |---|---|---|
-| `egress:3128`（絞った口） | 調査役のほか全部 | HTTPS の CONNECT で、`api.anthropic.com`・`pypi.org`・`files.pythonhosted.org`・`registry.npmjs.org` の 443 番だけ。足す名前は `APPLICATION_CREATOR_EGRESS_ALLOW` |
+| `egress:3128`（絞った口） | 調査役のほか全部 | HTTPS の CONNECT で、`api.anthropic.com`・`pypi.org`・`files.pythonhosted.org`・`registry.npmjs.org` の 443 番だけ。足す名前は `BUILDIA_EGRESS_ALLOW` |
 | `egress:3129`（Web の口） | Web を読む道具（WebFetch・WebSearch）を持つ役（調査役） | 公開の名前の 443 番ならどこでも |
 
 - どちらの口も、アドレスの直書き・点の無い名前・`localhost` や `.internal` などの内側の名前を断る。名前を引いた結果が内側のアドレス（手元・私設・リンクローカル）なら断る。CONNECT のほかの要求は 403
-- プロキシは、エージェントの土台のイメージで `application_creator.agent.egress` を動かすコンテナ（`application-creator-egress`）。外へ出られるネットワーク `application-creator` と内側の両方に入る。ふつうのユーザーで動き、`cap_drop=ALL`・`no-new-privileges`・読み取り専用の / 。記録は名前とポートだけ
+- プロキシは、エージェントの土台のイメージで `buildia.agent.egress` を動かすコンテナ（`buildia-egress`）。外へ出られるネットワーク `buildia` と内側の両方に入る。ふつうのユーザーで動き、`cap_drop=ALL`・`no-new-privileges`・読み取り専用の / 。記録は名前とポートだけ
 - 決まりは `core/egress.py`、プロキシは `agent/egress.py`、コンテナとネットワークの起こし方は `adapters/egress.py`。ランナーは本物の役を動かすとき、動き出す前にプロキシを起こす。起こせなければ本物の役を動かさない（`run_once` も、内側のネットワークが無ければ本物の役を断る）
 - 役のコンテナには `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` も渡す（自動の更新や利用状況の送信を止める）
 
@@ -300,8 +300,8 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
   - 差分は `.ac-task/` を除いて作業ツリーに重ね、Docker の道と同じ `finalize` で範囲の検査と合否を決める。`result.json` は `AgentResult` に直して置く
   - /fire が 429 なら `rate_limited`（`Retry-After`、無ければ 1 時間）として利用枠の待ちと同じに扱う。鍵が無効（401・403）やほかの断りは `agent_error`。60 分で結果の枝が来なければ時間切れ（`container_error`）
 - VM は約 4 vCPU・16GB・30GB、Ubuntu、Docker あり（デーモンは役の指示で起こす）。プランの利用枠で動き、VM の別料金は無い
-- 環境は「Application Creator」（Limited・パッケージの置き場だけ・MCP の通り道なし）。AWS Emulator を使うなら `downloads.aws.com` を許可に足す。Docker Hub からは匿名で取らない（回数の上限に当たる）。役のイメージは ghcr.io に置き、ダイジェストで取る
-- 予定タスクの鍵は人が claude.ai の画面で作り、キーチェーン `application-creator-cloud-routine` に「URL と鍵」を置く
+- 環境は「Buildia」（Limited・パッケージの置き場だけ・MCP の通り道なし）。AWS Emulator を使うなら `downloads.aws.com` を許可に足す。Docker Hub からは匿名で取らない（回数の上限に当たる）。役のイメージは ghcr.io に置き、ダイジェストで取る
+- 予定タスクの鍵は人が claude.ai の画面で作り、キーチェーン `buildia-cloud-routine` に「URL と鍵」を置く
 - 起こし方の試しは `tools/try_cloud.py`（`runs/M19-cloud/checks.json`）。`claude --cloud` は端末の無いプログラムからは動かないので、プログラムからは `/fire` だけを使う
 
 {#github}
@@ -309,7 +309,7 @@ Mac の上で、常駐するサーバーとランナーが動き、エージェ�
 
 ### 10.1 PAT の権限
 
-fine-grained PAT にする。Application Creator が新しいリポジトリを作るので、対象は「All repositories」になる。
+fine-grained PAT にする。Buildia が新しいリポジトリを作るので、対象は「All repositories」になる。
 
 {.label-first}
 | 権限 | 理由 |
@@ -346,7 +346,7 @@ fine-grained PAT にする。Application Creator が新しいリポジトリを�
 
 ### 11.1 入口を GitHub Issues にそろえる
 
-運用のシグナルは、すべてプロダクトのリポジトリの Issue（ラベル `application-creator`）として入れる。前の名前のラベル `baton` も、同じものとして読む（今あるリポジトリと、定期のシグナルのひな形が使っているため。#94 で移す）。Application Creator は Issue を定期的に見て、起票役が改善項目に直す。
+運用のシグナルは、すべてプロダクトのリポジトリの Issue（ラベル `buildia`）として入れる。前の名前のラベル `baton` も、同じものとして読む（今あるリポジトリと、定期のシグナルのひな形が使っているため。#94 で移す）。Buildia は Issue を定期的に見て、起票役が改善項目に直す。
 
 {.label-first}
 | シグナル | 誰が Issue を立てるか |
@@ -355,14 +355,14 @@ fine-grained PAT にする。Application Creator が新しいリポジトリを�
 | 依存の更新 | Dependabot が PR を作る。CI が通ればランナーがマージし、落ちたら改善項目にする |
 | 性能・品質の劣化 | CI のベンチマークが基準より悪くなったら、CI が立てる |
 | AI の出来の劣化 | AI を使うプロダクトの評価の CI が、基準より悪くなったら立てる（11.7） |
-| 本番のエラー | あなたの側の監視（デプロイは Application Creator の外なので）。Issue を立てる口だけ用意する |
-| 直してほしいこと、足してほしい機能 | あなた。Issue を立てて、ラベル `application-creator` を付ける（v1.9）。ラベルの無い Issue は見ない |
+| 本番のエラー | あなたの側の監視（デプロイは Buildia の外なので）。Issue を立てる口だけ用意する |
+| 直してほしいこと、足してほしい機能 | あなた。Issue を立てて、ラベル `buildia` を付ける（v1.9）。ラベルの無い Issue は見ない |
 
-E2E とベンチマークの Issue を立てるワークフロー（`.github/workflows/baton-signals.yml`）は、Application Creator がひな形を持ち、土台役に渡す。土台役は、プロダクトの道具を入れる手順（`BATON_FILL`）だけを埋める。main への push と毎日動き、`project.json` の `e2e_command` と `bench_command` を動かす。落ちたら、別の job（`report`）が Issue を立てる（同じ題の Issue が開いていればコメントを足す）。`report` は、落ちた job のログが出そろってから動く。土台役は `.github/dependabot.yml` も書く。形の検査（project-check）が、2 つのコマンド、ひな形の埋め残しと `report` がひな形のままであること、Dependabot の設定をプログラムで確かめる。
+E2E とベンチマークの Issue を立てるワークフロー（`.github/workflows/baton-signals.yml`）は、Buildia がひな形を持ち、土台役に渡す。土台役は、プロダクトの道具を入れる手順（`BATON_FILL`）だけを埋める。main への push と毎日動き、`project.json` の `e2e_command` と `bench_command` を動かす。落ちたら、別の job（`report`）が Issue を立てる（同じ題の Issue が開いていればコメントを足す）。`report` は、落ちた job のログが出そろってから動く。土台役は `.github/dependabot.yml` も書く。形の検査（project-check）が、2 つのコマンド、ひな形の埋め残しと `report` がひな形のままであること、Dependabot の設定をプログラムで確かめる。
 
 入口での仕分けは、プログラムが決める。ランナーは 5 分ごとに Issue を見る。CI が立てた Issue には、落ちたワークフローの実行の印（`<!-- baton-run: ID -->`）があるので、そのログを取ってフィンガープリント（11.2）を作る。人が立てた Issue は、題と本文から作る。
 
-**SLO の予算の知らせ**（M14）：プロダクトの見張り（アラート）は、予算を使い切りそうになると、プロダクトのリポジトリに `repository_dispatch`（`slo-burn`、`client_payload` に SLO の名前・減る速さ・見た期間・残りの予算）を送る。ひな形のワークフロー（`.github/workflows/baton-slo.yml`、土台役がそのまま写す）が、ラベル `application-creator` と印 `<!-- application-creator-slo: <名前> -->` の付いた Issue を立てる（同じ題が開いていればコメントを足す）。外から来た値は env で渡し、名前は形を確かめ、数値でないものは書かない。ランナーは印があれば、SLO の名前だけでフィンガープリントを作る。数値が違っても同じ SLO の知らせは 1 つの改善項目にまとめ、直したあとにまた来れば人の確認待ちにする。
+**SLO の予算の知らせ**（M14）：プロダクトの見張り（アラート）は、予算を使い切りそうになると、プロダクトのリポジトリに `repository_dispatch`（`slo-burn`、`client_payload` に SLO の名前・減る速さ・見た期間・残りの予算）を送る。ひな形のワークフロー（`.github/workflows/baton-slo.yml`、土台役がそのまま写す）が、ラベル `buildia` と印 `<!-- buildia-slo: <名前> -->` の付いた Issue を立てる（同じ題が開いていればコメントを足す）。外から来た値は env で渡し、名前は形を確かめ、数値でないものは書かない。ランナーは印があれば、SLO の名前だけでフィンガープリントを作る。数値が違っても同じ SLO の知らせは 1 つの改善項目にまとめ、直したあとにまた来れば人の確認待ちにする。
 
 {.label-first}
 | 仕分け | すること |
@@ -422,7 +422,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 
 ### 11.6 プロダクトの観測と API の約束（M14）
 
-新しいプロダクトは、どれも同じ観測と API の約束の土台を持つ。Application Creator 自身と同じ決まり（[観測の設計](observability.md#products)・[API の設計](api.md#products)）を、言語を問わない形で渡す。
+新しいプロダクトは、どれも同じ観測と API の約束の土台を持つ。Buildia 自身と同じ決まり（[観測の設計](observability.md#products)・[API の設計](api.md#products)）を、言語を問わない形で渡す。
 
 {.label-first}
 | もの | 中身 | 誰が書くか |
@@ -430,7 +430,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | 観測の初期化 | 言語の公式の OpenTelemetry の SDK。設定は標準の `OTEL_*`。リソースは `service.name`・`service.version`・`deployment.environment.name`。`OTEL_EXPORTER_OTLP_ENDPOINT` があるときだけ OTLP/HTTP で送る。仕事 1 つに根のスパン 1 つ。評価は `gen_ai.evaluation.result` | 土台役 |
 | 約束のテスト | `project.json` の `contract_command`。メモリへの書き出しで、リソース・スパン・出来事の形を確かめる。HTTP の API があれば、`api/openapi.json` と Problem Details に答えが合うかも確かめる | 土台役 |
 | 約束の検査のワークフロー | `.github/workflows/baton-contracts.yml`。ひな形は `core/baton-contracts.yml`。`contracts` の job が `contract_command` を動かす（PR と main）。`api` の job が、HTTP の API（`api/openapi.json`）があるときだけ、書き方を Spectral で、壊す変更を oasdiff で確かめる（#156）。`freshness` の job が、コードを変えた PR に docs/ の変更か「文書の変更なし：<理由>」を求める（Dependabot の PR は見ない） | ひな形を写し、`BATON_FILL` だけ埋める |
-| Collector の設定 | `.baton/collector.yaml`。Application Creator 自身と同じもの（`core/collector.yaml`） | ひな形のまま写す |
+| Collector の設定 | `.baton/collector.yaml`。Buildia 自身と同じもの（`core/collector.yaml`） | ひな形のまま写す |
 
 - 土台役に渡す決まりは、1 つの文書（`roles/_product_baseline.md`）にまとめ、指示に差し込む。言語ごとの書き方は役に任せる
 - 形の検査（project-check）が、`contract_command` が空でないこと、ワークフローに `BATON_FILL` が残っていないこと、`api` と `freshness` の job と Collector の設定がひな形のままであることを確かめる
@@ -442,7 +442,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 
 ### 11.7 AI を使うプロダクトの評価（M16）
 
-プロダクトが AI のモデル（LLM など）を使うなら、評価の問題のセットと回帰の CI を、土台役が最初から作る。Application Creator 自身の評価（[評価の設計](evaluation.md)）と同じ考え方を、言語を問わない形で渡す。
+プロダクトが AI のモデル（LLM など）を使うなら、評価の問題のセットと回帰の CI を、土台役が最初から作る。Buildia 自身の評価（[評価の設計](evaluation.md)）と同じ考え方を、言語を問わない形で渡す。
 
 - **決め方**：基本設計役が、基本設計書の「言語・フレームワーク・道具」に「AI のモデル：使う／使わない」を書く。土台役は、使うなら `project.json` に `uses_ai: true` と `eval_command` を書く。プログラムは `uses_ai` だけを見る。AI を使わないプロダクトは何も変わらない
 
@@ -453,11 +453,11 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | 採点 | `eval_command`。問題を解かせて採点し、`evals/results.jsonl` に 1 行 1 つ、`gen_ai.evaluation.result` の形で書く。モデルは `gen_ai.request.model`、採点役の種類は `app_creator.evaluator.kind`（`machine`・`llm_judge`・`human`） | 土台役 |
 | 基準 | `evals/baseline.json`。問題のセットの版と SHA-256、ゆとり、モデルごとの項目の平均 | 比べる台本の `baseline` で作る |
 | 比べる台本 | `.baton/evals_compare.py`（ひな形は `core/evals_compare.py`。標準ライブラリだけ） | そのまま写す |
-| 回帰のワークフロー | `.github/workflows/baton-evals.yml`（ひな形は `core/baton-evals.yml`）。PR・main・毎日、評価 → 比べる。main と毎日の回で落ちたら、`report` の job がラベル `application-creator` の Issue を立てる | ひな形を写し、`BATON_FILL` だけ埋める |
+| 回帰のワークフロー | `.github/workflows/baton-evals.yml`（ひな形は `core/baton-evals.yml`）。PR・main・毎日、評価 → 比べる。main と毎日の回で落ちたら、`report` の job がラベル `buildia` の Issue を立てる | ひな形を写し、`BATON_FILL` だけ埋める |
 
 - **合否はプログラム**：比べる台本が、機械の採点（`machine`）の項目の平均を、そのモデルの基準と比べる。「基準 − ゆとり」を下回れば悪くなった（終わり方 1）。採点が足りない・問題のセットが基準と違う・形が違うときは比べられない（終わり方 2）。LLM の採点役と人の点は「参考」として出すだけで、基準にも合否にも使わない
 - **モデルと鍵**：役のコンテナには鍵もネットワークも無い。だから `eval_command` は、鍵が無いと作り物のモデル（決まった答え）で動くように作り、土台役は作り物のモデルの基準を作る。本物のモデルの基準が無い回は比べない（警告だけ）。人が確かめて `baseline` で足すと、そこから比べる。鍵は人がリポジトリの secrets に入れ、`evals` の job の env で渡す
-- **入口**：Issue の本文に、実行の印（`<!-- baton-run: ID -->`）と、悪くなった項目の印（`<!-- application-creator-eval: 名前,名前 -->`）を付ける。名前は英小文字・数字・`_` だけ（ワークフローでも確かめる）。ランナーは、項目の名前だけでフィンガープリントを作る（`core/fingerprint.py` の `eval_fingerprint`）。点が違っても同じ項目なら 1 つの改善項目にまとめ、直したあとにまた来れば人の確認待ち（11.1 の SLO と同じ）。起票役は、実行の印から取った CI のログ（どの問題で何点か）を読む。評価が動かなかったとき（終わり方 2・`eval_command` の失敗）は「評価が動かなかった」の Issue で、ふつうの CI の失敗と同じに仕分ける
+- **入口**：Issue の本文に、実行の印（`<!-- baton-run: ID -->`）と、悪くなった項目の印（`<!-- buildia-eval: 名前,名前 -->`）を付ける。名前は英小文字・数字・`_` だけ（ワークフローでも確かめる）。ランナーは、項目の名前だけでフィンガープリントを作る（`core/fingerprint.py` の `eval_fingerprint`）。点が違っても同じ項目なら 1 つの改善項目にまとめ、直したあとにまた来れば人の確認待ち（11.1 の SLO と同じ）。起票役は、実行の印から取った CI のログ（どの問題で何点か）を読む。評価が動かなかったとき（終わり方 2・`eval_command` の失敗）は「評価が動かなかった」の Issue で、ふつうの CI の失敗と同じに仕分ける
 - **形の検査**（project-check）：`uses_ai` が true なら、`eval_command`、問題のセットと基準の形、基準が問題のセットの版と SHA-256 に合うこと、比べる台本がひな形のままであること、ワークフローに `BATON_FILL` が無く「評価」の step から下がひな形のままであることを確かめる（`core/validators.py` の `_evals`。形は `core/product_evals.py`）。取り込んだリポジトリでは求めない（置いたら同じように検査する）
 - **作り物の役で確かめる**：作り物の土台役が、作り物のモデルを使う小さなアプリ（`tests/fixtures/ai_product_sample`）と評価の土台を置くと、作り物の CI で評価と比べる step が通って main に入る。モデルを変えて悪くすると、比べる step が落ち、`report` の job の run（作り物の gh）が印の付いた Issue を立て、ランナーが改善項目にする。2 回目は同じ改善項目にまとめる（`tests/runner/test_product_evals.py`）
 
@@ -466,7 +466,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 32 本の文書の表は、新しいプロダクトは `docs/documents.md` に置く。取り込んだリポジトリには、Textbook Creator（型の元）のように `docs/README.md` に同じ表を持つものもある。表の見出しの行（`| 区分 | 文書 | 書くこと | 型 | 場所 |`）がある方を読む（`core/design_docs.py` の `documents_table`）。
 
 - 取り込みの形の検査（`adopted_project`）は、表があれば新しいプロダクトと同じ検査（32 行・リンク先がある・「まだ：#番号」・「要らない：理由」）をかける。表が無いリポジトリには求めない
-- 設計書の組（11 種類）へのリンクを求めるのは、Application Creator の設計書の組を持つプロダクト（`validate_design_set`）だけ
+- 設計書の組（11 種類）へのリンクを求めるのは、Buildia の設計書の組を持つプロダクト（`validate_design_set`）だけ
 - 本物の Textbook Creator で確かめる：受け口で `try_documents.py <clone の場所>`（`runs/M16-documents/checks.json`）。テストは表の写し（`tests/fixtures/textbook_creator_docs/README.md`）で確かめる
 
 {#observability}
@@ -474,7 +474,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 
 ### 12.1 記録するもの
 
-記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は [観測の設計](observability.md)。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は `src/application_creator/core/telemetry.py`（OpenTelemetry に依存しない）、設定のバージョンに入れるものは `roles.config_snapshot()`。OpenTelemetry の SDK と送り先は `src/application_creator/adapters/telemetry.py` だけが使い、ランナーは送る口（`TelemetrySink`）を入口で受け取る。SLO の計算は `src/application_creator/core/slo.py`、Collector のファイルを DuckDB で読むのは `src/application_creator/adapters/analysis.py`（[監視の目標](slo.md)）。Collector のコンテナの起こし方は `src/application_creator/adapters/collector.py`、設定は `src/application_creator/core/collector.yaml`（プロダクトの土台と同じもの、11.6）。役のコンテナに渡す OTel の環境変数は `core/telemetry.py` の `agent_env`。
+記録の出し方と置き場（OpenTelemetry・OTLP・約束 1〜3・トレースの単位）は [観測の設計](observability.md)。下の表は、何を記録するかの一覧。約束 1〜3 の型と名前の一覧は `src/buildia/core/telemetry.py`（OpenTelemetry に依存しない）、設定のバージョンに入れるものは `roles.config_snapshot()`。OpenTelemetry の SDK と送り先は `src/buildia/adapters/telemetry.py` だけが使い、ランナーは送る口（`TelemetrySink`）を入口で受け取る。SLO の計算は `src/buildia/core/slo.py`、Collector のファイルを DuckDB で読むのは `src/buildia/adapters/analysis.py`（[監視の目標](slo.md)）。Collector のコンテナの起こし方は `src/buildia/adapters/collector.py`、設定は `src/buildia/core/collector.yaml`（プロダクトの土台と同じもの、11.6）。役のコンテナに渡す OTel の環境変数は `core/telemetry.py` の `agent_env`。
 
 {.label-first}
 | もの | 取り方 |
@@ -555,7 +555,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 {.label-first}
 | 対象 | 中身 |
 |---|---|
-| Application Creator 自身 | pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査、文書の鮮度の検査（PR だけ。コードを変えたら文書も直す。`tools/check_docs_freshness.py`）。セキュリティの検査（オープンソースの道具。版を固定する）：ruff の S 規則（bandit の規則）、zizmor（ワークフロー）、pip-audit と npm audit（依存の脆弱性）、gitleaks（履歴のすべての秘密）。セキュリティの検査は週に 1 回も動かす |
+| Buildia 自身 | pytest、ruff（書き方と整形）、型検査、import の向きの検査、画面の型と書き方、actionlint、JSON Schema とモデルの食い違いの検査、文書の鮮度の検査（PR だけ。コードを変えたら文書も直す。`tools/check_docs_freshness.py`）。セキュリティの検査（オープンソースの道具。版を固定する）：ruff の S 規則（bandit の規則）、zizmor（ワークフロー）、pip-audit と npm audit（依存の脆弱性）、gitleaks（履歴のすべての秘密）。セキュリティの検査は週に 1 回も動かす |
 | プロダクト | 土台役が基本設計に合わせて書く。単体テスト、lint、型、E2E（AWS Emulator）、依存の脆弱性検査、定期の E2E とベンチマーク（Issue を立てる）。観測と API の約束のテストと、文書の鮮度の検査（`baton-contracts`、11.6） |
 
 {#risks}
@@ -589,7 +589,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 | D6 | マージの方式 | squash マージ |
 | D7 | 複数のプロダクトの動かし方（2026-11-21） | 1 つの常駐（fleet）が、登録したプロダクトをまとめて動かす。同時に動かす数は全体で数える。プロダクトごとに常駐を分けると、8GB の Mac で上限を守れないため |
 | D8 | 設計書の種類をそろえるか（2026-12-08） | そろえる。全プロダクトで同じ 12 種類、1 種類に 1 スキル（5.3 節）。中身の深さはそろえない |
-| D9 | 手持ちのリポジトリの、どの Issue を実装するか（2026-12-08） | あなたがラベル `application-creator` を付けたものだけ。手持ちのリポジトリには、メモや相談など、実装してほしくない Issue も混ざるため |
+| D9 | 手持ちのリポジトリの、どの Issue を実装するか（2026-12-08） | あなたがラベル `buildia` を付けたものだけ。手持ちのリポジトリには、メモや相談など、実装してほしくない Issue も混ざるため |
 | D10 | 観測の記録をどう出すか（2026-12-10） | 約束（バージョンの印・記録の形・評価の記録）を先に型で固め、契約テストで守る。送り方は OpenTelemetry の OTLP にし、Collector でファイルに集める。ランナーとサーバーは OTel の API だけを使い、SDK はプロセスの入口で組み立てる。移るあいだは SQLite のスパンと両方書く（[観測の設計](observability.md)）。Textbook Creator と同じ形にし、置き場や見る道具を替えても送る側を変えずに済ませるため |
 | D11 | 評価の結果で本番の設定をどう変えるか（2026-12-10） | 案はプログラムが機械の採点だけで出す。本番を変えるのは人の採用だけで、1 つ前に戻せる。案の基準が今の本番と違えば採用できない（12.4）。合否をエージェントに判断させないため。採用は、ランナーが次に起きたときに効く |
-| D12 | 入口が API をどう呼ぶか・SDK を作るか（2026-12-12） | 入口が共有する薄い客（`application_creator.client`）を OpenAPI から作り、CLI と MCP はそれだけを使う。外に配る SDK は作らない。画面は同じ書き出しの型（答えと道）を使う。使う人が本人 1 人で、外のプログラムが API を呼ぶ予定が無いため（[ADR 0100](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0100-thin-clients-from-openapi.md)。決めたことの詳しい記録は `docs/adr/`） |
+| D12 | 入口が API をどう呼ぶか・SDK を作るか（2026-12-12） | 入口が共有する薄い客（`buildia.client`）を OpenAPI から作り、CLI と MCP はそれだけを使う。外に配る SDK は作らない。画面は同じ書き出しの型（答えと道）を使う。使う人が本人 1 人で、外のプログラムが API を呼ぶ予定が無いため（[ADR 0100](https://github.com/hrt-0522/application-creator/blob/main/docs/adr/0100-thin-clients-from-openapi.md)。決めたことの詳しい記録は `docs/adr/`） |

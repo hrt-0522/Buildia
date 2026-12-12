@@ -9,8 +9,8 @@ import pytest
 import uvicorn
 from playwright.sync_api import Page, expect
 
-from application_creator.adapters import products
-from application_creator.server.app import create_root_app
+from buildia.adapters import products
+from buildia.server.app import create_root_app
 from tests.server.conftest import log_in
 from tests.server.test_screens import free_port, no_horizontal_scroll
 

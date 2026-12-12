@@ -10,22 +10,22 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters.containers import ContainerOutcome
-from application_creator.core import telemetry as t
-from application_creator.core.evaluation import (
+from buildia.adapters.containers import ContainerOutcome
+from buildia.core import telemetry as t
+from buildia.core.evaluation import (
     EVALUATOR_VERSION,
     JUDGE_CRITERIA,
     JUDGE_PREFIX,
     SCORE_NAMES,
     ExperimentResults,
 )
-from application_creator.core.models import AgentResult, RunRecord, RunSpec, Usage
-from application_creator.evaluation.__main__ import main
-from application_creator.evaluation.harness import run_experiment
-from application_creator.evaluation.inline import InlineChecker
-from application_creator.evaluation.suites import DEFAULT_EVALS, read_lock
-from application_creator.roles import JUDGE_VERSION
-from application_creator.runner.single_run import finalize
+from buildia.core.models import AgentResult, RunRecord, RunSpec, Usage
+from buildia.evaluation.__main__ import main
+from buildia.evaluation.harness import run_experiment
+from buildia.evaluation.inline import InlineChecker
+from buildia.evaluation.suites import DEFAULT_EVALS, read_lock
+from buildia.roles import JUDGE_VERSION
+from buildia.runner.single_run import finalize
 from tests.helpers import RecordingTelemetry
 
 

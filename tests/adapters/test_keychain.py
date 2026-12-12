@@ -1,11 +1,14 @@
-"""キーチェーンの項目の名前は、Baton から Application Creator に変えた。Mac に入れてある古い名前の項目も読めること。"""
+"""キーチェーンの項目の名前は、Baton から Application Creator、さらに Buildia に変えた。
+
+Mac に入れてある古い名前の項目も読めること。
+"""
 
 import subprocess
 from typing import Any
 
 import pytest
 
-from application_creator.adapters import keychain
+from buildia.adapters import keychain
 
 
 def fake_security(present: dict[str, str]) -> Any:
@@ -19,9 +22,7 @@ def fake_security(present: dict[str, str]) -> Any:
 
 
 def test_new_name_is_read_first(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        subprocess, "run", fake_security({"application-creator-github-pat": "new", "baton-github-pat": "old"})
-    )
+    monkeypatch.setattr(subprocess, "run", fake_security({"buildia-github-pat": "new", "baton-github-pat": "old"}))
     assert keychain.read_secret(keychain.GITHUB_PAT_SERVICE) == "new"
 
 
@@ -32,5 +33,5 @@ def test_old_name_is_read_when_the_new_one_is_missing(monkeypatch: pytest.Monkey
 
 def test_missing_both_names_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(subprocess, "run", fake_security({}))
-    with pytest.raises(keychain.SecretNotFoundError, match="application-creator-github-pat"):
+    with pytest.raises(keychain.SecretNotFoundError, match="buildia-github-pat"):
         keychain.read_secret(keychain.GITHUB_PAT_SERVICE)

@@ -10,7 +10,7 @@
 <!-- docs/documents.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -48,19 +48,19 @@
 <header class="doc-header">
   <div class="kicker">DOCUMENTS</div>
   <h1>文書の一覧</h1>
-  <p class="lead">Application Creator の文書を、32 本の標準の型でそろえる。どの文書も「ある」「まだ」「要らない」のどれかを書き、テストが確かめる。</p>
+  <p class="lead">Buildia の文書を、32 本の標準の型でそろえる。どの文書も「ある」「まだ」「要らない」のどれかを書き、テストが確かめる。</p>
 </header>
 
 <section id="rules">
 <h2>決まり</h2>
-<p>型は Textbook Creator と同じ。arc42 の 12 節に、品質（ISO/IEC 25010）・要件（ISO/IEC/IEEE 29148）・運用と守りの文書・観測と評価とデータの設計を足したもの。Application Creator が作るプロダクトにも、同じ表を持ち込む（M10、#112）。</p>
+<p>型は Textbook Creator と同じ。arc42 の 12 節に、品質（ISO/IEC 25010）・要件（ISO/IEC/IEEE 29148）・運用と守りの文書・観測と評価とデータの設計を足したもの。Buildia が作るプロダクトにも、同じ表を持ち込む（M10、#112）。</p>
 <p>「場所」の列には、次のどれかを必ず書く。書き忘れと「要らないと決めたもの」を区別するため。</p>
 <ul>
 <li>ある：文書へのリンク</li>
 <li>まだ：<code>まだ：#Issue の番号</code>。足りない部分がある文書は、リンクと「まだ」を両方書く</li>
 <li>要らない：<code>要らない：理由</code></li>
 </ul>
-<p>表の形と抜けは <code>tests/test_documents.py</code> が確かめる（一覧と検査は <code>src/application_creator/core/doc_catalog.py</code>）。</p>
+<p>表の形と抜けは <code>tests/test_documents.py</code> が確かめる（一覧と検査は <code>src/buildia/core/doc_catalog.py</code>）。</p>
 <p>文書は「いつ古くなるか」で分けて置く。</p>
 <table class="label-first">
 <thead>
@@ -336,7 +336,7 @@
 </table>
 </section>
 
-<footer class="doc-footer">Application Creator · docs/documents.md</footer>
+<footer class="doc-footer">Buildia · docs/documents.md</footer>
 
 </main>
 </div>

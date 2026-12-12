@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 REASON = re.compile(r"^文書の変更なし：\s*(\S.*)$", re.M)
-SRC = "src/application_creator/"
+SRC = "src/buildia/"
 GENERATED_UI = SRC + "server/static/"
 
 

@@ -1,6 +1,6 @@
 ---
 title: 設計判断の記録（ADR）
-kicker: APPLICATION CREATOR · 設計判断の記録
+kicker: BUILDIA · 設計判断の記録
 lead: なぜそう決めたかの記録。1 枚に 1 つの判断を書く。書いたら消さず、変えるときは新しい 1 枚を足す。
 numbered: false
 meta:
@@ -54,7 +54,7 @@ meta:
 | [0029](0029-md-source-html-generated-json-for-programs.md) | [文書は md を正本にし、人が読む HTML を作る。プログラムが検査するものは JSON](0029-md-source-html-generated-json-for-programs.md) | accepted | 2026-11-15 |
 | [0030](0030-mac-job-inbox.md) | [Mac で動かすものは、つないだフォルダに依頼を置き、常駐の見張りが動かす（Mac の受け口）](0030-mac-job-inbox.md) | accepted | 2026-11-17 |
 | [0031](0031-dependabot-merge-on-green.md) | [Dependabot の PR は CI が通ればマージし、落ちたら改善項目にする](0031-dependabot-merge-on-green.md) | accepted | 2026-11-18 |
-| [0032](0032-rename-to-application-creator.md) | [名前を Baton から Application Creator に変える](0032-rename-to-application-creator.md) | accepted | 2026-12-08 |
+| [0032](0032-rename-to-application-creator.md) | [名前を Baton から Application Creator に変える](0032-rename-to-application-creator.md) | superseded | 2026-12-08 |
 | [0033](0033-loop-stop-safety.md) | [自動の仕事が回り続けない仕組み（止めるスイッチ・1 日の上限 5・ディスクの待ち・消えたリポジトリ）](0033-loop-stop-safety.md) | accepted | 2026-12-08 |
 | [0034](0034-no-dependabot-for-adopted-repos.md) | [取り込んだリポジトリでは、Dependabot を既定で扱わない](0034-no-dependabot-for-adopted-repos.md) | accepted | 2026-12-08 |
 | [0035](0035-separate-fixes-and-features.md) | [直しと機能の追加を分け、機能の追加は要件定義から流す](0035-separate-fixes-and-features.md) | accepted | 2026-12-08 |
@@ -81,8 +81,9 @@ meta:
 | [0056](0056-exclusive-task-groups.md) | [同じファイルを書き換えそうなタスクは、並べて動かさない組（exclusive）にする](0056-exclusive-task-groups.md) | accepted | 2026-11-18 |
 | [0057](0057-server-runner-separate.md) | [サーバーとランナーを別のプロセスにし、サーバーがランナーを見張って起こし直す](0057-server-runner-separate.md) | accepted | 2026-11-17 |
 | [0058](0058-adr-for-every-decision.md) | [設計の判断をしたら、その場で ADR を 1 枚書く](0058-adr-for-every-decision.md) | accepted | 2026-12-12 |
-| [0059](0059-rename-local-folders.md) | [Mac の作業ツリーと常駐の置き場所を、新しい名前のフォルダに移す](0059-rename-local-folders.md) | accepted | 2026-12-12 |
+| [0059](0059-rename-local-folders.md) | [Mac の作業ツリーと常駐の置き場所を、新しい名前のフォルダに移す](0059-rename-local-folders.md) | superseded | 2026-12-12 |
 | [0060](0060-agent-runs-in-claude-code-cloud.md) | [役（エージェント）の実行を Claude Code のクラウドのセッションに移す](0060-agent-runs-in-claude-code-cloud.md) | accepted | 2026-12-12 |
+| [0061](0061-rename-to-buildia.md) | [名前を Application Creator から Buildia に変える](0061-rename-to-buildia.md) | accepted | 2026-12-12 |
 | [0100](0100-thin-clients-from-openapi.md) | [入口が使う「薄い客」を OpenAPI から作り、外に配る SDK は作らない](0100-thin-clients-from-openapi.md) | accepted | 2026-12-12 |
 | [0101](0101-screen-design-principles.md) | [画面は、世の中で確かめられた UI・UX の原則に沿って作り直す](0101-screen-design-principles.md) | accepted | 2026-12-12 |
 | [0102](0102-cli-and-mcp-from-operations.md) | [CLI のコマンドと MCP の道具は、OpenAPI の操作 1 つから 1 つずつ作る](0102-cli-and-mcp-from-operations.md) | accepted | 2026-12-12 |

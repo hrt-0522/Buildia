@@ -9,11 +9,11 @@ import threading
 import time
 from pathlib import Path
 
-from application_creator.adapters import products
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.server.supervisor import Supervisor
+from buildia.adapters import products
+from buildia.adapters.state import StateStore
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.server.supervisor import Supervisor
 from tests.helpers import make_repo
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -72,11 +72,7 @@ def test_a_killed_runner_is_started_again_and_continues(tmp_path: Path) -> None:
 
     def spawn(args: list[str], cwd: str) -> None:
         log = (home / "supervised.log").open("ab")
-        procs.append(
-            subprocess.Popen(
-                [sys.executable, "-m", "application_creator.runner", *args], cwd=cwd, stdout=log, stderr=log
-            )
-        )
+        procs.append(subprocess.Popen([sys.executable, "-m", "buildia.runner", *args], cwd=cwd, stdout=log, stderr=log))
 
     sup = Supervisor(home, store, stale_s=1.5, check_s=0.2, spawn=spawn)
     thread = threading.Thread(target=sup.run, daemon=True)

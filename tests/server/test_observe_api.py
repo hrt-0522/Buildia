@@ -3,10 +3,10 @@
 import json
 from pathlib import Path
 
-from application_creator.adapters import products
-from application_creator.core import telemetry as t
-from application_creator.core.products import ProductInfo
-from application_creator.server.app import create_app, create_root_app
+from buildia.adapters import products
+from buildia.core import telemetry as t
+from buildia.core.products import ProductInfo
+from buildia.server.app import create_app, create_root_app
 from tests.adapters.test_analysis import gate, metric_line, run_scores, trace_line, write
 from tests.server.signin import signed_in
 

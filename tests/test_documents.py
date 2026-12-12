@@ -1,8 +1,8 @@
-"""Application Creator 自身の文書の表（#112）：32 本のどれも「ある・まだ・要らない」で埋まっている。"""
+"""Buildia 自身の文書の表（#112）：32 本のどれも「ある・まだ・要らない」で埋まっている。"""
 
 from pathlib import Path
 
-from application_creator.core.doc_catalog import validate_catalog
+from buildia.core.doc_catalog import validate_catalog
 
 DOCUMENTS = Path(__file__).resolve().parent.parent / "docs" / "documents.md"
 

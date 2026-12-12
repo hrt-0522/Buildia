@@ -1,4 +1,4 @@
-# Application Creator 自身の CI（基本設計書 13 節）。合否はここが決める。
+# Buildia 自身の CI（基本設計書 13 節）。合否はここが決める。
 name: ci
 
 on:
@@ -52,7 +52,7 @@ jobs:
       - name: 作った画面が、コミットされたものと合っているか
         run: |
           npm run build
-          git diff --exit-code -- ../src/application_creator/server/static || { echo "ui/ で npm run build して、src/application_creator/server/static をコミットする"; exit 1; }
+          git diff --exit-code -- ../src/buildia/server/static || { echo "ui/ で npm run build して、src/buildia/server/static をコミットする"; exit 1; }
         working-directory: ui
 
       - name: 画面のテストに使うブラウザ（Chromium）
@@ -76,8 +76,8 @@ jobs:
       - name: テスト（pytest。コンテナのテストも飛ばさずに動かす）
         run: uv run pytest
         env:
-          APPLICATION_CREATOR_REQUIRE_DOCKER: "1"
-          APPLICATION_CREATOR_REQUIRE_BROWSER: "1"
+          BUILDIA_REQUIRE_DOCKER: "1"
+          BUILDIA_REQUIRE_BROWSER: "1"
 
       - name: 設計文書のサイトが md と合っているか
         run: uv run python tools/build_docs.py --check

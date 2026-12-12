@@ -22,11 +22,11 @@ import pytest
 import yaml
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.feature import PROJECT_FILE, contracts_template
-from application_creator.core.plan import Plan
-from application_creator.roles import feature_flow
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core.feature import PROJECT_FILE, contracts_template
+from buildia.core.plan import Plan
+from buildia.roles import feature_flow
+from buildia.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, foundation_files, make_origin
 from tests.runner.test_feature_flow import FEATURE_SCRIPTS, REQUEST, TEST_COMMAND, build, w, with_fakes
 
@@ -116,7 +116,7 @@ def test_the_fake_ci_catches_a_code_change_without_docs(tmp_path: Path) -> None:
 
 
 def test_the_sample_is_typed(tmp_path: Path) -> None:
-    """ひな形は別のプロダクトなので、Application Creator の mypy から外し、写した先で同じ厳しさで検査する。"""
+    """ひな形は別のプロダクトなので、Buildia の mypy から外し、写した先で同じ厳しさで検査する。"""
     copy = tmp_path / "sample"
     shutil.copytree(SAMPLE, copy, ignore=shutil.ignore_patterns(*CACHES))
     done = subprocess.run(

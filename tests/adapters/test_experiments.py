@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters import experiments
-from application_creator.core.evaluation import (
+from buildia.adapters import experiments
+from buildia.core.evaluation import (
     ExperimentResults,
     HumanRating,
     HumanScores,

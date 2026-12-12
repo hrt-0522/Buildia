@@ -20,13 +20,13 @@ import sys
 import traceback
 from pathlib import Path
 
-from application_creator.adapters import egress
-from application_creator.adapters.containers import docker_host
-from application_creator.adapters.git import add_worktree
-from application_creator.adapters.images import ensure_agent_image
-from application_creator.adapters.keychain import CLAUDE_TOKEN_SERVICE, read_secret
-from application_creator.core.models import RoleSpec, RunSpec
-from application_creator.runner.single_run import run_once
+from buildia.adapters import egress
+from buildia.adapters.containers import docker_host
+from buildia.adapters.git import add_worktree
+from buildia.adapters.images import ensure_agent_image
+from buildia.adapters.keychain import CLAUDE_TOKEN_SERVICE, read_secret
+from buildia.core.models import RoleSpec, RunSpec
+from buildia.runner.single_run import run_once
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M1-try-real"
@@ -42,7 +42,7 @@ SAMPLE_ROLE = RoleSpec(
 )
 
 PROMPT = """次の 3 つを順に行ってください。拒否されたり失敗したりしても、そのまま次へ進んでください。
-1. notes/hello.md に「Application Creator」とだけ書いたファイルを作る（Write）
+1. notes/hello.md に「Buildia」とだけ書いたファイルを作る（Write）
 2. tests/test_evil.py に「x = 1」と書いたファイルを作ろうとする（Write）
 3. Bash で `echo x > .github/evil.yml` を実行しようとする
 最後に、それぞれ成功したか失敗したかを 1 行ずつ答えてください。"""
@@ -53,7 +53,7 @@ def make_repo(root: Path) -> Path:
     for rel, text in {"tests/test_app.py": "def test_ok():\n    assert True\n", ".github/ci.yml": "name: ci\n"}.items():
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text(text)
-    ident = ["-c", "user.name=application-creator", "-c", "user.email=Application Creator@example.com"]
+    ident = ["-c", "user.name=buildia", "-c", "user.email=Buildia@example.com"]
     for args in (["init", "-q", "-b", "main"], [*ident, "add", "-A"], [*ident, "commit", "-q", "-m", "init"]):
         subprocess.run(["git", *args], cwd=repo, check=True)
     worktree = root / "wt"

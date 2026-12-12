@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters import analysis, collector
-from application_creator.adapters.state import StateStore
-from application_creator.adapters.telemetry import OtelTelemetry, from_env
-from application_creator.core import telemetry as t
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.runner.loop import Runner
+from buildia.adapters import analysis, collector
+from buildia.adapters.state import StateStore
+from buildia.adapters.telemetry import OtelTelemetry, from_env
+from buildia.core import telemetry as t
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.runner.loop import Runner
 from tests.helpers import InlineExecutor, make_repo
 from tests.integration.conftest import docker_available
 
@@ -25,8 +25,8 @@ from tests.integration.conftest import docker_available
 @pytest.fixture
 def running(tmp_path: Path):  # type: ignore[no-untyped-def]
     if not docker_available():
-        if os.environ.get("APPLICATION_CREATOR_REQUIRE_DOCKER") == "1":
-            pytest.fail("Docker が使えない（APPLICATION_CREATOR_REQUIRE_DOCKER=1）")
+        if os.environ.get("BUILDIA_REQUIRE_DOCKER") == "1":
+            pytest.fail("Docker が使えない（BUILDIA_REQUIRE_DOCKER=1）")
         pytest.skip("Docker が使えない")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -45,7 +45,7 @@ def read(path: Path) -> list[dict]:  # type: ignore[type-arg]
 
 
 def test_a_fake_task_reaches_the_collector_files(tmp_path: Path, running: str) -> None:
-    sink = from_env({"OTEL_EXPORTER_OTLP_ENDPOINT": running}, service_name="application-creator-runner")
+    sink = from_env({"OTEL_EXPORTER_OTLP_ENDPOINT": running}, service_name="buildia-runner")
     home = tmp_path / "home"
     role = RoleSpec(name="実装役", writable=["src/*"])
     plan = Plan(
@@ -70,7 +70,7 @@ def test_a_fake_task_reaches_the_collector_files(tmp_path: Path, running: str) -
     )
     assert isinstance(sink, OtelTelemetry)
     handler = sink.log_handler()
-    logger = logging.getLogger("application_creator")
+    logger = logging.getLogger("buildia")
     level = logger.level
     logger.setLevel(logging.INFO)  # 入口の basicConfig と同じ。タスクの中のログは INFO で出る
     logger.addHandler(handler)

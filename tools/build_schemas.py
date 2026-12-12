@@ -10,13 +10,13 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from application_creator.core.api_changes import AcceptedBreaks
-from application_creator.core.cloud_task import CloudResult, CloudTask
-from application_creator.core.evaluation import EvalConfig, ExperimentResults, Problem, Ratings
-from application_creator.core.feature import ExecPlan, Findings, ImplementationReport, ProjectInfo, TaskList
-from application_creator.core.interview import ListenerTurn, ResearchNotes
-from application_creator.core.plan import Plan
-from application_creator.core.proposals import ActiveConfig, Proposal
+from buildia.core.api_changes import AcceptedBreaks
+from buildia.core.cloud_task import CloudResult, CloudTask
+from buildia.core.evaluation import EvalConfig, ExperimentResults, Problem, Ratings
+from buildia.core.feature import ExecPlan, Findings, ImplementationReport, ProjectInfo, TaskList
+from buildia.core.interview import ListenerTurn, ResearchNotes
+from buildia.core.plan import Plan
+from buildia.core.proposals import ActiveConfig, Proposal
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS: dict[str, type[BaseModel]] = {

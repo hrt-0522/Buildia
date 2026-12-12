@@ -1,11 +1,11 @@
-"""プロダクトのイメージ（基本設計書 9.1 節）：Application Creator の土台のイメージの上に、プロダクトの道具を足す。"""
+"""プロダクトのイメージ（基本設計書 9.1 節）：Buildia の土台のイメージの上に、プロダクトの道具を足す。"""
 
 import subprocess
 from pathlib import Path
 
-from application_creator.adapters.containers import vm_free_disk_mb
-from application_creator.adapters.images import build_product_image, prune_application_creator_images
-from application_creator.runner.single_run import run_check
+from buildia.adapters.containers import vm_free_disk_mb
+from buildia.adapters.images import build_product_image, prune_buildia_images
+from buildia.runner.single_run import run_check
 
 
 def test_product_tools_are_added_on_top_of_the_agent_image(agent_image: str, tmp_path: Path) -> None:
@@ -36,15 +36,15 @@ def test_a_writable_check_can_fix_files_and_a_gate_cannot(agent_image: str, work
     assert "a+b" in (worktree / "src/app.py").read_text()
 
 
-def test_old_application_creator_images_are_removed_and_the_current_one_is_kept(agent_image: str) -> None:
-    subprocess.run(["docker", "tag", agent_image, "application-creator-agent:old000000000"], check=True)
-    removed = prune_application_creator_images(keep={agent_image})
-    assert "application-creator-agent:old000000000" in removed
+def test_old_buildia_images_are_removed_and_the_current_one_is_kept(agent_image: str) -> None:
+    subprocess.run(["docker", "tag", agent_image, "buildia-agent:old000000000"], check=True)
+    removed = prune_buildia_images(keep={agent_image})
+    assert "buildia-agent:old000000000" in removed
     names = subprocess.run(
         ["docker", "images", "--format", "{{.Repository}}:{{.Tag}}"], capture_output=True, text=True, check=True
     ).stdout.split()
     assert agent_image in names
-    assert "application-creator-agent:old000000000" not in names
+    assert "buildia-agent:old000000000" not in names
 
 
 def test_the_vm_free_disk_can_be_measured(agent_image: str) -> None:

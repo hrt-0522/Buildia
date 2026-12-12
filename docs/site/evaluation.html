@@ -10,7 +10,7 @@
 <!-- docs/evaluation.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -58,9 +58,9 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">APPLICATION CREATOR · 評価の設計</div>
+  <div class="kicker">BUILDIA · 評価の設計</div>
   <h1>評価の設計</h1>
-  <p class="lead">Application Creator が前より上手にアプリを作れるようになったか、設定 A と B のどちらが良いかを、外から確かめる仕組み。ループの中の関門とは別に、隠した受け入れテストで採点する。</p>
+  <p class="lead">Buildia が前より上手にアプリを作れるようになったか、設定 A と B のどちらが良いかを、外から確かめる仕組み。ループの中の関門とは別に、隠した受け入れテストで採点する。</p>
   <dl class="meta">
     <dt>状態</dt><dd><span class="badge ok">今</span> 問題のセット・設定・実験・機械の採点・LLM の採点と人の採点・合い方・画面（M15）、プロダクトの評価（M16）、設定の直しの案と人の採用（M17）ができた。作り物の役で確かめたあと、本物の役で最初の実験を回した（#165）。人の採点は成果物ができてから（#170）</dd>
     <dt>関係する文書</dt><dd><a href="observability.html">観測の設計</a>・<a href="quality.html">品質の要件</a>・<a href="basic-design.html#gates">基本設計書：品質ゲート</a>・<a href="testing.html">テストの方針</a></dd>
@@ -69,7 +69,7 @@
 
 <section id="about">
 <h2><span class="num">1</span>この文書について</h2>
-<p>Application Creator（道具そのもの）の出来を測る仕組みを表す。ループの中の関門（CI・テストが先に落ちたか・差分の範囲・形の検査・レビュー役）は <a href="basic-design.html#gates">基本設計書の品質ゲート</a> にある。ここで書くのは、ループの外から結果を採点する「外からの採点」。記録の形は <a href="observability.html">観測の設計</a> の約束 3（<code>gen_ai.evaluation.result</code>）に合わせる。お手本は Textbook Creator の評価の設計（docs/design/evaluation.md）。</p>
+<p>Buildia（道具そのもの）の出来を測る仕組みを表す。ループの中の関門（CI・テストが先に落ちたか・差分の範囲・形の検査・レビュー役）は <a href="basic-design.html#gates">基本設計書の品質ゲート</a> にある。ここで書くのは、ループの外から結果を採点する「外からの採点」。記録の形は <a href="observability.html">観測の設計</a> の約束 3（<code>gen_ai.evaluation.result</code>）に合わせる。お手本は Textbook Creator の評価の設計（docs/design/evaluation.md）。</p>
 </section>
 
 <section id="question">
@@ -183,7 +183,7 @@
 <h2><span class="num">6</span>実験の流れ</h2>
 <div class="flow" aria-hidden="true"><span class="step human">問題のセットと設定を選ぶ</span><span class="arrow">→</span><span class="step">置き場を作る</span><span class="arrow">→</span><span class="step">役がふだんどおり解く</span><span class="arrow">→</span><span class="step">隠したテストで採点</span><span class="arrow">→</span><span class="step">記録に出す</span><span class="arrow">→</span><span class="step human">画面で比べる</span></div>
 <ol>
-<li><code>python -m application_creator.evaluation run --suite &lt;名前&gt;@v&lt;版&gt; --config &lt;A&gt; --config &lt;B&gt; --root &lt;置き場所&gt; [--fake] [--repeat N]</code> で始める。どの問題も、設定ごとに 1 回ずつ解く（くり返しの回数は <code>--repeat</code> で増やせる）。台帳にない版と、中身が台帳と違う版は断る</li>
+<li><code>python -m buildia.evaluation run --suite &lt;名前&gt;@v&lt;版&gt; --config &lt;A&gt; --config &lt;B&gt; --root &lt;置き場所&gt; [--fake] [--repeat N]</code> で始める。どの問題も、設定ごとに 1 回ずつ解く（くり返しの回数は <code>--repeat</code> で増やせる）。台帳にない版と、中身が台帳と違う版は断る</li>
 <li>問題 × 設定 × くり返しごとに、実験の置き場（<code>runs/&lt;問題&gt;/&lt;設定&gt;/r&lt;N&gt;/</code>）に手元の git（bare）を作り、<code>issue</code> なら seed を入れる。<code>request</code> は要求書から機能のグラフを、<code>issue</code> は Issue の本文から改善項目を始める。PR・CI・マージは、手元の git の上で本番と同じ流れで動く（<code>adapters/local_forge.py</code>。CI は、そのコミットの project.json の <code>test_command</code> を、本物の回ではネットワークを切ったコンテナで動かす）</li>
 <li>役が仕事を終えたら（マージか、人の確認待ちか、時間切れ）、main を新しく clone し、<code>hidden/</code> を写して、受け入れテストを動かす（本物の回ではネットワークを切ったコンテナ）。出力は <code>accept.log</code></li>
 <li>採点を観測に出し（下の表）、実験の置き場に <code>results.json</code> を残す（形は <code>schemas/eval-results.schema.json</code>）</li>
@@ -291,7 +291,7 @@
 
 <section id="screen">
 <h2><span class="num">9</span>画面</h2>
-<p>評価の画面（<code>/p/&lt;アプリ&gt;/evaluation</code>）は、設定のバージョンごとの行で、関門の結果（今の枠）に外からの採点を足す。外からの採点は、観測の記録（トレースの中の評価の記録）から設定のバージョンごとに平均する（<code>adapters/analysis.py</code>）。実験は Application Creator の設定を比べるもので、プロダクトを問わないので、プロダクトでは絞らない。</p>
+<p>評価の画面（<code>/p/&lt;アプリ&gt;/evaluation</code>）は、設定のバージョンごとの行で、関門の結果（今の枠）に外からの採点を足す。外からの採点は、観測の記録（トレースの中の評価の記録）から設定のバージョンごとに平均する（<code>adapters/analysis.py</code>）。実験は Buildia の設定を比べるもので、プロダクトを問わないので、プロダクトでは絞らない。</p>
 <ul>
 <li>行：設定のバージョン（名前があれば名前）</li>
 <li>列：受け入れテストの合格の割合・マージまで行った割合・試行の平均・人の確認待ちの割合・関門の甘さ・額・時間・LLM の点（確かめていなければその旨）</li>
@@ -341,7 +341,7 @@
 <li>LLM の採点役の点（<code>judge.*</code>）は読まない。合否はエージェントに判断させない</li>
 <li>案は <code>&lt;root&gt;/proposals/&lt;ID&gt;.json</code>（形は <code>schemas/config-proposal.schema.json</code>）。ID は <code>&lt;実験&gt;-&lt;設定&gt;</code>。同じ案を出し直しても、人が決めたことは上書きしない</li>
 <li>根拠として、問題ごとの点（基準・案・差）と全体の平均、良くなった点の名前を残す</li>
-<li>出し直すときは <code>python -m application_creator.evaluation propose --experiment &lt;ID&gt; --root &lt;置き場所&gt; [--baseline &lt;名前&gt;]</code></li>
+<li>出し直すときは <code>python -m buildia.evaluation propose --experiment &lt;ID&gt; --root &lt;置き場所&gt; [--baseline &lt;名前&gt;]</code></li>
 </ul>
 <h3>人が決める</h3>
 <p>画面「設定の直しの案」（<code>/p/&lt;アプリ&gt;/proposals</code>）か API（<code>/api/v1/proposals</code>・<code>/api/v1/config</code>、<a href="api.html">API の設計</a>）で決める。どれも確かめてから決まる。</p>
@@ -385,7 +385,7 @@
 <section id="money">
 <h2><span class="num">11</span>実験の利用枠</h2>
 <p>本物の役で実験を回すと、Claude の利用枠を使う。どの枠で回すか（本番と同じプランの枠か、実験だけ別の鍵か）は、始める前に人が決める（M15 の Issue #117）。</p>
-<p>2026-12-11 に人が決めた：<strong>本番と同じ Claude のプランの枠で回す</strong>。別の鍵や上限は作らない。そのぶん、実験は小さく始める。最初の実験（#165）は <code>starter@v1</code> の 3 問を <code>baseline</code> と <code>careful</code> で 1 回ずつ（6 回）、同時に動かす役は 1 つ（常駐の fleet と合わせて 2 つまで）。Mac の受け口で <code>tools/try_real_eval.py</code> を動かす。置き場所は常駐と同じ application-creator-home なので、結果は常駐の画面の「評価」に出て、人はそこで点を付ける。利用枠の上限に当たった回は、その回の結果（止まった・時間切れ）として残る。</p>
+<p>2026-12-11 に人が決めた：<strong>本番と同じ Claude のプランの枠で回す</strong>。別の鍵や上限は作らない。そのぶん、実験は小さく始める。最初の実験（#165）は <code>starter@v1</code> の 3 問を <code>baseline</code> と <code>careful</code> で 1 回ずつ（6 回）、同時に動かす役は 1 つ（常駐の fleet と合わせて 2 つまで）。Mac の受け口で <code>tools/try_real_eval.py</code> を動かす。置き場所は常駐と同じ buildia-home なので、結果は常駐の画面の「評価」に出て、人はそこで点を付ける。利用枠の上限に当たった回は、その回の結果（止まった・時間切れ）として残る。</p>
 </section>
 
 <section id="first-real">
@@ -471,7 +471,7 @@
 
 <section id="products">
 <h2><span class="num">13</span>プロダクトの評価（M16）</h2>
-<p>Application Creator が作るプロダクトが AI のモデルを使うなら、同じ考え方の評価を、土台役が最初から作る（<a href="basic-design.html#improvement">基本設計書 11.7</a>）。</p>
+<p>Buildia が作るプロダクトが AI のモデルを使うなら、同じ考え方の評価を、土台役が最初から作る（<a href="basic-design.html#improvement">基本設計書 11.7</a>）。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -516,7 +516,7 @@
 </ul>
 </section>
 
-<footer class="doc-footer">Application Creator · docs/evaluation.md</footer>
+<footer class="doc-footer">Buildia · docs/evaluation.md</footer>
 
 </main>
 </div>

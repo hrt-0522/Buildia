@@ -8,12 +8,12 @@ import build_openapi
 import pytest
 from fastapi.testclient import TestClient
 
-from application_creator.adapters import products
-from application_creator.core import telemetry as t
-from application_creator.core.products import ProductInfo
-from application_creator.server.__main__ import main as server_main
-from application_creator.server.app import create_root_app
-from application_creator.server.keys import KeyStore
+from buildia.adapters import products
+from buildia.core import telemetry as t
+from buildia.core.products import ProductInfo
+from buildia.server.__main__ import main as server_main
+from buildia.server.app import create_root_app
+from buildia.server.keys import KeyStore
 from tests.helpers import RecordingTelemetry
 from tests.server.signin import key_for, signed_in, with_cookie
 

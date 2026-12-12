@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters.state import StateStore
-from application_creator.core import telemetry as t
-from application_creator.core.models import FakeAction, RoleSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.runner.__main__ import main
-from application_creator.runner.fleet import Fleet
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core import telemetry as t
+from buildia.core.models import FakeAction, RoleSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.runner.__main__ import main
+from buildia.runner.fleet import Fleet
+from buildia.runner.loop import Runner
 from tests.adapters.test_analysis import Record, log_line
 from tests.helpers import InlineExecutor, RecordingTelemetry, make_repo
 from tests.runner.test_improvement import E2E_LOG, SignalForge, setup

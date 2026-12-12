@@ -11,18 +11,18 @@ from pathlib import Path
 
 import pytest
 
-from application_creator.adapters import proposals as store
-from application_creator.core.models import FakeAction, RoleSpec, RunRecord, RunSpec
-from application_creator.core.plan import NodeSpec, Plan, TaskSpec
-from application_creator.core.proposals import ActiveConfig, production_version
-from application_creator.evaluation.__main__ import main as eval_main
-from application_creator.evaluation.harness import run_experiment
-from application_creator.evaluation.inline import InlineChecker, InlineExecutor
-from application_creator.evaluation.proposals import propose
-from application_creator.evaluation.suites import DEFAULT_EVALS, SuiteError, load_config
-from application_creator.roles import config_snapshot
-from application_creator.runner import __main__ as runner_main
-from application_creator.server.app import create_root_app
+from buildia.adapters import proposals as store
+from buildia.core.models import FakeAction, RoleSpec, RunRecord, RunSpec
+from buildia.core.plan import NodeSpec, Plan, TaskSpec
+from buildia.core.proposals import ActiveConfig, production_version
+from buildia.evaluation.__main__ import main as eval_main
+from buildia.evaluation.harness import run_experiment
+from buildia.evaluation.inline import InlineChecker, InlineExecutor
+from buildia.evaluation.proposals import propose
+from buildia.evaluation.suites import DEFAULT_EVALS, SuiteError, load_config
+from buildia.roles import config_snapshot
+from buildia.runner import __main__ as runner_main
+from buildia.server.app import create_root_app
 from tests.helpers import RecordingTelemetry, make_repo
 from tests.server.signin import signed_in
 
@@ -114,7 +114,7 @@ def experiment(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
 def test_a_better_config_becomes_a_proposal_and_production_changes_only_on_adoption(
     experiment: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    caplog.set_level(logging.INFO, logger="application_creator")
+    caplog.set_level(logging.INFO, logger="buildia")
     root, experiment_id = experiment
     active_before = (root / "config" / "active.json").read_bytes()
     snapshot = config_snapshot()

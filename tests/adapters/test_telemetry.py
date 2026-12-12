@@ -6,9 +6,9 @@ from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from application_creator.adapters import telemetry as adapter
-from application_creator.core import telemetry as t
-from application_creator.core.trace import Span, SpanLink, new_span_id, new_trace_id
+from buildia.adapters import telemetry as adapter
+from buildia.core import telemetry as t
+from buildia.core.trace import Span, SpanLink, new_span_id, new_trace_id
 
 STAMP = t.VersionStamp(product="todo", feature_id="F001", task_id="F001-T001", attempt=1, config_version="abc")
 
@@ -16,7 +16,7 @@ STAMP = t.VersionStamp(product="todo", feature_id="F001", task_id="F001-T001", a
 def make() -> tuple[adapter.OtelTelemetry, InMemorySpanExporter, InMemoryMetricReader, InMemoryLogRecordExporter]:
     spans, metrics, logs = InMemorySpanExporter(), InMemoryMetricReader(), InMemoryLogRecordExporter()
     sink = adapter.OtelTelemetry.build(
-        service_name="application-creator-runner",
+        service_name="buildia-runner",
         service_version="deadbeef",
         span_exporter=spans,
         metric_reader=metrics,
@@ -78,7 +78,7 @@ def test_the_resource_has_service_version_and_the_schema_url() -> None:
     sink.span(a_span(), STAMP)
     (out,) = spans.get_finished_spans()
     assert out.resource.attributes["service.version"] == "deadbeef"
-    assert out.resource.attributes["service.name"] == "application-creator-runner"
+    assert out.resource.attributes["service.name"] == "buildia-runner"
     assert out.resource.schema_url == t.SCHEMA_URL
 
 

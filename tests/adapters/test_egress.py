@@ -6,10 +6,10 @@ from unittest.mock import MagicMock
 import docker.errors
 import pytest
 
-from application_creator.adapters import collector, egress
-from application_creator.core import egress as rules
+from buildia.adapters import collector, egress
+from buildia.core import egress as rules
 
-IMAGE = "application-creator-agent:abc"
+IMAGE = "buildia-agent:abc"
 
 
 def network(name: str, internal: bool) -> MagicMock:
@@ -53,7 +53,7 @@ def test_the_inside_network_is_internal_and_the_proxy_joins_both_sides() -> None
     args, kwargs = client.containers.run.call_args
     assert args[0] == IMAGE
     assert kwargs["name"] == egress.NAME
-    assert kwargs["entrypoint"] == ["python", "-m", "application_creator.agent.egress"]
+    assert kwargs["entrypoint"] == ["python", "-m", "buildia.agent.egress"]
     assert kwargs["user"] == "agent"
     assert kwargs["cap_drop"] == ["ALL"]
     assert kwargs["security_opt"] == ["no-new-privileges"]

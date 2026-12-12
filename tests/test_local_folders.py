@@ -1,4 +1,4 @@
-"""Mac の置き場所の既定は、新しい名前（application-creator-home）にする（#188、#94）。"""
+"""Mac の置き場所の既定は、新しい名前（buildia-home）にする（#188、#94）。"""
 
 from pathlib import Path
 
@@ -6,7 +6,7 @@ import try_real_eval
 import try_service
 import try_speed
 
-HOME = Path.home() / "Private" / "Tech" / "Dev" / "application-creator-home"
+HOME = Path.home() / "Private" / "Tech" / "Dev" / "buildia-home"
 
 
 def test_the_resident_root_defaults_to_the_new_name() -> None:

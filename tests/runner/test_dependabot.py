@@ -4,10 +4,10 @@ import json
 import subprocess
 from pathlib import Path
 
-from application_creator.adapters.state import StateStore
-from application_creator.core.models import FakeAction
-from application_creator.roles import dependency_task
-from application_creator.runner.loop import Runner
+from buildia.adapters.state import StateStore
+from buildia.core.models import FakeAction
+from buildia.roles import dependency_task
+from buildia.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, make_origin
 
 PROJECT = json.dumps({"test_command": "python -m pytest -q", "format_command": "true"})

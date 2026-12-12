@@ -10,7 +10,7 @@
 <!-- docs/operations.md から tools/build_docs.py で作った。直接書き換えない -->
 <div class="site">
 <aside class="sidebar">
-  <a class="site-title" href="index.html">Application Creator<span>設計文書</span></a>
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
@@ -52,9 +52,9 @@
 <main class="content">
 
 <header class="doc-header">
-  <div class="kicker">APPLICATION CREATOR · 運用の手順</div>
+  <div class="kicker">BUILDIA · 運用の手順</div>
   <h1>運用の手順</h1>
-  <p class="lead">Mac に常駐する Application Creator の配置と、設置・更新・止め方・起こし方、止まったときにすること、リリースとバージョンの決まり。</p>
+  <p class="lead">Mac に常駐する Buildia の配置と、設置・更新・止め方・起こし方、止まったときにすること、リリースとバージョンの決まり。</p>
   <dl class="meta">
     <dt>関係する文書</dt><dd><a href="slo.html">監視の目標（SLO）</a>・<a href="postmortems.html">障害の振り返り</a>・<a href="observability.html">観測の設計</a></dd>
   </dl>
@@ -62,13 +62,13 @@
 
 <section id="about">
 <h2><span class="num">1</span>この文書について</h2>
-<p>Application Creator を動かし続けるための今の手順を表す。コードや動かし方を変えた PR で一緒に直す。何を見て、どうなったら知らせるかは <a href="slo.html">監視の目標（SLO）</a>、起きた障害の記録は <a href="postmortems.html">障害の振り返り</a> にある。お手本は Textbook Creator の運用の手順（docs/operations/runbook.md）。</p>
+<p>Buildia を動かし続けるための今の手順を表す。コードや動かし方を変えた PR で一緒に直す。何を見て、どうなったら知らせるかは <a href="slo.html">監視の目標（SLO）</a>、起きた障害の記録は <a href="postmortems.html">障害の振り返り</a> にある。お手本は Textbook Creator の運用の手順（docs/operations/runbook.md）。</p>
 </section>
 
 <section id="rules">
 <h2><span class="num">2</span>決まり</h2>
 <ul>
-<li>Mac で動かすもの（Colima・キーチェーン・本物の役・launchd）は、<strong>Mac の受け口</strong>に頼む。接続済みのフォルダ（Mac の Application Creator の写し）の <code>runs/jobs/&lt;ID&gt;.json</code> に依頼を置くと、見張りが動かす。人にコマンドを打ってもらわない</li>
+<li>Mac で動かすもの（Colima・キーチェーン・本物の役・launchd）は、<strong>Mac の受け口</strong>に頼む。接続済みのフォルダ（Mac の Buildia の写し）の <code>runs/jobs/&lt;ID&gt;.json</code> に依頼を置くと、見張りが動かす。人にコマンドを打ってもらわない</li>
 <li>人に頼むのは、受け口の見張りが止まっているとき、または見張りの最初の設置だけ。頼むコマンドには必ず <code>&gt; runs/&lt;名前&gt;.log 2&gt;&amp;1</code> を付け、画面の出力を写してもらわない</li>
 <li>自動の仕事は止めない（<a href="crosscutting.html#never-stop">止めない・再開する</a>）。利用枠・メモリ・ディスクの待ちは設計どおりの待ち。モデルを下げて急がせない</li>
 <li>回り続けているものを見つけたら、すぐ止める（試しなら <code>runs/jobs/stop/&lt;ID&gt;</code>、プロダクトなら画面の止めるスイッチ）</li>
@@ -92,37 +92,37 @@
 <td>受け口の見張り</td>
 <td>Mac（launchd）</td>
 <td>依頼のファイルを拾い、<code>update</code>（git pull と uv sync）と <code>try</code>（<code>tools/try_*.py</code>）を 1 つずつ動かす。2 秒ごとに見る。手が空いていれば 6 時間ごとに、作り直せるキャッシュを片付ける（下の「ディスクが足りない」）</td>
-<td>launchd のラベル <code>dev.application-creator.jobs</code>。<code>python -m application_creator.jobs watch</code></td>
+<td>launchd のラベル <code>dev.buildia.jobs</code>。<code>python -m buildia.jobs watch</code></td>
 </tr>
 <tr>
 <td>サーバー</td>
 <td>Mac（launchd）</td>
 <td>画面と API を出す。fleet の生きている印を見張り、30 秒より古ければ起こし直す。Mac の中（127.0.0.1）にだけ開く</td>
-<td>launchd のラベル <code>dev.application-creator.server</code>。ふつうは <code>http://127.0.0.1:8765</code>（ふさがっていれば 8775 までの次の空き）</td>
+<td>launchd のラベル <code>dev.buildia.server</code>。ふつうは <code>http://127.0.0.1:8765</code>（ふさがっていれば 8775 までの次の空き）</td>
 </tr>
 <tr>
 <td>fleet（ランナー）</td>
 <td>Mac（サーバーが別のセッションで起こす）</td>
 <td>登録したプロダクトのグラフをまとめて動かす。push・PR・マージ・リポジトリの作成をする。サーバーを止めても止まらない。置き場所ごとに 1 つだけ（ロック）</td>
-<td><code>python -m application_creator.runner fleet --root &lt;root&gt; --github</code>。生きている印は <code>&lt;root&gt;/fleet.json</code></td>
+<td><code>python -m buildia.runner fleet --root &lt;root&gt; --github</code>。生きている印は <code>&lt;root&gt;/fleet.json</code></td>
 </tr>
 <tr>
 <td>役のコンテナ</td>
 <td>Colima の Docker</td>
 <td>1 つの役の 1 つのタスクだけをして捨てられる。同時に全体で 2 つまで。メモリの上限 1.5GB。GitHub の書き込み権限は無い</td>
-<td>イメージ <code>application-creator-agent:&lt;指紋&gt;</code>。本物の役は、外へ直接出られないネットワーク <code>application-creator-agents</code> にだけ入る。作り物の役はネットワークを使わない</td>
+<td>イメージ <code>buildia-agent:&lt;指紋&gt;</code>。本物の役は、外へ直接出られないネットワーク <code>buildia-agents</code> にだけ入る。作り物の役はネットワークを使わない</td>
 </tr>
 <tr>
 <td>Collector</td>
 <td>Colima の Docker</td>
 <td>OTLP を受け、ファイルに書く。受け口は Mac の中（<code>127.0.0.1:14318</code>）だけ。役のコンテナからは <code>http://collector:4318</code></td>
-<td>コンテナ <code>application-creator-collector</code>、ネットワーク <code>application-creator</code>（本物の役を動かすときは <code>application-creator-agents</code> にもつなぐ）、メモリの上限 256MB、落ちたら Docker が起こし直す</td>
+<td>コンテナ <code>buildia-collector</code>、ネットワーク <code>buildia</code>（本物の役を動かすときは <code>buildia-agents</code> にもつなぐ）、メモリの上限 256MB、落ちたら Docker が起こし直す</td>
 </tr>
 <tr>
 <td>通信を絞るプロキシ</td>
 <td>Colima の Docker</td>
 <td>本物の役のコンテナから外へ出る、ただ 1 つの道。Anthropic の API とパッケージの置き場だけを通す（調査役の口は、公開の名前の 443 番ならどこでも）。Mac の側にはポートを開かない</td>
-<td>コンテナ <code>application-creator-egress</code>（エージェントのイメージ）、ネットワーク <code>application-creator</code> と <code>application-creator-agents</code>、メモリの上限 64MB、落ちたら Docker が起こし直す</td>
+<td>コンテナ <code>buildia-egress</code>（エージェントのイメージ）、ネットワーク <code>buildia</code> と <code>buildia-agents</code>、メモリの上限 64MB、落ちたら Docker が起こし直す</td>
 </tr>
 <tr>
 <td>秘密</td>
@@ -132,8 +132,8 @@
 </tr>
 </tbody>
 </table>
-<p>常駐の置き場所（<code>&lt;root&gt;</code>）は <code>~/Private/Tech/Dev/application-creator-home</code>。Colima がコンテナに見せるのはホームの下だけなので、マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（<code>/var/folders/…</code>）に置かない。</p>
-<p>作業ツリーは <code>~/Private/Tech/Dev/application-creator</code>。2026-12-12 に、前の名前（baton で始まる 2 つのフォルダ）から移した（<a href="adr/0059-rename-local-folders.html">ADR 0059</a>）。フォルダを移すときは、常駐を止め（<code>try_service.py --stop</code>）、<code>mv</code> で移し、置き場所の中の絶対の道（取り込んだプロダクトのシンボリックリンク、git の worktree）を新しい道に直し、<code>uv sync</code> で venv を作り直し、受け口（<code>python -m application_creator.jobs install</code>）と常駐（<code>try_service.py</code>）を置き直す。launchd の plist は絶対の道を持つので、置き直さないと古い道を指したままになる。</p>
+<p>常駐の置き場所（<code>&lt;root&gt;</code>）は <code>~/Private/Tech/Dev/buildia-home</code>。Colima がコンテナに見せるのはホームの下だけなので、マウントするもの（作業ツリー・入力・記録）を macOS の一時フォルダ（<code>/var/folders/…</code>）に置かない。</p>
+<p>作業ツリーは <code>~/Private/Tech/Dev/buildia</code>、常駐の置き場所は <code>~/Private/Tech/Dev/buildia-home</code>。2026-12-12 に、baton で始まる 2 つのフォルダから application-creator で始まるフォルダへ（<a href="adr/0059-rename-local-folders.html">ADR 0059</a>）、さらに名前を Buildia に変えて今のフォルダへ移した（<a href="adr/0061-rename-to-buildia.html">ADR 0061</a>）。フォルダを移すときは、常駐を止め（<code>try_service.py --stop</code>）、<code>mv</code> で移し、置き場所の中の絶対の道（取り込んだプロダクトのシンボリックリンク、git の worktree）を新しい道に直し、<code>uv sync</code> で venv を作り直し、受け口（<code>python -m buildia.jobs install</code>）と常駐（<code>try_service.py</code>）を置き直す。launchd の plist は絶対の道を持つので、置き直さないと古い道を指したままになる。</p>
 <h3>記録とログの置き場</h3>
 <table class="label-first">
 <thead>
@@ -251,7 +251,7 @@
 <ul>
 <li><code>try_service.py</code> は、画面の鍵がまだ無ければ作り、ログインの URL を <code>runs/M8-try/login.txt</code>（本人だけが読める）に書く。ポートが変わったときは、同じ鍵のまま URL のポートだけを書き直す。確かめに使う既存のアプリは、登録されているものから選ぶ（無ければ飛ばす）。fleet が起きるのは最大 15 分待つ（役のイメージを作り直すため）。画面のポートは、動いている自分のサーバーのもの、なければ前に使ったもの（<code>checks.json</code> の <code>url</code>）を選び、URL がなるべく変わらないようにする。その URL を一度開けば、ブラウザがクッキーで覚える（30 日）</li>
 <li>CLI と MCP の鍵は、画面の「鍵」（<code>/keys</code>、admin の操作）で作る・取り消す（<a href="manual.html#cli-mcp">使い方：CLI と MCP から使う</a>）</li>
-<li>鍵を無くした・漏れたときは、画面の「鍵」で取り消す。画面の鍵そのものが漏れたとき（画面から自分の鍵は取り消せない）は、受け口で <code>python -m application_creator.server keys list --root &lt;root&gt;</code> と <code>keys revoke</code> を頼み、もう一度 <code>try_service.py</code> を頼む</li>
+<li>鍵を無くした・漏れたときは、画面の「鍵」で取り消す。画面の鍵そのものが漏れたとき（画面から自分の鍵は取り消せない）は、受け口で <code>python -m buildia.server keys list --root &lt;root&gt;</code> と <code>keys revoke</code> を頼み、もう一度 <code>try_service.py</code> を頼む</li>
 <li>試しの道具（<code>try_*.py</code>）は、動く間だけ使う CLI の鍵を作り、終わったら取り消す</li>
 <li>書き換える操作は <code>&lt;root&gt;/audit.jsonl</code> に残る（断ったものも）</li>
 </ul>
@@ -259,31 +259,31 @@
 <ul>
 <li><code>run</code>・<code>feature</code>・<code>daemon</code>・<code>fleet</code> に <code>--telemetry</code> を付けると、ランナーが Collector のコンテナを起こし（動いていればそのまま）、ランナーと役のコンテナの送り先にする（<code>adapters/collector.py</code>）</li>
 <li>サーバーが起こす常駐の fleet には <code>--telemetry</code> を付ける。Collector を起こせない（Colima が止まっているなど）ときは、記録を送らずに動き続ける。Mac でのメモリは #139 で測る</li>
-<li>SLO をその場で計算するには <code>python -m application_creator.runner slo --root &lt;root&gt;</code>（<a href="slo.html#calc">監視の目標</a>）</li>
-<li>止めるときは Colima の Docker で <code>application-creator-collector</code> を止める。記録のファイルは残る</li>
+<li>SLO をその場で計算するには <code>python -m buildia.runner slo --root &lt;root&gt;</code>（<a href="slo.html#calc">監視の目標</a>）</li>
+<li>止めるときは Colima の Docker で <code>buildia-collector</code> を止める。記録のファイルは残る</li>
 </ul>
 <h3>通信を絞るプロキシ</h3>
 <ul>
 <li>本物の役を動かすランナー（<code>run</code>・<code>feature</code>・<code>daemon</code>・<code>fleet</code>）は、動き出すときにプロキシのコンテナを起こす（動いていればそのまま。イメージが変わったら起こし直す）。起こせなければ、本物の役を動かさずに止まる（<code>adapters/egress.py</code>）</li>
-<li>役のコンテナは <code>application-creator-agents</code>（internal）にだけ入り、<code>HTTPS_PROXY=http://egress:3128</code> で外へ出る。Web を読む道具を持つ調査役だけ <code>http://egress:3129</code>。Collector も、このネットワークにつなぐ</li>
-<li>通した・断ったことは、プロキシのコンテナのログに名前とポートだけ残る（<code>docker logs application-creator-egress</code>）。ヘッダーと中身は残さない</li>
-<li>プロダクトが別の置き場（例：<code>github.com</code>）を要るときは、fleet の環境変数 <code>APPLICATION_CREATOR_EGRESS_ALLOW</code> にカンマ区切りで足す。名前だけ（アドレス・ワイルドカード・ポートは断る）</li>
+<li>役のコンテナは <code>buildia-agents</code>（internal）にだけ入り、<code>HTTPS_PROXY=http://egress:3128</code> で外へ出る。Web を読む道具を持つ調査役だけ <code>http://egress:3129</code>。Collector も、このネットワークにつなぐ</li>
+<li>通した・断ったことは、プロキシのコンテナのログに名前とポートだけ残る（<code>docker logs buildia-egress</code>）。ヘッダーと中身は残さない</li>
+<li>プロダクトが別の置き場（例：<code>github.com</code>）を要るときは、fleet の環境変数 <code>BUILDIA_EGRESS_ALLOW</code> にカンマ区切りで足す。名前だけ（アドレス・ワイルドカード・ポートは断る）</li>
 <li>Colima の上での確かめは、受け口で <code>try_egress.py</code>（<code>runs/M14-egress/checks.json</code>）。常駐のプロキシとは別の名前で起こし、終わったら片付ける</li>
-<li>止めるときは Colima の Docker で <code>application-creator-egress</code> を止める。止めたままだと、次に動き出したランナーが起こし直す</li>
+<li>止めるときは Colima の Docker で <code>buildia-egress</code> を止める。止めたままだと、次に動き出したランナーが起こし直す</li>
 </ul>
 <h3>評価の実験</h3>
 <p>設定 A と B のどちらが良いかを、問題のセットで比べる（<a href="evaluation.html">評価の設計</a>）。本番の状態・記録・GitHub には触れない。</p>
 <ul>
 <li>作り物の役で器を確かめる：受け口に <code>{&quot;kind&quot;: &quot;try&quot;, &quot;script&quot;: &quot;try_eval.py&quot;, &quot;args&quot;: []}</code>。<code>runs/M15-eval/checks.json</code> の <code>ok</code> を見る。利用枠は使わない</li>
-<li>手で回す：<code>python -m application_creator.evaluation run --suite starter@v1 --config baseline --config sloppy --fake --root &lt;実験の root&gt;</code>。<code>--repeat N</code> でくり返し、<code>--problem &lt;名前&gt;</code> で問題を絞る</li>
+<li>手で回す：<code>python -m buildia.evaluation run --suite starter@v1 --config baseline --config sloppy --fake --root &lt;実験の root&gt;</code>。<code>--repeat N</code> でくり返し、<code>--problem &lt;名前&gt;</code> で問題を絞る</li>
 <li>本物の役で回す：<code>--fake</code> を外す。Colima とキーチェーンの Claude の鍵が要り、利用枠を使う。どの枠で回すかは人が決めてから（#117）。実験の root はホームの下に置く（Colima が見せるのはホームの下だけ）</li>
-<li>画面に出す：<code>--telemetry</code> を付けると Collector に送る。常駐と同じ root（<code>application-creator-home</code>）を使えば、評価の画面に設定のバージョンごとの外からの採点が並ぶ</li>
+<li>画面に出す：<code>--telemetry</code> を付けると Collector に送る。常駐と同じ root（<code>buildia-home</code>）を使えば、評価の画面に設定のバージョンごとの外からの採点が並ぶ</li>
 <li>問題を直したいとき：版のフォルダは書き換えない。<code>v&lt;N+1&gt;</code> を作り、<code>uv run python tools/lock_suite.py &lt;名前&gt;@v&lt;N+1&gt;</code> で台帳に足す</li>
 </ul>
 <h3>設定の直しの案を決める</h3>
 <p>評価の結果から出た案を、人が読んで決める（<a href="evaluation.html#proposals">評価の設計</a>）。本番の設定が変わるのは、ここで採用したときだけ。</p>
 <ul>
-<li>案が出るところ：評価の実験の終わり（<code>run</code>）。基準は <code>--baseline</code>（今の本番と同じ差分の設定。本番がコードのままなら <code>baseline</code>）。出し直すのは <code>python -m application_creator.evaluation propose --experiment &lt;ID&gt; --root &lt;root&gt;</code>。実験の root は、常駐と同じ root（<code>application-creator-home</code>）にする（案を画面に出すため）</li>
+<li>案が出るところ：評価の実験の終わり（<code>run</code>）。基準は <code>--baseline</code>（今の本番と同じ差分の設定。本番がコードのままなら <code>baseline</code>）。出し直すのは <code>python -m buildia.evaluation propose --experiment &lt;ID&gt; --root &lt;root&gt;</code>。実験の root は、常駐と同じ root（<code>buildia-home</code>）にする（案を画面に出すため）</li>
 <li>読む：画面の「評価」の「設定の直しの案」。問題ごとの点の差（緑は良くなった、赤は悪くなった）と、差分の中身を見る。作り物の役の実験の案には印が付く</li>
 <li>採用する：「採用する」→ 確かめ → 「採用を決める」。<code>&lt;root&gt;/config/active.json</code> が変わる。<strong>効くのは fleet が次に起きたとき</strong>なので、受け口で <code>try_service.py</code> を頼んで起こし直す。fleet のログ（<code>&lt;root&gt;/fleet.log</code>）に「本番の設定：差分 …」と、新しい設定のバージョンが出る</li>
 <li>見送る：「見送る」→ 確かめ。本番は変わらない</li>
@@ -335,7 +335,7 @@
 </tr>
 <tr>
 <td>記録が <code>&lt;root&gt;/telemetry/</code> に増えない</td>
-<td>fleet のログに「Application Creator の Collector ではない」、または <code>Failed to export</code></td>
+<td>fleet のログに「Buildia の Collector ではない」、または <code>Failed to export</code></td>
 <td><code>lsof -iTCP:14318 -sTCP:LISTEN</code> で、そのポートにいるものを確かめる。ほかの道具なら、そちらを止めるか別のポートにする</td>
 </tr>
 <tr>
@@ -376,8 +376,8 @@
 </tbody>
 </table>
 <h3 id="watcher-down">見張りが止まったとき</h3>
-<p>受け口が止まっていると、依頼で直すことができない。人に、Mac の Application Creator の写しで次を打ってもらう（2026-12-08 はこの手順で戻した）。</p>
-<pre><code class="language-bash">git pull --ff-only origin main &gt; runs/watcher-reinstall.log 2&gt;&amp;1 &amp;&amp; uv sync &gt;&gt; runs/watcher-reinstall.log 2&gt;&amp;1 &amp;&amp; uv run python -m application_creator.jobs install &gt;&gt; runs/watcher-reinstall.log 2&gt;&amp;1
+<p>受け口が止まっていると、依頼で直すことができない。人に、Mac の Buildia の写しで次を打ってもらう（2026-12-08 はこの手順で戻した）。</p>
+<pre><code class="language-bash">git pull --ff-only origin main &gt; runs/watcher-reinstall.log 2&gt;&amp;1 &amp;&amp; uv sync &gt;&gt; runs/watcher-reinstall.log 2&gt;&amp;1 &amp;&amp; uv run python -m buildia.jobs install &gt;&gt; runs/watcher-reinstall.log 2&gt;&amp;1
 </code></pre>
 <ul>
 <li><code>install</code> は、前の見張りを外してから置き直す。古い名前（<code>dev.baton.jobs</code>）の見張りが残っていれば外す</li>
@@ -389,7 +389,7 @@
 
 <section id="release">
 <h2><span class="num">6</span>リリースとバージョン</h2>
-<p>Application Creator は 1 人・1 台の Mac で使う道具なので、版番号を付けたリリースはしない。main のコミットがそのまま版になる。</p>
+<p>Buildia は 1 人・1 台の Mac で使う道具なので、版番号を付けたリリースはしない。main のコミットがそのまま版になる。</p>
 <table class="label-first">
 <thead>
 <tr>
@@ -407,8 +407,8 @@
 <td>squash マージのコミット（Conventional Commits の題と PR の番号）が、そのまま変更の記録。別の CHANGELOG は持たない</td>
 </tr>
 <tr>
-<td>Application Creator の版</td>
-<td><code>service.version</code> はコミットの頭 12 桁（<code>git rev-parse --short=12 HEAD</code>）。git でなければ配布の版。環境変数 <code>APPLICATION_CREATOR_VERSION</code> で上書きできる（<code>adapters/telemetry.py</code>）。すべての記録に付く</td>
+<td>Buildia の版</td>
+<td><code>service.version</code> はコミットの頭 12 桁（<code>git rev-parse --short=12 HEAD</code>）。git でなければ配布の版。環境変数 <code>BUILDIA_VERSION</code> で上書きできる（<code>adapters/telemetry.py</code>）。すべての記録に付く</td>
 </tr>
 <tr>
 <td>設定のバージョン</td>
@@ -463,15 +463,15 @@
 <section id="sources">
 <h2><span class="num">8</span>出典</h2>
 <ul>
-<li><code>src/application_creator/jobs/</code>（受け口の見張りと launchd）、<code>src/application_creator/server/launchd.py</code>・<code>supervisor.py</code>（サーバーの常駐と fleet の起こし直し）</li>
+<li><code>src/buildia/jobs/</code>（受け口の見張りと launchd）、<code>src/buildia/server/launchd.py</code>・<code>supervisor.py</code>（サーバーの常駐と fleet の起こし直し）</li>
 <li><code>tools/try_service.py</code>・<code>try_cleanup.py</code>・<code>try_housekeeping.py</code>・<code>try_colima_restart.py</code></li>
-<li><code>src/application_creator/adapters/collector.py</code>（Collector）</li>
-<li><code>src/application_creator/adapters/egress.py</code>・<code>agent/egress.py</code>・<code>core/egress.py</code>（通信を絞るプロキシ）、<code>tools/try_egress.py</code></li>
+<li><code>src/buildia/adapters/collector.py</code>（Collector）</li>
+<li><code>src/buildia/adapters/egress.py</code>・<code>agent/egress.py</code>・<code>core/egress.py</code>（通信を絞るプロキシ）、<code>tools/try_egress.py</code></li>
 <li><a href="https://github.com/hrt-0522/application-creator/issues/124">#124</a></li>
 </ul>
 </section>
 
-<footer class="doc-footer">Application Creator · docs/operations.md</footer>
+<footer class="doc-footer">Buildia · docs/operations.md</footer>
 
 </main>
 </div>

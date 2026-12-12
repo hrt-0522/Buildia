@@ -4,7 +4,7 @@
 
   {"kind": "try", "script": "try_housekeeping.py", "args": []}
 
-見張りが手の空いたときにすることと同じ片付けをする（作り直せるキャッシュだけを消す）。
+見張りが手の空いたときにすることと同じ片付けをする（作り直せるキャッシュと、期間を過ぎた記録。ADR 0107）。
 この試し自身が `uv run` の下で動くので、uv のキャッシュは「uv が動いている」で飛ばすのが正しい振る舞い。
 前後の uv のキャッシュの大きさとディスクの空きを runs/housekeeping-try.json に残す。
 """
@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from application_creator.jobs.housekeeping import Housekeeper
+from application_creator.jobs.housekeeping import HOME, Housekeeper
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "housekeeping-try.json"
@@ -30,7 +30,7 @@ def uv_cache_size() -> str:
 
 def main() -> int:
     before = uv_cache_size()
-    report = Housekeeper(ROOT).run()
+    report = Housekeeper(ROOT, home=HOME if HOME.is_dir() else None).run()
     ok = all(
         isinstance(step, dict) and step.get("exit_code") == 0
         for step in (report["image_prune"], report["builder_prune"])

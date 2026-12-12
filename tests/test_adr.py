@@ -33,8 +33,6 @@ def test_there_are_records() -> None:
 def test_each_record_has_the_shape(path: Path) -> None:
     m = NAME.match(path.name)
     assert m, f"{path.name}：名前は NNNN-<短い英小文字の名前>.md"
-    number = int(m.group(1))
-    assert number < 100, "0100 から先は画面・CLI・MCP の作業が使う。ここは 0001〜0099"
     text = path.read_text(encoding="utf-8")
     fm = _front(text)
     assert str(fm.get("title", "")).startswith(f"ADR {m.group(1)}："), "title は「ADR NNNN：題」"

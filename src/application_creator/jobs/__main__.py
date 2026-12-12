@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from application_creator.jobs import launchd
+from application_creator.jobs.housekeeping import Housekeeper
 from application_creator.jobs.watcher import Watcher
 
 
@@ -39,7 +40,9 @@ def main(argv: list[str]) -> int:
     elif args.command == "uninstall":
         launchd.uninstall()
     else:
-        Watcher(args.root.resolve(), uv=args.uv, restart=restart, env={"PYTHONUNBUFFERED": "1"}).watch()
+        root = args.root.resolve()
+        housekeeper = Housekeeper(root, uv=args.uv)  # 手が空いたときに、作り直せるキャッシュを片付ける
+        Watcher(root, uv=args.uv, restart=restart, env={"PYTHONUNBUFFERED": "1"}, housekeeper=housekeeper).watch()
     return 0
 
 

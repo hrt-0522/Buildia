@@ -89,7 +89,7 @@
 <tr>
 <td>受け口の見張り</td>
 <td>Mac（launchd）</td>
-<td>依頼のファイルを拾い、<code>update</code>（git pull と uv sync）と <code>try</code>（<code>tools/try_*.py</code>）を 1 つずつ動かす。2 秒ごとに見る</td>
+<td>依頼のファイルを拾い、<code>update</code>（git pull と uv sync）と <code>try</code>（<code>tools/try_*.py</code>）を 1 つずつ動かす。2 秒ごとに見る。手が空いていれば 6 時間ごとに、作り直せるキャッシュを片付ける（下の「ディスクが足りない」）</td>
 <td>launchd のラベル <code>dev.application-creator.jobs</code>。<code>python -m application_creator.jobs watch</code></td>
 </tr>
 <tr>
@@ -347,7 +347,7 @@
 <tr>
 <td>ディスクが足りない</td>
 <td>Mac か Colima の VM の空きが 4GB を切り、新しいコンテナを起こさずに待っている。書き込みで <code>No space left on device</code>（Errno 28）</td>
-<td>ランナーは起きるたびに、古いイメージと 24 時間使っていないビルドのキャッシュを消し、VM の空きを Mac に返す（<code>adapters/images.py</code>）。それでも足りなければ、受け口で <code>try_cleanup.py</code> を頼む（ビルドのキャッシュを全部消す。結果は <code>runs/cleanup.json</code>）。観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる</td>
+<td>ランナーは起きるたびに、古いイメージと 24 時間使っていないビルドのキャッシュを消し、VM の空きを Mac に返す（<code>adapters/images.py</code>）。受け口の見張りも、手が空いていれば 6 時間ごとに、名前の無い古い層と 24 時間使っていないビルドのキャッシュを消して VM の空きを Mac に返し、uv のキャッシュを消す（<code>jobs/housekeeping.py</code>。結果は <code>runs/jobs/housekeeping.json</code>）。uv のキャッシュは、Claude のデスクトップアプリか uv が動いている間は消さず、30 分ごとにまた見る。一度だけ動かすなら受け口で <code>try_housekeeping.py</code>（<code>runs/housekeeping-try.json</code>）。それでも足りなければ、受け口で <code>try_cleanup.py</code> を頼む（ビルドのキャッシュを全部消す。結果は <code>runs/cleanup.json</code>）。観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる</td>
 </tr>
 <tr>
 <td>ディスクのあと Docker が I/O エラーを返し続ける</td>
@@ -460,7 +460,7 @@
 <h2><span class="num">8</span>出典</h2>
 <ul>
 <li><code>src/application_creator/jobs/</code>（受け口の見張りと launchd）、<code>src/application_creator/server/launchd.py</code>・<code>supervisor.py</code>（サーバーの常駐と fleet の起こし直し）</li>
-<li><code>tools/try_service.py</code>・<code>try_cleanup.py</code>・<code>try_colima_restart.py</code></li>
+<li><code>tools/try_service.py</code>・<code>try_cleanup.py</code>・<code>try_housekeeping.py</code>・<code>try_colima_restart.py</code></li>
 <li><code>src/application_creator/adapters/collector.py</code>（Collector）</li>
 <li><code>src/application_creator/adapters/egress.py</code>・<code>agent/egress.py</code>・<code>core/egress.py</code>（通信を絞るプロキシ）、<code>tools/try_egress.py</code></li>
 <li><a href="https://github.com/hrt-0522/application-creator/issues/124">#124</a></li>

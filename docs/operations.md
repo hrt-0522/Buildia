@@ -28,7 +28,7 @@ Application Creator を動かし続けるための今の手順を表す。コー
 {.label-first}
 | もの | どこで動くか | 何をするか | 名前・場所 |
 |---|---|---|---|
-| 受け口の見張り | Mac（launchd） | 依頼のファイルを拾い、`update`（git pull と uv sync）と `try`（`tools/try_*.py`）を 1 つずつ動かす。2 秒ごとに見る | launchd のラベル `dev.application-creator.jobs`。`python -m application_creator.jobs watch` |
+| 受け口の見張り | Mac（launchd） | 依頼のファイルを拾い、`update`（git pull と uv sync）と `try`（`tools/try_*.py`）を 1 つずつ動かす。2 秒ごとに見る。手が空いていれば 6 時間ごとに、作り直せるキャッシュを片付ける（下の「ディスクが足りない」） | launchd のラベル `dev.application-creator.jobs`。`python -m application_creator.jobs watch` |
 | サーバー | Mac（launchd） | 画面と API を出す。fleet の生きている印を見張り、30 秒より古ければ起こし直す。Mac の中（127.0.0.1）にだけ開く | launchd のラベル `dev.application-creator.server`。ふつうは `http://127.0.0.1:8765`（ふさがっていれば 8775 までの次の空き） |
 | fleet（ランナー） | Mac（サーバーが別のセッションで起こす） | 登録したプロダクトのグラフをまとめて動かす。push・PR・マージ・リポジトリの作成をする。サーバーを止めても止まらない。置き場所ごとに 1 つだけ（ロック） | `python -m application_creator.runner fleet --root <root> --github`。生きている印は `<root>/fleet.json` |
 | 役のコンテナ | Colima の Docker | 1 つの役の 1 つのタスクだけをして捨てられる。同時に全体で 2 つまで。メモリの上限 1.5GB。GitHub の書き込み権限は無い | イメージ `application-creator-agent:<指紋>`。本物の役は、外へ直接出られないネットワーク `application-creator-agents` にだけ入る。作り物の役はネットワークを使わない |
@@ -152,7 +152,7 @@ main に入った変更で壊れたときは、その PR を戻す PR（`git rev
 | 記録が `<root>/telemetry/` に増えない | fleet のログに「Application Creator の Collector ではない」、または `Failed to export` | `lsof -iTCP:14318 -sTCP:LISTEN` で、そのポートにいるものを確かめる。ほかの道具なら、そちらを止めるか別のポートにする |
 | 利用枠の上限で待っている | ログに戻る時刻 | 何もしない。戻る時刻に続きから動く |
 | メモリかディスクの待ち | ログに待ちの理由 | 待ちが長いなら、下の「ディスクが足りない」 |
-| ディスクが足りない | Mac か Colima の VM の空きが 4GB を切り、新しいコンテナを起こさずに待っている。書き込みで `No space left on device`（Errno 28） | ランナーは起きるたびに、古いイメージと 24 時間使っていないビルドのキャッシュを消し、VM の空きを Mac に返す（`adapters/images.py`）。それでも足りなければ、受け口で `try_cleanup.py` を頼む（ビルドのキャッシュを全部消す。結果は `runs/cleanup.json`）。観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる |
+| ディスクが足りない | Mac か Colima の VM の空きが 4GB を切り、新しいコンテナを起こさずに待っている。書き込みで `No space left on device`（Errno 28） | ランナーは起きるたびに、古いイメージと 24 時間使っていないビルドのキャッシュを消し、VM の空きを Mac に返す（`adapters/images.py`）。受け口の見張りも、手が空いていれば 6 時間ごとに、名前の無い古い層と 24 時間使っていないビルドのキャッシュを消して VM の空きを Mac に返し、uv のキャッシュを消す（`jobs/housekeeping.py`。結果は `runs/jobs/housekeeping.json`）。uv のキャッシュは、Claude のデスクトップアプリか uv が動いている間は消さず、30 分ごとにまた見る。一度だけ動かすなら受け口で `try_housekeeping.py`（`runs/housekeeping-try.json`）。それでも足りなければ、受け口で `try_cleanup.py` を頼む（ビルドのキャッシュを全部消す。結果は `runs/cleanup.json`）。観測の記録とプロダクトの記録は消さない。消すなら先に人に確かめる |
 | ディスクのあと Docker が I/O エラーを返し続ける | コンテナを起こせない | 受け口で `try_colima_restart.py` を頼む（同じ設定で Colima を起こし直す。中のイメージとコンテナは消さない。結果は `runs/colima-restart.json`） |
 | Colima が無い・動いていない | Docker につながらない。`try_colima_restart.py` が失敗する | Colima を入れる・起こすのは人に頼む（最初の設置と同じ扱い）。頼むコマンドには `> runs/<名前>.log 2>&1` を付ける |
 | 同じところを回り続ける | 同じ Issue・PR・CI が何度も動く | 画面の止めるスイッチで止める。試しなら `runs/jobs/stop/<ID>`。原因を Issue にする |
@@ -202,7 +202,7 @@ Application Creator は 1 人・1 台の Mac で使う道具なので、版番�
 ## 出典
 
 - `src/application_creator/jobs/`（受け口の見張りと launchd）、`src/application_creator/server/launchd.py`・`supervisor.py`（サーバーの常駐と fleet の起こし直し）
-- `tools/try_service.py`・`try_cleanup.py`・`try_colima_restart.py`
+- `tools/try_service.py`・`try_cleanup.py`・`try_housekeeping.py`・`try_colima_restart.py`
 - `src/application_creator/adapters/collector.py`（Collector）
 - `src/application_creator/adapters/egress.py`・`agent/egress.py`・`core/egress.py`（通信を絞るプロキシ）、`tools/try_egress.py`
 - [#124](https://github.com/hrt-0522/application-creator/issues/124)

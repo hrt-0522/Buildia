@@ -115,7 +115,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: uv run python tools/check_docs_freshness.py "origin/${BASE_REF}"
 
-      - name: コミットのメールアドレスが noreply か（公開するリポジトリに本当のアドレスを残さない。ADR 0062）
+      - name: コミットのメールアドレスが noreply か（公開するリポジトリに本当のアドレスを残さない。ADR 0063）
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}

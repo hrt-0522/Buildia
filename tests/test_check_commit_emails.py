@@ -1,4 +1,4 @@
-"""tools/check_commit_emails.py：コミットのメールアドレスを noreply に限る（#225、ADR 0062）。"""
+"""tools/check_commit_emails.py：コミットのメールアドレスを noreply に限る（#225、ADR 0063）。"""
 
 import os
 import subprocess

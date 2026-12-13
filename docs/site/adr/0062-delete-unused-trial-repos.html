@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0062：使っていない試しのアプリの GitHub リポジトリを自動で消す</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0062-delete-unused-trial-repos.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 設計判断の記録（ADR）</div>
+  <h1>ADR 0062：使っていない試しのアプリの GitHub リポジトリを自動で消す</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-12-13（人が決定カードで「今後も自動で消す」を選んだ）</dd>
+    <dt>出典</dt><dd><a href="https://github.com/hrt-0522/Buildia/issues/223">Issue #223</a></dd>
+    <dt>置き換え</dt><dd><a href="0107-retention.html">ADR 0107</a> の「試しのアプリの GitHub のリポジトリは消さない」</dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>M8 の確かめ（<code>tools/try_service.py</code>）は、動かすたびに GitHub に <code>baton-trial-service-&lt;日時&gt;</code> の private のリポジトリを 1 つ作る。<a href="0107-retention.html">ADR 0107</a> では、古い試しのアプリを手元の <code>removed/</code> へ移すだけで、GitHub のリポジトリは人に頼まれたときだけ消す決まりにした。そのため、どこからも使われていない試しのリポジトリが GitHub に溜まった（2026-12-13 に 8 件あり、うち 5 件は使われていなかった）。人は「不要なリポジトリをなぜ毎回消さないのか」と聞き、今後は自動で消すと決めた。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<ul>
+<li><code>try_service.py</code> は、fleet を止めて試しのアプリを <code>removed/</code> へ移したあと、GitHub にある自分の private の <code>baton-trial-service-&lt;日時&gt;</code> のうち、常駐に登録されていない（<code>products/</code> に無い）ものを消す（<code>try_delete_repos.sweep</code>）</li>
+<li>消す前に、名前の形・持ち主が自分であること・private であることを 1 件ずつ確かめる。ほかのリポジトリには触らない</li>
+<li>消した結果は <code>runs/M8-try/checks.json</code> の <code>deleted_trial_repos</code> に残す。GitHub に届かないときは、消さずに理由を残し、設置は続ける</li>
+<li>service 以外の試し（<code>baton-trial-feature-…</code> など）は、別の確かめが使っている途中かもしれないので自動では消さない。これまで通り <code>try_delete_repos.py</code> に名前を渡して消す</li>
+</ul>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li>受け口の片付け（6 時間ごと、<code>jobs/housekeeping.py</code>）で消す：fleet が動いている間は、登録したばかりのアプリとの食い違いが起きうる。fleet を止めて登録を見る <code>try_service.py</code> の中なら、確かに使っていないものだけを選べる</li>
+<li><code>removed/</code> に移したものだけを消す：手で消したり移す前に止まったりした分が残る。登録に無いものを GitHub の一覧から探す方が漏れない</li>
+<li><code>removed/</code> の 30 日に合わせて消す：試しのリポジトリは中身が作り直せるもので、残す理由が無い</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<ul>
+<li>試しのリポジトリは確かめのためだけのもので、登録から外れたら誰も使わない。人が毎回頼む手間をなくす</li>
+<li>決まった手順なのでプログラムに任せる（要件定義書の約束）。消すと戻せないので、名前の形・持ち主・private の 3 つで縛る</li>
+</ul>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li>常駐を作り直すたびに、登録に無い M8 の試しのリポジトリが消える。消したリポジトリは戻せない</li>
+<li>PAT にリポジトリを消す権限（delete_repo）が要る。無ければ「消せなかった」と残り、設置は続く</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Buildia · docs/adr/0062-delete-unused-trial-repos.md</footer>
+
+</main>
+</div>
+</body>
+</html>

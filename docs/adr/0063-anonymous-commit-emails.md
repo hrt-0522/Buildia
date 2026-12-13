@@ -1,5 +1,5 @@
 ---
-title: 'ADR 0062：コミットのメールアドレスを noreply に限り、CI で確かめる'
+title: 'ADR 0063：コミットのメールアドレスを noreply に限り、CI で確かめる'
 kicker: BUILDIA · 設計判断の記録（ADR）
 numbered: false
 status: accepted

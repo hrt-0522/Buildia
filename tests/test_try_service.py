@@ -3,9 +3,11 @@
 import subprocess
 from pathlib import Path
 
+import try_delete_repos
 import try_service
 
 from buildia.adapters import products
+from buildia.core.products import ProductInfo
 from buildia.server import launchd
 from buildia.server.keys import KeyStore
 from tests.helpers import make_repo
@@ -109,3 +111,29 @@ def test_the_last_port_is_used_again_when_it_is_free(tmp_path: Path, monkeypatch
     monkeypatch.setattr(launchd, "port_in_use", lambda port: port == 8765)
     monkeypatch.setattr(try_service, "health_of", lambda port: None)
     assert try_service.choose_port(Path("/r")) == 8768
+
+
+def test_unused_trial_repositories_are_deleted_keeping_registered_products(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """#223：fleet を止めて試しのアプリを移したあと、登録に無い試しのリポジトリを GitHub から消す。"""
+    root = tmp_path / "root"
+    for name in ("baton-trial-service-20261213-130505", "textbook"):
+        products.register(
+            root, ProductInfo(name=name, title=name, repo_url=f"https://github.com/me/{name}", created_at=0)
+        )
+    seen: dict[str, object] = {}
+
+    def sweep_unused(keep: set[str]) -> dict[str, str]:
+        seen["keep"] = keep
+        return {"baton-trial-service-20261212-143158": "消した"}
+
+    monkeypatch.setattr(try_delete_repos, "sweep_unused", sweep_unused)
+    assert try_service.delete_unused_trial_repos(root) == {"baton-trial-service-20261212-143158": "消した"}
+    assert seen["keep"] == {"baton-trial-service-20261213-130505", "textbook"}
+
+
+def test_a_github_failure_does_not_stop_the_setup(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    def broken(keep: set[str]) -> dict[str, str]:
+        raise RuntimeError("GitHub に届かない")
+
+    monkeypatch.setattr(try_delete_repos, "sweep_unused", broken)
+    assert try_service.delete_unused_trial_repos(tmp_path) == {"error": "GitHub に届かない"}

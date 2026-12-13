@@ -1,4 +1,4 @@
-"""コミットのメールアドレスを匿名（noreply）に限る（#225、ADR 0062）。
+"""コミットのメールアドレスを匿名（noreply）に限る（#225、ADR 0063）。
 
   uv run python tools/check_commit_emails.py origin/main..HEAD   # 範囲のコミットを見る
   uv run python tools/check_commit_emails.py --all               # 履歴のすべてを見る

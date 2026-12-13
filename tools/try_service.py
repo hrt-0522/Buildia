@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import try_delete_repos
 
 from buildia.adapters import git, products
 from buildia.adapters.github import GitHub
@@ -41,6 +42,14 @@ IMPORTS = [(ROOT / "runs" / "products" / "lightcycle-game", "光のバイクの�
 PORTS = range(8765, 8776)
 # fleet が起きるのを待つ時間。main を新しくした後は、役のイメージを作り直すので何分もかかる
 FLEET_WAIT_S = 15 * 60
+
+
+def delete_unused_trial_repos(root: Path) -> dict[str, str]:
+    """登録に無い M8 の試しのリポジトリを GitHub から消す（#223、ADR 0062）。GitHub の失敗で設置は止めない。"""
+    try:
+        return try_delete_repos.sweep_unused({p.name for p in products.listed(root)})
+    except Exception as e:
+        return {"error": str(e)}
 
 
 def import_product(root: Path, folder: Path, title: str) -> None:
@@ -242,10 +251,14 @@ def main(argv: list[str]) -> int:
         port = choose_port(root)
         plist = launchd.install(root, port, "--root")
         # fleet が止まっている間に、試しのアプリの古いものを removed/ へ移す（最新 3 つを残す。#204、ADR 0107）
-        retired = retention.retire_trial_apps(root, keep=retention.TRIAL_KEEP - 1) if stop_old_fleet(root) else []
+        stopped = stop_old_fleet(root)
+        retired = retention.retire_trial_apps(root, keep=retention.TRIAL_KEEP - 1) if stopped else []
+        # 登録から外れた試しのアプリは、GitHub のリポジトリも消す（#223、ADR 0062）
+        deleted = delete_unused_trial_repos(root) if stopped else {}
         result: dict[str, object] = {
             "root": str(root),
             "retired_trial_apps": retired,
+            "deleted_trial_repos": deleted,
             "plist": str(plist),
             "url": f"http://127.0.0.1:{port}",
             "login": screen_login(root, port),

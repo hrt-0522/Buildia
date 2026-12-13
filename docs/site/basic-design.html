@@ -1113,7 +1113,7 @@
 </tr>
 <tr>
 <td>記録の片付け</td>
-<td>増え続ける記録は期間を決めて消す（<code>jobs/retention.py</code>、<a href="adr/0107-retention.html">ADR 0107</a>）。受け口の見張りがキャッシュの片付けと同じときに動かす。実行ごとのログは 60 日、サーバーと fleet のログは 10MB で回して 5 つ、観測の回し終えたファイルは 1 年、<code>removed/</code> は 30 日、試しの記録は種類ごとに新しい 3 つ。試しのアプリは <code>try_service.py</code> が新しい 3 つを残して <code>removed/</code> へ移す。状態の DB・設定・評価の実験には触らない</td>
+<td>増え続ける記録は期間を決めて消す（<code>jobs/retention.py</code>、<a href="adr/0107-retention.html">ADR 0107</a>）。受け口の見張りがキャッシュの片付けと同じときに動かす。実行ごとのログは 60 日、サーバーと fleet のログは 10MB で回して 5 つ、観測の回し終えたファイルは 1 年、<code>removed/</code> は 30 日、試しの記録は種類ごとに新しい 3 つ。試しのアプリは <code>try_service.py</code> が新しい 3 つを残して <code>removed/</code> へ移し、登録に無い試しの GitHub リポジトリを消す（<a href="adr/0062-delete-unused-trial-repos.html">ADR 0062</a>）。状態の DB・設定・評価の実験には触らない</td>
 </tr>
 <tr>
 <td>リポジトリが消えた</td>

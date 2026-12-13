@@ -85,6 +85,7 @@ meta:
 | [0060](0060-agent-runs-in-claude-code-cloud.md) | [役（エージェント）の実行を Claude Code のクラウドのセッションに移す](0060-agent-runs-in-claude-code-cloud.md) | accepted | 2026-12-12 |
 | [0061](0061-rename-to-buildia.md) | [名前を Application Creator から Buildia に変える](0061-rename-to-buildia.md) | accepted | 2026-12-12 |
 | [0062](0062-delete-unused-trial-repos.md) | [使っていない試しのアプリの GitHub リポジトリを自動で消す](0062-delete-unused-trial-repos.md) | accepted | 2026-12-13 |
+| [0063](0063-anonymous-commit-emails.md) | [コミットのメールアドレスを noreply に限り、CI で確かめる](0063-anonymous-commit-emails.md) | accepted | 2026-12-13 |
 | [0100](0100-thin-clients-from-openapi.md) | [入口が使う「薄い客」を OpenAPI から作り、外に配る SDK は作らない](0100-thin-clients-from-openapi.md) | accepted | 2026-12-12 |
 | [0101](0101-screen-design-principles.md) | [画面は、世の中で確かめられた UI・UX の原則に沿って作り直す](0101-screen-design-principles.md) | accepted | 2026-12-12 |
 | [0102](0102-cli-and-mcp-from-operations.md) | [CLI のコマンドと MCP の道具は、OpenAPI の操作 1 つから 1 つずつ作る](0102-cli-and-mcp-from-operations.md) | accepted | 2026-12-12 |

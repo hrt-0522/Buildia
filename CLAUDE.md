@@ -37,6 +37,7 @@
 - テストを先に書く（約束）。完了の条件をテストにし、実装の前に落ちることを確かめる。コミットは分けなくてよい。PR の説明に「先に落ちたこと」を書く
 - この約束は Buildia 自身にも、Buildia が作るプロダクトにも当てはめる（要件定義書 5・7 節）
 - 後の段に回すことは、回すと決めたその場で Issue にする（ラベル `後回し`）。本文に、理由・完了の条件・回した先の段を書き、回した先の段の Issue にもコメントでつなぐ。段の Issue は、回されてきた Issue を片付けてから閉じる。PR の説明に書くだけで終わらせない
+- コミットのメールアドレスは匿名にする（公開に備える。ADR 0062）。人は `77101897+hrt-0522@users.noreply.github.com`、Claude は `noreply@anthropic.com`。Buildia が作らせるプロダクトのコミットは、決まった名前（`buildia@localhost`・`runner@buildia.invalid`）で、人のアドレスは入らない。CI が PR のコミットを `tools/check_commit_emails.py` で確かめる（作者と記録者のどちらも、`*@users.noreply.github.com`・`noreply@github.com`・`noreply@anthropic.com` のどれか）
 - ブランチ名は Conventional Branch（`feature/…`、`fix/…`、`docs/…`、`chore/…`）、コミットと PR のタイトルは Conventional Commits
 - 動かす Mac は MacBook Air（M3、メモリ 8GB）。コンテナは Colima。同時に動かすエージェントは 2 つまで
 - 品質を最優先にする。品質を確かめるのに要るなら、利用枠（Claude のプラン）を使ってよい。ただし作り物の役で確かめられることは、先に作り物で確かめる

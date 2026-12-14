@@ -1242,6 +1242,7 @@
 <li>土台役は、ひな形を土台に埋める。形の検査 <code>project</code> が、<code>profile</code>・6 つのコマンドが型のとおりか、ひな形の必須のファイル、<code>.baton/Dockerfile</code> と <code>.baton/charter.md</code> が型と憲章のままかを確かめる</li>
 <li>詳細設計役・テスト作成役・実装役は、憲章と型の規則を読んで守る</li>
 </ol>
+<p><strong>型ごとのイメージと通信先</strong>（#240）：役のコンテナの道具は、型の <code>Dockerfile</code> を <code>.baton/Dockerfile</code> に置き、ランナーがプロダクトのイメージとして作る（<code>build_product_image</code>、9.1 節の重ね方のまま）。型が要る通信先（<code>profile.json</code> の <code>egress</code>、例：Rust の型の <code>crates.io</code>）は、本物の役のプロキシ（<a href="security.html">セキュリティ</a> の T5）が、<code>BUILDIA_EGRESS_ALLOW</code> と一緒に通す。プロキシは Mac に 1 つなので、どの型の通信先もまとめて許す（型に書けるのは公開の名前だけ。Buildia が型に書いたものだけ）。クラウドのセッション（M19）で動かすときの道具の入れ方は #219 で足す。</p>
 <p>取り込んだリポジトリは型を選ばない（自分の作り方を持つ）。評価の問題のセット <code>starter@v1</code> も型の前の問題（標準ライブラリだけ）なので、評価の器は型を使わずに回す。型を使う評価は M21 の <code>web@v1</code> から。</p>
 </section>
 

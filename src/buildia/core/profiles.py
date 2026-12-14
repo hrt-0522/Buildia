@@ -21,6 +21,7 @@ from typing import Literal
 from pydantic import Field, ValidationError, model_validator
 
 from buildia.core.charter import CHARTER_FILE, RULE_IDS, render_charter, rule
+from buildia.core.egress import name_problem, normalize
 from buildia.core.models import Model
 
 PROFILES_DIR = Path(__file__).resolve().parents[1] / "profiles"
@@ -82,6 +83,11 @@ class Profile(Model):
     @model_validator(mode="after")
     def _charter_is_complete(self) -> "Profile":
         problems = charter_problems(self)
+        problems += [
+            f"egress の {host!r} は通せない名前（{reason}）"
+            for host in self.egress
+            if (reason := name_problem(normalize(host)))
+        ]
         if problems:
             raise ValueError("；".join(problems))
         return self
@@ -151,6 +157,15 @@ def catalog(root: Path = PROFILES_DIR) -> list[Profile]:
         if p.name not in latest or p.version > latest[p.name].version:
             latest[p.name] = p
     return [latest[n] for n in sorted(latest)]
+
+
+def egress_hosts(root: Path = PROFILES_DIR) -> tuple[str, ...]:
+    """どの型が要る通信先も、まとめたもの（#240）。本物の役のプロキシに足す。
+
+    プロキシは Mac に 1 つで、プロダクトごとに分けない。型の通信先はパッケージの置き場など、Buildia が
+    型に書いたものだけなので、まとめて許してよい。
+    """
+    return tuple(sorted({normalize(h) for ref in versions(root) for h in load_profile(root, ref).egress}))
 
 
 def render_catalog(root: Path = PROFILES_DIR) -> str:

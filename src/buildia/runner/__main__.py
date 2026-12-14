@@ -48,6 +48,7 @@ from buildia.core.egress import ALLOW_ENV, parse_allow
 from buildia.core.liveness import HEARTBEAT_S
 from buildia.core.plan import Plan, TaskSpec
 from buildia.core.products import ProductInfo, ProductRequest
+from buildia.core.profiles import egress_hosts
 from buildia.core.telemetry import TelemetrySink, agent_env, config_version
 from buildia.roles import config_snapshot, feature_flow
 from buildia.runner.cloud import CloudSessionExecutor
@@ -151,10 +152,13 @@ def _agent_telemetry() -> dict[str, str] | None:
 def start_egress(image: str) -> str:
     """通信を絞るプロキシを起こし（動いていればそのまま）、本物の役が入るネットワークを返す（#145）。
 
-    足す名前は BUILDIA_EGRESS_ALLOW（カンマ区切り）。起こせなければ例外にする（本物の役を、
-    通信を絞らずに動かさない）。Collector より後に呼ぶ（動いている Collector を内側のネットワークにつなぐため）。
+    足す名前は BUILDIA_EGRESS_ALLOW（カンマ区切り）と、型（プロファイル）が要る通信先。起こせなければ
+    例外にする（本物の役を、通信を絞らずに動かさない）。Collector より後に呼ぶ（動いている Collector を
+    内側のネットワークにつなぐため）。
     """
-    network = egress.ensure(image, extra_hosts=parse_allow(os.environ.get(ALLOW_ENV)))
+    extra = parse_allow(os.environ.get(ALLOW_ENV))
+    extra += tuple(h for h in egress_hosts() if h not in extra)  # 型が要る通信先（#240）
+    network = egress.ensure(image, extra_hosts=extra)
     logging.getLogger("buildia.runner").info("本物の役は通信を絞るネットワーク（%s）で動かす", network)
     return network
 

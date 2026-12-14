@@ -223,7 +223,7 @@
 <td>T5</td>
 <td>I</td>
 <td>エージェントがコンテナの中の Claude のトークンや、作業ツリーの中身を外へ送る</td>
-<td>コンテナに渡す秘密は Claude のトークンだけ。作り物の役はネットワークを切る。コンテナは毎回捨てる。本物の役は外へ直接出られないネットワーク（internal）にだけ入れ、外へはプロキシを通す。プロキシが通すのは Anthropic の API とパッケージの置き場の 443 番だけ（調査役だけ、公開の名前の 443 番ならどこでも）。アドレスの直書きと内側のアドレスは、どちらの口も断る（<a href="basic-design.html#sandbox">9.2</a>、<code>core/egress.py</code>）</td>
+<td>コンテナに渡す秘密は Claude のトークンだけ。作り物の役はネットワークを切る。コンテナは毎回捨てる。本物の役は外へ直接出られないネットワーク（internal）にだけ入れ、外へはプロキシを通す。プロキシが通すのは Anthropic の API とパッケージの置き場（型が要る置き場を含む。<code>profile.json</code> の <code>egress</code>）の 443 番だけ（調査役だけ、公開の名前の 443 番ならどこでも）。アドレスの直書きと内側のアドレスは、どちらの口も断る（<a href="basic-design.html#sandbox">9.2</a>、<code>core/egress.py</code>）</td>
 <td>ある（調査役の Web と Anthropic の API へは送れる。下の「残るリスク」）</td>
 </tr>
 <tr>

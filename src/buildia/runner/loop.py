@@ -712,7 +712,33 @@ class Runner:
         # 設計物を変えたら、人が読む HTML も同じコミットに入れる（正本と食い違わないように）
         docsite.render_changed(launched.worktree, record.changed_files)
         git.commit_all(launched.worktree, f"chore(buildia): {launched.task_id} {launched.spec.node}")
+        if problem := self._missing_docs_note(task, launched, record):
+            self._failed(task, index, "docs_note", problem)
+            return
         self._passed(launched.task_id, self.store.progress(launched.task_id))
+
+    def _missing_docs_note(self, task: TaskSpec, launched: Launched, record: RunRecord) -> str:
+        """実装役がコードだけを変えて、文書を直さない理由も返さなかったら、その知らせ（#246）。
+
+        本物の GitHub は、PR の本文だけを直しても同じコミットの CI を動かし直さない。だから理由は最初の push
+        までに要る。PR を作る前に実装役へ戻す（CI を待たない）。
+        """
+        try:
+            ImplementationReport.model_validate(record.structured)
+        except ValidationError:
+            return ""  # 実装役の答えではない
+        pr = next((n for n in task.nodes if n.kind == "pull_request"), None)
+        if self.forge is None or pr is None:
+            return ""
+        base = self._stack_branch(task) or self.base
+        if not needs_docs_note(self._changed(launched.worktree, base)):
+            return ""
+        if self.store.progress(task.task_id).docs_note or pr.docs_note:
+            return ""
+        return (
+            "コードを変えたのに、プロダクトの文書（docs/ の下。docs/baton/ を除く）を直しておらず、直さない理由"
+            "（答えの docs_unchanged）も無い。文書を直すか、docs_unchanged に理由を 1 行で書く"
+        )
 
     def _remember_docs_note(self, task_id: str, record: RunRecord) -> None:
         """実装役の答えの docs_unchanged を覚える（次の PR の本文に入れる。#158）。答えるたびに置き換える。"""
@@ -725,13 +751,16 @@ class Runner:
 
     def _docs_note(self, task: TaskSpec, node: NodeSpec, worktree: Path, base: str) -> str:
         """PR の本文に入れる、文書を直さない理由。差分にコードがあり、プロダクトの文書が無いときだけ（#158）。"""
-        try:
-            changed = git.changed_since(worktree, f"origin/{base}")
-        except subprocess.CalledProcessError:
-            changed = git.changed_since(worktree, self._main_ref())
-        if not needs_docs_note(changed):
+        if not needs_docs_note(self._changed(worktree, base)):
             return ""
         return self.store.progress(task.task_id).docs_note or node.docs_note
+
+    def _changed(self, worktree: Path, base: str) -> list[str]:
+        """PR の差分になるファイル（積む先か main から枝分かれしてから）。"""
+        try:
+            return git.changed_since(worktree, f"origin/{base}")
+        except subprocess.CalledProcessError:
+            return git.changed_since(worktree, self._main_ref())
 
     def _blamed(self, task: TaskSpec, index: int, launched: Launched, record: RunRecord) -> bool:
         """役が「テストが誤り」と返したら、変更を捨てて、実装の前に戻し、テスト作成役に戻す（戻り道）。"""

@@ -1231,8 +1231,9 @@
 <li><strong>確かめ方の抜けを許さない</strong>：型は憲章のすべての約束に、<code>buildia</code>（Buildia の関門）・<code>command</code>（型のコマンド）・<code>not_applicable</code>（画面の無い型の C7、約束を出さない型の C1・C4 だけ。理由つき）のどれかを書く。抜けはテストが落とす</li>
 <li><strong>版を固める</strong>：一度使った版は書き換えない。台帳は <code>src/buildia/profiles/profiles.lock.json</code>、足すのは <code>tools/lock_profile.py &lt;名前&gt;@v&lt;版&gt;</code>。直すときは新しい版を作る</li>
 <li><strong>ひな形は動くこと</strong>：<code>tests/core/test_profile_templates.py</code> が、ひな形を写して型のコマンドと憲章のコマンドをすべて動かす</li>
+<li><strong>CI はどの push でも動くこと</strong>：ひな形のワークフローは、push をブランチで絞らない。main とぶつかった PR では <code>pull_request</code> のワークフローが動かず、ランナーが CI を待ち続けて <code>ci_missing</code> になるため（#244）。<code>check_profile</code> が確かめる</li>
 <li>プロダクトの <code>docs/baton/project.json</code> の <code>profile</code> に、どの型のどの版かを書く（空は型の前のプロダクトか、取り込んだリポジトリ）</li>
-<li>初めの型は <code>python-service@v1</code>（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。ほかの型（<code>ts-web</code>・<code>ts-service</code>・<code>mcp-server</code>・<code>mobile-expo</code>・<code>desktop-tauri</code>）は M21〜M26 で足す</li>
+<li>初めの型は <code>python-service</code>（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。今の版は v2（v1 は CI を main の push に絞っていた。#244）。ほかの型（<code>ts-web</code>・<code>ts-service</code>・<code>mcp-server</code>・<code>mobile-expo</code>・<code>desktop-tauri</code>）は M21〜M26 で足す</li>
 </ul>
 <p><strong>機能のグラフでの使い方</strong>（#239、ADR 0066）：</p>
 <ol>

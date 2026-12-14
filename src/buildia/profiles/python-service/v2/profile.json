@@ -1,0 +1,45 @@
+{
+  "name": "python-service",
+  "version": 2,
+  "kind": "service",
+  "summary": "HTTP の API・バックグラウンドの仕事・CLI（画面なし）",
+  "use_when": "画面の無いサーバー側のアプリ。データの処理・AI を使う処理・ほかの型の画面から呼ぶ API",
+  "languages": ["Python 3.12"],
+  "has_ui": false,
+  "exposes_api": true,
+  "commands": {
+    "setup": "uv sync --frozen",
+    "test": "uv run pytest -q",
+    "format": "uv run ruff format . && uv run ruff check --fix .",
+    "e2e": "uv run pytest -q tests/e2e",
+    "bench": "uv run python bench/bench.py",
+    "contract": "uv run pytest -q tests/contract"
+  },
+  "egress": [],
+  "required_files": [
+    "pyproject.toml",
+    "uv.lock",
+    "src/app/api/__init__.py",
+    "src/app/domain/__init__.py",
+    "src/app/telemetry.py",
+    "api/openapi.json",
+    "tools/export_openapi.py",
+    "tests/contract/test_contract.py",
+    "tests/e2e/test_e2e.py",
+    "bench/bench.py",
+    "docs/glossary.md",
+    ".github/workflows/ci.yml"
+  ],
+  "charter": {
+    "C1": {"how": "command", "command": "uv run python tools/export_openapi.py --check", "reason": "api/openapi.json は FastAPI から書き出し、食い違いで落とす"},
+    "C2": {"how": "command", "command": "uv run lint-imports", "reason": "app.api → app.adapters → app.domain の層を import-linter で"},
+    "C3": {"how": "command", "command": "uv run ruff check .", "reason": "pep8-naming（ruff の N の規則）"},
+    "C4": {"how": "buildia", "reason": "Problem Details の形は約束のテスト（tests/contract）で"},
+    "C5": {"how": "command", "command": "uv run ruff check .", "reason": "ruff の S（bandit）の規則（直書きの秘密など）"},
+    "C6": {"how": "buildia"},
+    "C7": {"how": "not_applicable", "reason": "画面が無い"},
+    "C8": {"how": "buildia"},
+    "C9": {"how": "command", "command": "uv run ruff format --check . && uv run ruff check . && uv run mypy"},
+    "C10": {"how": "command", "command": "uv lock --check"}
+  }
+}

@@ -146,3 +146,9 @@ def test_the_setup_command_runs_before_the_tests_must_fail_gate(tmp_path: Path) 
     store.load_plan(Plan(plan_id="F001", tasks=[task]))
     Runner(store=store, repo=repo, home=home, executor=InlineChecker()).run()
     assert store.tasks()[0].status == "done"
+
+
+def test_the_formatter_runs_without_the_ruff_cache(tmp_path: Path) -> None:
+    """作業ツリーの .ruff_cache に古い「問題なし」が残ると、前の役のファイルを見直さない（#248）。"""
+    r = run(tmp_path, [w("a = 1\n")], {"test_command": "true", "format_command": '[ "$RUFF_NO_CACHE" = true ]'})
+    assert r.store.tasks()[0].status == "done"

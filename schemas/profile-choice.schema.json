@@ -1,0 +1,24 @@
+{
+  "additionalProperties": false,
+  "description": "基本設計役が選んだ型（docs/baton/<機能>/profile.json）。",
+  "properties": {
+    "profile": {
+      "description": "選んだ型（<名前>@v<版>）。合う型が無ければ空にし、reason にわけを書く（人が型を足すか決める）",
+      "pattern": "^$|^[a-z][a-z0-9-]*@v[1-9][0-9]*$",
+      "title": "Profile",
+      "type": "string"
+    },
+    "reason": {
+      "description": "この型を選んだ理由。空のときは、合う型が無いわけ",
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+    }
+  },
+  "required": [
+    "profile",
+    "reason"
+  ],
+  "title": "ProfileChoice",
+  "type": "object"
+}

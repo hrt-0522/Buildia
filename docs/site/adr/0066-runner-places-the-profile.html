@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0066：型はランナーが置き、土台役は型のとおりに埋めるだけにする</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0066-runner-places-the-profile.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../charter.html">憲章</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 設計判断の記録（ADR）</div>
+  <h1>ADR 0066：型はランナーが置き、土台役は型のとおりに埋めるだけにする</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-12-14（M20 の作り）</dd>
+    <dt>出典</dt><dd><a href="../basic-design.html">基本設計書 11.9</a>・<a href="https://github.com/hrt-0522/buildia/issues/239">Issue #239</a>・<a href="0065-versioned-profiles-in-buildia.html">ADR 0065</a></dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>型（ADR 0065）を作っても、土台役が毎回ひな形を思い出して書くと、写し間違いや作り替えが起きる。型を選ぶのは推論が要るが、選んだ型を置くのは決まった手順。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<ul>
+<li>基本設計役が型を選び、<code>docs/baton/&lt;機能&gt;/profile.json</code> に書く。形の検査（<code>profile_choice</code>）が一覧にあるかを確かめる</li>
+<li>検査が通ったら、ランナー（プログラム）が型を置く。憲章・型の写し・役のイメージの層は型のとおりに、ひな形はまだ無いファイルだけ</li>
+<li>土台役は、置かれたひな形を土台にして埋めるだけ。<code>project.json</code> の <code>profile</code> と 6 つのコマンドは型のとおりに書く。形の検査が、コマンド・必須のファイル・<code>.baton/Dockerfile</code>・<code>.baton/charter.md</code> を型と比べる</li>
+<li>合う型が無いときは、選ばずに落とす。同じ失敗が続けば人の確認待ちになる（ADR 0022）。型を足すかは人が決める</li>
+<li>型の前に作ったプロダクトと、取り込んだリポジトリは、型を選ばない</li>
+</ul>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li>土台役にひな形を写させる：ファイルが多く、写し間違いと作り替えをプログラムで止めにくい</li>
+<li>型を全部プロダクトに置いてから選ばせる：使わない型がリポジトリに残る</li>
+<li>合う型が無いときは、型なしで今までどおり作る：品質の約束が無いまま main に入る。人が型を足すか決める方がよい</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<p>「推論が要る処理だけをエージェントに、決まった手順はプログラムに」の約束どおり。置き方がプログラムなので、どのプロダクトも同じひな形から始まり、検査で外れを止められる。</p>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li><code>feature_flow(..., profiles=True)</code> で <code>profile-check</code> のノードが入る。常駐の fleet は新しいプロダクトで使う</li>
+<li>詳細設計役・テスト作成役・実装役の指示に、憲章と型の規則を読む段を足した（設定のバージョンが変わる）</li>
+<li>評価の問題のセット <code>starter@v1</code> は型を使わずに回す。型を使う評価は <code>web@v1</code>（M21）から</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Buildia · docs/adr/0066-runner-places-the-profile.md</footer>
+
+</main>
+</div>
+</body>
+</html>

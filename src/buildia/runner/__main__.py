@@ -64,12 +64,16 @@ CLOUD_FIRES = Path.home() / ".buildia" / "cloud-fires.json"
 
 
 def feature_plan(request: Path, feature_id: str, title: str) -> Plan:
-    return Plan(plan_id=feature_id, tasks=[feature_flow(feature_id, title, request.read_text(encoding="utf-8"))])
+    text = request.read_text(encoding="utf-8")
+    return Plan(plan_id=feature_id, tasks=[feature_flow(feature_id, title, text, profiles=True)])
 
 
 def feature_starter(info: ProductInfo) -> Callable[[str, str, str], TaskSpec]:
-    """そのプロダクトの機能のグラフ。取り込んだものは、土台役に Dependabot の設定を足させない（11.3 節）。"""
-    return partial(feature_flow, adopted=info.adopted)
+    """そのプロダクトの機能のグラフ。取り込んだものは、土台役に Dependabot の設定を足させない（11.3 節）。
+
+    新しいプロダクトは型（プロファイル）を選ぶ（11.9 節）。取り込んだものは選ばない（feature_flow が外す）。
+    """
+    return partial(feature_flow, adopted=info.adopted, profiles=True)
 
 
 def production_config(root: Path) -> tuple[str, ConfigDiff | None]:

@@ -20,7 +20,7 @@ from typing import Literal
 
 from pydantic import Field, ValidationError, model_validator
 
-from buildia.core.charter import RULE_IDS, rule
+from buildia.core.charter import CHARTER_FILE, RULE_IDS, render_charter, rule
 from buildia.core.models import Model
 
 PROFILES_DIR = Path(__file__).resolve().parents[1] / "profiles"
@@ -245,3 +245,116 @@ def add_to_lock(root: Path, ref: str) -> str:
     text = json.dumps({"profiles": dict(sorted(lock.items()))}, ensure_ascii=False, indent=2) + "\n"
     (root / LOCK_FILE).write_text(text, encoding="utf-8")
     return found
+
+
+# 機能のグラフでの使い方（#239）：基本設計役が選び、ランナーが置き、土台役が型のとおりに埋める
+
+CHOICE_FILE = "profile.json"  # docs/baton/<機能>/profile.json
+PRODUCT_PROFILE_DIR = ".baton/profile"  # プロダクトに置く型の写し（profile.json と rules.md）
+PRODUCT_DOCKERFILE = ".baton/Dockerfile"
+
+
+class ProfileChoice(Model):
+    """基本設計役が選んだ型（docs/baton/<機能>/profile.json）。"""
+
+    profile: str = Field(
+        pattern=r"^$|^[a-z][a-z0-9-]*@v[1-9][0-9]*$",
+        description="選んだ型（<名前>@v<版>）。合う型が無ければ空にし、reason にわけを書く（人が型を足すか決める）",
+    )
+    reason: str = Field(min_length=1, description="この型を選んだ理由。空のときは、合う型が無いわけ")
+
+
+def choice_problems(choice: ProfileChoice, worktree: Path | None = None, root: Path = PROFILES_DIR) -> list[str]:
+    """選びの検査。型の前に作ったプロダクト（project.json があり profile が空）は、選ばないままでよい。"""
+    if not choice.profile and worktree is not None and _made_before_profiles(worktree):
+        return []
+    if not choice.profile:
+        return [f"合う型が無い：{choice.reason}。人が型を足すか、要求を変えるかを決める"]
+    if choice.profile not in versions(root):
+        known = "、".join(p.ref for p in catalog(root))
+        return [f"型 {choice.profile} は無い。選べるのは {known}"]
+    return []
+
+
+def _made_before_profiles(worktree: Path) -> bool:
+    path = worktree / "docs" / "baton" / "project.json"
+    if not path.is_file():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return False
+    return isinstance(data, dict) and not data.get("profile")
+
+
+def materialize(root: Path, ref: str, worktree: Path) -> list[str]:
+    """選んだ型をプロダクトに置く。書いたファイル（相対パス）を返す。
+
+    - 憲章 `.baton/charter.md`、型の写し `.baton/profile/`（profile.json・rules.md）、役のイメージの層
+      `.baton/Dockerfile` は、型のとおりに置く（前の機能のものがあれば置き直す）
+    - ひな形 `template/` のファイルは、まだ無いものだけを置く（前の機能のコードを書き換えない）
+    """
+    folder = profile_dir(root, ref)
+    load_profile(root, ref)
+    fixed = {
+        CHARTER_FILE: render_charter().encode(),
+        f"{PRODUCT_PROFILE_DIR}/{PROFILE_FILE}": (folder / PROFILE_FILE).read_bytes(),
+        f"{PRODUCT_PROFILE_DIR}/{RULES_FILE}": (folder / RULES_FILE).read_bytes(),
+        PRODUCT_DOCKERFILE: (folder / DOCKERFILE).read_bytes(),
+    }
+    written = []
+    for rel, data in fixed.items():
+        target = worktree / rel
+        if not target.exists() or target.read_bytes() != data:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            written.append(rel)
+    template = folder / TEMPLATE_DIR
+    for path in _files(template):
+        rel = path.relative_to(template).as_posix()
+        target = worktree / rel
+        if target.exists():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(path.read_bytes())
+        written.append(rel)
+    return written
+
+
+def product_profile_problems(worktree: Path, project: object) -> list[str]:
+    """土台役が型のとおりに埋めたか（型を置いたプロダクトだけ）。型を置いていなければ何も見ない。"""
+    placed = worktree / PRODUCT_PROFILE_DIR / PROFILE_FILE
+    if not placed.is_file():
+        return []
+    profile = Profile.model_validate_json(placed.read_text(encoding="utf-8"))
+    data = project if isinstance(project, dict) else {}
+    problems = []
+    if data.get("profile") != profile.ref:
+        problems.append(
+            f"profile が {profile.ref} ではない（型の写し {PRODUCT_PROFILE_DIR}/{PROFILE_FILE} と合わせる）"
+        )
+    c = profile.commands
+    wanted = {
+        "setup_command": c.setup,
+        "test_command": c.test,
+        "format_command": c.format,
+        "e2e_command": c.e2e,
+        "bench_command": c.bench,
+        "contract_command": c.contract,
+    }
+    problems += [
+        f"{key} が型のコマンドと違う（型：{value!r}）" for key, value in wanted.items() if data.get(key, "") != value
+    ]
+    problems += [
+        f"{rel} が無い（型 {profile.ref} のひな形にある）"
+        for rel in profile.required_files
+        if not (worktree / rel).is_file()
+    ]
+    template_docker = PROFILES_DIR / profile.name / f"v{profile.version}" / DOCKERFILE
+    docker = worktree / PRODUCT_DOCKERFILE
+    if template_docker.is_file() and (not docker.is_file() or docker.read_bytes() != template_docker.read_bytes()):
+        problems.append(f"{PRODUCT_DOCKERFILE} が型のものと違う。型のまま置く（道具を足すなら新しい型の版で）")
+    charter = worktree / CHARTER_FILE
+    if not charter.is_file() or charter.read_text(encoding="utf-8") != render_charter():
+        problems.append(f"{CHARTER_FILE} が憲章と違う。Buildia が置いたまま残す")
+    return problems

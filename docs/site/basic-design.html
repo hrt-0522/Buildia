@@ -1234,6 +1234,15 @@
 <li>プロダクトの <code>docs/baton/project.json</code> の <code>profile</code> に、どの型のどの版かを書く（空は型の前のプロダクトか、取り込んだリポジトリ）</li>
 <li>初めの型は <code>python-service@v1</code>（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。ほかの型（<code>ts-web</code>・<code>ts-service</code>・<code>mcp-server</code>・<code>mobile-expo</code>・<code>desktop-tauri</code>）は M21〜M26 で足す</li>
 </ul>
+<p><strong>機能のグラフでの使い方</strong>（#239、ADR 0066）：</p>
+<ol>
+<li>基本設計役が、型の一覧（<code>render_catalog</code>）から 1 つ選び、<code>docs/baton/&lt;機能&gt;/profile.json</code>（<code>{&quot;profile&quot;: &quot;&lt;名前&gt;@v&lt;版&gt;&quot;, &quot;reason&quot;: &quot;…&quot;}</code>、<code>schemas/profile-choice.schema.json</code>）に書く</li>
+<li>形の検査 <code>profile-check</code>（<code>profile_choice</code>）が、一覧にある型かを確かめる。合う型が無い（<code>profile</code> が空）なら落として基本設計役に戻し、同じ失敗が続けば人の確認待ちになる。型の前に作ったプロダクト（<code>project.json</code> があり <code>profile</code> が空）は、選ばないままでよい</li>
+<li>検査が通ったら、ランナーが型を置く（<code>materialize</code>）：<code>.baton/charter.md</code>・<code>.baton/profile/</code>（profile.json・rules.md）・<code>.baton/Dockerfile</code> は型のとおりに、ひな形のファイルはまだ無いものだけ</li>
+<li>土台役は、ひな形を土台に埋める。形の検査 <code>project</code> が、<code>profile</code>・6 つのコマンドが型のとおりか、ひな形の必須のファイル、<code>.baton/Dockerfile</code> と <code>.baton/charter.md</code> が型と憲章のままかを確かめる</li>
+<li>詳細設計役・テスト作成役・実装役は、憲章と型の規則を読んで守る</li>
+</ol>
+<p>取り込んだリポジトリは型を選ばない（自分の作り方を持つ）。評価の問題のセット <code>starter@v1</code> も型の前の問題（標準ライブラリだけ）なので、評価の器は型を使わずに回す。型を使う評価は M21 の <code>web@v1</code> から。</p>
 </section>
 
 <section id="observability">

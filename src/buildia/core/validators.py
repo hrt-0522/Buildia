@@ -33,6 +33,7 @@ from buildia.core.product_evals import (
     evals_fixed_part,
     suite_sha256,
 )
+from buildia.core.profiles import ProfileChoice, choice_problems, product_profile_problems
 
 
 def _shape(model: type[Model]) -> Callable[[object], list[str]]:
@@ -51,6 +52,7 @@ CHECKS: dict[str, Callable[[object], list[str]]] = {
     "project": _shape(ProjectInfo),
     "project_adopted": _shape(ProjectInfo),
     "adopted_project": _shape(ProjectInfo),
+    "profile_choice": _shape(ProfileChoice),
 }
 
 
@@ -193,6 +195,9 @@ def validate(check: str, worktree: Path, path: str) -> list[str]:
     problems = [f"{path}：{p}" for p in CHECKS[check](data)]
     if check in ("project", "project_adopted"):
         problems += _foundation(worktree, data, adopted=check == "project_adopted")
+        problems += product_profile_problems(worktree, data)
+    if check == "profile_choice" and not problems:
+        problems += choice_problems(ProfileChoice.model_validate(data), worktree)
     if check == "adopted_project":
         problems += _adopted(worktree)
     return problems

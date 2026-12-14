@@ -52,6 +52,7 @@ from buildia.core.interview import MAX_RESEARCH_PER_MESSAGE, InboxItem, Listener
 from buildia.core.models import RoleSpec, RunRecord, RunSpec
 from buildia.core.plan import NodeSpec, Plan, TaskSpec
 from buildia.core.products import ProductInfo
+from buildia.core.profiles import PROFILES_DIR, ProfileChoice, materialize
 from buildia.core.schedule import backoff_s, ready
 from buildia.core.scope import out_of_scope
 from buildia.core.telemetry import (
@@ -1168,7 +1169,13 @@ class Runner:
         node = task.nodes[node_index]
         assert node.check is not None
         assert node.path is not None
-        problems = validate(node.check, self._worktree(task), node.path)
+        worktree = self._worktree(task)
+        problems = validate(node.check, worktree, node.path)
+        if node.check == "profile_choice" and not problems:
+            # 選んだ型を置く（M20 #239）。土台役はこれを土台にする。コミットは土台役の分と一緒に入る
+            choice = ProfileChoice.model_validate_json((worktree / node.path).read_text(encoding="utf-8"))
+            if choice.profile:  # 空は型の前に作ったプロダクト（検査が通したもの）
+                materialize(PROFILES_DIR, choice.profile, worktree)
         self._run_span(
             task.task_id,
             f"validate {task.task_id}",

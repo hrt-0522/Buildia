@@ -66,13 +66,13 @@ def run(tmp_path: Path, spec: TaskSpec) -> tuple[Runner, FakeForge]:
     return runner, forge
 
 
-def test_a_role_pr_that_changes_code_only_is_stopped(tmp_path: Path) -> None:
+def test_a_code_only_change_without_a_reason_never_reaches_a_pr(tmp_path: Path) -> None:
+    """理由の抜けは、PR と CI の前にランナーが見つけて実装役に戻す。2 回続けば人の確認待ち（#246）。"""
     runner, forge = run(tmp_path, task(w("src/app.py", "x = 2\n"), report()))
     (state,) = runner.store.tasks()
     assert state.status == "waiting_human"
-    (pr,) = forge.prs.values()
-    assert not pr["merged"]
-    assert "文書の変更なし" not in pr["body"]
+    assert forge.prs == {}
+    assert forge.ci_runs == []
 
 
 def test_the_reason_from_the_implementer_goes_into_the_pr_body(tmp_path: Path) -> None:
@@ -83,14 +83,17 @@ def test_the_reason_from_the_implementer_goes_into_the_pr_body(tmp_path: Path) -
     assert f"\n文書の変更なし：{REASON}" in pr["body"]
 
 
-def test_a_reason_given_after_the_ci_failed_updates_the_pr_body(tmp_path: Path) -> None:
-    """1 回目は理由なしで CI が落ち、実装役が CI のログを読んで理由を返す。ランナーは push の前に本文を直す。"""
+def test_a_missing_reason_goes_back_to_the_implementer_before_the_pr(tmp_path: Path) -> None:
+    """1 回目は理由が無い。ランナーが PR の前に実装役へ戻し、2 回目の理由が最初の PR の本文に入る（#246）。
+
+    本物の GitHub は、本文だけを直しても同じコミットの CI を動かし直さない。だから理由は最初の push までに要る。
+    """
     impl = (w("src/app.py", "x = 2\n"), report("", until=1), report(REASON, since=2))
     runner, forge = run(tmp_path, task(*impl))
     assert runner.store.tasks()[0].status == "done"
     (pr,) = forge.prs.values()
     assert f"文書の変更なし：{REASON}" in pr["body"]
-    assert len(forge.ci_runs) == 2
+    assert len(forge.ci_runs) == 1
 
 
 def test_no_reason_is_written_when_the_docs_were_changed(tmp_path: Path) -> None:

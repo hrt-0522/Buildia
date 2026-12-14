@@ -442,7 +442,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 - `api` の job（#156）：道具は Docker のイメージ（`stoplight/spectral`・`tufin/oasdiff`）をダイジェストで固定し、ネットワークを切って動かす。言語を問わない。ルールは `api/spectral.yaml` があればそれ、無ければ Spectral の標準（`spectral:oas` の recommended）で、error だけで落とす。oasdiff は PR の向け先の `api/openapi.json` と比べる（向け先に無ければ比べない）。API が無いプロダクトでは何もしない
 - 取り込んだリポジトリ（`project_adopted`）では求めない。アプリのコードに観測を足すかは、持ち主が決める（Dependabot と同じ、11.3）。足したときは、同じ形で確かめる
 - 鮮度の検査では、`docs/` の下（`docs/baton/` を除く）のどれかが変わっていれば「文書も直した」とみなす。`docs/baton/` はタスクごとの設計物なので数えない（#158）。役の PR も、コードだけを変えれば止まる
-- 役の PR で文書を直さなくてよいとき：実装役が、構造化した出力の `docs_unchanged` に理由を 1 行で返す。ランナーは、PR の差分にコードがあり、プロダクトの文書が無いときだけ（freshness の job と同じ決まり。`core/feature.py` の `needs_docs_note`）、PR の本文に「文書の変更なし：<理由>」を入れる。理由が無ければ入れず、CI が落ちて実装役に戻る。前の試行の PR があれば、push の前に本文を直す（CI が新しい本文を読むように）。機能の PR（要件・基本設計と土台）は、決まった理由（設計は `docs/baton/<機能>/` にある）を持つ
+- 役の PR で文書を直さなくてよいとき：実装役が、構造化した出力の `docs_unchanged` に理由を 1 行で返す。ランナーは、PR の差分にコードがあり、プロダクトの文書が無いときだけ（freshness の job と同じ決まり。`core/feature.py` の `needs_docs_note`）、PR の本文に「文書の変更なし：<理由>」を入れる。理由が無ければ、PR を作る前に実装役へ戻す（CI を待たない。#246）。本物の GitHub は、本文だけを直しても同じコミットの CI を動かし直さないので、理由は最初の push までに要る。前の試行の PR があれば、push の前に本文を直す（CI が新しい本文を読むように）。機能の PR（要件・基本設計と土台）は、決まった理由（設計は `docs/baton/<機能>/` にある）を持つ
 - 作り物の役で確かめる：作り物の土台役が小さな Python のひな形（`tests/fixtures/product_sample`）を置くと、約束のテストと鮮度の検査が作り物の CI で通り、OTLP で記録が届く（`tests/runner/test_product_baseline.py`。本物の Collector は `tests/integration/test_collector.py`）
 
 ### 11.7 AI を使うプロダクトの評価（M16）

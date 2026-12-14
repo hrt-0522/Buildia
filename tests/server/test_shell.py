@@ -61,7 +61,7 @@ def sidebar_width(page: Page) -> float:
 
 def test_dragging_the_splitter_changes_the_width_and_it_stays_after_reload(page: Page, base_url: str) -> None:
     page.goto(base_url + "/p/demo/")
-    page.get_by_role("heading", name="いま動いているもの").wait_for()
+    page.get_by_role("heading", name="概要", exact=True).wait_for()
     before = sidebar_width(page)
     splitter = page.get_by_test_id("splitter")
     box = splitter.bounding_box()
@@ -74,7 +74,7 @@ def test_dragging_the_splitter_changes_the_width_and_it_stays_after_reload(page:
     after = sidebar_width(page)
     assert after == pytest.approx(before + 60, abs=4)
     page.reload()
-    page.get_by_role("heading", name="いま動いているもの").wait_for()
+    page.get_by_role("heading", name="概要", exact=True).wait_for()
     assert sidebar_width(page) == pytest.approx(after, abs=1)
     # 上限より広げられない（本文を潰さない）
     box = splitter.bounding_box()
@@ -127,7 +127,7 @@ def test_the_left_pane_can_be_collapsed_and_restored(page: Page, base_url: str) 
 def test_a_narrow_screen_puts_the_navigation_in_a_drawer(page: Page, base_url: str) -> None:
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(base_url + "/p/demo/")
-    page.get_by_role("heading", name="いま動いているもの").wait_for()
+    page.get_by_role("heading", name="概要", exact=True).wait_for()
     assert not page.get_by_test_id("sidebar").is_visible()
     assert no_horizontal_scroll(page)
     page.get_by_role("button", name="メニューを開く").click()
@@ -173,20 +173,23 @@ def test_a_failed_answer_shows_the_reason_and_a_retry_button(page: Page, base_ur
 def test_pausing_from_settings_asks_first(page: Page, base_url: str, root: Path) -> None:
     page.goto(base_url + "/p/empty-app/settings")
     page.get_by_role("heading", name="アプリの設定").wait_for()
-    page.get_by_role("button", name="自動の仕事を止める").click()
+    card = page.get_by_test_id("pause-card")
+    card.get_by_role("button", name="自動の仕事を止める").click()
     dialog = page.get_by_test_id("confirm-dialog")
     expect(dialog).to_be_visible()
     expect(dialog.get_by_role("button", name="やめる")).to_be_focused()  # 危ない操作は「やめる」が既定
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden()
     assert products.paused(root, "empty-app") is None
-    page.get_by_role("button", name="自動の仕事を止める").click()
+    card.get_by_role("button", name="自動の仕事を止める").click()
     dialog.get_by_role("button", name="止める").click()
-    page.get_by_role("button", name="自動の仕事を動かす").wait_for()
+    card.get_by_role("button", name="自動の仕事を動かす").wait_for()
     assert products.paused(root, "empty-app") is not None
-    page.get_by_role("button", name="自動の仕事を動かす").click()
+    # 上の帯も同じ状態を出す（設定で止めたら、帯は「動かす」になる）
+    expect(page.get_by_test_id("product-status")).to_contain_text("自動の仕事を止めています")
+    card.get_by_role("button", name="自動の仕事を動かす").click()
     dialog.get_by_role("button", name="動かす").click()
-    page.get_by_role("button", name="自動の仕事を止める").wait_for()
+    card.get_by_role("button", name="自動の仕事を止める").wait_for()
     assert products.paused(root, "empty-app") is None
 
 
@@ -236,7 +239,7 @@ def test_keys_are_made_and_revoked_from_the_screen(page: Page, base_url: str, ro
 
 def test_the_command_palette_jumps_to_a_screen(page: Page, base_url: str) -> None:
     page.goto(base_url + "/p/demo/")
-    page.get_by_role("heading", name="いま動いているもの").wait_for()
+    page.get_by_role("heading", name="概要", exact=True).wait_for()
     page.keyboard.press("Control+k")
     palette = page.get_by_test_id("palette")
     expect(palette).to_be_visible()

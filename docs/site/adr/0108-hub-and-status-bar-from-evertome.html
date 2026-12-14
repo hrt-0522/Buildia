@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0108：アプリの画面に、概要のハブと上の状態の帯を置き、左の案内を仕事の流れの順にする</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0108-hub-and-status-bar-from-evertome.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 設計判断の記録（ADR）</div>
+  <h1>ADR 0108：アプリの画面に、概要のハブと上の状態の帯を置き、左の案内を仕事の流れの順にする</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-12-14</dd>
+    <dt>書いた日</dt><dd>2026-12-14</dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>人から「Buildia の画面はいまひとつ。Textbook Creator（今の名前は Evertome）の画面がいい感じなので参考にしたら」と言われた。2 つを並べて比べると、違いは見た目の色ではなく、情報の置き方にあった。</p>
+<ul>
+<li>Evertome は、本を開くと最初に「概要」のハブが出る。作る流れ（要件定義 → 計画 → 実行 → 仕上げ → 修正）を段のカードで並べ、段ごとに状態・要約・働く役・次の画面へのリンクを出す。人が要るときは「あなたの番」を黄の枠で一番上に出す</li>
+<li>どのページにも上の帯があり、ループが動いているか・何をしているかと、主な操作（Start・Stop）が出る</li>
+<li>左の案内は、データの種類ではなく仕事の流れ（Build・Review・Deliver）で並ぶ</li>
+<li>実行のような 1 つの資源は、詳細の型（見出し・要約の欄・タブ）で見せる</li>
+</ul>
+<p>Buildia の画面は、アプリを開くと「いま動いているもの」の表が出るだけで、ループのどこまで進んだか、人の番があるかは、左の案内のバッジを見ないと分からなかった。ランナーの状態は左の下の小さな文字だけで、止める操作は設定の画面の奥にあった。実行の詳細は 1 枚に全部を縦に並べ、コンテナのログの地の色が主の色（<code>accent</code>）になっていた。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<ul>
+<li>アプリの最初の画面（<code>/p/&lt;名前&gt;/</code>）を「概要」のハブにする。上から、あなたの番（確認待ちのタスク・返事を待つ対話。あるときだけ）、Buildia のループ（要求定義・設計と計画・実装・マージ・改善の 5 段のカード）、枠とタスクの表</li>
+<li>段の状態と数は、画面が API の答え（overview・interviews・features・waiting・improvements・failures）を数えて出す。判断はしない。数え方は <code>ui/src/lib/loop.ts</code> の 1 か所にし、単体のテストを付ける</li>
+<li>アプリの中のどの画面にも、題の上に状態の帯を出す。ランナーの状態（止めている・止まっている・利用枠の待ち・動いている実行）と、主な操作「自動の仕事を止める・動かす」。止めるときは確かめの対話を通す</li>
+<li>左の案内を、仕事の流れの順に並べ替える：概要／つくる（要求定義・機能・タスクの図・実行の一覧）／確かめる（確認待ち・失敗・トレース・ランナーのログ）／良くする（改善項目・品質と費用・役ごとの数・評価・設定の直しの案）／設定</li>
+<li>実行の詳細は、見出し・要約の欄（結果・時間・トークン・額・メモリ）・タブ（まとめ・やり取り・コンテナのログ）にする。タブは同じ資源の別の見方だけに使う</li>
+<li>同じ道を同じ版で読む要求は 1 回にまとめる（帯と概要が同じ <code>/overview</code> を読むため）</li>
+</ul>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li><strong>Evertome の部品の仕組みごと移す</strong>（shadcn・TanStack Router・i18next など）：画面の作りがまるごと替わり、ADR 0101 で決めたトークンと部品を捨てることになる。今回の弱さは情報の置き方なので、置き方だけを取り入れた</li>
+<li><strong>場所の名前を英語にする</strong>（Evertome の ADR 0065）：Buildia は画面の言葉を日本語の「答える問い」にそろえている（ADR 0101）。混ぜると一貫しなくなるので、今回は変えない</li>
+<li><strong>段の状態をサーバーが返す</strong>：API に新しい項目が要るが、今ある答えを数えるだけで出せる。数え方が判断に近づいたら、そのときサーバーに移す</li>
+<li><strong>右下に浮かぶチャット</strong>：Buildia にはまだ画面で話す相手（使い方の手伝い）が無い</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<ul>
+<li>人が画面を開いて最初に知りたいのは「今どうなっていて、私の番はあるか」で、ハブはそれに 1 枚で答える（Nielsen の「状態が見える」）</li>
+<li>ループの図は、Buildia が何をしているか（どの役が何をし、合否はだれが決めるか）を、使いながら覚えられる</li>
+<li>主な操作を帯に置くと、どの画面にいても止められる。設定の画面の止めるスイッチは、理由と時刻を見る場所として残す</li>
+</ul>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li>画面設計書（docs/screens.md）・使い方（docs/manual.md）・基本設計書の画面の表を直した</li>
+<li>「いま動いているもの」の画面は「概要」に入れ替わった。URL は同じ（<code>/p/&lt;名前&gt;/</code>）</li>
+<li>画面のテストは、概要の段・あなたの番・帯・実行のタブを、本物のブラウザで確かめる</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Buildia · docs/adr/0108-hub-and-status-bar-from-evertome.md</footer>
+
+</main>
+</div>
+</body>
+</html>

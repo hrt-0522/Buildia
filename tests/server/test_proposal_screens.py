@@ -61,7 +61,7 @@ def open_page(page: Page, base_url: str) -> None:
 
 def test_the_evidence_shows_per_problem_deltas(page: Page, base_url: str, proposals_root: Path) -> None:
     open_page(page, base_url)
-    assert page.get_by_test_id("nav-評価").get_by_role("link", name="設定の直しの案").is_visible()
+    assert page.get_by_test_id("nav-良くする").get_by_role("link", name="設定の直しの案").is_visible()
     card = page.get_by_test_id("proposal-e1-careful")
     assert "決めていない" in card.inner_text()
     assert "実装役の指示に足す：端の場合を確かめる" in card.inner_text()

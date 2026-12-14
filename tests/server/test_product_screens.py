@@ -55,10 +55,10 @@ def test_a_new_app_can_be_requested(page: Page, base_url: str, root: Path) -> No
 def test_choosing_an_app_shows_its_own_screens(page: Page, base_url: str) -> None:
     page.goto(base_url + "/")
     page.get_by_test_id("product-demo").get_by_role("link", name="試しのアプリ").click()
-    page.get_by_role("heading", name="いま動いているもの").wait_for()
+    page.get_by_role("heading", name="概要", exact=True).wait_for()
     assert page.url.endswith("/p/demo/")
     expect(page.get_by_test_id("current-product")).to_contain_text("試しのアプリ")
-    page.get_by_role("link", name="タスクの図").click()
+    page.get_by_role("link", name="タスクの図", exact=True).click()
     page.get_by_role("heading", name="タスクの図").wait_for()
     assert page.url.endswith("/p/demo/tasks")
     page.get_by_role("link", name="アプリの一覧").click()

@@ -94,3 +94,4 @@ meta:
 | [0105](0105-favicon.md) | [ファビコンは SVG を正本にし、明暗を SVG の中で切り替える](0105-favicon.md) | accepted | 2026-12-12 |
 | [0106](0106-read-telemetry-incrementally.md) | [品質と費用・評価の画面は、観測の記録の増えた分だけを読む](0106-read-telemetry-incrementally.md) | accepted | 2026-12-12 |
 | [0107](0107-retention.md) | [記録に残す期間を決め、受け口の片付けで消す](0107-retention.md) | accepted | 2026-12-12 |
+| [0108](0108-hub-and-status-bar-from-evertome.md) | [アプリの画面に、概要のハブと上の状態の帯を置き、左の案内を仕事の流れの順にする](0108-hub-and-status-bar-from-evertome.md) | accepted | 2026-12-14 |

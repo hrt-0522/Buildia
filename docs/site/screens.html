@@ -125,12 +125,13 @@
 │ アプリの切替 ▾ │ パンくず：アプリ › 試しのアプリ › タスクの図      [操作] │
 │ 移動… ⌘K      ├─────────────────────────────────────────────┤
 │              │                                             │
-│ 状態          │                                             │
-│  いま動いている │              本文（画面ごとに幅を選ぶ）           │
+│ 概要          │ [● ランナーの状態 …        自動の仕事を止める] │
+│ つくる        │                                             │
+│  要求定義 …    │              本文（画面ごとに幅を選ぶ）           │
+│ 確かめる       │                                             │
 │  確認待ち  (3) │                                             │
-│  …           │                                             │
-│ トレース       │                                             │
 │  失敗     (2) │                                             │
+│ 良くする・設定  │                                             │
 │ …            │                                             │
 │ ──────────── │                                             │
 │ ● fleet  ◐ 色 │                                             │
@@ -300,98 +301,98 @@
 <td><code>create_session</code></td>
 </tr>
 <tr>
-<td>状態</td>
-<td>いま動いているもの</td>
+<td>―</td>
+<td>概要</td>
 <td><code>/p/&lt;名前&gt;/</code></td>
-<td>今だれが何をしているか</td>
-<td><code>get_overview</code>・<code>get_product</code>・<code>stream_events</code></td>
+<td>今どうなっていて、私の番はあるか（ループのどこまで進んだか、動いている枠とタスク）</td>
+<td><code>get_overview</code>・<code>get_product</code>・<code>list_interviews</code>・<code>list_features</code>・<code>list_waiting</code>・<code>list_improvements</code>・<code>list_failures</code>・<code>stream_events</code></td>
 </tr>
 <tr>
-<td>状態</td>
-<td>確認待ち</td>
-<td><code>…/waiting</code></td>
-<td>人が何を見ればよいか</td>
-<td><code>list_waiting</code></td>
-</tr>
-<tr>
-<td>状態</td>
-<td>タスクの図</td>
-<td><code>…/tasks</code></td>
-<td>タスクがどうつながり、どこで止まっているか</td>
-<td><code>list_tasks</code>・<code>get_product</code></td>
-</tr>
-<tr>
-<td>状態</td>
-<td>機能</td>
-<td><code>…/features</code></td>
-<td>機能がどのフェーズまで進んだか</td>
-<td><code>list_features</code></td>
-</tr>
-<tr>
-<td>状態</td>
+<td>つくる</td>
 <td>要求定義</td>
 <td><code>…/interviews</code>・<code>…/interviews/&lt;ID&gt;</code></td>
 <td>何を作るかの対話</td>
 <td><code>list_interviews</code>・<code>get_interview</code>・<code>create_interview</code>・<code>post_interview_message</code>・<code>start_interview</code></td>
 </tr>
 <tr>
-<td>状態</td>
-<td>改善項目</td>
-<td><code>…/improvements</code></td>
-<td>入口の Issue と PR をどう仕分けたか</td>
-<td><code>list_improvements</code>・<code>get_product</code></td>
+<td>つくる</td>
+<td>機能</td>
+<td><code>…/features</code></td>
+<td>機能がどのフェーズまで進んだか</td>
+<td><code>list_features</code></td>
 </tr>
 <tr>
-<td>トレース</td>
-<td>失敗</td>
-<td><code>…/failures</code></td>
-<td>何が落ち、どう直したか</td>
-<td><code>list_failures</code></td>
+<td>つくる</td>
+<td>タスクの図</td>
+<td><code>…/tasks</code></td>
+<td>タスクがどうつながり、どこで止まっているか</td>
+<td><code>list_tasks</code>・<code>get_product</code></td>
 </tr>
 <tr>
-<td>トレース</td>
-<td>トレース</td>
-<td><code>…/traces</code></td>
-<td>このタスクはなぜ落ちたか、どこで時間を使ったか</td>
-<td><code>list_traces</code></td>
-</tr>
-<tr>
-<td>トレース</td>
+<td>つくる</td>
 <td>実行の一覧・実行</td>
 <td><code>…/runs</code>・<code>…/runs/&lt;ID&gt;</code></td>
 <td>実行 1 つで何が起きたか</td>
 <td><code>list_runs</code>・<code>get_run</code></td>
 </tr>
 <tr>
+<td>確かめる</td>
+<td>確認待ち</td>
+<td><code>…/waiting</code></td>
+<td>人が何を見ればよいか</td>
+<td><code>list_waiting</code></td>
+</tr>
+<tr>
+<td>確かめる</td>
+<td>失敗</td>
+<td><code>…/failures</code></td>
+<td>何が落ち、どう直したか</td>
+<td><code>list_failures</code></td>
+</tr>
+<tr>
+<td>確かめる</td>
 <td>トレース</td>
+<td><code>…/traces</code></td>
+<td>このタスクはなぜ落ちたか、どこで時間を使ったか</td>
+<td><code>list_traces</code></td>
+</tr>
+<tr>
+<td>確かめる</td>
 <td>ランナーのログ</td>
 <td><code>…/log</code></td>
 <td>ランナーが何を書いたか</td>
 <td><code>read_runner_log</code></td>
 </tr>
 <tr>
-<td>品質と費用</td>
+<td>良くする</td>
+<td>改善項目</td>
+<td><code>…/improvements</code></td>
+<td>入口の Issue と PR をどう仕分けたか</td>
+<td><code>list_improvements</code>・<code>get_product</code></td>
+</tr>
+<tr>
+<td>良くする</td>
 <td>品質と費用</td>
 <td><code>…/quality</code></td>
 <td>良くなっているか</td>
 <td><code>get_quality</code></td>
 </tr>
 <tr>
-<td>品質と費用</td>
+<td>良くする</td>
 <td>役ごとの数</td>
 <td><code>…/metrics</code></td>
 <td>どの役がトークンと時間を使ったか</td>
 <td><code>list_role_metrics</code>・<code>list_task_metrics</code></td>
 </tr>
 <tr>
-<td>評価</td>
+<td>良くする</td>
 <td>評価</td>
 <td><code>…/evaluation</code></td>
 <td>どの設定が良いか、採点役は信じられるか</td>
 <td><code>get_evaluation</code>・<code>list_experiments</code>・<code>rate_experiment_run</code></td>
 </tr>
 <tr>
-<td>評価</td>
+<td>良くする</td>
 <td>設定の直しの案</td>
 <td><code>…/proposals</code></td>
 <td>案を採用するか</td>
@@ -483,7 +484,7 @@
                           │  ├─ 取り込む（owner/名前）────▶ 作っている途中に並ぶ
                           │  └─ 鍵 ─────────────────────▶ /keys（作る → 鍵を一度だけ見せる）
                           ▼
-                    /p/&lt;名前&gt;/（いま動いているもの）
+                    /p/&lt;名前&gt;/（概要：あなたの番・ループの図・枠・タスク）
                           ├─ 確認待ち ─▶ 実行 /runs/&lt;ID&gt;
                           ├─ タスクの図 ─▶ PR（GitHub）・トレース
                           ├─ 要求定義 ─▶ 対話 /interviews/&lt;ID&gt; ─「この要求書で始める」─▶ 機能
@@ -516,10 +517,23 @@
 <li>「鍵を作る」：名前・入口・範囲（入口を選ぶと、既定の範囲を入れる：画面は read・operate・admin、CLI は read・operate、MCP は read・operate）。作ると、鍵そのものを一度だけ出し、写すボタンと、使い方（CLI の環境変数、Claude Code の <code>claude mcp add</code> の行）を添える</li>
 <li>取り消す：確かめの対話（「この鍵を使っている入口は、すぐに入れなくなります」）。今使っている鍵は取り消せない（ボタンを出さない）</li>
 </ul>
-<h3>いま動いているもの（<code>…/</code>）</h3>
+<h3>上の状態の帯（アプリの中のどの画面にも）</h3>
 <ul>
-<li>2 つの枠（同時に動かす数）：役・タスク・ノード・動いている時間・ログの最後の行</li>
-<li>次に動くタスク、待っているもの（利用枠の待ちと戻る時刻、メモリ・ディスクの待ち）</li>
+<li>パンくずの下、題の上に 1 行の帯を置く（<a href="adr/0108-hub-and-status-bar-from-evertome.html">ADR 0108</a>）。ランナーが動いているか・止めているか・利用枠の上限で待っているか・どの実行が動いているかを、点と文字で出す</li>
+<li>右に主な操作を 1 つ：「自動の仕事を止める」（確かめの対話を通す）か「自動の仕事を動かす」。設定の画面の止めるスイッチと同じ操作</li>
+</ul>
+<h3>概要（<code>…/</code>）</h3>
+<p>アプリのハブ。上から順に次を並べる。</p>
+<ul>
+<li><strong>あなたの番</strong>（あるときだけ）：人の確認待ちのタスクと、聞き手が返事を待つ対話。黄の枠で目立たせ、1 行ずつ押すとその画面へ</li>
+<li><strong>Buildia のループ</strong>：要求定義 → 設計と計画 → 実装 → マージ → 改善 の 5 つの段のカード。段ごとに、状態（まだ・進んでいる・あなたの番・済み）、数の要約、その段で働く役と関門、詳しい画面へのリンク。改善の段は点線の枠で、実装の段へ戻ることを書く</li>
+<li><strong>枠</strong>（同時に動かす数）とタスクの表（状態・ノード・依存先）</li>
+</ul>
+<p>画面は API の答えを数えて並べるだけで、判断はしない（数え方は <code>ui/src/lib/loop.ts</code>）。</p>
+<h3>実行（<code>…/runs/&lt;ID&gt;</code>）</h3>
+<ul>
+<li>詳細の型：見出し（実行の名前・役・タスク・ノード・時刻）、要約の欄（結果・時間・出力トークン・額・メモリの最大。タブを替えても残る）、タブ（まとめ・エージェントのやり取り・コンテナのログ）</li>
+<li>タブは同じ実行の別の見方だけに使う。ほかの画面への案内はリンクにする（「トレースで時間の使い方を見る」）</li>
 </ul>
 <h3>確認待ち・失敗・改善項目</h3>
 <ul>

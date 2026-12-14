@@ -43,12 +43,13 @@ meta:
 │ アプリの切替 ▾ │ パンくず：アプリ › 試しのアプリ › タスクの図      [操作] │
 │ 移動… ⌘K      ├─────────────────────────────────────────────┤
 │              │                                             │
-│ 状態          │                                             │
-│  いま動いている │              本文（画面ごとに幅を選ぶ）           │
+│ 概要          │ [● ランナーの状態 …        自動の仕事を止める] │
+│ つくる        │                                             │
+│  要求定義 …    │              本文（画面ごとに幅を選ぶ）           │
+│ 確かめる       │                                             │
 │  確認待ち  (3) │                                             │
-│  …           │                                             │
-│ トレース       │                                             │
 │  失敗     (2) │                                             │
+│ 良くする・設定  │                                             │
 │ …            │                                             │
 │ ──────────── │                                             │
 │ ● fleet  ◐ 色 │                                             │
@@ -119,20 +120,20 @@ URL はブックマークできる。アプリの外の画面は `/…`、アプ
 | ― | アプリの一覧 | `/` | どのアプリがあり、どれが待っているか | `list_products`・`get_fleet`・`create_product`・`adopt_product`・`pause_product`・`resume_product` |
 | ― | 鍵 | `/keys` | どの入口に、どの鍵を出しているか | `list_keys`・`create_key`・`revoke_key` |
 | ― | ログイン | `/login#<鍵>` | ― | `create_session` |
-| 状態 | いま動いているもの | `/p/<名前>/` | 今だれが何をしているか | `get_overview`・`get_product`・`stream_events` |
-| 状態 | 確認待ち | `…/waiting` | 人が何を見ればよいか | `list_waiting` |
-| 状態 | タスクの図 | `…/tasks` | タスクがどうつながり、どこで止まっているか | `list_tasks`・`get_product` |
-| 状態 | 機能 | `…/features` | 機能がどのフェーズまで進んだか | `list_features` |
-| 状態 | 要求定義 | `…/interviews`・`…/interviews/<ID>` | 何を作るかの対話 | `list_interviews`・`get_interview`・`create_interview`・`post_interview_message`・`start_interview` |
-| 状態 | 改善項目 | `…/improvements` | 入口の Issue と PR をどう仕分けたか | `list_improvements`・`get_product` |
-| トレース | 失敗 | `…/failures` | 何が落ち、どう直したか | `list_failures` |
-| トレース | トレース | `…/traces` | このタスクはなぜ落ちたか、どこで時間を使ったか | `list_traces` |
-| トレース | 実行の一覧・実行 | `…/runs`・`…/runs/<ID>` | 実行 1 つで何が起きたか | `list_runs`・`get_run` |
-| トレース | ランナーのログ | `…/log` | ランナーが何を書いたか | `read_runner_log` |
-| 品質と費用 | 品質と費用 | `…/quality` | 良くなっているか | `get_quality` |
-| 品質と費用 | 役ごとの数 | `…/metrics` | どの役がトークンと時間を使ったか | `list_role_metrics`・`list_task_metrics` |
-| 評価 | 評価 | `…/evaluation` | どの設定が良いか、採点役は信じられるか | `get_evaluation`・`list_experiments`・`rate_experiment_run` |
-| 評価 | 設定の直しの案 | `…/proposals` | 案を採用するか | `list_proposals`・`get_production_config`・`adopt_proposal`・`reject_proposal`・`rollback_production_config` |
+| ― | 概要 | `/p/<名前>/` | 今どうなっていて、私の番はあるか（ループのどこまで進んだか、動いている枠とタスク） | `get_overview`・`get_product`・`list_interviews`・`list_features`・`list_waiting`・`list_improvements`・`list_failures`・`stream_events` |
+| つくる | 要求定義 | `…/interviews`・`…/interviews/<ID>` | 何を作るかの対話 | `list_interviews`・`get_interview`・`create_interview`・`post_interview_message`・`start_interview` |
+| つくる | 機能 | `…/features` | 機能がどのフェーズまで進んだか | `list_features` |
+| つくる | タスクの図 | `…/tasks` | タスクがどうつながり、どこで止まっているか | `list_tasks`・`get_product` |
+| つくる | 実行の一覧・実行 | `…/runs`・`…/runs/<ID>` | 実行 1 つで何が起きたか | `list_runs`・`get_run` |
+| 確かめる | 確認待ち | `…/waiting` | 人が何を見ればよいか | `list_waiting` |
+| 確かめる | 失敗 | `…/failures` | 何が落ち、どう直したか | `list_failures` |
+| 確かめる | トレース | `…/traces` | このタスクはなぜ落ちたか、どこで時間を使ったか | `list_traces` |
+| 確かめる | ランナーのログ | `…/log` | ランナーが何を書いたか | `read_runner_log` |
+| 良くする | 改善項目 | `…/improvements` | 入口の Issue と PR をどう仕分けたか | `list_improvements`・`get_product` |
+| 良くする | 品質と費用 | `…/quality` | 良くなっているか | `get_quality` |
+| 良くする | 役ごとの数 | `…/metrics` | どの役がトークンと時間を使ったか | `list_role_metrics`・`list_task_metrics` |
+| 良くする | 評価 | `…/evaluation` | どの設定が良いか、採点役は信じられるか | `get_evaluation`・`list_experiments`・`rate_experiment_run` |
+| 良くする | 設定の直しの案 | `…/proposals` | 案を採用するか | `list_proposals`・`get_production_config`・`adopt_proposal`・`reject_proposal`・`rollback_production_config` |
 | 設定 | アプリの設定 | `…/settings` | このアプリの自動の仕事をどこまで許すか | `get_product_settings`・`update_product_settings`・`pause_product`・`resume_product` |
 
 ### CLI（`buildia`）
@@ -171,7 +172,7 @@ OpenAPI の操作 1 つがコマンド 1 つ（[ADR 0102](https://github.com/hrt
                           │  ├─ 取り込む（owner/名前）────▶ 作っている途中に並ぶ
                           │  └─ 鍵 ─────────────────────▶ /keys（作る → 鍵を一度だけ見せる）
                           ▼
-                    /p/<名前>/（いま動いているもの）
+                    /p/<名前>/（概要：あなたの番・ループの図・枠・タスク）
                           ├─ 確認待ち ─▶ 実行 /runs/<ID>
                           ├─ タスクの図 ─▶ PR（GitHub）・トレース
                           ├─ 要求定義 ─▶ 対話 /interviews/<ID> ─「この要求書で始める」─▶ 機能
@@ -204,10 +205,25 @@ OpenAPI の操作 1 つがコマンド 1 つ（[ADR 0102](https://github.com/hrt
 - 「鍵を作る」：名前・入口・範囲（入口を選ぶと、既定の範囲を入れる：画面は read・operate・admin、CLI は read・operate、MCP は read・operate）。作ると、鍵そのものを一度だけ出し、写すボタンと、使い方（CLI の環境変数、Claude Code の `claude mcp add` の行）を添える
 - 取り消す：確かめの対話（「この鍵を使っている入口は、すぐに入れなくなります」）。今使っている鍵は取り消せない（ボタンを出さない）
 
-### いま動いているもの（`…/`）
+### 上の状態の帯（アプリの中のどの画面にも）
 
-- 2 つの枠（同時に動かす数）：役・タスク・ノード・動いている時間・ログの最後の行
-- 次に動くタスク、待っているもの（利用枠の待ちと戻る時刻、メモリ・ディスクの待ち）
+- パンくずの下、題の上に 1 行の帯を置く（[ADR 0108](adr/0108-hub-and-status-bar-from-evertome.md)）。ランナーが動いているか・止めているか・利用枠の上限で待っているか・どの実行が動いているかを、点と文字で出す
+- 右に主な操作を 1 つ：「自動の仕事を止める」（確かめの対話を通す）か「自動の仕事を動かす」。設定の画面の止めるスイッチと同じ操作
+
+### 概要（`…/`）
+
+アプリのハブ。上から順に次を並べる。
+
+- **あなたの番**（あるときだけ）：人の確認待ちのタスクと、聞き手が返事を待つ対話。黄の枠で目立たせ、1 行ずつ押すとその画面へ
+- **Buildia のループ**：要求定義 → 設計と計画 → 実装 → マージ → 改善 の 5 つの段のカード。段ごとに、状態（まだ・進んでいる・あなたの番・済み）、数の要約、その段で働く役と関門、詳しい画面へのリンク。改善の段は点線の枠で、実装の段へ戻ることを書く
+- **枠**（同時に動かす数）とタスクの表（状態・ノード・依存先）
+
+画面は API の答えを数えて並べるだけで、判断はしない（数え方は `ui/src/lib/loop.ts`）。
+
+### 実行（`…/runs/<ID>`）
+
+- 詳細の型：見出し（実行の名前・役・タスク・ノード・時刻）、要約の欄（結果・時間・出力トークン・額・メモリの最大。タブを替えても残る）、タブ（まとめ・エージェントのやり取り・コンテナのログ）
+- タブは同じ実行の別の見方だけに使う。ほかの画面への案内はリンクにする（「トレースで時間の使い方を見る」）
 
 ### 確認待ち・失敗・改善項目
 

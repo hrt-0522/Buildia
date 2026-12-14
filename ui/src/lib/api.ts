@@ -158,13 +158,29 @@ export function useVersion(): number {
 
 export type Loaded<T> = { data: T | null; error: ApiFailure | Error | null };
 
+// 同じ道を同じ版で読むのは 1 回だけにする（上の帯と概要が同じ /overview を読むなど）。答えは読んだ全員が同じものを見る
+const inflight = new Map<string, Promise<unknown>>();
+function shared<T>(key: string, v: number, load: () => Promise<T>): Promise<T> {
+  const id = `${v}:${key}`;
+  let p = inflight.get(id) as Promise<T> | undefined;
+  if (!p) {
+    p = load();
+    inflight.set(id, p);
+    const drop = () => {
+      if (inflight.get(id) === p) inflight.delete(id);
+    };
+    p.then(drop, drop);
+  }
+  return p;
+}
+
 function useLoad<T>(key: string, load: () => Promise<T>, enabled = true): Loaded<T> {
   const v = useVersion();
   const [state, setState] = useState<Loaded<T> & { key: string }>({ data: null, error: null, key });
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    load()
+    shared(key, v, load)
       .then((data) => alive && setState({ data, error: null, key }))
       .catch(
         (e: unknown) =>

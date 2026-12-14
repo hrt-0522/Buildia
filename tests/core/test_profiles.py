@@ -22,9 +22,9 @@ from buildia.core.profiles import (
 )
 
 
-def test_the_catalog_has_python_service_v1() -> None:
-    names = [f"{p.name}@v{p.version}" for p in catalog()]
-    assert "python-service@v1" in names
+def test_the_catalog_has_python_service() -> None:
+    names = [p.name for p in catalog()]
+    assert "python-service" in names
 
 
 @pytest.mark.parametrize("ref", [f"{p.name}@v{p.version}" for p in catalog()])
@@ -56,16 +56,16 @@ def test_a_changed_version_is_caught(tmp_path: Path) -> None:
 
 def test_a_version_missing_from_the_ledger_is_caught(tmp_path: Path) -> None:
     root = _copy(tmp_path)
-    shutil.copytree(profile_dir(root, "python-service@v1"), root / "python-service" / "v2")
-    data = json.loads((root / "python-service" / "v2" / "profile.json").read_text(encoding="utf-8"))
-    data["version"] = 2
-    (root / "python-service" / "v2" / "profile.json").write_text(json.dumps(data), encoding="utf-8")
-    assert any("python-service@v2" in p for p in check_lock(root))
-    add_to_lock(root, "python-service@v2")
+    shutil.copytree(profile_dir(root, "python-service@v2"), root / "python-service" / "v99")
+    data = json.loads((root / "python-service" / "v99" / "profile.json").read_text(encoding="utf-8"))
+    data["version"] = 99
+    (root / "python-service" / "v99" / "profile.json").write_text(json.dumps(data), encoding="utf-8")
+    assert any("python-service@v99" in p for p in check_lock(root))
+    add_to_lock(root, "python-service@v99")
     assert check_lock(root) == []
-    (root / "python-service" / "v2" / "rules.md").write_text("変えた\n", encoding="utf-8")
+    (root / "python-service" / "v99" / "rules.md").write_text("変えた\n", encoding="utf-8")
     with pytest.raises(ProfileError, match="中身が違う"):  # 一度足した版は、中身を変えたら足し直せない
-        add_to_lock(root, "python-service@v2")
+        add_to_lock(root, "python-service@v99")
 
 
 def test_a_missing_charter_rule_is_caught(tmp_path: Path) -> None:
@@ -123,3 +123,10 @@ def test_profile_egress_hosts_must_be_public_names(tmp_path: Path) -> None:
     data["egress"] = ["localhost"]
     path.write_text(json.dumps(data), encoding="utf-8")
     assert any("egress" in p for p in check_profile(path.parent))
+
+
+def test_the_template_ci_runs_on_every_push() -> None:
+    """ぶつかった PR では pull_request のワークフローが動かない（#244）。どのブランチの push でも動くこと。"""
+    problems = check_profile(profile_dir(PROFILES_DIR, "python-service@v1"))
+    assert any("push" in p for p in problems)
+    assert catalog()[0].ref != "python-service@v1"

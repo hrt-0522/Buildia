@@ -16,7 +16,7 @@ from buildia.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, foundation_files, make_origin
 from tests.runner.test_feature_flow import FEATURE_SCRIPTS, REQUEST, TEST_COMMAND, build, out, w, with_fakes
 
-REF = "python-service@v1"
+REF = "python-service@v2"
 CHOICE = "docs/baton/F001/profile.json"
 
 

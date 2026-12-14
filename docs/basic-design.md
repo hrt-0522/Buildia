@@ -483,8 +483,9 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 - **確かめ方の抜けを許さない**：型は憲章のすべての約束に、`buildia`（Buildia の関門）・`command`（型のコマンド）・`not_applicable`（画面の無い型の C7、約束を出さない型の C1・C4 だけ。理由つき）のどれかを書く。抜けはテストが落とす
 - **版を固める**：一度使った版は書き換えない。台帳は `src/buildia/profiles/profiles.lock.json`、足すのは `tools/lock_profile.py <名前>@v<版>`。直すときは新しい版を作る
 - **ひな形は動くこと**：`tests/core/test_profile_templates.py` が、ひな形を写して型のコマンドと憲章のコマンドをすべて動かす
+- **CI はどの push でも動くこと**：ひな形のワークフローは、push をブランチで絞らない。main とぶつかった PR では `pull_request` のワークフローが動かず、ランナーが CI を待ち続けて `ci_missing` になるため（#244）。`check_profile` が確かめる
 - プロダクトの `docs/baton/project.json` の `profile` に、どの型のどの版かを書く（空は型の前のプロダクトか、取り込んだリポジトリ）
-- 初めの型は `python-service@v1`（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。ほかの型（`ts-web`・`ts-service`・`mcp-server`・`mobile-expo`・`desktop-tauri`）は M21〜M26 で足す
+- 初めの型は `python-service`（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。今の版は v2（v1 は CI を main の push に絞っていた。#244）。ほかの型（`ts-web`・`ts-service`・`mcp-server`・`mobile-expo`・`desktop-tauri`）は M21〜M26 で足す
 
 **機能のグラフでの使い方**（#239、ADR 0066）：
 

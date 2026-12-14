@@ -194,7 +194,33 @@ def check_profile(folder: Path) -> list[str]:
     if not template.is_dir():
         problems.append(f"{TEMPLATE_DIR}/ が無い")
     problems += [f"{TEMPLATE_DIR}/{rel} が無い" for rel in profile.required_files if not (template / rel).is_file()]
+    workflows = sorted((template / ".github" / "workflows").glob("*.y*ml")) if template.is_dir() else []
+    if not any(runs_on_every_push(w.read_text(encoding="utf-8")) for w in workflows):
+        problems.append(
+            "ひな形の CI が、どのブランチの push でも動かない。main とぶつかった PR では pull_request の"
+            "ワークフローが動かないので、push をブランチで絞らない（#244）"
+        )
     return problems
+
+
+_INLINE_PUSH = re.compile(r"^on:\s*(\[[^\]]*\bpush\b[^\]]*\]|push)\s*$", re.M)
+
+
+def runs_on_every_push(workflow: str) -> bool:
+    """ワークフローが、ブランチを絞らない push で動くか（`on: [push, …]`・`on: push`・`push:` だけの行）。"""
+    if _INLINE_PUSH.search(workflow):
+        return True
+    lines = workflow.splitlines()
+    for i, line in enumerate(lines):
+        if line.strip() not in ("push:", "push: {}", "push: null", "push: ~"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        rest = [ln for ln in lines[i + 1 :] if ln.strip() and not ln.strip().startswith("#")]
+        nested = rest[0] if rest else ""
+        deeper = len(nested) - len(nested.lstrip()) > indent
+        if not (deeper and nested.strip().startswith(("branches", "branches-ignore"))):
+            return True
+    return False
 
 
 def dockerfile_problems(path: Path) -> list[str]:

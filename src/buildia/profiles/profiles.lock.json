@@ -1,5 +1,6 @@
 {
   "profiles": {
-    "python-service@v1": "7c4dfeea7c3ba14160cc9cdca0e54709c65862cff1dddae51ad0ace67e2a4189"
+    "python-service@v1": "7c4dfeea7c3ba14160cc9cdca0e54709c65862cff1dddae51ad0ace67e2a4189",
+    "python-service@v2": "f50f384a84ae42330ca087aabb6f2ecde2f6c633f15c9a51d54b1c98fb82d6e7"
   }
 }

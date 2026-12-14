@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0064：全方位のソフトウェアファクトリーにする。共通の約束（憲章）＋種類ごとの型＋すぐ使える配達</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0064-software-factory-charter-profiles-delivery.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reasons">理由</a></li>
+          <li><a href="#consequences">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 設計判断の記録（ADR）</div>
+  <h1>ADR 0064：全方位のソフトウェアファクトリーにする。共通の約束（憲章）＋種類ごとの型＋すぐ使える配達</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted</dd>
+    <dt>決めた日</dt><dd>2026-12-14（人が「この共通の目的に共通の意識を持って実装していこう」と決めた）</dd>
+    <dt>出典</dt><dd><a href="https://claude.ai/artifact/QyCi9Za17WzBdCmkNiAXew">提案</a>・<a href="https://github.com/hrt-0522/buildia/issues/229">Issue #229</a>・段 M20〜M26（#230〜#236）</dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>Buildia の流れ（要求定義から main へのマージまで）は言語を選ばない。けれど中身は Python が前提になっている。エージェントの土台のイメージは <code>python:3.12-slim</code>、通信先の許可は PyPI と npm だけ、評価の問題のセット <code>starter@v1</code> は Python の 3 問だけ。土台役は、基本設計役が決めた言語の土台を、その場で考えて作る。</p>
+<p>人は、型にはまっていない作り方では品質が低くなると見ている。人の目標は、Web・クライアントだけのデスクトップ・モバイル・MCP サーバーまで作れて、作ったらすぐ使えること（Web は URL、モバイルは TestFlight の中のポータル、MCP は Claude Code からつなぐ）。外で iPhone から指示するだけで動くことまで含む。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<ul>
+<li>Buildia の共通の目的を「どの種類のアプリも同じ品質で作り、作ったらすぐ使える、ソフトウェアファクトリー」にする</li>
+<li><strong>憲章（共通の約束）</strong>：言語にかかわらず守ること（API の約束が先で、客の型は約束から作る・層と依存の向き・命名・Problem Details・設定と秘密・OTel・画面の a11y・テストが先）を 1 本にする。約束ごとに検査の道具を決め、文章だけの約束を置かない</li>
+<li><strong>型（プロファイル）</strong>：種類と言語ごとに、ひな形・道具の版・コマンド・言語特有の規則（lint の設定とスキル）・層の検査・エージェントのイメージ・通信先を 1 組にし、版を付けて Buildia の本体に置く。基本設計役は型の一覧から選び、土台役は型を写して埋める。合う型が無ければ止めて人に知らせる。初めは 6 つ（<code>python-service</code>・<code>ts-web</code>・<code>ts-service</code>・<code>mcp-server</code>・<code>mobile-expo</code>・<code>desktop-tauri</code>）。増やすのは評価で良さが出てから</li>
+<li><strong>配達</strong>：配達先は adapters のつなぎにし、載せ先に依らない（ADR 0036 と同じ）。初めの実装は Docker と Caddy の 1 台。作ったアプリは既定で鍵をかけ、公開は人の操作だけ</li>
+<li><strong>モバイル</strong>は Expo に寄せ、TestFlight の内部テストに置く器のアプリ（ポータル）1 つで、アプリごとの JS を読み込んで動かす。App Store には出さない</li>
+<li>順番は M20 憲章と型の器 → M21 Web → M22 MCP → M23 配達の土台 → M24 iPhone から指示 → M25 モバイル → M26 デスクトップ。お金か外のアカウントが要る段（M23 の本物の配達の場所、M25 の Apple Developer Program、M26 の macOS の機械）は、着手の前に人に確かめる</li>
+</ul>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<ul>
+<li>型を作らず、土台役の指示を言語ごとに詳しくするだけ：毎回ちがう作りになり、検査できない。品質が上がらない</li>
+<li>型をたくさん（言語 × 種類の全部）用意する：手入れが追いつかない。評価で確かめられない型は品質を約束できない</li>
+<li>モバイルを Swift と Kotlin のネイティブで作る：言語と約束の客が 2 つ増え、iOS は macOS が要る。アプリごとの TestFlight の組み立てと審査を待つので、すぐ使えない</li>
+<li>配達を特定のクラウド（例：Cloudflare Workers・Amplify）に決め打ちする：すぐ URL が出るが、動かせる言語と作りが縛られる。人は自分で用意するサーバーを考えている</li>
+<li>先にモバイルから作る：Apple のアカウントと Mac が要り、Linux のコンテナで試せない。縦の線（憲章＋型＋配達）を Web と MCP で先に通す</li>
+</ul>
+</section>
+
+<section id="reasons">
+<h2>理由</h2>
+<p>「合否はエージェントに判断させない。プログラムが決める」の約束を、言語が増えても保つには、約束を型の検査に落とすしかない。型を版で固定すると、評価の器（M15〜M17）で型の良し悪しを比べ、良くなった版だけを採れる。Web と MCP は Linux のコンテナだけで作れて試せ、お金が要らないので、先に通す。</p>
+</section>
+
+<section id="consequences">
+<h2>影響</h2>
+<ul>
+<li><code>profiles/</code> を足す。<code>docs/baton/project.json</code> に <code>profile</code> を足す。基本設計役と土台役の指示が変わる</li>
+<li>型ごとにエージェントのイメージと通信先が増える。クラウドの環境（M19）の準備の台本にも同じ道具を入れる</li>
+<li>型ごとに問題のセット（<code>web@v1</code>・<code>mcp@v1</code> など）を足す</li>
+<li>配達の場所が増えるので、守り（鍵・アプリどうしの分離・秘密を置かない）と片付けが要る</li>
+<li>人に確かめること：本物の配達の場所とドメインとトンネル（M23）、Apple Developer Program（M25）、macOS の機械（M26）</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Buildia · docs/adr/0064-software-factory-charter-profiles-delivery.md</footer>
+
+</main>
+</div>
+</body>
+</html>

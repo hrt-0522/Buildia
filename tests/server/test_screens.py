@@ -142,15 +142,38 @@ def no_horizontal_scroll(page: Page) -> bool:
     return bool(page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
 
 
-def test_now_shows_tasks_and_two_slots(page: Page, base_url: str) -> None:
+def test_overview_is_the_hub_with_the_loop_and_your_turn(page: Page, base_url: str) -> None:
+    """概要は、ループの図・あなたの番・枠・タスクを 1 枚に並べる（ADR 0108。Evertome の本の概要にならう）。"""
     page.goto(base_url + "/")
-    page.get_by_role("heading", name="いま動いているもの").wait_for()
+    page.get_by_role("heading", name="概要", exact=True).wait_for()
+    stages = page.get_by_test_id("stage")
+    assert stages.count() == 5
+    assert [stages.nth(i).get_attribute("data-key") for i in range(5)] == [
+        "interview",
+        "design",
+        "build",
+        "merge",
+        "improve",
+    ]
+    # T3 が人の確認待ちなので、実装の段は「待ち」になり、あなたの番に T3 が出る
+    assert page.locator('[data-testid="stage"][data-key="build"]').get_attribute("data-state") == "wait"
+    turn = page.get_by_test_id("your-turn")
+    assert "T3" in turn.inner_text()
     assert page.get_by_test_id("slot").count() == 2
     row = page.get_by_test_id("task-T3")
     assert "人の確認待ち" in row.inner_text()
     assert "止まっている" in page.get_by_test_id("task-T4").inner_text()
-    assert "ランナーは止まっている" in page.get_by_test_id("runner").inner_text()
     assert no_horizontal_scroll(page)
+
+
+def test_every_product_page_shows_the_status_bar(page: Page, base_url: str) -> None:
+    """アプリの中のどの画面でも、上の帯にランナーの状態と止める操作が出る（Evertome の上の帯にならう）。"""
+    for path in ("/", "/runs", "/quality"):
+        page.goto(base_url + path)
+        bar = page.get_by_test_id("product-status")
+        bar.wait_for()
+        assert "ランナーは止まっている" in bar.inner_text()
+        assert bar.get_by_role("button", name="自動の仕事を止める").is_visible()
 
 
 def test_runs_list_and_detail(page: Page, base_url: str) -> None:
@@ -160,7 +183,12 @@ def test_runs_list_and_detail(page: Page, base_url: str) -> None:
     assert "利用枠の上限" in page.get_by_test_id("verdict-T2-impl").inner_text()
     page.get_by_role("link", name="T1-impl").click()
     page.get_by_role("heading", name="T1-impl").wait_for()
+    # 詳細は、要約の欄の下にタブ（まとめ・やり取り・コンテナのログ）
+    assert "合格" in page.get_by_test_id("run-summary").inner_text()
+    page.get_by_role("tab", name="エージェントのやり取り").click()
     assert "実装した" in page.get_by_test_id("messages").inner_text()
+    page.get_by_role("tab", name="コンテナのログ").click()
+    page.get_by_test_id("container-log").wait_for()
     assert no_horizontal_scroll(page)
 
 
@@ -268,9 +296,9 @@ def test_improvements_page_lists_the_signals(page: Page, base_url: str) -> None:
 
 def test_the_screens_are_grouped_by_question(page: Page, base_url: str) -> None:
     page.goto(base_url + "/")
-    for group in ("状態", "トレース", "品質と費用", "評価"):
+    for group in ("top", "つくる", "確かめる", "良くする", "設定"):
         assert page.get_by_test_id(f"nav-{group}").is_visible()
-    assert "このタスクはなぜ落ちたか" in page.get_by_test_id("nav-トレース").inner_text()
+    assert "このタスクはなぜ落ちたか" in page.get_by_test_id("nav-確かめる").inner_text()
 
 
 def test_quality_page_shows_slo_gates_and_cost(page: Page, base_url: str) -> None:

@@ -4,41 +4,41 @@ import type { IconName } from "../components/Icon";
 export type NavItem = { href: string; label: string; icon: IconName; count?: "waiting" | "failures" };
 export type NavGroup = { title: string; question: string; items: NavItem[] };
 
+// 左の案内は、仕事の流れの順に並べる（ADR 0108。Evertome の Build・Review・Deliver にならう）。
+// いちばん上は区切りなしの「概要」（アプリのハブ）
 export const PRODUCT_NAV: NavGroup[] = [
   {
-    title: "状態",
-    question: "今だれが何を待っているか",
+    title: "",
+    question: "今どうなっていて、私の番はあるか",
+    items: [{ href: "/", label: "概要", icon: "activity" }],
+  },
+  {
+    title: "つくる",
+    question: "何を作っていて、どこまで進んだか",
     items: [
-      { href: "/", label: "いま動いているもの", icon: "activity" },
-      { href: "/waiting", label: "確認待ち", icon: "inbox", count: "waiting" },
-      { href: "/tasks", label: "タスクの図", icon: "graph" },
-      { href: "/features", label: "機能", icon: "layers" },
       { href: "/interviews", label: "要求定義", icon: "chat" },
-      { href: "/improvements", label: "改善項目", icon: "wrench" },
+      { href: "/features", label: "機能", icon: "layers" },
+      { href: "/tasks", label: "タスクの図", icon: "graph" },
+      { href: "/runs", label: "実行の一覧", icon: "list" },
     ],
   },
   {
-    title: "トレース",
+    title: "確かめる",
     question: "このタスクはなぜ落ちたか",
     items: [
+      { href: "/waiting", label: "確認待ち", icon: "inbox", count: "waiting" },
       { href: "/failures", label: "失敗", icon: "alert", count: "failures" },
       { href: "/traces", label: "トレース", icon: "timeline" },
-      { href: "/runs", label: "実行の一覧", icon: "list" },
       { href: "/log", label: "ランナーのログ", icon: "terminal" },
     ],
   },
   {
-    title: "品質と費用",
-    question: "良くなっているか",
+    title: "良くする",
+    question: "良くなっているか、どの設定が良いか",
     items: [
+      { href: "/improvements", label: "改善項目", icon: "wrench" },
       { href: "/quality", label: "品質と費用", icon: "chart" },
       { href: "/metrics", label: "役ごとの数", icon: "bars" },
-    ],
-  },
-  {
-    title: "評価",
-    question: "どの設定が良いか",
-    items: [
       { href: "/evaluation", label: "評価", icon: "scale" },
       { href: "/proposals", label: "設定の直しの案", icon: "sliders" },
     ],

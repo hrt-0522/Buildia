@@ -188,8 +188,8 @@ function Sidebar({
       )}
       <nav aria-label="画面" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 py-2">
         {groups.map((g) => (
-          <div key={g.title} data-testid={`nav-${g.title}`}>
-            {!collapsed && (
+          <div key={g.title || "top"} data-testid={`nav-${g.title || "top"}`}>
+            {!collapsed && g.title && (
               <p className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-subtle" title={g.question || undefined}>
                 {g.title}
                 {g.question && <span className="sr-only">（{g.question}）</span>}

@@ -14,7 +14,7 @@ import { KeysPage } from "./pages/KeysPage";
 import { LoginPage } from "./pages/LoginPage";
 import { LogPage } from "./pages/LogPage";
 import { MetricsPage } from "./pages/MetricsPage";
-import { NowPage } from "./pages/NowPage";
+import { OverviewPage } from "./pages/OverviewPage";
 import { ProductsPage, useProducts } from "./pages/ProductsPage";
 import { ProposalsPage } from "./pages/ProposalsPage";
 import { QualityPage } from "./pages/QualityPage";
@@ -26,10 +26,11 @@ import { TracesPage } from "./pages/TracesPage";
 import { Loading } from "./pages/ui";
 import { WaitingPage } from "./pages/WaitingPage";
 import { EmptyState } from "./components/States";
+import { ProductStatus } from "./components/ProductStatus";
 
 // 画面は「答える問い」で分ける（観測と評価の基盤 #114、画面設計書 docs/screens.md）
 function page(path: string): ReactNode {
-  if (path === "/") return <NowPage />;
+  if (path === "/") return <OverviewPage />;
   if (path === "/interviews") return <InterviewsPage />;
   if (path.startsWith("/interviews/"))
     return <InterviewPage interviewId={decodeURIComponent(path.slice("/interviews/".length))} />;
@@ -103,7 +104,13 @@ function Routes() {
     failures,
   };
   let body: ReactNode;
-  if (name !== null) body = page(inner);
+  if (name !== null)
+    body = (
+      <>
+        <ProductStatus reload={products.reload} />
+        {page(inner)}
+      </>
+    );
   else if (full === "/")
     body = products.data ? <ProductsPage data={products.data} reload={products.reload} /> : <Loading error={products.error} />;
   else if (full === "/keys") body = <KeysPage />;

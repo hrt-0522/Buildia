@@ -70,7 +70,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 |---|---|---|
 | service | `GET /api/v1/health`・`GET /api/v1/fleet` | 生きているか（health は置き場所の印だけを返し、パスは出さない）、作っている途中のアプリ |
 | products | `/api/v1/products`・`/api/v1/adoptions`・`/api/v1/products/{product}`（`pause`・`resume`・`settings`） | アプリの一覧・作る・取り込む・止める・設定（題・Dependabot の PR を扱うか・1 日の上限）を読む・変える |
-| state | `/api/v1/products/{product}/overview`・`runs`・`log`・`events` | いま動いているもの・実行・ランナーのログ・変わったことの知らせ（Server-Sent Events） |
+| state | `/api/v1/products/{product}/overview`・`runs`・`log`・`events` | 概要（今の状態）・実行・ランナーのログ・変わったことの知らせ（Server-Sent Events） |
 | work | `…/tasks`・`waiting`・`failures`・`features`・`improvements` | タスク・確認待ち・失敗・機能・改善項目 |
 | interviews | `…/interviews` | 要求定義の対話 |
 | observe | `…/traces`・`metrics/roles`・`metrics/tasks`・`quality`・`evaluation`、`/api/v1/experiments`・`/api/v1/experiments/{experiment_id}/ratings` | トレース・メトリクス・品質と費用・評価。評価の実験の一覧と、人の採点（下の表） |

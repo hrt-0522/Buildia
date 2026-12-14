@@ -1,0 +1,176 @@
+{
+  "$defs": {
+    "CharterCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "how": {
+          "enum": [
+            "buildia",
+            "command",
+            "not_applicable"
+          ],
+          "title": "How",
+          "type": "string"
+        },
+        "command": {
+          "default": "",
+          "description": "how が command のとき、プロダクトの根で動かすコマンド",
+          "title": "Command",
+          "type": "string"
+        },
+        "reason": {
+          "default": "",
+          "description": "how が not_applicable のときの理由（ほかのときは補足）",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "how"
+      ],
+      "title": "CharterCheck",
+      "type": "object"
+    },
+    "ProfileCommands": {
+      "additionalProperties": false,
+      "description": "`docs/baton/project.json` の同じ名前の項目に、土台役がそのまま書くコマンド。",
+      "properties": {
+        "setup": {
+          "default": "",
+          "title": "Setup",
+          "type": "string"
+        },
+        "test": {
+          "minLength": 1,
+          "title": "Test",
+          "type": "string"
+        },
+        "format": {
+          "minLength": 1,
+          "title": "Format",
+          "type": "string"
+        },
+        "e2e": {
+          "minLength": 1,
+          "title": "E2E",
+          "type": "string"
+        },
+        "bench": {
+          "minLength": 1,
+          "title": "Bench",
+          "type": "string"
+        },
+        "contract": {
+          "minLength": 1,
+          "title": "Contract",
+          "type": "string"
+        }
+      },
+      "required": [
+        "test",
+        "format",
+        "e2e",
+        "bench",
+        "contract"
+      ],
+      "title": "ProfileCommands",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "kind": {
+      "enum": [
+        "service",
+        "web",
+        "mcp",
+        "mobile",
+        "desktop",
+        "cli"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "summary": {
+      "description": "何を作る型か（1 行）",
+      "minLength": 1,
+      "title": "Summary",
+      "type": "string"
+    },
+    "use_when": {
+      "description": "基本設計役がこの型を選ぶとき",
+      "minLength": 1,
+      "title": "Use When",
+      "type": "string"
+    },
+    "languages": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Languages",
+      "type": "array"
+    },
+    "has_ui": {
+      "description": "画面があるか（無ければ憲章の C7 を対象外にできる）",
+      "title": "Has Ui",
+      "type": "boolean"
+    },
+    "exposes_api": {
+      "description": "外に約束（HTTP の API・MCP の道具）を出すか（無ければ C1・C4 を対象外にできる）",
+      "title": "Exposes Api",
+      "type": "boolean"
+    },
+    "commands": {
+      "$ref": "#/$defs/ProfileCommands"
+    },
+    "egress": {
+      "description": "役のコンテナに足す通信先（パッケージの置き場など）",
+      "items": {
+        "type": "string"
+      },
+      "title": "Egress",
+      "type": "array"
+    },
+    "required_files": {
+      "description": "プロダクトに無ければならないファイル（template/ にあるもの）",
+      "items": {
+        "type": "string"
+      },
+      "title": "Required Files",
+      "type": "array"
+    },
+    "charter": {
+      "additionalProperties": {
+        "$ref": "#/$defs/CharterCheck"
+      },
+      "description": "憲章の約束ごとの確かめ方。すべての約束を書く",
+      "title": "Charter",
+      "type": "object"
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "kind",
+    "summary",
+    "use_when",
+    "languages",
+    "has_ui",
+    "exposes_api",
+    "commands",
+    "charter"
+  ],
+  "title": "Profile",
+  "type": "object"
+}

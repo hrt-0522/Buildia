@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>憲章（プロダクトの共通の約束）</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/charter.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="documents.html">文書の一覧</a></li>
+      <li><a href="stakeholders.html">利用者と関係者</a></li>
+      <li><a href="constraints.html">制約</a></li>
+      <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li class="current"><a href="charter.html" aria-current="page">憲章</a>
+        <ol class="page-toc">
+          <li><a href="#about">1. この文書について</a></li>
+          <li><a href="#rules">2. 約束</a></li>
+          <li><a href="#profiles">3. 型との関係</a></li>
+        </ol>
+      </li>
+      <li><a href="security.html">セキュリティ</a></li>
+      <li><a href="api.html">API の設計</a></li>
+      <li><a href="screens.html">画面設計書</a></li>
+      <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="evaluation.html">評価の設計</a></li>
+      <li><a href="quality.html">品質の要件</a></li>
+      <li><a href="testing.html">テストの方針</a></li>
+      <li><a href="slo.html">監視の目標</a></li>
+      <li><a href="operations.html">運用の手順</a></li>
+      <li><a href="postmortems.html">障害の振り返り</a></li>
+      <li><a href="manual.html">使い方</a></li>
+      <li><a href="dependencies.html">依存とライセンス</a></li>
+      <li><a href="glossary.html">用語集</a></li>
+      <li><a href="adr/index.html">設計判断の記録（ADR）</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 憲章</div>
+  <h1>憲章（プロダクトの共通の約束）</h1>
+  <p class="lead">Buildia が作るどのプロダクトも、言語や種類にかかわらず守る約束。約束ごとに、確かめ方を決めてある。</p>
+</header>
+
+<section id="about">
+<h2><span class="num">1</span>この文書について</h2>
+<p>Buildia は、Web・MCP サーバー・モバイル・デスクトップなど、いろいろな種類のアプリを作る（<a href="adr/0064-software-factory-charter-profiles-delivery.html">ADR 0064</a>）。種類と言語ごとの作り方は「型（プロファイル）」が決める。この文書は、どの型も守る共通の約束（憲章）を決める。</p>
+<ul>
+<li>約束の正本は <code>src/buildia/core/charter.py</code>。この文書はその説明</li>
+<li>プロダクトには <code>.baton/charter.md</code> として置く。どの役もそれを読んで守る</li>
+<li>合否はエージェントに決めさせない。だから、どの約束にも確かめ方を決める。文章だけの約束は置かない</li>
+</ul>
+</section>
+
+<section id="rules">
+<h2><span class="num">2</span>約束</h2>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>約束</th>
+<th>中身</th>
+<th>確かめ方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td>約束が先</td>
+<td>サーバーと客は約束だけでつながる。HTTP は OpenAPI 3.1、MCP は道具の JSON Schema が正本。客の型は約束から作る</td>
+<td>型のコマンド（約束とコードの食い違い・壊す変更の検出）</td>
+</tr>
+<tr>
+<td>C2</td>
+<td>層と依存の向き</td>
+<td>層を分け、依存の向きを 1 つに決める。領域のコードは外の世界を知らない</td>
+<td>型のコマンド（import-linter・dependency-cruiser など）</td>
+</tr>
+<tr>
+<td>C3</td>
+<td>命名</td>
+<td>領域の言葉は用語集から。書き方は言語の慣習に合わせる</td>
+<td>型のコマンド（lint の命名の規則）</td>
+</tr>
+<tr>
+<td>C4</td>
+<td>失敗の返し方</td>
+<td>HTTP は Problem Details と <code>code</code>。MCP は <code>isError</code> と理由</td>
+<td>Buildia（約束の検査のワークフローと約束のテスト）</td>
+</tr>
+<tr>
+<td>C5</td>
+<td>設定と秘密</td>
+<td>設定は環境変数。秘密はリポジトリと記録に置かない</td>
+<td>型のコマンド（秘密の検査）</td>
+</tr>
+<tr>
+<td>C6</td>
+<td>観測</td>
+<td>OpenTelemetry の約束に従う</td>
+<td>Buildia（約束のテスト。<a href="observability.html">観測の設計</a>）</td>
+</tr>
+<tr>
+<td>C7</td>
+<td>画面の使いやすさ</td>
+<td>WCAG 2.2 AA。自動の検査を E2E に入れる</td>
+<td>型のコマンド（axe など）。画面の無い型は対象外</td>
+</tr>
+<tr>
+<td>C8</td>
+<td>テストが先</td>
+<td>完了の条件をテストにし、先に落ちることを確かめる。単体と E2E</td>
+<td>Buildia（テストが先に落ちる関門）</td>
+</tr>
+<tr>
+<td>C9</td>
+<td>書式・lint・型</td>
+<td>手元と CI で同じ道具・同じ設定。警告を残さない</td>
+<td>型のコマンド</td>
+</tr>
+<tr>
+<td>C10</td>
+<td>依存の版</td>
+<td>ロックファイル、actions とイメージの固定、Dependabot</td>
+<td>型のコマンド</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section id="profiles">
+<h2><span class="num">3</span>型との関係</h2>
+<p>型は、自分の <code>profile.json</code> の <code>charter</code> に、すべての約束の確かめ方を書く。書き方は 3 つ。</p>
+<ul>
+<li><code>buildia</code>：Buildia の関門が確かめる。型は何も足さない</li>
+<li><code>command</code>：型が決めたコマンドで確かめる（例：<code>uv run lint-imports</code>）</li>
+<li><code>not_applicable</code>：その型には当てはまらない。理由を書く（画面の無い型の C7、外に約束を出さない型の C1・C4 だけ）</li>
+</ul>
+<p>抜けている約束がある型は、テスト（<code>tests/core/test_profiles.py</code>）が落とす。</p>
+</section>
+
+<footer class="doc-footer">Buildia · docs/charter.md</footer>
+
+</main>
+</div>
+</body>
+</html>

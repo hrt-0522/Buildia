@@ -44,7 +44,7 @@ numbered: false
 | アーキテクチャ | 構成要素 | 層・モジュールと、層をまたぐ約束 | arc42 5 節 | [基本設計書：全体の構成](basic-design.md#overview)・[層の約束（import-linter）](https://github.com/hrt-0522/buildia/blob/main/pyproject.toml) |
 | アーキテクチャ | 実行時の振る舞い | 主な場面での動き | arc42 6 節 | [基本設計書：フェーズのグラフ](basic-design.md#graph)・[オーケストレーション](basic-design.md#orchestration) |
 | アーキテクチャ | 配置 | どこで何が動くか | arc42 7 節 | [基本設計書：データの置き場所](basic-design.md#data)・[サンドボックス](basic-design.md#sandbox)・[運用の手順：配置](operations.md#deployment) |
-| アーキテクチャ | 横断の考え方 | 秘密・閉じ込め・誤りの扱い・止めない・記録など | arc42 8 節 | [横断の考え方](crosscutting.md) |
+| アーキテクチャ | 横断の考え方 | 秘密・閉じ込め・誤りの扱い・止めない・記録など | arc42 8 節 | [横断の考え方](crosscutting.md)・[憲章（作るプロダクトの共通の約束）](charter.md) |
 | アーキテクチャ | 決定の記録 | なぜそう決めたかと、どう変わってきたか | arc42 9 節 | [設計判断の記録（ADR）](adr/README.md)・[基本設計書：決めたこと](basic-design.md#decisions) |
 | アーキテクチャ | リスクと技術的負債 | 分かっている問題と借り。行ごとに Issue か受け入れる理由 | arc42 11 節 | [基本設計書：リスクと先に確かめること](basic-design.md#risks)・[後回しの Issue](https://github.com/hrt-0522/buildia/issues?q=label%3A%E5%BE%8C%E5%9B%9E%E3%81%97) |
 | アーキテクチャ | 用語集 | そのアプリの言葉 | arc42 12 節 | [用語集](glossary.md) |

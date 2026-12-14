@@ -57,6 +57,7 @@
 - 画面は `ui/`（React・TypeScript・Vite・Tailwind）。`npm run build` で `src/buildia/server/static/` に書き出し、それもコミットする（Mac では Node なしで動かすため。CI で作り直して食い違いを検査する）。画面のテストは本物のブラウザ（Playwright の Chromium）で、`tests/server/test_screens.py`。無ければ飛ばす（CI では `BUILDIA_REQUIRE_BROWSER=1` で飛ばさない）。ファビコンの正本は `ui/public/favicon.svg`。直したら `uv run python tools/build_favicon.py` で `favicon.ico` と `apple-touch-icon.png` も作り直す（ADR 0105）
 - 本番の設定の差分（`<root>/config/active.json`）を書くのは `adapters/proposals.py` の `adopt` と `rollback` だけで、呼ぶのはサーバーの API（人の操作）だけ。ランナーと評価は読むか、案を置くだけ（`tests/test_no_automatic_adoption.py`）
 - 評価の問題のセット（`evals/suites/<名前>/v<版>/`）は一度使ったら書き換えない。直すなら新しい版を作り、`uv run python tools/lock_suite.py <名前>@v<版>` で台帳（`evals/suites.lock.json`）に足す。`tests/evaluation/test_suites.py` が書き換えを見つける。中身は作らせるプロダクトのコードなので ruff の対象から外している
+- 型（プロファイル、`src/buildia/profiles/<名前>/v<版>/`）も一度使ったら書き換えない。直すなら新しい版を作り、`uv run python tools/lock_profile.py <名前>@v<版>` で台帳（`src/buildia/profiles/profiles.lock.json`）に足す。ひな形（`template/`）は作らせるプロダクトのコードなので ruff と mypy の対象から外し、`tests/core/test_profile_templates.py` がひな形自身の設定で検査する（ADR 0065）
 - コンテナを使うテスト（`tests/integration/`）は Docker が要る。無ければ飛ばす（CI では `BUILDIA_REQUIRE_DOCKER=1` で飛ばさない）。TLS を検査するプロキシの内側でイメージを作るときは、`BUILDIA_EXTRA_CA_CERT` に証明書のパスを入れる
 - コミットの前に、CI と同じ検査を手元で通す：
 

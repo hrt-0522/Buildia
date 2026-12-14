@@ -87,6 +87,7 @@ meta:
 | [0062](0062-delete-unused-trial-repos.md) | [使っていない試しのアプリの GitHub リポジトリを自動で消す](0062-delete-unused-trial-repos.md) | accepted | 2026-12-13 |
 | [0063](0063-anonymous-commit-emails.md) | [コミットのメールアドレスを noreply に限り、CI で確かめる](0063-anonymous-commit-emails.md) | accepted | 2026-12-13 |
 | [0064](0064-software-factory-charter-profiles-delivery.md) | [全方位のソフトウェアファクトリーにする。共通の約束（憲章）＋種類ごとの型＋すぐ使える配達](0064-software-factory-charter-profiles-delivery.md) | accepted | 2026-12-14 |
+| [0065](0065-versioned-profiles-in-buildia.md) | [型（プロファイル）は Buildia の本体に版つきで置き、憲章のすべての約束に確かめ方を書かせる](0065-versioned-profiles-in-buildia.md) | accepted | 2026-12-14 |
 | [0100](0100-thin-clients-from-openapi.md) | [入口が使う「薄い客」を OpenAPI から作り、外に配る SDK は作らない](0100-thin-clients-from-openapi.md) | accepted | 2026-12-12 |
 | [0101](0101-screen-design-principles.md) | [画面は、世の中で確かめられた UI・UX の原則に沿って作り直す](0101-screen-design-principles.md) | accepted | 2026-12-12 |
 | [0102](0102-cli-and-mcp-from-operations.md) | [CLI のコマンドと MCP の道具は、OpenAPI の操作 1 つから 1 つずつ作る](0102-cli-and-mcp-from-operations.md) | accepted | 2026-12-12 |

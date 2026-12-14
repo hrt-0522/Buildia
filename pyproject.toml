@@ -63,7 +63,7 @@ default-groups = ["dev"]
 [tool.ruff]
 line-length = 120
 target-version = "py312"
-extend-exclude = ["spikes", "evals/suites"]  # 問題のセットは評価で作らせるプロダクトのコード（版を固めて書き換えない）
+extend-exclude = ["spikes", "evals/suites", "src/buildia/profiles/*/v*/template"]  # 問題のセットと型のひな形は、作らせるプロダクトのコード（版を固めて書き換えない。ひな形は自分の設定で検査する）
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "PT", "S"]
@@ -87,7 +87,8 @@ python_version = "3.12"
 files = ["src", "tools", "tests"]
 mypy_path = "src"
 # 作り物のプロダクトのひな形は、別のプロダクトとして tests/runner/test_product_baseline.py が型を検査する
-exclude = ["^tests/fixtures/(product_sample|ai_product_sample)/"]
+exclude = ["^tests/fixtures/(product_sample|ai_product_sample)/", "^src/buildia/profiles/[^/]+/v[0-9]+/template/"]
+# 型のひな形は別のプロダクト。tests/core/test_profile_templates.py が、ひな形自身の設定で検査する
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

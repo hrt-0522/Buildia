@@ -43,6 +43,13 @@
       "title": "Eval Command",
       "type": "string"
     },
+    "profile": {
+      "default": "",
+      "description": "このプロダクトの型（<名前>@v<版>。M20、ADR 0065）。基本設計役が選び、土台役がそのまま書く。空は型の前に作ったプロダクトか、取り込んだリポジトリ",
+      "pattern": "^$|^[a-z][a-z0-9-]*@v[1-9][0-9]*$",
+      "title": "Profile",
+      "type": "string"
+    },
     "format_command": {
       "anyOf": [
         {

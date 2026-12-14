@@ -129,6 +129,12 @@ class ProjectInfo(Model):
         description="評価の問題のセット（evals/suite.json）を解かせて採点し、evals/results.jsonl に "
         "gen_ai.evaluation.result の形で書くコマンド。uses_ai が true なら必須（M16）",
     )
+    profile: str = Field(
+        default="",
+        pattern=r"^$|^[a-z][a-z0-9-]*@v[1-9][0-9]*$",
+        description="このプロダクトの型（<名前>@v<版>。M20、ADR 0065）。基本設計役が選び、土台役がそのまま書く。"
+        "空は型の前に作ったプロダクトか、取り込んだリポジトリ",
+    )
     format_command: str | None = Field(
         default=None,
         description="書式と lint の自動の直しをかけるコマンド（CI の書式の検査が通るように直す）。"

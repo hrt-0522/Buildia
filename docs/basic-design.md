@@ -486,6 +486,18 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 - プロダクトの `docs/baton/project.json` の `profile` に、どの型のどの版かを書く（空は型の前のプロダクトか、取り込んだリポジトリ）
 - 初めの型は `python-service@v1`（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。ほかの型（`ts-web`・`ts-service`・`mcp-server`・`mobile-expo`・`desktop-tauri`）は M21〜M26 で足す
 
+**機能のグラフでの使い方**（#239、ADR 0066）：
+
+1. 基本設計役が、型の一覧（`render_catalog`）から 1 つ選び、`docs/baton/<機能>/profile.json`（`{"profile": "<名前>@v<版>", "reason": "…"}`、`schemas/profile-choice.schema.json`）に書く
+2. 形の検査 `profile-check`（`profile_choice`）が、一覧にある型かを確かめる。合う型が無い（`profile` が空）なら落として基本設計役に戻し、同じ失敗が続けば人の確認待ちになる。型の前に作ったプロダクト（`project.json` があり `profile` が空）は、選ばないままでよい
+3. 検査が通ったら、ランナーが型を置く（`materialize`）：`.baton/charter.md`・`.baton/profile/`（profile.json・rules.md）・`.baton/Dockerfile` は型のとおりに、ひな形のファイルはまだ無いものだけ
+4. 土台役は、ひな形を土台に埋める。形の検査 `project` が、`profile`・6 つのコマンドが型のとおりか、ひな形の必須のファイル、`.baton/Dockerfile` と `.baton/charter.md` が型と憲章のままかを確かめる
+5. 詳細設計役・テスト作成役・実装役は、憲章と型の規則を読んで守る
+
+**型ごとのイメージと通信先**（#240）：役のコンテナの道具は、型の `Dockerfile` を `.baton/Dockerfile` に置き、ランナーがプロダクトのイメージとして作る（`build_product_image`、9.1 節の重ね方のまま）。型が要る通信先（`profile.json` の `egress`、例：Rust の型の `crates.io`）は、本物の役のプロキシ（[セキュリティ](security.md) の T5）が、`BUILDIA_EGRESS_ALLOW` と一緒に通す。プロキシは Mac に 1 つなので、どの型の通信先もまとめて許す（型に書けるのは公開の名前だけ。Buildia が型に書いたものだけ）。クラウドのセッション（M19）で動かすときの道具の入れ方は #219 で足す。
+
+取り込んだリポジトリは型を選ばない（自分の作り方を持つ）。評価の問題のセット `starter@v1` も型の前の問題（標準ライブラリだけ）なので、評価の器は型を使わずに回す。型を使う評価は M21 の `web@v1` から。
+
 {#observability}
 ## 可視化
 

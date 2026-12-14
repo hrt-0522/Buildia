@@ -15,6 +15,7 @@ from buildia.core.profiles import (
     catalog,
     check_lock,
     check_profile,
+    egress_hosts,
     load_profile,
     parse_profile_ref,
     profile_dir,
@@ -104,3 +105,21 @@ def test_project_info_names_its_profile() -> None:
     assert ProjectInfo(test_command="true", profile="python-service@v1").profile == "python-service@v1"
     with pytest.raises(ValueError, match="pattern"):
         ProjectInfo(test_command="true", profile="python service")
+
+
+def test_egress_hosts_gather_every_profiles_hosts(tmp_path: Path) -> None:
+    root = _copy(tmp_path)
+    path = profile_dir(root, "python-service@v1") / "profile.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["egress"] = ["Static.Rust-Lang.org", "crates.io"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert egress_hosts(root) == ("crates.io", "static.rust-lang.org")
+
+
+def test_profile_egress_hosts_must_be_public_names(tmp_path: Path) -> None:
+    root = _copy(tmp_path)
+    path = profile_dir(root, "python-service@v1") / "profile.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["egress"] = ["localhost"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert any("egress" in p for p in check_profile(path.parent))

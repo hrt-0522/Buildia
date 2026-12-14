@@ -10,6 +10,7 @@ from importlib.resources import files
 from string import Template
 from typing import Any
 
+from buildia.core.charter import CHARTER_FILE
 from buildia.core.config_diff import ConfigDiff
 from buildia.core.design_docs import DESIGN_DOCS
 from buildia.core.evaluation import JUDGE_SCHEMA
@@ -39,6 +40,12 @@ from buildia.core.product_evals import (
     evals_compare_script,
     evals_template,
 )
+from buildia.core.profiles import (
+    CHOICE_FILE,
+    PRODUCT_DOCKERFILE,
+    PRODUCT_PROFILE_DIR,
+    render_catalog,
+)
 
 MODEL = "claude-opus-5-5"
 RESEARCH_MODEL = "claude-sonnet-5-5"
@@ -58,8 +65,12 @@ def cloud_session_prompt() -> str:
     return _read("_cloud_session").rstrip() + "\n\n" + UNTRUSTED_INPUT_RULE
 
 
+# 型を使わないとき（取り込んだリポジトリ・評価の問題のセット）の、型の段の差し込み（#239）
+NO_PROFILE = {"profile_step": "", "profile_file": ""}
+
+
 def instructions(role: str, **values: str) -> str:
-    return Template(_read(role)).substitute(values).rstrip() + "\n\n" + UNTRUSTED_INPUT_RULE
+    return Template(_read(role)).substitute({**NO_PROFILE, **values}).rstrip() + "\n\n" + UNTRUSTED_INPUT_RULE
 
 
 def detail_designer(task_id: str) -> RoleSpec:
@@ -123,13 +134,19 @@ def standard_task(
         stack_on=stack_on,
         aws=aws,
         nodes=[
-            NodeSpec(name="design", role=detail_designer(task_id), prompt=instructions("detail_designer", **values)),
-            NodeSpec(name="tests", role=test_writer(), prompt=instructions("test_writer", **values)),
+            NodeSpec(
+                name="design",
+                role=detail_designer(task_id),
+                prompt=instructions("detail_designer", **values) + "\n\n" + PROFILE_RULES,
+            ),
+            NodeSpec(
+                name="tests", role=test_writer(), prompt=instructions("test_writer", **values) + "\n\n" + PROFILE_RULES
+            ),
             NodeSpec(name="tests-fail", kind="tests_must_fail", command=test_command, back_to="tests"),
             NodeSpec(
                 name="implement",
                 role=implementer(),
-                prompt=instructions("implementer", **values),
+                prompt=instructions("implementer", **values) + "\n\n" + PROFILE_RULES,
                 blame_to="tests",
             ),
             NodeSpec(name="pr", kind="pull_request"),
@@ -165,10 +182,12 @@ def reviewer(name: str) -> RoleSpec:
     return RoleSpec(name=name, writable=[], tools=TOOLS_READ, model=MODEL, output_schema=FINDINGS_SCHEMA)
 
 
-def basic_designer(feature_id: str) -> RoleSpec:
+def basic_designer(feature_id: str, profiles: bool = False) -> RoleSpec:
+    """profiles：型を選ぶ（新しいプロダクト。#239）。型の選びも書ける。"""
+    choice = [f"docs/baton/{feature_id}/{CHOICE_FILE}"] if profiles else []
     return RoleSpec(
         name="基本設計役",
-        writable=[f"docs/baton/{feature_id}/basic-design.md"],
+        writable=[f"docs/baton/{feature_id}/basic-design.md", *choice],
         protected=[".github"],
         tools=[*TOOLS_READ, "Write", "Edit"],
         model=MODEL,
@@ -209,6 +228,46 @@ EVALS_STEP_ADOPTED = (
 )
 
 
+# 型（プロファイル、M20 #239、ADR 0065）。役が読む決まり
+PROFILE_RULES = (
+    f"## 憲章と型\n\n`{CHARTER_FILE}`（憲章：どのプロダクトも守る共通の約束）と `{PRODUCT_PROFILE_DIR}/rules.md`"
+    "（このプロダクトの型の規則）があれば、読んで守る。層の分け方と検査の設定（lint・型・層の検査）を緩めない"
+)
+
+
+def design_profile_values(feature_id: str, profiles: bool) -> dict[str, str]:
+    if not profiles:
+        return {"profile_step": "", "profile_file": ""}
+    choice = f"docs/baton/{feature_id}/{CHOICE_FILE}"
+    step = (
+        f"\n## 型を選ぶ\n\nBuildia は、種類と言語ごとの作り方（型）を持つ。下の一覧から、このプロダクトに合う型を "
+        f"1 つ選び、`{choice}` に書く（プログラムが検査する）。\n\n{render_catalog()}\n\n"
+        "- 前の機能で型を選んでいれば（`docs/baton/project.json` の `profile`）、同じ型を選ぶ。"
+        "`docs/baton/project.json` があるのに `profile` が空なら、型の前に作ったプロダクト。"
+        '`{"profile": "", "reason": "型の前に作ったプロダクト"}` と書き、今の作りに合わせて設計する\n'
+        "- 「言語・フレームワーク・道具」「フォルダの構成」「CI と土台」は、選んだ型のひな形（言語・道具・層）に"
+        "合わせて書く。型のひな形は、土台役の前にランナーが置く\n"
+        "- 合う型が無ければ `profile` を空にし、`reason` にわけを書く（人が型を足すか、要求を変えるかを決める）\n\n"
+        '```json\n{"profile": "<型>@v<版>", "reason": "この型を選んだ理由"}\n```\n'
+    )
+    return {"profile_step": step, "profile_file": f" と `{choice}`"}
+
+
+def foundation_profile_step(profiles: bool) -> str:
+    if not profiles:
+        return ""
+    return (
+        f"0. **型のとおりに作る**。ランナーが、選んだ型を置いた：`{PRODUCT_PROFILE_DIR}/`（型の情報 profile.json と"
+        f"規則 rules.md）、`{CHARTER_FILE}`（憲章）、`{PRODUCT_DOCKERFILE}`（役のイメージ）、ひな形のファイル。\n"
+        "   - ひな形を土台にし、作り直さない。下の 1〜4 で、ひな形にあるものは足りない分だけ足す\n"
+        f"   - `{PRODUCT_DOCKERFILE}` と `{CHARTER_FILE}` と `{PRODUCT_PROFILE_DIR}/` は変えない\n"
+        "   - `docs/baton/project.json` の `profile` と、6 つのコマンド（setup・test・format・e2e・bench・contract）"
+        f"は、`{PRODUCT_PROFILE_DIR}/profile.json` の `<name>@v<version>` と `commands` のとおりに書く"
+        "（プログラムが検査する）\n"
+        "   - パッケージの名前・層の作り・検査の設定（lint・型・層の検査）は、ひな形のまま残す\n"
+    )
+
+
 def foundation_prompt_values(adopted: bool = False) -> dict[str, str]:
     return {
         "signals_workflow": signals_template(),
@@ -221,6 +280,7 @@ def foundation_prompt_values(adopted: bool = False) -> dict[str, str]:
         "evals_step": EVALS_STEP_ADOPTED if adopted else EVALS_STEP,
         "evals_workflow": evals_template(),
         "evals_compare": evals_compare_script(),
+        "profile_step": "",
     }
 
 
@@ -242,7 +302,7 @@ def orchestrator() -> RoleSpec:
     )
 
 
-def feature_flow(feature_id: str, title: str, request: str, adopted: bool = False) -> TaskSpec:
+def feature_flow(feature_id: str, title: str, request: str, adopted: bool = False, profiles: bool = False) -> TaskSpec:
     """機能のグラフ（基本設計書 5 節の図）：要件定義 → 基本設計 → 土台 → PR・CI・マージ → 計画と展開。
 
     要求書は docs/baton/<機能>/request.md に置いて残す（ランナーが置く。どの役も書けない）。
@@ -250,7 +310,11 @@ def feature_flow(feature_id: str, title: str, request: str, adopted: bool = Fals
     設計物と土台は 1 つの PR で main に入れる。CI が土台を確かめる。計画は、それが main に入ってから立てる。
 
     adopted：取り込んだリポジトリの機能。土台役は Dependabot の設定を足さず、形の検査も求めない（11.3 節）。
+
+    profiles：基本設計役が型（プロファイル）を選び、検査を通ったらランナーが型を置き、土台役が型のとおりに埋める
+    （M20 #239、11.9 節）。新しいプロダクトだけ（取り込んだリポジトリは自分の作り方を持つので使わない）。
     """
+    profiles = profiles and not adopted
     values = {"feature_id": feature_id, "title": title, "request": request}
     folder = f"docs/baton/{feature_id}"
     return TaskSpec(
@@ -278,7 +342,11 @@ def feature_flow(feature_id: str, title: str, request: str, adopted: bool = Fals
                 prompt=instructions("requirements_reviewer", **values),
                 back_to="requirements",
             ),
-            NodeSpec(name="design", role=basic_designer(feature_id), prompt=instructions("basic_designer", **values)),
+            NodeSpec(
+                name="design",
+                role=basic_designer(feature_id, profiles),
+                prompt=instructions("basic_designer", **values, **design_profile_values(feature_id, profiles)),
+            ),
             NodeSpec(
                 name="design-review",
                 kind="review",
@@ -286,10 +354,27 @@ def feature_flow(feature_id: str, title: str, request: str, adopted: bool = Fals
                 prompt=instructions("design_reviewer", **values),
                 back_to="design",
             ),
+            *(
+                [
+                    NodeSpec(
+                        name="profile-check",
+                        kind="validate",
+                        check="profile_choice",
+                        path=f"{folder}/{CHOICE_FILE}",
+                        back_to="design",
+                    )
+                ]
+                if profiles
+                else []
+            ),
             NodeSpec(
                 name="foundation",
                 role=foundation(feature_id, adopted),
-                prompt=instructions("foundation", **values, **foundation_prompt_values(adopted)),
+                prompt=instructions(
+                    "foundation",
+                    **values,
+                    **{**foundation_prompt_values(adopted), "profile_step": foundation_profile_step(profiles)},
+                ),
             ),
             NodeSpec(
                 name="project-check",

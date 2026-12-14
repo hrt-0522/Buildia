@@ -17,9 +17,9 @@
 - **共通のデータモデル**：Mermaid の ER 図（`erDiagram`）か、型の定義
 - **CI と土台**：CI で動かす検査（テスト、lint など）と、テストを動かすコマンド
 - **タスクとの対応**：どのタスクが、どのモジュールを作るか
-
+$profile_step
 ## 守ること
-- 書いてよいのは `docs/baton/$feature_id/basic-design.md` だけ
+- 書いてよいのは `docs/baton/$feature_id/basic-design.md`$profile_file だけ
 - 要件にないものを足さない。選んだものには短く理由を書く
 - git の操作（commit・push）はしない。ランナーが行う
 - 文章は平易な日本語で、1 文を短く

@@ -9,7 +9,7 @@
 - リポジトリの今のファイル（前の機能の土台があれば、壊さずに足す）
 
 ## すること
-1. 言語の設定と、道具の設定を作る（例：`pyproject.toml`、`package.json`）。依存は版を固定する
+${profile_step}1. 言語の設定と、道具の設定を作る（例：`pyproject.toml`、`package.json`）。依存は版を固定する
 2. `src/` などのフォルダと、`tests/` に、土台が動くことを確かめる小さなテストを 1 つ置く
 3. `.github/workflows/` に CI を作る。push と pull_request で、テストと lint を動かす。actions は版を固定する
 4. `.baton/Dockerfile` を作る。エージェントのコンテナに、このプロダクトの道具を入れるもの

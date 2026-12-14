@@ -38,6 +38,7 @@ PAGES: list[tuple[str, str]] = [
     ("stakeholders", "利用者と関係者"),
     ("constraints", "制約"),
     ("crosscutting", "横断の考え方"),
+    ("charter", "憲章"),
     ("security", "セキュリティ"),
     ("api", "API の設計"),
     ("screens", "画面設計書"),

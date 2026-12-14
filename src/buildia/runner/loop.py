@@ -809,7 +809,9 @@ class Runner:
             raise RuntimeError("書式を整えるには、コマンドを動かせる executor（Checker）が要る")
         code, output = self.executor.check(
             f"{launched.run_id}-format",
-            with_setup(project, project.format_command),
+            # ruff のキャッシュは使わない。作業ツリーの .ruff_cache に古い「問題なし」が残ると、前の役のファイルを
+            # 見直さない（#248）
+            f"export RUFF_NO_CACHE=true && {with_setup(project, project.format_command)}",
             launched.worktree,
             self.home / "runs" / launched.run_id / "format",
             aws=False,

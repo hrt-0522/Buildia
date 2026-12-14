@@ -474,6 +474,18 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 - 設計書の組（11 種類）へのリンクを求めるのは、Buildia の設計書の組を持つプロダクト（`validate_design_set`）だけ
 - 本物の Textbook Creator で確かめる：受け口で `try_documents.py <clone の場所>`（`runs/M16-documents/checks.json`）。テストは表の写し（`tests/fixtures/textbook_creator_docs/README.md`）で確かめる
 
+### 11.9 憲章と型（M20）
+
+どの種類のアプリも同じ品質で作るため、共通の約束（[憲章](charter.md)）と、種類と言語ごとの作り方の 1 組（型、プロファイル）を持つ（ADR 0064・0065）。
+
+- **憲章**：約束 C1〜C10 の正本は `core/charter.py`。プロダクトには `.baton/charter.md` として置き、どの役も読む
+- **型**：`src/buildia/profiles/<名前>/v<版>/` に、`profile.json`（いつ選ぶか・コマンド・通信先・憲章の確かめ方）、`rules.md`（言語・種類に特有の規則）、`Dockerfile`（役のコンテナに道具を足す層）、`template/`（ひな形）を置く。形は `core/profiles.py` の `Profile`（`schemas/profile.schema.json`）
+- **確かめ方の抜けを許さない**：型は憲章のすべての約束に、`buildia`（Buildia の関門）・`command`（型のコマンド）・`not_applicable`（画面の無い型の C7、約束を出さない型の C1・C4 だけ。理由つき）のどれかを書く。抜けはテストが落とす
+- **版を固める**：一度使った版は書き換えない。台帳は `src/buildia/profiles/profiles.lock.json`、足すのは `tools/lock_profile.py <名前>@v<版>`。直すときは新しい版を作る
+- **ひな形は動くこと**：`tests/core/test_profile_templates.py` が、ひな形を写して型のコマンドと憲章のコマンドをすべて動かす
+- プロダクトの `docs/baton/project.json` の `profile` に、どの型のどの版かを書く（空は型の前のプロダクトか、取り込んだリポジトリ）
+- 初めの型は `python-service@v1`（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。ほかの型（`ts-web`・`ts-service`・`mcp-server`・`mobile-expo`・`desktop-tauri`）は M21〜M26 で足す
+
 {#observability}
 ## 可視化
 

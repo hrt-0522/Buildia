@@ -1,0 +1,106 @@
+"""型（プロファイル、#238）：形・台帳・憲章の確かめ方の抜け。"""
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from buildia.core.charter import RULE_IDS
+from buildia.core.feature import ProjectInfo
+from buildia.core.profiles import (
+    PROFILES_DIR,
+    ProfileError,
+    add_to_lock,
+    catalog,
+    check_lock,
+    check_profile,
+    load_profile,
+    parse_profile_ref,
+    profile_dir,
+)
+
+
+def test_the_catalog_has_python_service_v1() -> None:
+    names = [f"{p.name}@v{p.version}" for p in catalog()]
+    assert "python-service@v1" in names
+
+
+@pytest.mark.parametrize("ref", [f"{p.name}@v{p.version}" for p in catalog()])
+def test_each_profile_is_well_formed(ref: str) -> None:
+    assert check_profile(profile_dir(PROFILES_DIR, ref)) == []
+
+
+@pytest.mark.parametrize("ref", [f"{p.name}@v{p.version}" for p in catalog()])
+def test_each_profile_covers_every_charter_rule(ref: str) -> None:
+    profile = load_profile(PROFILES_DIR, ref)
+    assert sorted(profile.charter) == sorted(RULE_IDS)
+
+
+def test_the_ledger_matches() -> None:
+    assert check_lock(PROFILES_DIR) == []
+
+
+def _copy(tmp_path: Path) -> Path:
+    root = tmp_path / "profiles"
+    shutil.copytree(PROFILES_DIR, root, ignore=shutil.ignore_patterns("__pycache__"))
+    return root
+
+
+def test_a_changed_version_is_caught(tmp_path: Path) -> None:
+    root = _copy(tmp_path)
+    (profile_dir(root, "python-service@v1") / "rules.md").write_text("変えた\n", encoding="utf-8")
+    assert any("python-service@v1" in p for p in check_lock(root))
+
+
+def test_a_version_missing_from_the_ledger_is_caught(tmp_path: Path) -> None:
+    root = _copy(tmp_path)
+    shutil.copytree(profile_dir(root, "python-service@v1"), root / "python-service" / "v2")
+    data = json.loads((root / "python-service" / "v2" / "profile.json").read_text(encoding="utf-8"))
+    data["version"] = 2
+    (root / "python-service" / "v2" / "profile.json").write_text(json.dumps(data), encoding="utf-8")
+    assert any("python-service@v2" in p for p in check_lock(root))
+    add_to_lock(root, "python-service@v2")
+    assert check_lock(root) == []
+    (root / "python-service" / "v2" / "rules.md").write_text("変えた\n", encoding="utf-8")
+    with pytest.raises(ProfileError, match="中身が違う"):  # 一度足した版は、中身を変えたら足し直せない
+        add_to_lock(root, "python-service@v2")
+
+
+def test_a_missing_charter_rule_is_caught(tmp_path: Path) -> None:
+    root = _copy(tmp_path)
+    path = profile_dir(root, "python-service@v1") / "profile.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    del data["charter"]["C2"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert any("C2" in p for p in check_profile(path.parent))
+
+
+def test_not_applicable_is_only_for_rules_the_profile_cannot_have(tmp_path: Path) -> None:
+    root = _copy(tmp_path)
+    path = profile_dir(root, "python-service@v1") / "profile.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["charter"]["C9"] = {"how": "not_applicable", "reason": "面倒"}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert any("C9" in p for p in check_profile(path.parent))
+
+
+def test_a_command_rule_needs_a_command(tmp_path: Path) -> None:
+    root = _copy(tmp_path)
+    path = profile_dir(root, "python-service@v1") / "profile.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["charter"]["C2"] = {"how": "command", "command": ""}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert any("C2" in p for p in check_profile(path.parent))
+
+
+def test_profile_refs() -> None:
+    assert parse_profile_ref("python-service@v1") == ("python-service", 1)
+    with pytest.raises(ProfileError):
+        parse_profile_ref("python-service")
+
+
+def test_project_info_names_its_profile() -> None:
+    assert ProjectInfo(test_command="true", profile="python-service@v1").profile == "python-service@v1"
+    with pytest.raises(ValueError, match="pattern"):
+        ProjectInfo(test_command="true", profile="python service")

@@ -16,6 +16,7 @@ from buildia.core.evaluation import EvalConfig, ExperimentResults, Problem, Rati
 from buildia.core.feature import ExecPlan, Findings, ImplementationReport, ProjectInfo, TaskList
 from buildia.core.interview import ListenerTurn, ResearchNotes
 from buildia.core.plan import Plan
+from buildia.core.profiles import Profile
 from buildia.core.proposals import ActiveConfig, Proposal
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,6 +38,7 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "api-breaking-changes.schema.json": AcceptedBreaks,
     "cloud-task.schema.json": CloudTask,
     "cloud-result.schema.json": CloudResult,
+    "profile.schema.json": Profile,
 }
 
 

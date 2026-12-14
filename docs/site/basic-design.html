@@ -1223,6 +1223,17 @@
 <li>設計書の組（11 種類）へのリンクを求めるのは、Buildia の設計書の組を持つプロダクト（<code>validate_design_set</code>）だけ</li>
 <li>本物の Textbook Creator で確かめる：受け口で <code>try_documents.py &lt;clone の場所&gt;</code>（<code>runs/M16-documents/checks.json</code>）。テストは表の写し（<code>tests/fixtures/textbook_creator_docs/README.md</code>）で確かめる</li>
 </ul>
+<h3>11.9 憲章と型（M20）</h3>
+<p>どの種類のアプリも同じ品質で作るため、共通の約束（<a href="charter.html">憲章</a>）と、種類と言語ごとの作り方の 1 組（型、プロファイル）を持つ（ADR 0064・0065）。</p>
+<ul>
+<li><strong>憲章</strong>：約束 C1〜C10 の正本は <code>core/charter.py</code>。プロダクトには <code>.baton/charter.md</code> として置き、どの役も読む</li>
+<li><strong>型</strong>：<code>src/buildia/profiles/&lt;名前&gt;/v&lt;版&gt;/</code> に、<code>profile.json</code>（いつ選ぶか・コマンド・通信先・憲章の確かめ方）、<code>rules.md</code>（言語・種類に特有の規則）、<code>Dockerfile</code>（役のコンテナに道具を足す層）、<code>template/</code>（ひな形）を置く。形は <code>core/profiles.py</code> の <code>Profile</code>（<code>schemas/profile.schema.json</code>）</li>
+<li><strong>確かめ方の抜けを許さない</strong>：型は憲章のすべての約束に、<code>buildia</code>（Buildia の関門）・<code>command</code>（型のコマンド）・<code>not_applicable</code>（画面の無い型の C7、約束を出さない型の C1・C4 だけ。理由つき）のどれかを書く。抜けはテストが落とす</li>
+<li><strong>版を固める</strong>：一度使った版は書き換えない。台帳は <code>src/buildia/profiles/profiles.lock.json</code>、足すのは <code>tools/lock_profile.py &lt;名前&gt;@v&lt;版&gt;</code>。直すときは新しい版を作る</li>
+<li><strong>ひな形は動くこと</strong>：<code>tests/core/test_profile_templates.py</code> が、ひな形を写して型のコマンドと憲章のコマンドをすべて動かす</li>
+<li>プロダクトの <code>docs/baton/project.json</code> の <code>profile</code> に、どの型のどの版かを書く（空は型の前のプロダクトか、取り込んだリポジトリ）</li>
+<li>初めの型は <code>python-service@v1</code>（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。ほかの型（<code>ts-web</code>・<code>ts-service</code>・<code>mcp-server</code>・<code>mobile-expo</code>・<code>desktop-tauri</code>）は M21〜M26 で足す</li>
+</ul>
 </section>
 
 <section id="observability">

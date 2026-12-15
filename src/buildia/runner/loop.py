@@ -34,6 +34,7 @@ from buildia.adapters.containers import DiskReading
 from buildia.adapters.power import keep_awake
 from buildia.adapters.state import StateStore
 from buildia.core.config_diff import ConfigDiff
+from buildia.core.delivery import Deliverer, DeliveryError
 from buildia.core.errors import MergeRefusedError, RepoGoneError
 from buildia.core.feature import (
     PROJECT_FILE,
@@ -52,7 +53,7 @@ from buildia.core.interview import MAX_RESEARCH_PER_MESSAGE, InboxItem, Listener
 from buildia.core.models import RoleSpec, RunRecord, RunSpec
 from buildia.core.plan import NodeSpec, Plan, TaskSpec
 from buildia.core.products import ProductInfo
-from buildia.core.profiles import PROFILES_DIR, ProfileChoice, materialize
+from buildia.core.profiles import PROFILES_DIR, ProfileChoice, ProfileError, load_profile, materialize
 from buildia.core.schedule import backoff_s, ready
 from buildia.core.scope import out_of_scope
 from buildia.core.telemetry import (
@@ -206,8 +207,10 @@ class Runner:
         config_version: str | None = None,
         product: str | None = None,
         config_diff: ConfigDiff | None = None,
+        deliverer: Deliverer | None = None,
     ) -> None:
         self.store = store
+        self.deliverer = deliverer  # 配達先（M23、基本設計書 11.10）。無ければ配達しない
         if config_diff is not None and config_diff != ConfigDiff():
             # 人が採用した本番の設定の差分（docs/evaluation.md）。どのタスクも、読み出すときに当てる
             store.spec_transform = partial(apply_config, diff=config_diff)
@@ -1334,7 +1337,38 @@ class Runner:
         self._fix_lead_time(task, progress)
         # SLO「CI が通っていないコミットをマージしない」。マージしたコミットで CI が通っていたか
         self._event(TASK_MERGED, {MERGE_CI_GREEN: progress.ci_green_sha == progress.head_sha}, task.task_id)
+        self._deliver_main(progress.issue_number)
         self._passed(task.task_id, self.store.progress(task.task_id))
+
+    def _deliver_main(self, issue: int | None) -> None:
+        """マージしたら、main の最新を配達する（M23 #253、基本設計書 11.10）。
+
+        型に配達の項目があるプロダクトだけ。失敗してもタスクは戻さない（マージは済んでいる）。結果は Issue に書く。
+        """
+        if self.deliverer is None or self.forge is None:
+            return
+        self.forge.fetch(self.repo)
+        commit = git.rev_parse(self.repo, f"origin/{self.base}")
+        raw = git.show_file(self.repo, commit, PROJECT_FILE)
+        try:
+            project = ProjectInfo.model_validate_json(raw) if raw is not None else None
+            profile = load_profile(PROFILES_DIR, project.profile) if project and project.profile else None
+        except (ValidationError, ProfileError):
+            return
+        if profile is None or profile.deploy is None:
+            return  # 型の無いプロダクト・配達の項目の無い型は配達しない
+        source = self.home / "delivery" / commit[:12]
+        git.add_detached(self.repo, source, commit)
+        try:
+            delivered = self.deliverer.deliver(self.product, source, profile.deploy, commit)
+            note = f"main（{commit[:7]}）を配達した：{delivered.url}\n鍵は Buildia の画面か API で見られる。"
+        except DeliveryError as error:
+            log.warning("配達できなかった：%s", error)
+            note = f"main（{commit[:7]}）を配達できなかった。\n\n```\n{str(error)[-2000:]}\n```"
+        finally:
+            git.remove_worktree(self.repo, source)
+        if issue:
+            self.forge.comment(issue, note)
 
     def _fix_lead_time(self, task: TaskSpec, progress: Progress) -> None:
         """直し（改善項目）をマージした：入口の Issue を作ってからの時間を送る。入口の Issue が無いタスクは送らない。"""

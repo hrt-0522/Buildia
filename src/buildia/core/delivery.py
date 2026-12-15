@@ -10,11 +10,16 @@
 載せ先に依らない形だけをここに置く。イメージを作る・コンテナを起こす・Caddy に読ませるのは adapters。
 """
 
-from typing import Any
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Protocol
 
 from pydantic import Field
 
 from buildia.core.models import Model
+
+if TYPE_CHECKING:
+    from buildia.core.profiles import ProfileDeploy
 
 NAME_PATTERN = r"^[a-z][a-z0-9-]{0,62}$"
 BASIC_USER = "buildia"
@@ -22,6 +27,27 @@ APP_NETWORK = "buildia-apps"
 CADDY_CONTAINER = "buildia-caddy"
 CADDY_ADMIN = "localhost:2019"  # コンテナの中だけ。外には出さない
 NOT_FOUND = "そのアプリはありません"
+
+
+class DeliveryError(RuntimeError):
+    """配達できなかった（イメージを作れない・起きない・置ける数を超える など）。"""
+
+
+@dataclass(frozen=True)
+class Delivered:
+    name: str
+    url: str
+    token: str = ""  # 鍵（ブラウザは Basic 認証の合言葉、プログラムは Bearer）。人に見せる場所でだけ使う
+
+
+class Deliverer(Protocol):
+    """配達先（手元は adapters.delivery.DockerDelivery）。ランナーは、これだけを使う。"""
+
+    def deliver(
+        self, product: str, source: Path, deploy: "ProfileDeploy", commit: str, pr: int | None = None
+    ) -> Delivered: ...
+
+    def remove(self, name: str) -> None: ...
 
 
 class Limits(Model):

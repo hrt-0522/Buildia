@@ -57,7 +57,7 @@ def main() -> int:
         delivered = target.deliver(PRODUCT, source, profile.deploy, "try0000000000")
         result |= {"profile": profile.ref, "url": delivered.url, "seconds": round(time.monotonic() - started, 1)}
         host = f"{PRODUCT}.{target.domain}"
-        token = delivered.deployment.token
+        token = delivered.token
         basic = base64.b64encode(f"buildia:{token}".encode()).decode()
         checks["鍵なしは 401"] = get(host, "/health") == 401
         checks["Bearer の鍵で /health が 200"] = get(host, "/health", f"Bearer {token}") == 200
@@ -71,9 +71,11 @@ def main() -> int:
         (OUT / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
         checks["途中で止まらなかった"] = False
     finally:
-        target.stop()
-        for network in target.client.networks.list(names=[target.network]):
-            network.remove()
+        try:
+            target.teardown()
+        except Exception:
+            (OUT / "cleanup-error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+            checks["片付けられた"] = False
     result["passed"] = bool(checks) and all(checks.values())
     (OUT / "checks.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0 if result["passed"] else 1

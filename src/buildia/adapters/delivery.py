@@ -15,18 +15,20 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
-from dataclasses import dataclass
 from pathlib import Path
 
 import docker
 import docker.errors
 from docker.models.containers import Container
+from pydantic import ValidationError
 
 from buildia.adapters import collector
 from buildia.adapters.containers import DockerContainers
 from buildia.core.delivery import (
     APP_NETWORK,
     CADDY_CONTAINER,
+    Delivered,
+    DeliveryError,
     Deployment,
     Ledger,
     Limits,
@@ -49,16 +51,6 @@ DOMAIN = "apps.localhost"
 IMAGE_REPO = "buildia-app"
 LABEL = "buildia.role"
 SCOPE = "buildia.delivery.caddy"  # どの Caddy の配達か（試しで別の Caddy を起こしても、混ざらないように）
-
-
-class DeliveryError(RuntimeError):
-    pass
-
-
-@dataclass(frozen=True)
-class Delivered:
-    deployment: Deployment
-    url: str
 
 
 def _text(output: bytes | Iterator[bytes]) -> str:
@@ -179,7 +171,16 @@ class DockerDelivery:
     def deliver(
         self, product: str, source: Path, deploy: ProfileDeploy, commit: str, pr: int | None = None
     ) -> Delivered:
-        """source（作業ツリー）から配達のイメージを作り、置き換え、生きているかを確かめる。"""
+        """source（作業ツリー）から配達のイメージを作り、置き換え、生きているかを確かめる。
+
+        失敗は DeliveryError にまとめる（ランナーはそれだけを受けて、Issue に書く）。
+        """
+        try:
+            return self._deliver(product, source, deploy, commit, pr)
+        except (ValidationError, docker.errors.DockerException, OSError) as error:
+            raise DeliveryError(f"{type(error).__name__}: {error}") from error
+
+    def _deliver(self, product: str, source: Path, deploy: ProfileDeploy, commit: str, pr: int | None) -> Delivered:
         name = deployment_name(product, pr)
         self.ensure_caddy()
         ledger = self.ledger()
@@ -208,7 +209,7 @@ class DockerDelivery:
         self._save(ledger)
         self._reload(ledger)
         self._wait_healthy(deployment, deploy.health)
-        return Delivered(deployment, self.url_of(name))
+        return Delivered(name=name, url=self.url_of(name), token=token)
 
     def _start(self, deployment: Deployment) -> None:
         name = app_container(deployment.name)
@@ -278,3 +279,13 @@ class DockerDelivery:
         """Caddy とすべてのアプリを止める（台帳は残す。ensure_caddy と deliver で戻せる）。"""
         for container in self.client.containers.list(all=True, filters={"label": f"{SCOPE}={self.caddy_name}"}):
             container.remove(force=True)
+
+    def teardown(self) -> None:
+        """試しの片付け：stop に加えて、ネットワークも消す（Collector など、つないだものは外す）。"""
+        self.stop()
+        for network in self.client.networks.list(names=[self.network]):
+            network.reload()
+            for container in network.containers:
+                with contextlib.suppress(docker.errors.APIError):
+                    network.disconnect(container, force=True)
+            network.remove()

@@ -50,9 +50,7 @@ def delivery(tmp_path: Path) -> Iterator[DockerDelivery]:
     try:
         yield target
     finally:
-        target.stop()
-        for network in target.client.networks.list(names=[target.network]):
-            network.remove()
+        target.teardown()
 
 
 def _get(port: int, host: str, path: str = "/health", auth: str | None = None) -> int:
@@ -76,7 +74,9 @@ def test_deliver_lock_and_remove(delivery: DockerDelivery, tmp_path: Path) -> No
 
     delivered = delivery.deliver(product, source, ProfileDeploy(port=8000, health="/health"), "abc123def4567890")
 
-    deployment = delivered.deployment
+    deployment = delivery.ledger().get(product)
+    assert deployment is not None
+    assert delivered.token == deployment.token
     host = f"{product}.{delivery.domain}"
     assert delivered.url == f"http://{host}:{delivery.host_port}"
     assert _get(delivery.host_port, host) == 401  # 既定で鍵
@@ -89,7 +89,7 @@ def test_deliver_lock_and_remove(delivery: DockerDelivery, tmp_path: Path) -> No
     assert ledger.stat().st_mode & 0o077 == 0  # 鍵を持つので、持ち主だけ
 
     again = delivery.deliver(product, source, ProfileDeploy(port=8000, health="/health"), "fedcba9876543210")
-    assert again.deployment.token == deployment.token  # 置き直しても鍵は変えない
+    assert again.token == deployment.token  # 置き直しても鍵は変えない
     assert len(delivery.ledger().deployments) == 1
 
     delivery.remove(product)
@@ -97,3 +97,16 @@ def test_deliver_lock_and_remove(delivery: DockerDelivery, tmp_path: Path) -> No
     assert delivery.ledger().deployments == []
     names = [c.name for c in delivery.client.containers.list(all=True)]
     assert app_container(product) not in names
+
+
+def test_teardown_removes_the_network_even_with_others_attached(delivery: DockerDelivery) -> None:
+    """Collector のように、あとからつないだものがいてもネットワークを消せる（Mac の試しで止まった）。"""
+    delivery.ensure_caddy()
+    other = delivery.client.containers.run(
+        CADDY_IMAGE, ["caddy", "run"], detach=True, name=f"{delivery.caddy_name}-other", network=delivery.network
+    )
+    try:
+        delivery.teardown()
+        assert delivery.client.networks.list(names=[delivery.network]) == []
+    finally:
+        other.remove(force=True)

@@ -4,6 +4,8 @@
   uv run python tools/try_feature.py > runs/M5-try.log 2>&1
 
 要求書は tools/samples/M5-request.md（ほかのものを使うなら、引数にパスを渡す）。
+引数に --deliver を足すと、マージのたびに手元の配達先（常駐と同じ置き場所の Docker と Caddy）に置き、
+最後に main の URL が鍵つきで開けるかも確かめる（M23 #253）。
 試しのプロダクトのリポジトリ（private、名前は baton-trial-feature-<日時>）を、本物のコマンド
 （python -m buildia.runner feature --new --github）で作って動かす。
 
@@ -20,8 +22,10 @@ import subprocess
 import sys
 import time
 import traceback
+import urllib.request
 from pathlib import Path
 
+from buildia.adapters.delivery import DockerDelivery
 from buildia.adapters.github import GitHub
 from buildia.adapters.keychain import GITHUB_PAT_SERVICE, read_secret
 from buildia.adapters.state import StateStore
@@ -31,6 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "runs" / "M5-try"
 REQUEST = ROOT / "tools" / "samples" / "M5-request.md"
 TITLE = "テキストを数える CLI"
+DELIVERY_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "buildia-home"  # 常駐（M8）と同じ置き場所
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -41,7 +46,26 @@ def on_main(repo: Path, path: str) -> bool:
     return subprocess.run(["git", "cat-file", "-e", f"origin/main:{path}"], cwd=repo, check=False).returncode == 0
 
 
-def try_once(request: Path) -> dict[str, object]:
+def delivered(name: str, root: Path) -> dict[str, object]:
+    """配達（M23 #253）：main が手元の配達先に置かれ、鍵つきで生きているかの道が 200 か。"""
+    target = DockerDelivery(root)
+    found = target.ledger().get(name)
+    if found is None:
+        return {"配達の台帳にある": False}
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{target.host_port}/health",
+        headers={"Host": f"{name}.{target.domain}", "Authorization": f"Bearer {found.token}"},
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(request, timeout=5) as response:
+            ok = response.status == 200
+    except OSError:
+        ok = False
+    return {"配達の台帳にある": True, "配達した URL が開ける": ok, "url": target.url_of(name)}
+
+
+def try_once(request: Path, deliver: Path | None = None) -> dict[str, object]:
     pat = read_secret(GITHUB_PAT_SERVICE)
     owner = GitHub("-", "-", pat).login()
     name = time.strftime("baton-trial-feature-%Y%m%d-%H%M%S")
@@ -49,6 +73,8 @@ def try_once(request: Path) -> dict[str, object]:
     started = time.monotonic()
     args = ["feature", "--request", str(request), "--id", "F001", "--title", TITLE, "--repo", str(repo)]
     args += ["--home", str(home), "--new", "--github"]
+    if deliver is not None:
+        args += ["--deliver", str(deliver)]
     code = runner_main(args)
     minutes = round((time.monotonic() - started) / 60, 1)
 
@@ -82,8 +108,11 @@ def try_once(request: Path) -> dict[str, object]:
         {"run_id": r.run_id, "verdict": r.verdict, "duration_s": r.duration_s, "cost_usd": r.cost_usd}
         for r in store.runs()
     ]
+    delivery = delivered(name, deliver) if deliver is not None else {}
+    url = delivery.pop("url", None)
     return {
         "repo": f"https://github.com/{owner}/{name}",
+        "url": url,
         "exit_code": code,
         "minutes": minutes,
         "checks": {
@@ -96,6 +125,7 @@ def try_once(request: Path) -> dict[str, object]:
             "main に要求書と設計物がある": all(on_main(repo, f"docs/baton/F001/{d}") for d in docs),
             "main に設計物の HTML がある": all(on_main(repo, f"docs/baton/site/F001/{p}") for p in pages),
             "main に土台がある（CI と project.json）": bool(workflows) and on_main(repo, "docs/baton/project.json"),
+            **delivery,
         },
         "tasks": tasks,
         "runs": runs,
@@ -105,11 +135,13 @@ def try_once(request: Path) -> dict[str, object]:
 
 
 def main(argv: list[str]) -> int:
+    deliver = DELIVERY_ROOT if "--deliver" in argv else None
+    argv = [a for a in argv if a != "--deliver"]
     request = Path(argv[0]) if argv else REQUEST
     subprocess.run(["rm", "-rf", str(OUT)], check=True)
     OUT.mkdir(parents=True)
     try:
-        result = try_once(request.resolve())
+        result = try_once(request.resolve(), deliver)
     except BaseException:
         (OUT / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
         (OUT / "checks.json").write_text(

@@ -58,6 +58,16 @@ class ProfileCommands(Model):
     contract: str = Field(min_length=1)
 
 
+class ProfileDeploy(Model):
+    """配達（M23 #251、基本設計書 11.10）：ひな形を、そのまま動かせるイメージにする作り方。"""
+
+    dockerfile: str = Field(
+        default="Dockerfile", min_length=1, description="動かすための Dockerfile（ひな形の中。役の道具の層とは別）"
+    )
+    port: int = Field(ge=1, le=65535, description="アプリがコンテナの中で待ち受けるポート")
+    health: str = Field(pattern=r"^/", description="生きているかを見る道（200 を返す）")
+
+
 class Profile(Model):
     name: str = Field(pattern=r"^[a-z][a-z0-9-]*$")
     version: int = Field(ge=1)
@@ -75,6 +85,7 @@ class Profile(Model):
         default_factory=list, description="プロダクトに無ければならないファイル（template/ にあるもの）"
     )
     charter: dict[str, CharterCheck] = Field(description="憲章の約束ごとの確かめ方。すべての約束を書く")
+    deploy: ProfileDeploy | None = Field(default=None, description="配達の作り方。無ければ配達しない（v3 より前）")
 
     @property
     def ref(self) -> str:
@@ -194,6 +205,11 @@ def check_profile(folder: Path) -> list[str]:
     if not template.is_dir():
         problems.append(f"{TEMPLATE_DIR}/ が無い")
     problems += [f"{TEMPLATE_DIR}/{rel} が無い" for rel in profile.required_files if not (template / rel).is_file()]
+    if profile.deploy is not None:
+        if profile.deploy.dockerfile not in profile.required_files:
+            problems.append(f"配達の {profile.deploy.dockerfile} を required_files に入れる（消させない）")
+        elif not (template / profile.deploy.dockerfile).is_file():
+            problems.append(f"配達の {TEMPLATE_DIR}/{profile.deploy.dockerfile} が無い")
     workflows = sorted((template / ".github" / "workflows").glob("*.y*ml")) if template.is_dir() else []
     if not any(runs_on_every_push(w.read_text(encoding="utf-8")) for w in workflows):
         problems.append(

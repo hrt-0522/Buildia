@@ -1233,7 +1233,7 @@
 <li><strong>ひな形は動くこと</strong>：<code>tests/core/test_profile_templates.py</code> が、ひな形を写して型のコマンドと憲章のコマンドをすべて動かす</li>
 <li><strong>CI はどの push でも動くこと</strong>：ひな形のワークフローは、push をブランチで絞らない。main とぶつかった PR では <code>pull_request</code> のワークフローが動かず、ランナーが CI を待ち続けて <code>ci_missing</code> になるため（#244）。<code>check_profile</code> が確かめる</li>
 <li>プロダクトの <code>docs/baton/project.json</code> の <code>profile</code> に、どの型のどの版かを書く（空は型の前のプロダクトか、取り込んだリポジトリ）</li>
-<li>初めの型は <code>python-service</code>（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。今の版は v2（v1 は CI を main の push に絞っていた。#244）。ほかの型（<code>ts-web</code>・<code>ts-service</code>・<code>mcp-server</code>・<code>mobile-expo</code>・<code>desktop-tauri</code>）は M21〜M26 で足す</li>
+<li>初めの型は <code>python-service</code>（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。今の版は v3（v1 は CI を main の push に絞っていた。#244。v3 で配達の Dockerfile を足した。#251）。ほかの型（<code>ts-web</code>・<code>ts-service</code>・<code>mcp-server</code>・<code>mobile-expo</code>・<code>desktop-tauri</code>）は M21〜M26 で足す</li>
 </ul>
 <p><strong>機能のグラフでの使い方</strong>（#239、ADR 0066）：</p>
 <ol>
@@ -1252,6 +1252,7 @@
 <li><strong>道</strong>：Caddy 1 つが、名前（<code>&lt;名前&gt;.&lt;ドメイン&gt;</code>、手元では <code>*.apps.localhost</code>）でアプリのコンテナに分ける。設定は台帳からまるごと作り直す（<code>caddy_config</code>）。知らない名前は 404</li>
 <li><strong>鍵</strong>：既定で鍵をかける。ブラウザは Basic 認証（利用者 <code>buildia</code>、合言葉は鍵）、プログラム（MCP など）は <code>Authorization: Bearer &lt;鍵&gt;</code>。鍵はアプリに渡さない。公開は人の操作だけ</li>
 <li><strong>柵</strong>（<code>Limits</code>）：置ける数、コンテナごとのメモリと CPU</li>
+<li><strong>型の配達の項目</strong>（<code>profile.json</code> の <code>deploy</code>、#251）：動かすための Dockerfile（ひな形の根。役の道具の <code>.baton/Dockerfile</code> とは別）、待ち受けるポート、生きているかを見る道。<code>python-service@v3</code> から。<code>tests/integration/test_profile_deploy.py</code> が、ひな形のイメージを作って起こし、道が 200 を返すかを確かめる</li>
 </ul>
 </section>
 

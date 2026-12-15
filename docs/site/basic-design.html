@@ -1245,6 +1245,14 @@
 </ol>
 <p><strong>型ごとのイメージと通信先</strong>（#240）：役のコンテナの道具は、型の <code>Dockerfile</code> を <code>.baton/Dockerfile</code> に置き、ランナーがプロダクトのイメージとして作る（<code>build_product_image</code>、9.1 節の重ね方のまま）。型が要る通信先（<code>profile.json</code> の <code>egress</code>、例：Rust の型の <code>crates.io</code>）は、本物の役のプロキシ（<a href="security.html">セキュリティ</a> の T5）が、<code>BUILDIA_EGRESS_ALLOW</code> と一緒に通す。プロキシは Mac に 1 つなので、どの型の通信先もまとめて許す（型に書けるのは公開の名前だけ。Buildia が型に書いたものだけ）。クラウドのセッション（M19）で動かすときの道具の入れ方は #219 で足す。</p>
 <p>取り込んだリポジトリは型を選ばない（自分の作り方を持つ）。評価の問題のセット <code>starter@v1</code> も型の前の問題（標準ライブラリだけ）なので、評価の器は型を使わずに回す。型を使う評価は M21 の <code>web@v1</code> から。</p>
+<h3>11.10 配達（M23）</h3>
+<p>作ったアプリを、すぐ URL で開けるように置く（ADR 0064・0067）。初めはお金のかからない手元の器（Mac の Colima の中）で作る。本物の配達の場所・ドメイン・トンネル・HTTPS は、人に確かめてから足す。</p>
+<ul>
+<li><strong>形</strong>（<code>core/delivery.py</code>）：配達 1 つ（<code>Deployment</code>）＝アプリのコンテナ 1 つ。main は <code>&lt;プロダクト&gt;</code>、PR ごとの試しは <code>&lt;プロダクト&gt;-pr&lt;番号&gt;</code>。台帳（<code>Ledger</code>）は <code>&lt;root&gt;/delivery/deployments.json</code></li>
+<li><strong>道</strong>：Caddy 1 つが、名前（<code>&lt;名前&gt;.&lt;ドメイン&gt;</code>、手元では <code>*.apps.localhost</code>）でアプリのコンテナに分ける。設定は台帳からまるごと作り直す（<code>caddy_config</code>）。知らない名前は 404</li>
+<li><strong>鍵</strong>：既定で鍵をかける。ブラウザは Basic 認証（利用者 <code>buildia</code>、合言葉は鍵）、プログラム（MCP など）は <code>Authorization: Bearer &lt;鍵&gt;</code>。鍵はアプリに渡さない。公開は人の操作だけ</li>
+<li><strong>柵</strong>（<code>Limits</code>）：置ける数、コンテナごとのメモリと CPU</li>
+</ul>
 </section>
 
 <section id="observability">

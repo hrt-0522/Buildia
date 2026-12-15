@@ -508,6 +508,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 - **鍵**：既定で鍵をかける。ブラウザは Basic 認証（利用者 `buildia`、合言葉は鍵）、プログラム（MCP など）は `Authorization: Bearer <鍵>`。鍵はアプリに渡さない。公開は人の操作だけ
 - **柵**（`Limits`）：置ける数、コンテナごとのメモリと CPU
 - **型の配達の項目**（`profile.json` の `deploy`、#251）：動かすための Dockerfile（ひな形の根。役の道具の `.baton/Dockerfile` とは別）、待ち受けるポート、生きているかを見る道。`python-service@v3` から。`tests/integration/test_profile_deploy.py` が、ひな形のイメージを作って起こし、道が 200 を返すかを確かめる
+- **手元の配達先**（`adapters/delivery.py` の `DockerDelivery`、#252）：Docker（Mac では Colima）に、Caddy 1 つ（`buildia-caddy`、Mac の中の `127.0.0.1:8780` だけに開く）と、アプリのコンテナを置く。アプリは専用のネットワーク（`buildia-apps`）に入れ、柵（メモリ・CPU）・読み取りだけの根・すべての権限を落とす。秘密は渡さず、OTel は Buildia の Collector（`collector:4318`）へ送る。置き直しても鍵は変えない。置いたら Caddy を通して鍵つきで生きているかの道を叩き、200 になるまで待つ。URL は `http://<名前>.apps.localhost:8780`。確かめは受け口で `try_delivery.py`（`runs/M23-delivery/checks.json`）
 
 {#observability}
 ## 可視化

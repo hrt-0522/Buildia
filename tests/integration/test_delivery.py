@@ -76,7 +76,9 @@ def test_deliver_lock_and_remove(delivery: DockerDelivery, tmp_path: Path) -> No
 
     delivered = delivery.deliver(product, source, ProfileDeploy(port=8000, health="/health"), "abc123def4567890")
 
-    deployment = delivered.deployment
+    deployment = delivery.ledger().get(product)
+    assert deployment is not None
+    assert delivered.token == deployment.token
     host = f"{product}.{delivery.domain}"
     assert delivered.url == f"http://{host}:{delivery.host_port}"
     assert _get(delivery.host_port, host) == 401  # 既定で鍵
@@ -89,7 +91,7 @@ def test_deliver_lock_and_remove(delivery: DockerDelivery, tmp_path: Path) -> No
     assert ledger.stat().st_mode & 0o077 == 0  # 鍵を持つので、持ち主だけ
 
     again = delivery.deliver(product, source, ProfileDeploy(port=8000, health="/health"), "fedcba9876543210")
-    assert again.deployment.token == deployment.token  # 置き直しても鍵は変えない
+    assert again.token == deployment.token  # 置き直しても鍵は変えない
     assert len(delivery.ledger().deployments) == 1
 
     delivery.remove(product)

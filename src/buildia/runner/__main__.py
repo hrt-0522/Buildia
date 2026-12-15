@@ -33,6 +33,7 @@ from pathlib import Path
 from buildia.adapters import analysis, collector, egress, git, products, proposals
 from buildia.adapters.cloud_sessions import routine_from_keychain
 from buildia.adapters.containers import DiskReading, disk_problem, vm_available_mb, vm_free_disk_mb
+from buildia.adapters.delivery import DockerDelivery
 from buildia.adapters.github import GitHub, git_auth_env
 from buildia.adapters.images import (
     build_product_image,
@@ -256,6 +257,7 @@ def build_fleet(
     max_parallel: int,
     signal_poll_s: float,
     heartbeat_s: float = HEARTBEAT_S,
+    deliver: bool = False,
 ) -> Fleet:
     """複数のプロダクトをまとめて動かす（M8、基本設計書 8.3 節）。コンテナを動かす道具とイメージは全部で 1 つ。"""
     root = root.resolve()
@@ -263,6 +265,7 @@ def build_fleet(
     pat = read_secret(GITHUB_PAT_SERVICE) if github else None
     handlers: dict[str, logging.Handler] = {}
     telemetry, config, diff = start_runtime(root)
+    deliverer = DockerDelivery(root) if deliver else None  # 配達先は全部のプロダクトで 1 つ（Caddy も 1 つ）
 
     def make_runner(info: ProductInfo, slots: threading.BoundedSemaphore) -> _ProductRunner:
         home = products.home_of(root, info.name).resolve()  # 取り込んだプロダクトは、元の場所へのリンク
@@ -306,6 +309,7 @@ def build_fleet(
             config_version=config,
             config_diff=diff,
             product=info.name,
+            deliverer=deliverer,
         )
         return _ProductRunner(runner, heartbeat_s)
 
@@ -369,6 +373,12 @@ def _parser() -> argparse.ArgumentParser:
     feat.add_argument("--telemetry", action="store_true", help="観測の Collector を起こし、記録を OTLP で送る")
     feat.add_argument("--max-parallel", type=int, default=2)
     feat.add_argument("--github", action="store_true", help="PR・CI・マージを本物の GitHub で行う（機能では必須）")
+    feat.add_argument(
+        "--deliver",
+        type=Path,
+        metavar="ROOT",
+        help="マージしたら手元の配達先（Docker と Caddy）に置く。ROOT は配達の台帳の置き場所（常駐と同じにする。M23）",
+    )
     dmn = sub.add_parser("daemon", help="常駐して、home/inbox の計画を拾って動かす")
     dmn.add_argument("--repo", type=Path, required=True)
     dmn.add_argument("--home", type=Path, default=DEFAULT_HOME)
@@ -386,6 +396,7 @@ def _parser() -> argparse.ArgumentParser:
     flt.add_argument("--telemetry", action="store_true", help="観測の Collector を起こし、記録を OTLP で送る")
     flt.add_argument("--max-parallel", type=int, default=2, help="同時に動かすコンテナの数（全部のプロダクトで）")
     flt.add_argument("--github", action="store_true", help="PR・CI・マージとリポジトリの作成を本物の GitHub で行う")
+    flt.add_argument("--deliver", action="store_true", help="マージしたら手元の配達先（Docker と Caddy）に置く（M23）")
     flt.add_argument(
         "--signal-poll-s", type=float, default=300.0, help="入口の Issue と Dependabot の PR を見る間隔（秒）"
     )
@@ -416,7 +427,9 @@ def _run_fleet(args: argparse.Namespace) -> int:
         return 0
     _maybe_collector(args, root)
     with lock:
-        fleet = build_fleet(root, args.executor, args.github, args.max_parallel, args.signal_poll_s)
+        fleet = build_fleet(
+            root, args.executor, args.github, args.max_parallel, args.signal_poll_s, deliver=args.deliver
+        )
         # launchd などが止めるとき（SIGTERM）は、決まった止め方にする（SLO で止まっていた時間に数えない）
         signal.signal(signal.SIGTERM, lambda *_: fleet.stop.set())
         fleet.run()
@@ -483,6 +496,7 @@ def main(argv: list[str]) -> int:
         config_version=config,
         config_diff=diff,
         product=args.repo.resolve().name,
+        deliverer=DockerDelivery(args.deliver.resolve()) if getattr(args, "deliver", None) else None,
     )
     if args.command == "daemon":
         last = store.heartbeat()

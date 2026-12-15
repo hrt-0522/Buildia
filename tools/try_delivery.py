@@ -57,7 +57,7 @@ def main() -> int:
         delivered = target.deliver(PRODUCT, source, profile.deploy, "try0000000000")
         result |= {"profile": profile.ref, "url": delivered.url, "seconds": round(time.monotonic() - started, 1)}
         host = f"{PRODUCT}.{target.domain}"
-        token = delivered.deployment.token
+        token = delivered.token
         basic = base64.b64encode(f"buildia:{token}".encode()).decode()
         checks["鍵なしは 401"] = get(host, "/health") == 401
         checks["Bearer の鍵で /health が 200"] = get(host, "/health", f"Bearer {token}") == 200

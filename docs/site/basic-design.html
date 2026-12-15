@@ -1254,6 +1254,7 @@
 <li><strong>柵</strong>（<code>Limits</code>）：置ける数、コンテナごとのメモリと CPU</li>
 <li><strong>型の配達の項目</strong>（<code>profile.json</code> の <code>deploy</code>、#251）：動かすための Dockerfile（ひな形の根。役の道具の <code>.baton/Dockerfile</code> とは別）、待ち受けるポート、生きているかを見る道。<code>python-service@v3</code> から。<code>tests/integration/test_profile_deploy.py</code> が、ひな形のイメージを作って起こし、道が 200 を返すかを確かめる</li>
 <li><strong>手元の配達先</strong>（<code>adapters/delivery.py</code> の <code>DockerDelivery</code>、#252）：Docker（Mac では Colima）に、Caddy 1 つ（<code>buildia-caddy</code>、Mac の中の <code>127.0.0.1:8780</code> だけに開く）と、アプリのコンテナを置く。アプリは専用のネットワーク（<code>buildia-apps</code>）に入れ、柵（メモリ・CPU）・読み取りだけの根・すべての権限を落とす。秘密は渡さず、OTel は Buildia の Collector（<code>collector:4318</code>）へ送る。置き直しても鍵は変えない。置いたら Caddy を通して鍵つきで生きているかの道を叩き、200 になるまで待つ。URL は <code>http://&lt;名前&gt;.apps.localhost:8780</code>。確かめは受け口で <code>try_delivery.py</code>（<code>runs/M23-delivery/checks.json</code>）</li>
+<li><strong>マージしたら配達</strong>（<code>runner/loop.py</code> の <code>_deliver_main</code>、#253）：ランナーは main にマージしたら main の最新を取り、<code>docs/baton/project.json</code> の型に配達の項目があれば、その中身（main のコミットの一時の作業ツリー）を配達先に置き、URL を Issue に書く。失敗してもタスクは戻さず（マージは済んでいる）、失敗を Issue に書く。型の無いプロダクト（取り込んだリポジトリ・型の前のもの）は配達しない。常駐の fleet は <code>--deliver</code> で配達する（サーバーの見張りが起こすときに付ける）。単発の <code>feature</code> は <code>--deliver &lt;置き場所&gt;</code>（常駐と同じ置き場所にする。Caddy は 1 つ）。PR ごとの試しの場所は後回し（#258）</li>
 </ul>
 </section>
 

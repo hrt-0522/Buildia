@@ -71,9 +71,11 @@ def main() -> int:
         (OUT / "error.txt").write_text(traceback.format_exc(), encoding="utf-8")
         checks["途中で止まらなかった"] = False
     finally:
-        target.stop()
-        for network in target.client.networks.list(names=[target.network]):
-            network.remove()
+        try:
+            target.teardown()
+        except Exception:
+            (OUT / "cleanup-error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+            checks["片付けられた"] = False
     result["passed"] = bool(checks) and all(checks.values())
     (OUT / "checks.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0 if result["passed"] else 1

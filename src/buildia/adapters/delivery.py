@@ -279,3 +279,13 @@ class DockerDelivery:
         """Caddy とすべてのアプリを止める（台帳は残す。ensure_caddy と deliver で戻せる）。"""
         for container in self.client.containers.list(all=True, filters={"label": f"{SCOPE}={self.caddy_name}"}):
             container.remove(force=True)
+
+    def teardown(self) -> None:
+        """試しの片付け：stop に加えて、ネットワークも消す（Collector など、つないだものは外す）。"""
+        self.stop()
+        for network in self.client.networks.list(names=[self.network]):
+            network.reload()
+            for container in network.containers:
+                with contextlib.suppress(docker.errors.APIError):
+                    network.disconnect(container, force=True)
+            network.remove()

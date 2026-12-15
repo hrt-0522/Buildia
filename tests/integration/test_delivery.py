@@ -50,9 +50,7 @@ def delivery(tmp_path: Path) -> Iterator[DockerDelivery]:
     try:
         yield target
     finally:
-        target.stop()
-        for network in target.client.networks.list(names=[target.network]):
-            network.remove()
+        target.teardown()
 
 
 def _get(port: int, host: str, path: str = "/health", auth: str | None = None) -> int:
@@ -99,3 +97,16 @@ def test_deliver_lock_and_remove(delivery: DockerDelivery, tmp_path: Path) -> No
     assert delivery.ledger().deployments == []
     names = [c.name for c in delivery.client.containers.list(all=True)]
     assert app_container(product) not in names
+
+
+def test_teardown_removes_the_network_even_with_others_attached(delivery: DockerDelivery) -> None:
+    """Collector のように、あとからつないだものがいてもネットワークを消せる（Mac の試しで止まった）。"""
+    delivery.ensure_caddy()
+    other = delivery.client.containers.run(
+        CADDY_IMAGE, ["caddy", "run"], detach=True, name=f"{delivery.caddy_name}-other", network=delivery.network
+    )
+    try:
+        delivery.teardown()
+        assert delivery.client.networks.list(names=[delivery.network]) == []
+    finally:
+        other.remove(force=True)

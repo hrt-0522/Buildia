@@ -99,6 +99,20 @@
           "pattern": "^/",
           "title": "Health",
           "type": "string"
+        },
+        "mcp_path": {
+          "anyOf": [
+            {
+              "pattern": "^/",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "MCP サーバーの型なら、その道（Claude Code からつなぐ 1 行に使う）",
+          "title": "Mcp Path"
         }
       },
       "required": [

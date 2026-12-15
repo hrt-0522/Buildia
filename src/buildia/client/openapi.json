@@ -3786,6 +3786,70 @@
         "security": []
       }
     },
+    "/api/v1/delivery": {
+      "get": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Get Delivery",
+        "description": "配達したアプリの URL と鍵、入口のページ、MCP サーバーを Claude Code からつなぐ 1 行（M23）。鍵を返すので\n操作の鍵が要る。",
+        "operationId": "get_delivery",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delivery"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーで失敗した",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "鍵が無いか、違う",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "鍵の範囲が足りないか、ほかのサイトからの書き込み",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-requirements": [
+          "FR-23"
+        ],
+        "x-scope": "operate",
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/fleet": {
       "get": {
         "tags": [
@@ -5431,6 +5495,118 @@
         "additionalProperties": false,
         "type": "object",
         "title": "DecisionNote"
+      },
+      "DeliveredApp": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "URL の名前。main は製品名、PR の試しは <製品>-pr<番号>"
+          },
+          "product": {
+            "type": "string",
+            "title": "Product"
+          },
+          "pr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr",
+            "description": "PR ごとの試しなら PR の番号"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "このアプリの鍵（Bearer、またはブラウザの Basic 認証の合言葉。利用者は user）"
+          },
+          "public": {
+            "type": "boolean",
+            "title": "Public",
+            "description": "鍵なしで開けるか"
+          },
+          "mcp_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Command",
+            "description": "MCP サーバーなら、Claude Code からつなぐ 1 行"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "product",
+          "pr",
+          "url",
+          "token",
+          "public",
+          "mcp_command"
+        ],
+        "title": "DeliveredApp",
+        "description": "配達したアプリ 1 つ（M23）。"
+      },
+      "Delivery": {
+        "properties": {
+          "portal_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portal Url",
+            "description": "入口のページ。まだ何も配達していなければ None"
+          },
+          "user": {
+            "type": "string",
+            "title": "User",
+            "description": "ブラウザの Basic 認証の利用者の名前"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token",
+            "description": "入口のページの鍵。どの鍵つきのアプリにも効く（合鍵）"
+          },
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveredApp"
+            },
+            "type": "array",
+            "title": "Apps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "portal_url",
+          "user",
+          "token",
+          "apps"
+        ],
+        "title": "Delivery",
+        "description": "手元の配達先（M23、基本設計書 11.10）：入口のページと、配達したアプリ。"
       },
       "DiskFree": {
         "properties": {

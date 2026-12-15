@@ -228,7 +228,7 @@
 <tr>
 <td>products</td>
 <td><code>/api/v1/products</code>・<code>/api/v1/adoptions</code>・<code>/api/v1/products/{product}</code>（<code>pause</code>・<code>resume</code>・<code>settings</code>）</td>
-<td>アプリの一覧・作る・取り込む・止める・設定（題・Dependabot の PR を扱うか・1 日の上限）を読む・変える</td>
+<td>アプリの一覧・作る・取り込む・止める・設定（題・Dependabot の PR を扱うか・1 日の上限）を読む・変える。<code>GET /api/v1/delivery</code> は配達したアプリの URL と鍵、入口の合鍵、MCP の 1 行（鍵を含むので <code>operate</code> が要る。#254）</td>
 </tr>
 <tr>
 <td>state</td>

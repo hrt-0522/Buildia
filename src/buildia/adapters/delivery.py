@@ -32,10 +32,12 @@ from buildia.core.delivery import (
     Deployment,
     Ledger,
     Limits,
+    Portal,
     app_container,
     caddy_config,
     deployment_name,
     placement_problems,
+    portal_url,
     url,
 )
 from buildia.core.profiles import ProfileDeploy
@@ -51,6 +53,29 @@ DOMAIN = "apps.localhost"
 IMAGE_REPO = "buildia-app"
 LABEL = "buildia.role"
 SCOPE = "buildia.delivery.caddy"  # どの Caddy の配達か（試しで別の Caddy を起こしても、混ざらないように）
+
+
+def ledger_path(root: Path) -> Path:
+    return root / "delivery" / LEDGER_FILE
+
+
+def read_ledger(root: Path) -> Ledger:
+    """配達の台帳を読む（無ければ空）。サーバーも、これだけで読む（Docker に触らない）。"""
+    path = ledger_path(root)
+    if not path.exists():
+        return Ledger()
+    return Ledger.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def save_ledger(root: Path, ledger: Ledger) -> None:
+    """台帳を書く。鍵を持つので、持ち主だけが読める。"""
+    path = ledger_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.touch(mode=0o600)
+    tmp.chmod(0o600)
+    tmp.write_text(ledger.model_dump_json(indent=2), encoding="utf-8")
+    tmp.replace(path)
 
 
 def _text(output: bytes | Iterator[bytes]) -> str:
@@ -81,19 +106,10 @@ class DockerDelivery:
     # 台帳
 
     def ledger(self) -> Ledger:
-        path = self.folder / LEDGER_FILE
-        if not path.exists():
-            return Ledger()
-        return Ledger.model_validate_json(path.read_text(encoding="utf-8"))
+        return read_ledger(self.folder.parent)
 
     def _save(self, ledger: Ledger) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
-        path = self.folder / LEDGER_FILE
-        tmp = path.with_suffix(".tmp")
-        tmp.touch(mode=0o600)
-        tmp.chmod(0o600)  # 鍵を持つので、持ち主だけ
-        tmp.write_text(ledger.model_dump_json(indent=2), encoding="utf-8")
-        tmp.replace(path)
+        save_ledger(self.folder.parent, ledger)
 
     def url_of(self, name: str) -> str:
         return url(name, self.domain, self.host_port)
@@ -121,7 +137,8 @@ class DockerDelivery:
         config = self.folder / CONFIG_FILE
         tmp = config.with_suffix(".tmp")
         tmp.touch(mode=0o600)
-        tmp.write_text(json.dumps(caddy_config(ledger.deployments, self.domain)), encoding="utf-8")
+        config_json = caddy_config(ledger.deployments, self.domain, portal=ledger.portal, port=self.host_port)
+        tmp.write_text(json.dumps(config_json), encoding="utf-8")
         tmp.chmod(0o644)  # Caddy はコンテナの中の別のユーザーで読むことがある。フォルダは持ち主だけ
         tmp.replace(config)
         self.folder.chmod(0o711)
@@ -131,10 +148,21 @@ class DockerDelivery:
         self._ensure_network()
         self._write_config(self.ledger())
         current = self._existing(self.caddy_name)
-        if current is not None and current.status == "running" and current.attrs["Config"]["Image"] == CADDY_IMAGE:
-            return
-        if current is not None:
-            current.remove(force=True)
+        if current is None or current.status != "running" or current.attrs["Config"]["Image"] != CADDY_IMAGE:
+            if current is not None:
+                current.remove(force=True)
+            self._run_caddy()
+        ledger = self.ledger()
+        if ledger.portal is None:  # 入口のページの鍵（合鍵）を、初めの 1 回だけ作る
+            token = secrets.token_urlsafe(24)
+            ledger = ledger.model_copy(update={"portal": Portal(token=token, basic_hash=self._hash(token))})
+            self._save(ledger)
+            self._reload(ledger)
+
+    def portal_url(self) -> str:
+        return portal_url(self.domain, self.host_port)
+
+    def _run_caddy(self) -> None:
         self.client.containers.run(  # type: ignore[call-overload]  # docker の型の restart_policy が狭い
             CADDY_IMAGE,
             ["caddy", "run", "--config", f"{CONFIG_DIR}/{CONFIG_FILE}"],
@@ -196,6 +224,7 @@ class DockerDelivery:
             token=token,
             basic_hash=before.basic_hash if before else self._hash(token),
             public=before.public if before else False,
+            mcp_path=deploy.mcp_path,
         )
         if problems := placement_problems(ledger, deployment, self.limits):
             raise DeliveryError("；".join(problems))

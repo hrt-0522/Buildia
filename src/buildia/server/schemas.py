@@ -85,6 +85,27 @@ class Creating(Out):
     adopt: str | None
 
 
+class DeliveredApp(Out):
+    """配達したアプリ 1 つ（M23）。"""
+
+    name: str = Field(description="URL の名前。main は製品名、PR の試しは <製品>-pr<番号>")
+    product: str
+    pr: int | None = Field(description="PR ごとの試しなら PR の番号")
+    url: str
+    token: str = Field(description="このアプリの鍵（Bearer、またはブラウザの Basic 認証の合言葉。利用者は user）")
+    public: bool = Field(description="鍵なしで開けるか")
+    mcp_command: str | None = Field(description="MCP サーバーなら、Claude Code からつなぐ 1 行")
+
+
+class Delivery(Out):
+    """手元の配達先（M23、基本設計書 11.10）：入口のページと、配達したアプリ。"""
+
+    portal_url: str | None = Field(description="入口のページ。まだ何も配達していなければ None")
+    user: str = Field(description="ブラウザの Basic 認証の利用者の名前")
+    token: str | None = Field(description="入口のページの鍵。どの鍵つきのアプリにも効く（合鍵）")
+    apps: list[DeliveredApp]
+
+
 class Fleet(Out):
     """fleet（ランナーをまとめて動かすもの）の様子。"""
 

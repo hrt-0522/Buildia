@@ -69,7 +69,7 @@ API の設計を表す。今は決まりを先に書いた段階で、コード�
 | まとまり（tags） | 道 | 中身 |
 |---|---|---|
 | service | `GET /api/v1/health`・`GET /api/v1/fleet` | 生きているか（health は置き場所の印だけを返し、パスは出さない）、作っている途中のアプリ |
-| products | `/api/v1/products`・`/api/v1/adoptions`・`/api/v1/products/{product}`（`pause`・`resume`・`settings`） | アプリの一覧・作る・取り込む・止める・設定（題・Dependabot の PR を扱うか・1 日の上限）を読む・変える |
+| products | `/api/v1/products`・`/api/v1/adoptions`・`/api/v1/products/{product}`（`pause`・`resume`・`settings`） | アプリの一覧・作る・取り込む・止める・設定（題・Dependabot の PR を扱うか・1 日の上限）を読む・変える。`GET /api/v1/delivery` は配達したアプリの URL と鍵、入口の合鍵、MCP の 1 行（鍵を含むので `operate` が要る。#254） |
 | state | `/api/v1/products/{product}/overview`・`runs`・`log`・`events` | 概要（今の状態）・実行・ランナーのログ・変わったことの知らせ（Server-Sent Events） |
 | work | `…/tasks`・`waiting`・`failures`・`features`・`improvements` | タスク・確認待ち・失敗・機能・改善項目 |
 | interviews | `…/interviews` | 要求定義の対話 |

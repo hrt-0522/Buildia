@@ -14,10 +14,13 @@ from buildia.core.delivery import (
     Deployment,
     Ledger,
     Limits,
+    Portal,
     app_container,
     caddy_config,
     deployment_name,
+    mcp_command,
     placement_problems,
+    portal_html,
     url,
 )
 
@@ -144,3 +147,48 @@ def _find(node: object, handler: str) -> list[dict[str, Any]]:
         for value in node:
             found += _find(value, handler)
     return found
+
+
+# 入口のページと、どのアプリにも効く鍵（M23 #254）
+
+
+def test_the_portal_lists_the_apps_behind_a_key() -> None:
+    portal = Portal(token="m45t3r", basic_hash=HASH)
+    config = caddy_config([dep("notes"), dep("todo")], domain="apps.localhost", portal=portal, port=8780)
+    route = route_for(config, "apps.localhost")
+    assert _find(route, "authentication")
+    pages = [p for p in _find(route, "static_response") if p.get("status_code") == 200]
+    assert len(pages) == 2  # Bearer の道と Basic 認証の道の、同じページ
+    page = pages[0]
+    assert "http://notes.apps.localhost:8780" in page["body"]
+    assert "http://todo.apps.localhost:8780" in page["body"]
+    assert "t0k3n" not in page["body"]  # 入口のページに、アプリの鍵は出さない
+    assert page["headers"]["Content-Type"] == ["text/html; charset=utf-8"]
+
+
+def test_the_portal_key_opens_every_private_app() -> None:
+    portal = Portal(token="m45t3r", basic_hash="$2a$14$portalportalportalportalportalportalportalportalportal")
+    route = route_for(caddy_config([dep()], domain="apps.localhost", portal=portal, port=8780), "notes.apps.localhost")
+    bearer, basic = route["handle"][0]["routes"]
+    assert bearer["match"] == [
+        {"header": {"Authorization": ["Bearer t0k3n"]}},
+        {"header": {"Authorization": ["Bearer m45t3r"]}},
+    ]
+    users = basic["handle"][0]["providers"]["http_basic"]["accounts"]
+    assert [a["password"] for a in users] == [HASH, portal.basic_hash]
+
+
+def test_the_portal_page_escapes_names() -> None:
+    html = portal_html([dep("notes")], domain="apps.localhost", port=8780)
+    assert "<script" not in html
+    assert "notes" in html
+
+
+def test_an_mcp_server_gets_its_claude_code_line() -> None:
+    mcp = dep("tools").model_copy(update={"mcp_path": "/mcp"})
+    line = mcp_command(mcp, "http://tools.apps.localhost:8780")
+    assert line == (
+        "claude mcp add --transport http tools http://tools.apps.localhost:8780/mcp"
+        ' --header "Authorization: Bearer t0k3n"'
+    )
+    assert mcp_command(dep("notes"), "http://notes.apps.localhost:8780") is None

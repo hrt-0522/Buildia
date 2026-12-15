@@ -10,6 +10,8 @@
 載せ先に依らない形だけをここに置く。イメージを作る・コンテナを起こす・Caddy に読ませるのは adapters。
 """
 
+import base64
+import html
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
@@ -67,12 +69,21 @@ class Deployment(Model):
     token: str = Field(min_length=1, description="鍵。Bearer と Basic 認証の合言葉に使う")
     basic_hash: str = Field(min_length=1, description="鍵の bcrypt（Caddy の Basic 認証が読む）")
     public: bool = Field(default=False, description="鍵なしで開ける。人の操作だけで true にする")
+    mcp_path: str | None = Field(default=None, pattern=r"^/", description="MCP サーバーなら、その道（例：/mcp）")
+
+
+class Portal(Model):
+    """入口のページ（`<ドメイン>` そのもの）の鍵。どの鍵つきのアプリにも効く（持ち主 1 人のための合鍵）。"""
+
+    token: str = Field(min_length=1)
+    basic_hash: str = Field(min_length=1)
 
 
 class Ledger(Model):
     """配達の台帳。Caddy の設定とコンテナは、これに合わせる。"""
 
     deployments: list[Deployment] = Field(default_factory=list)
+    portal: Portal | None = None
 
     def get(self, name: str) -> Deployment | None:
         return next((d for d in self.deployments if d.name == name), None)
@@ -80,11 +91,12 @@ class Ledger(Model):
     def put(self, deployment: Deployment) -> "Ledger":
         """同じ名前があれば置き換える（場所は変えない）。無ければ後ろに足す。"""
         if self.get(deployment.name) is None:
-            return Ledger(deployments=[*self.deployments, deployment])
-        return Ledger(deployments=[deployment if d.name == deployment.name else d for d in self.deployments])
+            return self.model_copy(update={"deployments": [*self.deployments, deployment]})
+        changed = [deployment if d.name == deployment.name else d for d in self.deployments]
+        return self.model_copy(update={"deployments": changed})
 
     def remove(self, name: str) -> "Ledger":
-        return Ledger(deployments=[d for d in self.deployments if d.name != name])
+        return self.model_copy(update={"deployments": [d for d in self.deployments if d.name != name]})
 
 
 def deployment_name(product: str, pr: int | None) -> str:
@@ -96,9 +108,14 @@ def app_container(name: str) -> str:
 
 
 def url(name: str, domain: str, port: int, https: bool = False) -> str:
+    return portal_url(f"{name}.{domain}", port, https)
+
+
+def portal_url(domain: str, port: int, https: bool = False) -> str:
+    """入口のページの URL（`<ドメイン>` そのもの）。"""
     scheme = "https" if https else "http"
     default = 443 if https else 80
-    return f"{scheme}://{name}.{domain}" + ("" if port == default else f":{port}")
+    return f"{scheme}://{domain}" + ("" if port == default else f":{port}")
 
 
 def placement_problems(ledger: Ledger, deployment: Deployment, limits: Limits) -> list[str]:
@@ -117,13 +134,18 @@ def _proxy(deployment: Deployment) -> dict[str, Any]:
     }
 
 
-def _route(deployment: Deployment, domain: str) -> dict[str, Any]:
-    match = [{"host": [f"{deployment.name}.{domain}"]}]
-    if deployment.public:
-        return {"match": match, "handle": [_proxy(deployment)], "terminal": True}
-    bearer = {
-        "match": [{"header": {"Authorization": [f"Bearer {deployment.token}"]}}],
-        "handle": [_proxy(deployment)],
+def _locked(host: str, keys: list[tuple[str, str]], handle: dict[str, Any]) -> dict[str, Any]:
+    """鍵つきの道。keys は（鍵, その bcrypt）。初めが道の鍵、続きは合鍵。
+
+    Caddy の Basic 認証は同じ利用者の名前を 2 つ持てない。だから Basic の確かめ（と問い返し）は
+    初めの鍵だけにし、どの鍵も Bearer と、決まった形の Basic の頭（`buildia:<鍵>`）の一致で通す。
+    """
+    headers = [f"Bearer {token}" for token, _ in keys] + [
+        "Basic " + base64.b64encode(f"{BASIC_USER}:{token}".encode()).decode() for token, _ in keys
+    ]
+    direct = {
+        "match": [{"header": {"Authorization": [value]}} for value in headers],
+        "handle": [handle],
         "terminal": True,
     }
     basic = {
@@ -132,20 +154,75 @@ def _route(deployment: Deployment, domain: str) -> dict[str, Any]:
                 "handler": "authentication",
                 "providers": {
                     "http_basic": {
-                        "accounts": [{"username": BASIC_USER, "password": deployment.basic_hash}],
+                        "accounts": [{"username": BASIC_USER, "password": keys[0][1]}],
                         "hash": {"algorithm": "bcrypt"},
                     }
                 },
             },
-            _proxy(deployment),
+            handle,
         ]
     }
-    return {"match": match, "handle": [{"handler": "subroute", "routes": [bearer, basic]}], "terminal": True}
+    return {
+        "match": [{"host": [host]}],
+        "handle": [{"handler": "subroute", "routes": [direct, basic]}],
+        "terminal": True,
+    }
 
 
-def caddy_config(deployments: list[Deployment], domain: str) -> dict[str, Any]:
-    """Caddy の設定（JSON）を、台帳からまるごと作る。知らない名前は 404。"""
-    routes = [_route(d, domain) for d in deployments]
+def _route(deployment: Deployment, domain: str, portal: Portal | None) -> dict[str, Any]:
+    host = f"{deployment.name}.{domain}"
+    if deployment.public:
+        return {"match": [{"host": [host]}], "handle": [_proxy(deployment)], "terminal": True}
+    keys = [(deployment.token, deployment.basic_hash)]
+    if portal is not None:
+        keys.append((portal.token, portal.basic_hash))
+    return _locked(host, keys, _proxy(deployment))
+
+
+def portal_html(deployments: list[Deployment], domain: str, port: int) -> str:
+    """入口のページ。配達したアプリへの道だけを並べる（鍵は出さない）。"""
+    rows = "".join(
+        f'<li><a href="{html.escape(url(d.name, domain, port))}">{html.escape(d.name)}</a>'
+        f"{' （PR #' + str(d.pr) + '）' if d.pr else ''}{' （公開）' if d.public else ''}</li>"
+        for d in deployments
+    )
+    body = f"<ul>{rows}</ul>" if rows else "<p>まだ配達したアプリはありません。</p>"
+    return (
+        '<!doctype html><html lang="ja"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "<title>Buildia のアプリ</title>"
+        '<body style="font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem">'
+        f"<h1>Buildia のアプリ</h1>{body}</body></html>"
+    )
+
+
+def mcp_command(deployment: Deployment, app_url: str) -> str | None:
+    """Claude Code から MCP サーバーにつなぐ 1 行。MCP サーバーでなければ None。"""
+    if deployment.mcp_path is None:
+        return None
+    return (
+        f"claude mcp add --transport http {deployment.name} {app_url}{deployment.mcp_path}"
+        f' --header "Authorization: Bearer {deployment.token}"'
+    )
+
+
+def caddy_config(
+    deployments: list[Deployment], domain: str, portal: Portal | None = None, port: int = 80
+) -> dict[str, Any]:
+    """Caddy の設定（JSON）を、台帳からまるごと作る。知らない名前は 404。
+
+    portal があれば、`<ドメイン>` そのものに入口のページを出し、その鍵をどのアプリにも効かせる。
+    port は入口のページのリンクに使う（外から見たポート）。
+    """
+    routes = [_route(d, domain, portal) for d in deployments]
+    if portal is not None:
+        page = {
+            "handler": "static_response",
+            "status_code": 200,
+            "headers": {"Content-Type": ["text/html; charset=utf-8"]},
+            "body": portal_html(deployments, domain, port),
+        }
+        routes.append(_locked(domain, [(portal.token, portal.basic_hash)], page))
     routes.append({"handle": [{"handler": "static_response", "status_code": 404, "body": NOT_FOUND}]})
     return {
         "admin": {"listen": CADDY_ADMIN},

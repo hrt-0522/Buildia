@@ -510,6 +510,9 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 - **型の配達の項目**（`profile.json` の `deploy`、#251）：動かすための Dockerfile（ひな形の根。役の道具の `.baton/Dockerfile` とは別）、待ち受けるポート、生きているかを見る道。`python-service@v3` から。`tests/integration/test_profile_deploy.py` が、ひな形のイメージを作って起こし、道が 200 を返すかを確かめる
 - **手元の配達先**（`adapters/delivery.py` の `DockerDelivery`、#252）：Docker（Mac では Colima）に、Caddy 1 つ（`buildia-caddy`、Mac の中の `127.0.0.1:8780` だけに開く）と、アプリのコンテナを置く。アプリは専用のネットワーク（`buildia-apps`）に入れ、柵（メモリ・CPU）・読み取りだけの根・すべての権限を落とす。秘密は渡さず、OTel は Buildia の Collector（`collector:4318`）へ送る。置き直しても鍵は変えない。置いたら Caddy を通して鍵つきで生きているかの道を叩き、200 になるまで待つ。URL は `http://<名前>.apps.localhost:8780`。確かめは受け口で `try_delivery.py`（`runs/M23-delivery/checks.json`）
 - **マージしたら配達**（`runner/loop.py` の `_deliver_main`、#253）：ランナーは main にマージしたら main の最新を取り、`docs/baton/project.json` の型に配達の項目があれば、その中身（main のコミットの一時の作業ツリー）を配達先に置き、URL を Issue に書く。失敗してもタスクは戻さず（マージは済んでいる）、失敗を Issue に書く。型の無いプロダクト（取り込んだリポジトリ・型の前のもの）は配達しない。常駐の fleet は `--deliver` で配達する（サーバーの見張りが起こすときに付ける）。単発の `feature` は `--deliver <置き場所>`（常駐と同じ置き場所にする。Caddy は 1 つ）。PR ごとの試しの場所は後回し（#258）
+- **入口のページと合鍵**（#254）：Caddy は名前の無いドメイン（手元では `http://apps.localhost:8780`）に入口のページ（`portal_html`）を出す。置いたアプリの名前と URL の一覧で、鍵は載せない。入口には合鍵（台帳の `portal`、Caddy を初めて置いたときに 1 度だけ作る）が要り、合鍵はどのアプリも開ける。iPhone などから 1 つの鍵で全部に届くため
+- **MCP の 1 行**：型の `deploy.mcp_path` があれば、配達 1 つごとに `claude mcp add --transport http <名前> <URL><道> --header "Authorization: Bearer <鍵>"` の 1 行を作る（`mcp_command`）
+- **API**：`GET /api/v1/delivery`（操作の鍵）が、入口の URL と合鍵、配達ごとの URL・鍵・MCP の 1 行を返す。CLI と MCP の道具にも出る。画面に出すのは M21（Web）で
 
 {#observability}
 ## 可視化

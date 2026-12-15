@@ -1,7 +1,7 @@
 // API の型（tools/build_openapi.py が api/openapi.json から作る。手で直さない）
 
 /** API の道（/api/v1 の後ろ）。画面は、この道だけを呼ぶ（api/openapi.json に無い道は型の検査で落ちる）。 */
-export type RootRoute = `/products/${string}/overview` | `/products/${string}/runs` | `/products/${string}/runs/${string}` | `/products/${string}/traces` | `/products/${string}/metrics/roles` | `/products/${string}/metrics/tasks` | `/products/${string}` | `/products/${string}/settings` | `/products/${string}/tasks` | `/products/${string}/waiting` | `/products/${string}/failures` | `/products/${string}/features` | `/products/${string}/improvements` | `/products/${string}/interviews` | `/products/${string}/interviews/${string}` | `/products/${string}/interviews/${string}/messages` | `/products/${string}/interviews/${string}/start` | `/products/${string}/log` | `/products/${string}/events` | `/products/${string}/quality` | `/products/${string}/evaluation` | "/experiments" | `/experiments/${string}/ratings` | "/proposals" | `/proposals/${string}` | `/proposals/${string}/adopt` | `/proposals/${string}/reject` | "/config" | "/config/rollback" | "/health" | "/fleet" | "/products" | "/adoptions" | `/products/${string}/pause` | `/products/${string}/resume` | "/session" | "/keys" | `/keys/${string}`;
+export type RootRoute = `/products/${string}/overview` | `/products/${string}/runs` | `/products/${string}/runs/${string}` | `/products/${string}/traces` | `/products/${string}/metrics/roles` | `/products/${string}/metrics/tasks` | `/products/${string}` | `/products/${string}/settings` | `/products/${string}/tasks` | `/products/${string}/waiting` | `/products/${string}/failures` | `/products/${string}/features` | `/products/${string}/improvements` | `/products/${string}/interviews` | `/products/${string}/interviews/${string}` | `/products/${string}/interviews/${string}/messages` | `/products/${string}/interviews/${string}/start` | `/products/${string}/log` | `/products/${string}/events` | `/products/${string}/quality` | `/products/${string}/evaluation` | "/experiments" | `/experiments/${string}/ratings` | "/proposals" | `/proposals/${string}` | `/proposals/${string}/adopt` | `/proposals/${string}/reject` | "/config" | "/config/rollback" | "/health" | "/delivery" | "/fleet" | "/products" | "/adoptions" | `/products/${string}/pause` | `/products/${string}/resume` | "/session" | "/keys" | `/keys/${string}`;
 
 /** アプリの中の API の道（/api/v1/products/{product} の後ろ）。 */
 export type ProductRoute = "/overview" | "/runs" | `/runs/${string}` | "/traces" | "/metrics/roles" | "/metrics/tasks" | "" | "/settings" | "/tasks" | "/waiting" | "/failures" | "/features" | "/improvements" | "/interviews" | `/interviews/${string}` | `/interviews/${string}/messages` | `/interviews/${string}/start` | "/log" | "/events" | "/quality" | "/evaluation" | "/pause" | "/resume";
@@ -41,6 +41,12 @@ export type ConfigScore = { config_version: string; gates: GateLabels; pass_rate
 export type Creating = { name: string; title: string; adopt: string | null; };
 
 export type DecisionNote = { note?: string | null; };
+
+/** 配達したアプリ 1 つ（M23）。 */
+export type DeliveredApp = { name: string; product: string; pr: number | null; url: string; token: string; public: boolean; mcp_command: string | null; };
+
+/** 手元の配達先（M23、基本設計書 11.10）：入口のページと、配達したアプリ。 */
+export type Delivery = { portal_url: string | null; user: string; token: string | null; apps: DeliveredApp[]; };
 
 export type DiskFree = { location: string; free_mb: number; at: number; };
 

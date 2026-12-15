@@ -20,8 +20,9 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from buildia.adapters import products
+from buildia.adapters import delivery, products
 from buildia.core import telemetry as t
+from buildia.core.delivery import BASIC_USER, mcp_command, portal_url, url
 from buildia.core.liveness import alive
 from buildia.core.products import ProductRequest, name_from_repo
 from buildia.core.telemetry import NULL_TELEMETRY, TelemetrySink
@@ -63,6 +64,33 @@ API_DESCRIPTION = (
 def health(root: Root) -> s.Health:
     """サーバーが生きているか。"""
     return s.Health(ok=True, instance=launchd.instance_of(root))
+
+
+@router.get("/delivery", **requirements("FR-23", tag="products", scope="operate"))
+def get_delivery(root: Root) -> s.Delivery:
+    """配達したアプリの URL と鍵、入口のページ、MCP サーバーを Claude Code からつなぐ 1 行（M23）。鍵を返すので
+    操作の鍵が要る。"""
+    ledger = delivery.read_ledger(root)
+    apps = []
+    for d in ledger.deployments:
+        app_url = url(d.name, delivery.DOMAIN, delivery.HOST_PORT)
+        apps.append(
+            s.DeliveredApp(
+                name=d.name,
+                product=d.product,
+                pr=d.pr,
+                url=app_url,
+                token=d.token,
+                public=d.public,
+                mcp_command=mcp_command(d, app_url),
+            )
+        )
+    return s.Delivery(
+        portal_url=portal_url(delivery.DOMAIN, delivery.HOST_PORT) if ledger.portal else None,
+        user=BASIC_USER,
+        token=ledger.portal.token if ledger.portal else None,
+        apps=apps,
+    )
 
 
 @router.get("/fleet", **requirements("FR-23", "FR-14", tag="service"))

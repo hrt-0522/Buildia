@@ -66,6 +66,9 @@ class ProfileDeploy(Model):
     )
     port: int = Field(ge=1, le=65535, description="アプリがコンテナの中で待ち受けるポート")
     health: str = Field(pattern=r"^/", description="生きているかを見る道（200 を返す）")
+    mcp_path: str | None = Field(
+        default=None, pattern=r"^/", description="MCP サーバーの型なら、その道（Claude Code からつなぐ 1 行に使う）"
+    )
 
 
 class Profile(Model):

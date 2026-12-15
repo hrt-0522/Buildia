@@ -38,6 +38,14 @@ TITLE = "テキストを数える CLI"
 DELIVERY_ROOT = Path.home() / "Private" / "Tech" / "Dev" / "buildia-home"  # 常駐（M8）と同じ置き場所
 
 
+def title_of(request: Path) -> str:
+    """機能の題は要求書の最初の見出しから取る（#261）。無ければ決まりの題。"""
+    for line in request.read_text(encoding="utf-8").splitlines():
+        if line.startswith("# "):
+            return line[2:].strip().removeprefix("要求書：").strip() or TITLE
+    return TITLE
+
+
 def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout
 
@@ -71,7 +79,7 @@ def try_once(request: Path, deliver: Path | None = None) -> dict[str, object]:
     name = time.strftime("baton-trial-feature-%Y%m%d-%H%M%S")
     repo, home = OUT / name, OUT / "home"
     started = time.monotonic()
-    args = ["feature", "--request", str(request), "--id", "F001", "--title", TITLE, "--repo", str(repo)]
+    args = ["feature", "--request", str(request), "--id", "F001", "--title", title_of(request), "--repo", str(repo)]
     args += ["--home", str(home), "--new", "--github"]
     if deliver is not None:
         args += ["--deliver", str(deliver)]

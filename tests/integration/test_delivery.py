@@ -85,6 +85,13 @@ def test_deliver_lock_and_remove(delivery: DockerDelivery, tmp_path: Path) -> No
     assert _get(delivery.host_port, host, auth=f"Basic {basic}") == 200
     assert _get(delivery.host_port, host, auth="Bearer wrong") == 401
     assert _get(delivery.host_port, f"nobody.{delivery.domain}") == 404
+    portal = delivery.ledger().portal  # 合鍵はどのアプリも、入口のページも開ける（#254）
+    assert portal is not None
+    assert _get(delivery.host_port, host, auth=f"Bearer {portal.token}") == 200
+    master = base64.b64encode(f"buildia:{portal.token}".encode()).decode()
+    assert _get(delivery.host_port, host, auth=f"Basic {master}") == 200
+    assert _get(delivery.host_port, delivery.domain) == 401
+    assert _get(delivery.host_port, delivery.domain, auth=f"Basic {master}") == 200
     ledger = delivery.folder / "deployments.json"
     assert ledger.stat().st_mode & 0o077 == 0  # 鍵を持つので、持ち主だけ
 

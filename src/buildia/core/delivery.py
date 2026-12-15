@@ -10,6 +10,7 @@
 載せ先に依らない形だけをここに置く。イメージを作る・コンテナを起こす・Caddy に読ませるのは adapters。
 """
 
+import base64
 import html
 from dataclasses import dataclass
 from pathlib import Path
@@ -134,9 +135,16 @@ def _proxy(deployment: Deployment) -> dict[str, Any]:
 
 
 def _locked(host: str, keys: list[tuple[str, str]], handle: dict[str, Any]) -> dict[str, Any]:
-    """鍵つきの道。keys は（鍵, その bcrypt）。Bearer のどれか、か Basic 認証のどれかで通す。"""
-    bearer = {
-        "match": [{"header": {"Authorization": [f"Bearer {token}"]}} for token, _ in keys],
+    """鍵つきの道。keys は（鍵, その bcrypt）。初めが道の鍵、続きは合鍵。
+
+    Caddy の Basic 認証は同じ利用者の名前を 2 つ持てない。だから Basic の確かめ（と問い返し）は
+    初めの鍵だけにし、どの鍵も Bearer と、決まった形の Basic の頭（`buildia:<鍵>`）の一致で通す。
+    """
+    headers = [f"Bearer {token}" for token, _ in keys] + [
+        "Basic " + base64.b64encode(f"{BASIC_USER}:{token}".encode()).decode() for token, _ in keys
+    ]
+    direct = {
+        "match": [{"header": {"Authorization": [value]}} for value in headers],
         "handle": [handle],
         "terminal": True,
     }
@@ -146,7 +154,7 @@ def _locked(host: str, keys: list[tuple[str, str]], handle: dict[str, Any]) -> d
                 "handler": "authentication",
                 "providers": {
                     "http_basic": {
-                        "accounts": [{"username": BASIC_USER, "password": hashed} for _, hashed in keys],
+                        "accounts": [{"username": BASIC_USER, "password": keys[0][1]}],
                         "hash": {"algorithm": "bcrypt"},
                     }
                 },
@@ -156,7 +164,7 @@ def _locked(host: str, keys: list[tuple[str, str]], handle: dict[str, Any]) -> d
     }
     return {
         "match": [{"host": [host]}],
-        "handle": [{"handler": "subroute", "routes": [bearer, basic]}],
+        "handle": [{"handler": "subroute", "routes": [direct, basic]}],
         "terminal": True,
     }
 

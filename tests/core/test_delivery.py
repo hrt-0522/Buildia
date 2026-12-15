@@ -5,6 +5,7 @@
 Caddy の設定は、台帳から毎回まるごと作り直す（手で足した道は残らない）。
 """
 
+import base64
 from typing import Any
 
 import pytest
@@ -67,7 +68,10 @@ def test_a_private_deployment_needs_a_key() -> None:
     route = route_for(caddy_config([dep()], domain="apps.localhost"), "notes.apps.localhost")
     inner = route["handle"][0]["routes"]
     bearer, basic = inner
-    assert bearer["match"] == [{"header": {"Authorization": ["Bearer t0k3n"]}}]
+    assert bearer["match"] == [
+        {"header": {"Authorization": ["Bearer t0k3n"]}},
+        {"header": {"Authorization": ["Basic " + base64.b64encode(b"buildia:t0k3n").decode()]}},
+    ]
     assert bearer["terminal"] is True
     auth = basic["handle"][0]
     assert auth["handler"] == "authentication"
@@ -173,9 +177,12 @@ def test_the_portal_key_opens_every_private_app() -> None:
     assert bearer["match"] == [
         {"header": {"Authorization": ["Bearer t0k3n"]}},
         {"header": {"Authorization": ["Bearer m45t3r"]}},
+        {"header": {"Authorization": ["Basic " + base64.b64encode(b"buildia:t0k3n").decode()]}},
+        {"header": {"Authorization": ["Basic " + base64.b64encode(b"buildia:m45t3r").decode()]}},
     ]
+    # Caddy の Basic 認証は同じ利用者の名前を 2 つ持てない（CI で 400）。問い返しはアプリの鍵だけ
     users = basic["handle"][0]["providers"]["http_basic"]["accounts"]
-    assert [a["password"] for a in users] == [HASH, portal.basic_hash]
+    assert [a["password"] for a in users] == [HASH]
 
 
 def test_the_portal_page_escapes_names() -> None:

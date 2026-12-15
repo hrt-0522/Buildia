@@ -485,7 +485,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 - **ひな形は動くこと**：`tests/core/test_profile_templates.py` が、ひな形を写して型のコマンドと憲章のコマンドをすべて動かす
 - **CI はどの push でも動くこと**：ひな形のワークフローは、push をブランチで絞らない。main とぶつかった PR では `pull_request` のワークフローが動かず、ランナーが CI を待ち続けて `ci_missing` になるため（#244）。`check_profile` が確かめる
 - プロダクトの `docs/baton/project.json` の `profile` に、どの型のどの版かを書く（空は型の前のプロダクトか、取り込んだリポジトリ）
-- 初めの型は `python-service`（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。今の版は v2（v1 は CI を main の push に絞っていた。#244）。ほかの型（`ts-web`・`ts-service`・`mcp-server`・`mobile-expo`・`desktop-tauri`）は M21〜M26 で足す
+- 初めの型は `python-service`（HTTP の API と仕事。uv・FastAPI・ruff・mypy・import-linter）。今の版は v3（v1 は CI を main の push に絞っていた。#244。v3 で配達の Dockerfile を足した。#251）。ほかの型（`ts-web`・`ts-service`・`mcp-server`・`mobile-expo`・`desktop-tauri`）は M21〜M26 で足す
 
 **機能のグラフでの使い方**（#239、ADR 0066）：
 
@@ -507,6 +507,7 @@ Dependabot の PR も、同じ間隔で見る。CI が終わるまでは何も�
 - **道**：Caddy 1 つが、名前（`<名前>.<ドメイン>`、手元では `*.apps.localhost`）でアプリのコンテナに分ける。設定は台帳からまるごと作り直す（`caddy_config`）。知らない名前は 404
 - **鍵**：既定で鍵をかける。ブラウザは Basic 認証（利用者 `buildia`、合言葉は鍵）、プログラム（MCP など）は `Authorization: Bearer <鍵>`。鍵はアプリに渡さない。公開は人の操作だけ
 - **柵**（`Limits`）：置ける数、コンテナごとのメモリと CPU
+- **型の配達の項目**（`profile.json` の `deploy`、#251）：動かすための Dockerfile（ひな形の根。役の道具の `.baton/Dockerfile` とは別）、待ち受けるポート、生きているかを見る道。`python-service@v3` から。`tests/integration/test_profile_deploy.py` が、ひな形のイメージを作って起こし、道が 200 を返すかを確かめる
 
 {#observability}
 ## 可視化

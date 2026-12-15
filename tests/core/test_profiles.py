@@ -130,3 +130,20 @@ def test_the_template_ci_runs_on_every_push() -> None:
     problems = check_profile(profile_dir(PROFILES_DIR, "python-service@v1"))
     assert any("push" in p for p in problems)
     assert catalog()[0].ref != "python-service@v1"
+
+
+def test_the_latest_python_service_can_be_delivered() -> None:
+    """配達（M23 #251）：型に、動かすための Dockerfile・ポート・生きているかを見る道がある。"""
+    profile = next(p for p in catalog() if p.name == "python-service")
+    assert profile.deploy is not None
+    assert profile.deploy.dockerfile in profile.required_files
+    assert (profile_dir(PROFILES_DIR, profile.ref) / "template" / profile.deploy.dockerfile).is_file()
+    assert profile.deploy.health.startswith("/")
+
+
+def test_a_deploy_dockerfile_missing_from_the_template_is_caught(tmp_path: Path) -> None:
+    root = _copy(tmp_path)
+    ref = next(p for p in catalog() if p.name == "python-service").ref
+    folder = profile_dir(root, ref)
+    (folder / "template" / "Dockerfile").unlink()
+    assert any("Dockerfile" in p for p in check_profile(folder))

@@ -9,14 +9,14 @@ from buildia.core.charter import CHARTER_FILE, render_charter
 from buildia.core.feature import PROJECT_FILE
 from buildia.core.models import FakeAction
 from buildia.core.plan import Plan
-from buildia.core.profiles import PROFILES_DIR, load_profile, materialize, profile_dir
+from buildia.core.profiles import PROFILES_DIR, catalog, load_profile, materialize, profile_dir
 from buildia.core.validators import validate
 from buildia.roles import feature_flow
 from buildia.runner.loop import Runner
 from tests.helpers import FakeForge, InlineChecker, foundation_files, make_origin
 from tests.runner.test_feature_flow import FEATURE_SCRIPTS, REQUEST, TEST_COMMAND, build, out, w, with_fakes
 
-REF = "python-service@v2"
+REF = next(p.ref for p in catalog() if p.name == "python-service")  # 最新の版
 CHOICE = "docs/baton/F001/profile.json"
 
 

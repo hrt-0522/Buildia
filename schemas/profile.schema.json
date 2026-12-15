@@ -75,6 +75,38 @@
       ],
       "title": "ProfileCommands",
       "type": "object"
+    },
+    "ProfileDeploy": {
+      "additionalProperties": false,
+      "description": "配達（M23 #251、基本設計書 11.10）：ひな形を、そのまま動かせるイメージにする作り方。",
+      "properties": {
+        "dockerfile": {
+          "default": "Dockerfile",
+          "description": "動かすための Dockerfile（ひな形の中。役の道具の層とは別）",
+          "minLength": 1,
+          "title": "Dockerfile",
+          "type": "string"
+        },
+        "port": {
+          "description": "アプリがコンテナの中で待ち受けるポート",
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "health": {
+          "description": "生きているかを見る道（200 を返す）",
+          "pattern": "^/",
+          "title": "Health",
+          "type": "string"
+        }
+      },
+      "required": [
+        "port",
+        "health"
+      ],
+      "title": "ProfileDeploy",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -157,6 +189,18 @@
       "description": "憲章の約束ごとの確かめ方。すべての約束を書く",
       "title": "Charter",
       "type": "object"
+    },
+    "deploy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProfileDeploy"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "配達の作り方。無ければ配達しない（v3 より前）"
     }
   },
   "required": [

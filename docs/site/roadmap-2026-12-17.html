@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>プロダクトロードマップ（2026-12-17）</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<!-- docs/roadmap-2026-12-17.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="index.html">ホーム</a></li>
+      <li class="current"><a href="roadmap-2026-12-17.html" aria-current="page">ロードマップ</a>
+        <ol class="page-toc">
+          <li><a href="#goal">決めたこと</a></li>
+          <li><a href="#steps">一手ずつ試す</a></li>
+          <li><a href="#time">待ち時間に間に合ったか</a></li>
+          <li><a href="#safety">最初の一周から守ること</a></li>
+        </ol>
+      </li>
+      <li><a href="requirements.html">要件定義書</a></li>
+      <li><a href="basic-design.html">基本設計書</a></li>
+      <li><a href="documents.html">文書の一覧</a></li>
+      <li><a href="stakeholders.html">利用者と関係者</a></li>
+      <li><a href="constraints.html">制約</a></li>
+      <li><a href="crosscutting.html">横断の考え方</a></li>
+      <li><a href="charter.html">憲章</a></li>
+      <li><a href="security.html">セキュリティ</a></li>
+      <li><a href="api.html">API の設計</a></li>
+      <li><a href="screens.html">画面設計書</a></li>
+      <li><a href="observability.html">観測の設計</a></li>
+      <li><a href="evaluation.html">評価の設計</a></li>
+      <li><a href="quality.html">品質の要件</a></li>
+      <li><a href="testing.html">テストの方針</a></li>
+      <li><a href="slo.html">監視の目標</a></li>
+      <li><a href="operations.html">運用の手順</a></li>
+      <li><a href="postmortems.html">障害の振り返り</a></li>
+      <li><a href="manual.html">使い方</a></li>
+      <li><a href="dependencies.html">依存とライセンス</a></li>
+      <li><a href="glossary.html">用語集</a></li>
+      <li><a href="adr/index.html">設計判断の記録（ADR）</a></li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 共通ポータル</div>
+  <h1>プロダクトロードマップ（2026-12-17）</h1>
+  <p class="lead">テーマパークの列で「4人で5分、声を出さずに遊べる謎解き」と頼む。列が進む前に、画面の絵を指で選んで遊び始める。</p>
+</header>
+
+<section id="goal">
+<h2>決めたこと</h2>
+<p>先に入れておいた iOS・Android 共通のポータルアプリに、普段の言葉で希望を書く。バックエンドが人数やその場の条件に合わせて小さな Web コンテンツを生成し、検査する。合格したものだけをアプリ内の WebView で開く。利用者に GitHub、外部ブラウザ、追加インストールは要らない。</p>
+<p><a href="adr/0068-mobile-portal.html">ADR 0068</a> に方針を変えた理由と旧計画の扱いを記した。以下はこれから試す順番の案。各段で安全性と速さを確かめてから次へ進む。</p>
+</section>
+
+<section id="steps">
+<h2>一手ずつ試す</h2>
+<table>
+<thead>
+<tr>
+<th>段</th>
+<th>その場の頼み方</th>
+<th>完了条件（案）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 最小の一周</td>
+<td>「1人で遊べるパズルを1問」</td>
+<td>両 OS で、送信 → 生成 → 検査 → WebView で絵を選ぶ → 正誤が出る → 閉じて入力に戻る、を各1回通す。</td>
+</tr>
+<tr>
+<td>2 条件を合わせる</td>
+<td>「4人で5分、声を出さずに遊べる謎解き」</td>
+<td>4人全員が発声も音声再生もなく手掛かりを1つずつ選び、送信から希望の5分以内に答え合わせまで進める。</td>
+</tr>
+<tr>
+<td>3 断れる遊びを試す</td>
+<td>「王様ゲーム。罰ゲームはなし」</td>
+<td>「好きな色を指さす」などのお題で1巡する。全員が理由を入力せずにパスでき、次の人に進める。</td>
+</tr>
+<tr>
+<td>4 遊び以外にも広げる</td>
+<td>「3人で次に乗るものを決めたい。候補は2つ」</td>
+<td>簡単な投票表で3票の合計と内訳が入力に一致する。閉じて新しく始めると0票に戻る。</td>
+</tr>
+</tbody>
+</table>
+<p>人数と端末数は別に扱う。「4人」だけで4台とは決めない。端末数で遊び方が変わるときだけ「何台で遊ぶ？」と聞く。まず1台を回す案で試す。複数台の同期は未決。</p>
+</section>
+
+<section id="time">
+<h2>待ち時間に間に合ったか</h2>
+<p>送信を押してから、WebView 内で最初の選択肢がタップに反応できるまでを端末で測る。生成・検査・読み込みを含める。画面が出ただけでは止めない。試験では実際に押して反応も確かめる。</p>
+<p><strong>仮の目安</strong>は同じ回線条件で各 OS 10回中9回以上が30秒以内。全送信を分母にし、失敗・時間切れ・中断も別々に数える。5分は依頼例の持ち時間で、待たせてよい時間ではない。</p>
+<ul>
+<li>生成失敗・通信断・時間切れ（仮に60秒）では待機を終え、入力を残す。再試行か終了を選べる。</li>
+<li>列が動いたら、生成中でも利用中でも閉じられる。中断後に届いた結果は勝手に開かない。再開時の保存範囲は未決。</li>
+</ul>
+</section>
+
+<section id="safety">
+<h2>最初の一周から守ること</h2>
+<ul>
+<li><strong>内容の安全性</strong>。依頼と生成結果の両方を検査する。危険な指示、性的な強要、個人情報の要求は表示せず、安全なお題への変更を案内する。検査不能でも開かない。</li>
+<li><strong>WebView の隔離</strong>。作品ごとに保存領域を分ける。ポータルの認証情報や端末機能を渡さない。許可外の通信・外部遷移を遮断する。</li>
+<li>両 OS で禁止例を各1件試し、表示が0件であることを確かめる。他作品のデータ読み取り、端末機能の呼び出し、許可外への送信・遷移も成功0件を条件とする。</li>
+</ul>
+</section>
+
+<footer class="doc-footer">Buildia · docs/roadmap-2026-12-17.md</footer>
+
+</main>
+</div>
+</body>
+</html>

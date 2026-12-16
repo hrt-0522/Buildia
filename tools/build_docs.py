@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # サイトに並べるページ（この順でサイドバーに出る）：(md の名前, サイドバーの見出し)
 PAGES: list[tuple[str, str]] = [
     ("index", "ホーム"),
+    ("roadmap-2026-12-17", "ロードマップ"),
     ("requirements", "要件定義書"),
     ("basic-design", "基本設計書"),
     ("documents", "文書の一覧"),

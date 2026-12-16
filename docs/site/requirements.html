@@ -14,6 +14,7 @@
   <nav aria-label="文書">
     <ol class="site-nav">
       <li><a href="index.html">ホーム</a></li>
+      <li><a href="roadmap-2026-12-17.html">ロードマップ</a></li>
       <li class="current"><a href="requirements.html" aria-current="page">要件定義書</a>
         <ol class="page-toc">
           <li><a href="#purpose">1. 目的</a></li>
@@ -72,6 +73,7 @@
 
 <section id="purpose">
 <h2><span class="num">1</span>目的</h2>
+<p><a href="roadmap-2026-12-17.html">プロダクトロードマップ（2026-12-17）</a>・<a href="adr/0068-mobile-portal.html">ADR 0068</a> による方針変更。待ち時間に自然な言葉で頼み、共通ポータル内で使い始められることを優先する。以下はその裏側を支える開発基盤の要件。</p>
 <p>人が持ち込んだ新機能を、要求定義から main へのマージまで、AI エージェントが自律的なループで実装し続ける。</p>
 <p>加えて、運用で見つかった問題（E2E の失敗、本番のエラー、依存の更新、性能・品質の劣化）を、エージェントが自分で起票して直し続ける（継続的改善）。</p>
 <p>textbook-creator が「本」を作り、その過程を追跡できるのと同じように、Buildia は「ソフトウェア」を作り、その過程をすべて追跡できるようにする。</p>

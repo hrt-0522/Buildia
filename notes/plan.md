@@ -1,5 +1,7 @@
 # 実装計画
 
+優先順は2026-12-17版に置き換え。[プロダクトロードマップ](../docs/roadmap-2026-12-17.md)
+
 基本設計書 v1.5（`docs/basic-design.md`）を、どの順で作るか。v0.1（2026-11-16）、順番は合意済み。M10〜M17 は 2026-12-10 に人が了承した（観測と評価の基盤、文書の型。案：https://claude.ai/artifact/9UdDiRjV4jyDzGTxotTCNi）。M20〜M26 は 2026-12-14 に人が共通の目的にすると決めた（全方位のソフトウェアファクトリー。案：https://claude.ai/artifact/QyCi9Za17WzBdCmkNiAXew、ADR 0064）。
 
 ## 進め方

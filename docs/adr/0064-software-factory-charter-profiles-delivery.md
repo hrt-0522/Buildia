@@ -2,10 +2,11 @@
 title: 'ADR 0064：全方位のソフトウェアファクトリーにする。共通の約束（憲章）＋種類ごとの型＋すぐ使える配達'
 kicker: BUILDIA · 設計判断の記録（ADR）
 numbered: false
-status: accepted
+status: superseded
+superseded_by: '0068'
 date: '2026-12-14'
 meta:
-  - [状態, 'accepted']
+  - [状態, 'superseded（[ADR 0068](0068-mobile-portal.md) に置き換え）']
   - [決めた日, '2026-12-14（人が「この共通の目的に共通の意識を持って実装していこう」と決めた）']
   - [出典, '[提案](https://claude.ai/artifact/QyCi9Za17WzBdCmkNiAXew)・[Issue #229](https://github.com/hrt-0522/buildia/issues/229)・段 M20〜M26（#230〜#236）']
   - [一覧, '[設計判断の記録（ADR）](README.md)']

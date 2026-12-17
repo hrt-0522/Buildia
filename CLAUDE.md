@@ -9,7 +9,7 @@
 | もの | 場所 | 読み手 |
 |---|---|---|
 | 現在の優先順 | [プロダクトロードマップ（2026-12-17）](docs/roadmap-2026-12-17.md) | 人と AI |
-| 要件定義書 | `docs/requirements.md` | 人と AI（確定 v1.9） |
+| [要件定義書](docs/requirements.md) | 共通ポータル（2026-12-17 案）・開発基盤（確定 v1.9、第1〜14節） | 人と AI |
 | 基本設計書 | `docs/basic-design.md` | 人と AI（確定 v1.9） |
 | 文書の一覧（32 本の標準の型） | `docs/documents.md` | 人と AI |
 | 実装計画と進み具合 | `notes/plan.md` | AI |

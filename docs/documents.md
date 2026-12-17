@@ -33,7 +33,7 @@ numbered: false
 
 | 区分 | 文書 | 書くこと | 型 | 場所 |
 | --- | --- | --- | --- | --- |
-| 製品と要件 | 製品の目的 | 何を作り、何をやらないか | arc42 1 節 | [要件定義書：目的・範囲](requirements.md#purpose) |
+| 製品と要件 | 製品の目的 | 何を作り、何をやらないか | arc42 1 節 | [共通ポータルの要件案](requirements.md)・[開発基盤の目的・範囲](requirements.md#purpose) |
 | 製品と要件 | 利用者と関係者 | 誰が、どんな場面で使い、何を期待するか | arc42 1 節・29148 | [利用者と関係者](stakeholders.md)・[要件定義書：人の関わり方](requirements.md#human) |
 | 製品と要件 | 機能の要件 | できることの全部。番号を付け、API の操作と対応させる | 29148 | [要件定義書](requirements.md)・[機能の要件の番号](requirements.md#fr) |
 | 製品と要件 | 品質の要件 | 品質特性ごとの目標と、確かめ方の場面 | arc42 10 節・ISO/IEC 25010 | [品質の要件](quality.md) |

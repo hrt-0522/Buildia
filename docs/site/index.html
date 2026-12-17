@@ -15,9 +15,9 @@
     <ol class="site-nav">
       <li class="current"><a href="index.html" aria-current="page">ホーム</a>
         <ol class="page-toc">
-          <li><a href="#principles">大事にすること</a></li>
+          <li><a href="#principles">開発基盤で大事にすること</a></li>
           <li><a href="#documents">文書</a></li>
-          <li><a href="#flow">流れ</a></li>
+          <li><a href="#flow">開発基盤の流れ</a></li>
           <li><a href="#next">次にやること</a></li>
         </ol>
       </li>
@@ -52,11 +52,11 @@
 <header class="doc-header">
   <div class="kicker">BUILDIA</div>
   <h1>Buildia</h1>
-  <p class="lead">人が決めた新機能を、要求定義から main へのマージまで、AI エージェントの自律的なループで実装し続けるオーケストレーションシステム。運用で見つかった問題も、エージェントが自分で起票して直し続ける。</p>
+  <p class="lead">テーマパークの待ち時間に、スマホで頼んだ遊びや道具をその場で使える共通ポータルを目指す。</p>
 </header>
 
 <section id="principles">
-<h2>大事にすること</h2>
+<h2>開発基盤で大事にすること</h2>
 <ul>
 <li><strong>1 エージェント = 1 タスク</strong>（絶対に守る）</li>
 <li>フェーズの間は、確定した設計物（ファイル）だけを手渡す</li>
@@ -84,8 +84,8 @@
 </tr>
 <tr>
 <td><a href="requirements.html">要件定義書</a></td>
-<td><span class="badge ok">確定 v1.9</span></td>
-<td>何をするか。範囲、フェーズ、人の関わり方、オーケストレーション、Git、継続的改善、実行環境、サンドボックス、CI、可視化、機能の要件の番号</td>
+<td>共通ポータル（2026-12-17 案）・<a href="requirements.html#purpose">開発基盤</a>（確定 v1.9）</td>
+<td>頼んでから閉じるまでの受入条件と、それを支える基盤の要件</td>
 </tr>
 <tr>
 <td><a href="basic-design.html">基本設計書</a></td>
@@ -177,14 +177,14 @@
 </section>
 
 <section id="flow">
-<h2>流れ</h2>
+<h2>開発基盤の流れ</h2>
 <div class="flow" aria-hidden="true"><span class="step human">要求定義</span><span class="arrow">→</span><span class="step">要件定義</span><span class="arrow">→</span><span class="step">基本設計</span><span class="arrow">→</span><span class="step">詳細設計</span><span class="arrow">→</span><span class="step">実装</span><span class="arrow">→</span><span class="step">テスト</span><span class="arrow">→</span><span class="step">運用</span></div>
 <p>人が関わるのは、要求定義の対話（点線）と、止まったタスクの確認だけ。詳細設計から main へのマージまでは、タスクごとに並べて（同時に最大 2）回る。</p>
 </section>
 
 <section id="next">
 <h2>次にやること</h2>
-<p>M0（土台）から作り始める。実装の順番（M0〜M7）・進み具合・スパイクの結果は、AI 向けの md として <code>notes/</code> にある。</p>
+<p><a href="requirements.html">共通ポータルの要件案</a> の第1段では、1人用のパズルを頼んでから閉じるまでを両 OS で試す。基盤の実装計画とスパイクの記録は <code>notes/</code> にある。</p>
 <p>このサイトは <code>docs/*.md</code>（正本）から <code>tools/build_docs.py</code> で作っている。直すときは md を直して作り直す。</p>
 </section>
 

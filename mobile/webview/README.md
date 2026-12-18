@@ -1,0 +1,55 @@
+# 宝箱のネイティブ用 WebView
+
+iOS・Android の React Native 画面に組み込む部品。単独のアプリや Web 版は含まない。
+版と選定理由は [ADR 0109](../../docs/adr/0109-chest-webview.md)、配布例は[基本設計](../../docs/basic-design.md#portal)にある。
+
+## 作り方と検査
+
+Node.js 24 と npm を使う。Cloud では次を実行する。
+
+```sh
+cd mobile/webview
+npm ci
+npm run typecheck
+BUILDIA_CHROMIUM=/usr/bin/chromium npm test
+```
+
+Chromium が別の場所にあればその実行ファイルを指定する。Playwright に対応する Chromium がインストール済みなら指定を省ける。
+`npm ci` の prepare と型検査・試験の直前に `npm run bundle` が走る。
+`../chest/` の HTML、CSS、島の SVG、JS と `bridge.js` から、単一 HTML を格納した `bundle.ts` を生成する。
+生成物はコミットしない。親の Metro ビルド前にもこの生成を行い、React とネイティブ依存は親と同じ実体を使う。
+全体 CI への追加はアプリ本体の段階で扱う。
+
+## 親側の契約
+
+`ChestWebView.tsx` の名前付き export を使う。親は有効な試行と検査合格を確認してから、表示領域を確保してマウントする。
+例の `problem`、`mode` と各関数は親が用意する。
+
+```tsx
+const chest = useRef<ChestHandle>(null);
+return (
+  <ChestWebView
+    ref={chest}
+    problem={problem}
+    mode={mode}
+    onReady={recordReady}
+    onChoose={submitMove}
+    onClose={leaveAttempt}
+    onFailure={showFailure}
+  />
+);
+```
+
+- `problem: Problem` は #271 の Puzzle 版1の復号済みデータ。生 JSON の重複キーや整数の表記は復号前に通信側で検査する。鍵、依頼文、解答、得点は含めない。`mode` は `pair`（並べる）か `flip`（めくって決定）。
+- `onReady(attempt)` は画面の初期化後、描画を待って操作対象の位置と有効状態を確かめた時に1回だけ呼ぶ。実際のタップを伴う P-16 の計測は両 OS で別途行う。
+- `onChoose(move)` の `Move` は `{attempt, operation, choice}`。操作 ID は小文字16進32桁、選択は `left` か `right`。親はこの3項目を #277 側に渡す。再送時も同じ値を使う。認証、期限、手番、直列化、正誤の確定はサーバー側が担う。
+- `chest.current?.result({...move, correct})` にはサーバーが返した照合用3項目と真偽値だけを渡す。直近の選択で古い応答を上書きしない。戻り値 true は送信を受け付けたことを表す。不一致、重複、終了後は false。起動と判定の画面への反映はそれぞれ10秒で応答を打ち切る。サーバー通信の時間切れは親で管理する。
+- `onClose(attempt)` または `onFailure(reason)` で親は試行を無効にし、部品を外す。理由は入力不正 `invalid`、画面の応答待ち `timeout`、橋渡し失敗 `bridge`、読み込み失敗・プロセス停止など `webview`。中断時も破棄する。試行中は問題と操作を固定し、再試行には新しい ID を使う。
+
+## 隔離の範囲
+
+同梱した静的 HTML のみを `about:blank` で開く。インラインのコードと CSS はハッシュで限定し、画像はデータ URL に限る。
+WebView の `postMessage` で JSON を渡す。フレームは CSP で遮断する。AndroidX の不透明な送信元は文字列 `null` になるため、Android のメッセージに限って許容する。送信元の値や ID を認証には使わない。
+
+Chromium では実際の同梱 HTML を使い、ネイティブ側は React で OS と WebView を模擬する。
+両 OS の実機試験は未実施。アプリへの組み込み時は外部アプリ起動、通信、ポップアップ、ファイル、カメラ・マイク、保存領域の共有がないことと、停止時の復帰経路も確かめる。特に Android ではアプリ側の権限を最小限にし、同梱コード以外を一切読み込ませない。

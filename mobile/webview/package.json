@@ -1,0 +1,25 @@
+{
+  "name": "@buildia/chest-webview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "node bundle.mjs",
+    "typecheck": "npm run bundle && tsc --noEmit",
+    "test": "npm run bundle && node --test test/*.mjs",
+    "prepare": "npm run bundle"
+  },
+  "dependencies": {
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-webview": "14.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "playwright-core": "1.66.1",
+    "test-renderer": "1.3.3",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

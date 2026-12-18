@@ -4,7 +4,7 @@ kicker: BUILDIA · 基本設計書
 lead: 共通ポータルで遊びを作る流れと、現行の開発基盤の構成を示す。
 numbered: true
 meta:
-  - [共通ポータル, 2026-12-18・海賊の1問の生成・検査・判定のみ実装]
+  - [共通ポータル, 2026-12-18・海賊の1問の生成・検査・判定と検証用 API を実装]
   - [開発基盤, v1.9（2026-12-08）]
   - [基盤の状態, '<span class="badge ok">確定</span> 実装の順番は `notes/plan.md`（AI 向け）']
   - [基盤の入力, '[要件定義書 v1.9](requirements.md)']
@@ -22,7 +22,7 @@ meta:
 
 ### 依頼から答え合わせまで（P-01〜08、P-12〜15、P-17〜19）
 
-1. ポータルは送信ごとに試行 ID を付け、準備中と表示する。サーバーは入力の安全を調べる。最初の1問は外部AIを使わず、語句と数の対応表で依頼を読む。人数、端末数、時間、音、テーマ、問数を取り出す。遊び方を左右する不足だけを聞く。
+1. ポータルは送信ごとに依頼を区別し、準備中と表示する。サーバーは受理した依頼に試行 ID を付ける。サーバーは入力の安全を調べる。最初の1問は外部AIを使わず、語句と数の対応表で依頼を読む。人数、端末数、時間、音、テーマ、問数を取り出す。遊び方を左右する不足だけを聞く。
 2. ルールで「宝箱の二択」を選ぶ。依頼に合わせて印を選び、箱への割り当てと手掛かりを作る。該当する箱を求め、正解が一つのときだけ採用する。固定見本の再生では済ませない。
 3. サーバーは構成、答えとの整合、文と素材の安全を検査する。ポータルも対応版と部品、参照を再検査する。現在の試行の合格品だけを作品別に保存領域を分けた隔離 WebView で開く。
 4. ポータルが絵の選択を受け、試行 ID・操作 ID・選択 ID をサーバーに送る。共通エンジンは未終了であること、参加資格、人数、残り時間、ターン、選択肢を確認する。初回の有効な選択で正誤と得点を確定し、終了にする。画面に正誤を返す。閉じると入力に戻る。
@@ -59,7 +59,7 @@ meta:
 **海賊の1問の処理（#271）**。開発自動化から独立した `buildia.pirate_puzzle` が扱う。自然文の解釈、利用者向け API と画面は含まない。
 
 1. `generate(attempt="a7", players=1, theme="pirate", questions=1, left="moon", target="star")` で配布例を作る。左の印と探す印はそれぞれ moon、star から選べる。右には左と違う印を置く。手掛かりは例の「星」またはそこを「月」に替えた文だけを使う。試行 ID と操作 ID は半角英数字、下線、ハイフンで1〜64文字とする。
-2. 配布形式は `schemas/pirate-puzzle.schema.json` に示す。JSON を読み直すときは `Puzzle.model_validate_json` で整数の版と手掛かりに合う箱の数も検査する。`start(puzzle, icons={"moon", "star"})` に利用できる検査済みの印の集合を渡す。両方がそろったときだけサーバーの初期状態を得る。背景は不要。端末へ渡すのはこの検査を通った `puzzle.model_dump_json()` だけとする。
+2. 配布形式は `schemas/pirate-puzzle.schema.json` に示す。JSON を読み直すときは `Puzzle.model_validate_json` で整数の版と手掛かりに合う箱の数も検査する。`start(puzzle, icons={"moon", "star"})` に利用できる検査済みの印の集合を渡す。両方がそろったときだけサーバーの初期状態を得る。背景は不要。作品として渡すのはこの検査を通った `puzzle.model_dump_json()` だけとする。
 3. サーバーは試行ごとに処理を直列化し、`state.select(attempt="a7", operation="op1", turn=1, choice="right", expired=False)` が返す状態を次の判定に使う。期限切れかどうかはサーバーが決める。正誤は `correct`、得点は `score`、終了は `finished` で分かる。期限内に同じ操作 ID と選択を再送すると同じ結果を返す。終了後の別操作や試行違い、手番違い、期限切れは拒否する。検査や判定で `ValueError` が起きたら配布や状態の更新をしない。
 
 **宝箱の実行部品（#279）**。`mobile/webview/ChestWebView.tsx` は [ADR 0109](adr/0109-chest-webview.md) に従い、同梱した画面だけを開く。親は現在の試行と合格を確認して配布例と操作方法（`pair` または `flip`）を渡す。部品は形式を再検査し、画面で箱を選べる状態になってから親に通知する。選択は1回だけ受け付ける。試行・操作・選択が一致する判定の正誤だけを表示する。閉じる操作は判定待ちでも受け付ける。画面の起動失敗や停止は親に知らせる。両 OS での通し確認は未実施。
@@ -67,6 +67,53 @@ meta:
 **失敗と遅着**。禁止内容は再掲せず変更を促す。入力・出力の安全検査不能時は開かず理由を示す。
 生成失敗、形式不備、通信断、時間切れでは待機を解き、安全な元の入力と確認済み条件を残す。
 再試行は新しい ID で再検査する。どの段階でも閉じられる。閉じた回、失敗した回、再試行前の回の通知は捨てる。回線復旧だけで開かない。
+
+{#puzzle-api}
+### 海賊の1問を依頼・回答・終了する API（#277）
+
+[ADR 0071](adr/0071-portal-api.md) に従い、開発管理サーバーと別に起動する。次は同じマシンからだけ接続する検証例。自動公開や配達はしない。
+
+```bash
+uv run uvicorn buildia.portal_api:app --host 127.0.0.1 --port 8791 --workers 1 --no-access-log
+```
+
+1プロセス限定。再起動ですべて失う。発行処理の開始から300秒で失効し、再送しても延びない。回答済みを含め最大256件。終了で削除し、次の発行時に期限切れも回収する。満杯でも有効な試行を追い出さない。
+
+基点は `/api/v1/portal/puzzles`。POST は `application/json` で8192バイト以内。余分な項目と重複キーは拒む。全応答に `Cache-Control: no-store` を付ける。型の確認には Python の `from buildia.portal_api import app` で得た `app.openapi()` を使う。仕様や管理画面を HTTP で公開しない。
+
+| 操作 | 入力 | 成功 |
+|---|---|---|
+| POST 基点 | `{"prompt":"一人で遊べるパズルを1問"}` | 200。上の配布例と同じ型の `problem`、表示方式 `mode`、試行専用の秘密 `token` を返す。ID は `problem.attempt`。 |
+| POST 基点`/{attempt}/answer` | `{"operation":"op1","choice":"right"}` と Bearer | 200。上の配布例なら `{"attempt":"a7","operation":"op1","choice":"right","correct":true}`。選択は left または right。 |
+| DELETE 基点`/{attempt}` | Bearer。本文なし | 204。本文なし。未回答でも閉じられる。 |
+
+**依頼の範囲**。入力は1〜200文字。「パズル」を必須とし、1人用の海賊の宝探し1問を無音で作る。「海賊の宝探しパズルを作って」「あと５分、１人で無音のパズルを１問。１枚ずつめくって決定」も使える。空白を除き、全角数字や漢数字の一・五も読む。1台、5分など対応する条件だけを各1回指定できる。未知の語、人数・問数の変更、表示方式の併記は生成前に拒む。
+
+**ネイティブ側の受け渡し**。新規送信ごとに端末で世代を分け、閉じた画面や古い送信の応答は使わない。現行の試行 ID と秘密を組にしてメモリーに持つ。秘密は回答と終了の `Authorization: Bearer <token>` にだけ使う。本文や秘密を URL、ログ、エラー表示、WebView に渡さない。端末外へ接続するときは信頼する接続先の HTTPS に限る。
+
+- 版1・chestChoice・印・文と箱の対応・表示方式を再検査し、隔離 WebView には合格した problem と mode だけを渡す。音は出さない。既定の pair は左右に並べてタップで確定。flip は1枚ずつめくり、決定時だけ回答する。
+- 同梱画面（#275）は `Chest.open(problem, mode)` で開く。確定時に画面が操作 ID を作り、`chest` イベントで `{type:"choose", attempt, operation, choice}` を通知する。ネイティブ側は送信元と現在の試行を照合して operation と choice だけを回答本文に入れる。通信断の再送では同じ ID と選択を使う。
+- 返った試行・操作・選択を照合し、回答の応答を `Chest.result(reply)` に渡す。`{type:"close", attempt}` を受けたら該当する試行の終了を送り、秘密を破棄する。依頼の再送は新しい試行になる。
+- 失敗は固定文の `detail`。401 は資格なし・不一致・失効・終了済み。409 は確定後の別操作または選択変更。422 は形式不備や未対応の依頼。503 は満杯や生成検査の失敗。通信断と時間切れは端末側で区別する。
+- 300秒はサーバーの保持期限。初回送信から結果までの「あと5分」は端末でも別に計り、再依頼で戻さない。制作の見積もり、進捗、端末画面、実機での時間保証はこの API の範囲外。
+
+**接続例**。起動したまま別の端末から同じマシンで次を `uv run python` に渡す。秘密を表示せず、左を選んで閉じる。
+
+```python
+import httpx
+
+with httpx.Client(base_url="http://127.0.0.1:8791", trust_env=False) as client:
+    base = "/api/v1/portal/puzzles"
+    issued = client.post(base, json={"prompt": "1人で海賊の宝探しパズルを1問"}).raise_for_status().json()
+    path = base + "/" + issued["problem"]["attempt"]
+    auth = {"Authorization": "Bearer " + issued["token"]}
+    try:
+        move = {"operation": "op1", "choice": "left"}
+        result = client.post(path + "/answer", headers=auth, json=move).raise_for_status().json()
+        print(result["correct"])
+    finally:
+        client.delete(path, headers=auth).raise_for_status()
+```
 
 ### 素材をそろえる順番（P-20、P-21）
 

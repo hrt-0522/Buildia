@@ -93,6 +93,7 @@ meta:
 | [0068](0068-mobile-portal.md) | [待ち時間に共通ポータル内ですぐ使える小さな Web コンテンツを優先する](0068-mobile-portal.md) | accepted | 2026-12-17 |
 | [0069](0069-portal-design.md) | [許可部品で作品を作り、複数台の進行をサーバーでそろえる](0069-portal-design.md) | accepted | 2026-12-18 |
 | [0070](0070-native-creation-flow.md) | [ネイティブアプリで持ち時間に合わせてゲームを組み立てる](0070-native-creation-flow.md) | accepted | 2026-12-18 |
+| [0071](0071-portal-api.md) | [利用者のパズル API を開発基盤から分ける](0071-portal-api.md) | accepted | 2026-12-18 |
 | [0100](0100-thin-clients-from-openapi.md) | [入口が使う「薄い客」を OpenAPI から作り、外に配る SDK は作らない](0100-thin-clients-from-openapi.md) | accepted | 2026-12-12 |
 | [0101](0101-screen-design-principles.md) | [画面は、世の中で確かめられた UI・UX の原則に沿って作り直す](0101-screen-design-principles.md) | accepted | 2026-12-12 |
 | [0102](0102-cli-and-mcp-from-operations.md) | [CLI のコマンドと MCP の道具は、OpenAPI の操作 1 つから 1 つずつ作る](0102-cli-and-mcp-from-operations.md) | accepted | 2026-12-12 |

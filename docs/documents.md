@@ -33,14 +33,14 @@ numbered: false
 
 | 区分 | 文書 | 書くこと | 型 | 場所 |
 | --- | --- | --- | --- | --- |
-| 製品と要件 | 製品の目的 | 何を作り、何をやらないか | arc42 1 節 | [共通ポータルの要件案](requirements.md)・[開発基盤の目的・範囲](requirements.md#purpose) |
+| 製品と要件 | 製品の目的 | 何を作り、何をやらないか | arc42 1 節 | [共通ポータルの要件案](requirements.md)・[追加要件](requirements.md#portal-rules)・[開発基盤の目的・範囲](requirements.md#purpose) |
 | 製品と要件 | 利用者と関係者 | 誰が、どんな場面で使い、何を期待するか | arc42 1 節・29148 | [利用者と関係者](stakeholders.md)・[要件定義書：人の関わり方](requirements.md#human) |
 | 製品と要件 | 機能の要件 | できることの全部。番号を付け、API の操作と対応させる | 29148 | [要件定義書](requirements.md)・[機能の要件の番号](requirements.md#fr) |
 | 製品と要件 | 品質の要件 | 品質特性ごとの目標と、確かめ方の場面 | arc42 10 節・ISO/IEC 25010 | [品質の要件](quality.md) |
 | 製品と要件 | 制約 | 規約・お金・動く環境・外のサービスなど、選べないこと | arc42 2 節 | [制約](constraints.md)・[要件定義書：実行環境](requirements.md#runtime) |
 | 製品と要件 | ロードマップ | 時点の見通し | ― | [観測と評価の基盤 設計とロードマップ（2026-12-10）](https://claude.ai/artifact/9UdDiRjV4jyDzGTxotTCNi)・[実装計画](https://github.com/hrt-0522/buildia/blob/main/notes/plan.md) |
 | アーキテクチャ | 文脈と範囲 | 外とのつながり | arc42 3 節 | [基本設計書：全体の構成](basic-design.md#overview) |
-| アーキテクチャ | 解決の方針 | 全体の考え方を 1 枚で | arc42 4 節 | [基本設計書：この文書について](basic-design.md#about)・[全体の構成](basic-design.md#overview) |
+| アーキテクチャ | 解決の方針 | 全体の考え方を 1 枚で | arc42 4 節 | [共通ポータルの基本設計](basic-design.md#portal)・[開発基盤の基本設計](basic-design.md#about)・[全体の構成](basic-design.md#overview) |
 | アーキテクチャ | 構成要素 | 層・モジュールと、層をまたぐ約束 | arc42 5 節 | [基本設計書：全体の構成](basic-design.md#overview)・[層の約束（import-linter）](https://github.com/hrt-0522/buildia/blob/main/pyproject.toml) |
 | アーキテクチャ | 実行時の振る舞い | 主な場面での動き | arc42 6 節 | [基本設計書：フェーズのグラフ](basic-design.md#graph)・[オーケストレーション](basic-design.md#orchestration) |
 | アーキテクチャ | 配置 | どこで何が動くか | arc42 7 節 | [基本設計書：データの置き場所](basic-design.md#data)・[サンドボックス](basic-design.md#sandbox)・[運用の手順：配置](operations.md#deployment) |

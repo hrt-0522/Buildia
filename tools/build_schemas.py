@@ -18,6 +18,7 @@ from buildia.core.interview import ListenerTurn, ResearchNotes
 from buildia.core.plan import Plan
 from buildia.core.profiles import Profile, ProfileChoice
 from buildia.core.proposals import ActiveConfig, Proposal
+from buildia.pirate_puzzle import Puzzle
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMAS: dict[str, type[BaseModel]] = {
@@ -40,6 +41,7 @@ SCHEMAS: dict[str, type[BaseModel]] = {
     "cloud-result.schema.json": CloudResult,
     "profile.schema.json": Profile,
     "profile-choice.schema.json": ProfileChoice,
+    "pirate-puzzle.schema.json": Puzzle,
 }
 
 

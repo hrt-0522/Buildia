@@ -7,7 +7,7 @@ import time
 from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
 from threading import Lock
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -18,10 +18,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from buildia import pirate_puzzle
 from buildia.pirate_puzzle import Icon, Identifier, Puzzle, Side, State
+from buildia.puzzle_composer import ICONS, Conditions, LocalComposer, Mode, Plan, compose
 
 _PATH = "/api/v1/portal/puzzles"
-_ICONS: tuple[Icon, Icon] = ("moon", "star")
-Mode = Literal["pair", "flip"]
 Bearer = Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]
 _UNCHECKED = "問題を検査できませんでした。"
 _INVALID = "1人用の安全なパズルを1問、条件を確認して依頼してください。"
@@ -60,7 +59,9 @@ _PHRASE = re.compile(
     r"|(?P<time>(?:あと|残り)?5分(?:以内|間)?)"
     r"|(?P<sound>無音|音なし|音無し|音の出ない|音を出さない|音が出ない|音を出さずに|声を出さずに)"
     r"|(?P<pair>(?:(?:宝箱|箱)を)?(?:左右に|横に)?並べて(?:タップ)?|見比べたい)"
-    r"|(?P<flip>(?:(?:カード|札)を)?(?:1枚ずつ)?めくって(?:決定)?|大きく見たい)"
+    r"|(?P<flip>(?:(?:カード|札)を)?(?:1枚ずつ)?めくって(?:決定|決めたい)?|大きく見たい)"
+    r"|(?P<target>[月星]の(?:印の)?(?:宝箱|箱)を探(?:したい|す))"
+    r"|(?P<quick>サクッと)"
     r"|(?P<theme>海賊の宝探し|海賊|宝探し)"
     r"|(?P<puzzle>パズル)"
     r"|(?P<count>1問(?:だけ)?)"
@@ -70,21 +71,28 @@ _PHRASE = re.compile(
 _DIGITS = str.maketrans("１５一五", "1515")
 
 
-def _mode(prompt: str) -> Mode:
+def _mode(prompt: str) -> Conditions:
     text = re.sub(r"[ \t\r\n　]", "", prompt.translate(_DIGITS)).strip("、。,，！!")
     seen: set[str] = set()
+    target: Icon | None = None
+    treasure = False
     while text:
         match = _PHRASE.match(text)
         if not match or not match.lastgroup or match.lastgroup in seen:
             raise HTTPException(422, _INVALID)
+        if match.lastgroup == "target":
+            target = "moon" if text.startswith("月") else "star"
+        if match.lastgroup == "theme":
+            treasure = match.group().endswith("宝探し")
         seen.add(match.lastgroup)
         text = text[match.end() :]
         if text.startswith(("で", "の", "を")):
             text = text[1:]
         text = text.lstrip("、。,，！!")
-    if "puzzle" not in seen or {"pair", "flip"} <= seen:
+    if ("puzzle" not in seen and not treasure and target is None) or {"pair", "flip"} <= seen:
         raise HTTPException(422, _INVALID)
-    return "flip" if "flip" in seen else "pair"
+    mode: Mode | None = "flip" if "flip" in seen else "pair" if "pair" in seen else None
+    return Conditions(target, mode, "quick" in seen, "time" in seen)
 
 
 def _unique(items: list[tuple[str, object]]) -> dict[str, object]:
@@ -130,6 +138,23 @@ class _Attempt:
     deadline: float
 
 
+def _prepare(attempt: str, plan: Plan) -> tuple[Issued, State]:
+    problem = pirate_puzzle.generate(
+        attempt=attempt,
+        players=1,
+        theme="pirate",
+        questions=1,
+        left=plan.left,
+        target=plan.target,
+    )
+    state = pirate_puzzle.start(problem, icons=frozenset(ICONS))
+    expected: Side = "left" if plan.left == plan.target else "right"
+    if problem.choices[0].icon != plan.left or state.answer != expected:
+        raise ValueError("構成と問題が一致しません")
+    result = Issued(problem=problem, mode=plan.mode, token=secrets.token_urlsafe(32))
+    return result, state
+
+
 def create_app(*, capacity: int = 256, clock: Callable[[], float] = time.monotonic) -> FastAPI:
     portal = FastAPI(
         title="Buildia Portal", openapi_url=None, redirect_slashes=False, responses={422: {"model": Error}}
@@ -137,6 +162,7 @@ def create_app(*, capacity: int = 256, clock: Callable[[], float] = time.monoton
     portal.router.route_class = _Route
     attempts: dict[str, _Attempt] = {}
     lock = Lock()
+    composer = LocalComposer.configured()
 
     @portal.middleware("http")
     async def no_store(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
@@ -148,36 +174,31 @@ def create_app(*, capacity: int = 256, clock: Callable[[], float] = time.monoton
     async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
         return JSONResponse({"detail": "入力の形式を確認してください。"}, status_code=422)
 
+    def check_capacity(now: float) -> None:
+        for key in list(attempts):
+            if attempts[key].deadline <= now:
+                del attempts[key]
+        if len(attempts) >= capacity:
+            raise HTTPException(503, "混雑しています。時間を置いてください。")
+
     @portal.post(_PATH, responses={503: {"model": Error}})
-    def issue(order: Order) -> Issued:
+    async def issue(order: Order) -> Issued:
+        deadline = clock() + 300
         try:
-            mode = _mode(order.prompt)
-        except (ValueError, RuntimeError):
+            conditions = _mode(order.prompt)
+            with lock:
+                check_capacity(clock())
+            plan = await compose(conditions, composer)
+            attempt = secrets.token_urlsafe(18)
+            result, state = _prepare(attempt, plan)
+        except (ValueError, RuntimeError, TypeError):
             raise HTTPException(503, _UNCHECKED) from None
         with lock:
             now = clock()
-            for key in list(attempts):
-                if attempts[key].deadline <= now:
-                    del attempts[key]
-            if len(attempts) >= capacity:
-                raise HTTPException(503, "混雑しています。時間を置いてください。")
-            attempt = secrets.token_urlsafe(18)
-            try:
-                problem = pirate_puzzle.generate(
-                    attempt=attempt,
-                    players=1,
-                    theme="pirate",
-                    questions=1,
-                    left=secrets.choice(_ICONS),
-                    target=secrets.choice(_ICONS),
-                )
-                state = pirate_puzzle.start(problem, icons=frozenset(_ICONS))
-                result = Issued(problem=problem, mode=mode, token=secrets.token_urlsafe(32))
-            except (ValueError, RuntimeError):
-                raise HTTPException(503, _UNCHECKED) from None
-            if state.attempt != attempt or attempt in attempts:
+            check_capacity(now)
+            if state.attempt != attempt or attempt in attempts or now >= deadline:
                 raise HTTPException(503, "試行を開始できませんでした。")
-            attempts[attempt] = _Attempt(state, result.token, now + 300)
+            attempts[attempt] = _Attempt(state, result.token, deadline)
             return result
 
     def authorize(attempt: str, auth: HTTPAuthorizationCredentials) -> _Attempt:

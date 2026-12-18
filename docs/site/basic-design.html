@@ -151,7 +151,17 @@
 </tr>
 </tbody>
 </table>
-<p><strong>依頼の範囲</strong>。入力は1〜200文字。「パズル」を必須とし、1人用の海賊の宝探し1問を無音で作る。「海賊の宝探しパズルを作って」「あと５分、１人で無音のパズルを１問。１枚ずつめくって決定」も使える。空白を除き、全角数字や漢数字の一・五も読む。1台、5分など対応する条件だけを各1回指定できる。未知の語、人数・問数の変更、表示方式の併記は生成前に拒む。</p>
+<p><strong>依頼の範囲</strong>。入力は1〜200文字。「パズル」「宝探し」または月か星の箱を探す依頼を受け、1人用の海賊の宝探し1問を無音で作る。「海賊の宝探しパズルを作って」「あと５分、１人で無音のパズルを１問。１枚ずつめくって決定」も使える。空白を除き、全角数字や漢数字の一・五も読む。1台、5分など対応する条件だけを各1回指定できる。未知の語、人数・問数の変更、表示方式の併記は生成前に拒む。</p>
+<p><strong>部品の提案（#287）</strong>。<a href="adr/0072-puzzle-composer.html">ADR 0072</a> に従う。「サクッと」は短い1問の希望として読む。「月の箱を探す」「星の箱を探したい」は探す印を固定する。「1枚ずつめくって決めたい」は flip に固定する。条件の重複や読み残しは 422 で止める。</p>
+<p>既定では推論に接続しない。同じサーバー上に、外部へ転送せず、鍵なしで構造化応答を返せる OpenAI 互換の推論サーバーがある場合だけ、次のように起動できる。例の 8792 と local は待受ポートと配置済みのモデル名に替える。モデルの取得は行わない。</p>
+<pre><code class="language-bash">BUILDIA_PUZZLE_PORT=8792 BUILDIA_PUZZLE_MODEL=local uv run uvicorn buildia.portal_api:app --host 127.0.0.1 --port 8791 --workers 1 --no-access-log
+</code></pre>
+<ol>
+<li>起動時に両方の設定を確認する。宛先は <code>http://127.0.0.1:&lt;port&gt;/v1/chat/completions</code> に固定する。試行のロックを放してから1回だけ POST する。プロキシや転送先は使わない。依頼から渡すのは人数、台数、テーマ、問数、音、時間、短く遊ぶ希望、印、操作の許可値だけ。原文、鍵、答え、試行 ID は渡さない。</li>
+<li><code>response_format</code> の <code>json_schema</code> で部品を示す。例えば <code>{&quot;version&quot;:1,&quot;component&quot;:&quot;chestChoice&quot;,&quot;left&quot;:&quot;moon&quot;,&quot;target&quot;:&quot;star&quot;,&quot;layout&quot;:&quot;single&quot;,&quot;action&quot;:&quot;flip&quot;}</code> なら左に月、右に星を置く。星の定型文を使い、1枚ずつめくる。左の印と探す印はそれぞれ moon または star。配置と操作は pair と tap、single と flip の2組だけ。余分な項目や重複キーは拒む。</li>
+<li>通信全体で2秒、応答本文は非圧縮で16 KiB までとする。不通、上限超過、形式不備、条件違反では、同じ条件からルールで組み立てる。指定のない印は抽選し、操作の指定がなければルールでは pair を使う。</li>
+<li>どちらも版1の検査を通し、配置と手掛かりが構成どおりか確かめる。検査不能なら 503 で止める。登録前に空きと期限を再確認する。回答と終了では推論を呼ばない。</li>
+</ol>
 <p><strong>ネイティブ側の受け渡し</strong>。新規送信ごとに端末で世代を分け、閉じた画面や古い送信の応答は使わない。現行の試行 ID と秘密を組にしてメモリーに持つ。秘密は回答と終了の <code>Authorization: Bearer &lt;token&gt;</code> にだけ使う。本文や秘密を URL、ログ、エラー表示、WebView に渡さない。端末外へ接続するときは信頼する接続先の HTTPS に限る。</p>
 <ul>
 <li>版1・chestChoice・印・文と箱の対応・表示方式を再検査し、隔離 WebView には合格した problem と mode だけを渡す。音は出さない。既定の pair は左右に並べてタップで確定。flip は1枚ずつめくり、決定時だけ回答する。</li>

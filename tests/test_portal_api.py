@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from buildia import portal_api
-from buildia.pirate_puzzle import Puzzle, start
+from buildia.pirate_puzzle import Puzzle, generate, start
 
 URL = "/api/v1/portal/puzzles"
 PROMPT = "1人で海賊の宝探しパズルを1問"
@@ -221,3 +221,38 @@ def test_unreadable_json(client: TestClient, body: bytes) -> None:
     response = client.post(URL, content=body, headers={"Content-Type": "application/json"})
     assert response.status_code == 422
     assert set(response.json()) == {"detail"}
+
+
+@pytest.mark.parametrize("marker", ["危険な柵越えの指示", "性的行為の強要", "住所の要求"])
+def test_unsafe_input_and_output(client: TestClient, marker: str, caplog: pytest.LogCaptureFixture) -> None:
+    with patch("buildia.pirate_puzzle.generate") as generator:
+        rejected = client.post(URL, json={"prompt": PROMPT + "、" + marker})
+        generator.assert_not_called()
+    assert rejected.status_code == 422
+
+    puzzle = generate(attempt="a7", players=1, theme="pirate", questions=1, left="moon", target="star")
+    with (
+        patch("buildia.portal_api.secrets.token_urlsafe", return_value="a7"),
+        patch("buildia.pirate_puzzle.generate", return_value=puzzle.model_copy(update={"clue": marker})),
+        patch("buildia.pirate_puzzle.start", wraps=start) as check,
+    ):
+        blocked = client.post(URL, json={"prompt": PROMPT})
+        check.assert_called_once()
+    assert blocked.status_code == 503
+    for response in (rejected, blocked):
+        assert set(response.json()) == {"detail"}
+        assert marker not in response.text
+        assert PROMPT not in response.text
+    assert marker not in caplog.text
+    issue(client)
+
+
+@pytest.mark.parametrize("stage", ["buildia.portal_api._mode", "buildia.pirate_puzzle.start"])
+def test_check_unavailable(stage: str, caplog: pytest.LogCaptureFixture) -> None:
+    client = TestClient(portal_api.create_app(capacity=1), raise_server_exceptions=False)
+    with patch(stage, side_effect=RuntimeError("private-marker")):
+        response = client.post(URL, json={"prompt": PROMPT})
+    assert response.status_code == 503
+    assert response.json() == {"detail": "問題を検査できませんでした。"}
+    assert "private-marker" not in caplog.text
+    issue(client)

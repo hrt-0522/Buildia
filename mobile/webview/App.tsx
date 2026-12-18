@@ -29,7 +29,7 @@ const messages = {
   busy: "ただいま混み合っています。少し待ってお試しください。",
   invalid: "返答の形式を確認できませんでした。",
   display: "宝箱の画面を開けませんでした。",
-  unsupported: "この希望にはまだ対応していません。依頼例を参考に書き直してください。",
+  unsupported: "この希望にはまだ対応していません。安全な依頼例に変更できます。",
   expired: "問題の有効期限が切れました。",
   conflict: "別の回答がすでに確定しています。",
 };
@@ -130,6 +130,11 @@ export function App({
   const compact = !!p.game && width > height;
   const end = <Button label="終了して戻る" action={() => p.end()} />;
   const edit = <Button label="中断して編集" action={() => p.edit()} />;
+  const failed = p.phase === "failed";
+  const changeDraft = (value: string) => {
+    if (failed && p.error !== "budget") p.edit();
+    setDraft(value);
+  };
   const error = p.error && (
     <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={s.error}>
       {messages[p.error]}
@@ -182,7 +187,11 @@ export function App({
           </View>
         ) : (
           <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-            <ScrollView keyboardShouldPersistTaps="handled" key={p.phase} contentContainerStyle={s.page}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              key={p.phase === "preparing" ? "waiting" : "draft"}
+              contentContainerStyle={s.page}
+            >
               <View style={s.hero}>
                 <View style={s.chest} accessible={false}>
                   <View style={s.lock} />
@@ -194,7 +203,7 @@ export function App({
                 <Text style={s.white}>月と星、宝の隠れた箱はどっち？</Text>
               </View>
               <View style={s.panel}>
-                {p.phase === "input" ? (
+                {p.phase === "input" || failed ? (
                   <>
                     {error}
                     <Text style={s.heading}>どんなふうに遊びたい？</Text>
@@ -203,33 +212,36 @@ export function App({
                       multiline
                       maxLength={200}
                       value={draft}
-                      onChangeText={setDraft}
+                      onChangeText={changeDraft}
                       accessibilityLabel="遊びたい内容"
                       placeholder="海賊の宝探しパズルを作って"
                       placeholderTextColor="#586f78"
                       style={s.input}
                       textAlignVertical="top"
                     />
-                    <Text style={s.small}>依頼例をタップして入力</Text>
-                    {examples.map((example) => (
-                      <Button key={example} label={example} action={() => setDraft(example)} />
-                    ))}
-
-                    {p.remaining !== undefined && end}
+                    {p.error !== "budget" && (
+                      <>
+                        {failed && p.error !== "unsupported" && (
+                          <Button primary label="もう一度頼む" action={() => void p.retry()} />
+                        )}
+                        <Text style={s.small}>
+                          {failed ? "希望を書き直すか、安全な例に変更してください。" : "依頼例をタップして入力"}
+                        </Text>
+                        {examples.map((example) => (
+                          <Button
+                            key={example}
+                            label={failed ? "例に変更　" + example : example}
+                            action={() => changeDraft(example)}
+                          />
+                        ))}
+                      </>
+                    )}
+                    {(failed || p.remaining !== undefined) && end}
                   </>
                 ) : (
                   <>
-                    {p.phase === "preparing" ? <Estimate portal={p} /> : error}
-                    <Text style={s.small}>送った希望</Text>
-                    <Text style={s.copy}>{p.prompt}</Text>
-                    {p.error !== "budget" && (
-                      <>
-                        {p.phase === "failed" && (
-                          <Button primary label="もう一度頼む" action={() => void p.retry()} />
-                        )}
-                        {edit}
-                      </>
-                    )}
+                    <Estimate portal={p} />
+                    {edit}
                     {end}
                   </>
                 )}

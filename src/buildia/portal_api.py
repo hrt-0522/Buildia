@@ -23,6 +23,7 @@ _PATH = "/api/v1/portal/puzzles"
 _ICONS: tuple[Icon, Icon] = ("moon", "star")
 Mode = Literal["pair", "flip"]
 Bearer = Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]
+_UNCHECKED = "問題を検査できませんでした。"
 _INVALID = "1人用の安全なパズルを1問、条件を確認して依頼してください。"
 
 
@@ -149,7 +150,10 @@ def create_app(*, capacity: int = 256, clock: Callable[[], float] = time.monoton
 
     @portal.post(_PATH, responses={503: {"model": Error}})
     def issue(order: Order) -> Issued:
-        mode = _mode(order.prompt)
+        try:
+            mode = _mode(order.prompt)
+        except (ValueError, RuntimeError):
+            raise HTTPException(503, _UNCHECKED) from None
         with lock:
             now = clock()
             for key in list(attempts):
@@ -169,8 +173,8 @@ def create_app(*, capacity: int = 256, clock: Callable[[], float] = time.monoton
                 )
                 state = pirate_puzzle.start(problem, icons=frozenset(_ICONS))
                 result = Issued(problem=problem, mode=mode, token=secrets.token_urlsafe(32))
-            except ValueError:
-                raise HTTPException(503, "問題を検査できませんでした。") from None
+            except (ValueError, RuntimeError):
+                raise HTTPException(503, _UNCHECKED) from None
             if state.attempt != attempt or attempt in attempts:
                 raise HTTPException(503, "試行を開始できませんでした。")
             attempts[attempt] = _Attempt(state, result.token, now + 300)

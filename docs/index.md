@@ -22,7 +22,7 @@ numbered: false
 |---|---|---|
 | [プロダクトロードマップ（2026-12-17）](roadmap-2026-12-17.md) | 方針決定 | 待ち時間に共通ポータルで頼み、使い始めるまでをどう試すか |
 | [要件定義書](requirements.md) | [共通ポータル](requirements.md#portal-rules)（2026-12-18 追加・一部実装）・[開発基盤](requirements.md#purpose)（確定 v1.9） | [持ち時間の条件](requirements.md#native-flow)を含む、頼んでから閉じるまでの受入条件と、それを支える基盤の要件 |
-| [基本設計書](basic-design.md) | [共通ポータル](basic-design.md#portal)（[海賊の1問の API](basic-design.md#puzzle-api)まで実装）・[開発基盤](basic-design.md#about)（確定 v1.9） | [ネイティブ版の制作](basic-design.md#native-flow)、生成ルール、素材再利用、判断AI、QR参加と開発基盤の構成 |
+| [基本設計書](basic-design.md) | [共通ポータル](basic-design.md#portal)（[海賊の1問の API](basic-design.md#puzzle-api)と親アプリを実装、実機未確認）・[開発基盤](basic-design.md#about)（確定 v1.9） | [ネイティブ版の制作](basic-design.md#native-flow)、生成ルール、素材再利用、判断AI、QR参加と開発基盤の構成 |
 | [文書の一覧](documents.md) | <span class="badge draft">そろえている途中</span> | 32 本の標準の文書の表。どの文書が「ある・まだ・要らない」か |
 | [利用者と関係者](stakeholders.md) | <span class="badge ok">今</span> | 誰が、どんな場面で使い、何を期待するか。関係する外のサービス |
 | [制約](constraints.md) | <span class="badge ok">今</span> | 選べないこと。規約とお金・動く環境・外のサービス・人と決まり |

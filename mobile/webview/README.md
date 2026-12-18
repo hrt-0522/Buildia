@@ -1,24 +1,54 @@
-# 宝箱のネイティブ用 WebView
+# 海賊の宝探しを頼んで遊ぶネイティブアプリ
 
-iOS・Android の React Native 画面に組み込む部品。単独のアプリや Web 版は含まない。
-版と選定理由は [ADR 0109](../../docs/adr/0109-chest-webview.md)、配布例は[基本設計](../../docs/basic-design.md#portal)にある。
+iOS・Android 共通の Expo プロジェクト。親は `index.ts`、`App.tsx`、`portal.ts`、`api.ts`。宝箱だけを `ChestWebView.tsx` で開く。
+[ADR 0110](../../docs/adr/0110-native-portal.md)、[宝箱の隔離方針](../../docs/adr/0109-chest-webview.md)、[実 API の仕様](../../docs/basic-design.md#puzzle-api)を参照。
 
-## 作り方と検査
+## 開発時の起動
 
-Node.js 24 と npm を使う。Cloud では次を実行する。
+Node.js 24、npm、uv と Python 3.12 を使う。リポジトリのルートから API を1プロセス起動する。
+
+```sh
+uv sync --locked
+uv run uvicorn buildia.portal_api:app --host 127.0.0.1 --port 8791 --workers 1 --no-access-log
+```
+
+同じマシンの別のシェルで Metro を起動する。Cloud のように開発ツールの画面がない場合は先に `export EXPO_UNSTABLE_HEADLESS=1 EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1` を設定する。
+
+```sh
+cd mobile/webview
+npm ci
+EXPO_PUBLIC_PORTAL_ORIGIN=http://127.0.0.1:8791 npm start
+```
+
+Metro は localhost の8090番を使う。SDK 58 対応の Expo Go がある iOS シミュレータでは起動後に i を押す。Android エミュレータでは先に `adb reverse tcp:8791 tcp:8791` と `adb reverse tcp:8090 tcp:8090` を通し、a を押す。外部への公開やアカウントは不要。Cloud 単独では Metro の起動まで確認できる。
+
+接続先はビルド時の公開設定。鍵を入れない。通常は管理する HTTPS のドメインと任意のポートのみ。末尾のスラッシュ、パス、資格、クエリは付けない。開発時だけ localhost、127.0.0.1、[::1] も使える。変更後は Metro を再起動して再読み込みする。未設定でも書き出せるが、画面に設定エラーが出て送信できない。配布用には信頼する接続先を設定し直してビルドする。
+
+「1人で海賊の宝探しパズルを1問」と入力するか依頼例を選び、「希望を送る」を押す。星か月の箱を選ぶ。めくる場合は決定を押す。正誤を見て閉じる。途中で終了しても入力は残る。編集と再依頼では5分の総枠を引き継ぐ。
+
+## 検査
+
+ルートで `uv sync --locked` を済ませる。Linux の例を示す。
 
 ```sh
 cd mobile/webview
 npm ci
 npm run typecheck
 BUILDIA_CHROMIUM=/usr/bin/chromium npm test
+EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1 npm run export
+npm audit
 ```
+
+書き出しは `dist/metadata.json` が指す両 OS の Hermes バンドルの存在とサイズを検査する。
+結合試験ではルートの `.venv/bin/python` でループバックに実 API を起動する。親の通信処理を Node の fetch で動かし、React のテスト環境で OS 部分を置き換え、実際の同梱 HTML をオフライン Chromium で操作する。
+
+端末では `index.ts` の `measurements` に直近200件を保持する。open は各送信から操作可能まで、answer は回答から反映まで。試行 ID で照合し、再送、失敗、中断も数える。本文・答え・資格は保存しない。端末での計測、実タップ、読み上げ、キーボード、戻る操作、隔離と権限、署名ビルドは未確認。
 
 Chromium が別の場所にあればその実行ファイルを指定する。Playwright に対応する Chromium がインストール済みなら指定を省ける。
 `npm ci` の prepare と型検査・試験の直前に `npm run bundle` が走る。
 `../chest/` の HTML、CSS、島の SVG、JS と `bridge.js` から、単一 HTML を格納した `bundle.ts` を生成する。
 生成物はコミットしない。親の Metro ビルド前にもこの生成を行い、React とネイティブ依存は親と同じ実体を使う。
-全体 CI への追加はアプリ本体の段階で扱う。
+CI でも同じ検査を行う。
 
 ## 親側の契約
 
@@ -44,6 +74,7 @@ return (
 - `onReady(attempt)` は画面の初期化後、描画を待って操作対象の位置と有効状態を確かめた時に1回だけ呼ぶ。実際のタップを伴う P-16 の計測は両 OS で別途行う。
 - `onChoose(move)` の `Move` は `{attempt, operation, choice}`。操作 ID は小文字16進32桁、選択は `left` か `right`。親はこの3項目を #277 側に渡す。再送時も同じ値を使う。認証、期限、手番、直列化、正誤の確定はサーバー側が担う。
 - `chest.current?.result({...move, correct})` にはサーバーが返した照合用3項目と真偽値だけを渡す。直近の選択で古い応答を上書きしない。戻り値 true は送信を受け付けたことを表す。不一致、重複、終了後は false。起動と判定の画面への反映はそれぞれ10秒で応答を打ち切る。サーバー通信の時間切れは親で管理する。
+- `onApplied()` は判定を同梱画面に反映したときに呼ぶ。
 - `onClose(attempt)` または `onFailure(reason)` で親は試行を無効にし、部品を外す。理由は入力不正 `invalid`、画面の応答待ち `timeout`、橋渡し失敗 `bridge`、読み込み失敗・プロセス停止など `webview`。中断時も破棄する。試行中は問題と操作を固定し、再試行には新しい ID を使う。
 
 ## 隔離の範囲

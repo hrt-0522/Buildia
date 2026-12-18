@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "strict": true,
+    "allowImportingTsExtensions": true,
     "target": "ES2022",
     "lib": ["ES2022"],
     "module": "ESNext",
@@ -9,5 +10,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["*.ts", "*.tsx"]
+  "include": ["*.ts", "*.tsx"],
+  "extends": "expo/tsconfig.base"
 }

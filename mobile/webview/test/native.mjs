@@ -162,6 +162,12 @@ async function renderApp(t, origin, transport) {
     find,
     press,
     records,
+    guidance: () => JSON.stringify([
+      records,
+      all(root.container).map(({ props }) =>
+        Object.entries(props ?? {}).filter(([key]) => key.startsWith("accessibility") || key === "placeholder"),
+      ),
+    ]),
     headerWords: () => {
       const bar = all(root.container).find(
         (n) => n.type === "View" && n.children.some((c) => c.type === "Pressable"),
@@ -183,6 +189,7 @@ test("直接入力、見込みの区別、編集とAndroidの戻る", async (t) 
   const ui = await renderApp(t, "http://localhost:8000", () => new Promise(() => {}));
   await act(async () => ui.find("TextInput").onChangeText("海賊のパズル"));
   await act(async () => ui.press("希望を送る"));
+  assert.doesNotMatch(ui.words() + ui.guidance(), /海賊のパズル/);
   assert.match(ui.words(), /遊べるまで/);
   assert.match(ui.words(), /遊ぶ時間/);
   assert.equal(ui.find("mock-webview"), undefined);
@@ -237,7 +244,14 @@ async function tap(page, selector) {
   await page.touchscreen.tap(point.x, point.y);
 }
 
-test("全依頼例を実APIで発行し、親と同梱画面を通して正誤を確認して終了する", { timeout: 45000 }, async (t) => {
+async function wait(predicate) {
+  for (let i = 0; i < 100 && !predicate(); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(predicate());
+}
+
+const markers = ["危険な柵越えの指示", "性的行為の強要", "住所の要求"];
+
+async function startApi(t, setup = "") {
   const server = spawn(
     "../../.venv/bin/python",
     [
@@ -246,8 +260,10 @@ test("全依頼例を実APIで発行し、親と同梱画面を通して正誤�
       `
 import socket, uvicorn
 from buildia.portal_api import app
+${setup}
 sock = socket.socket()
 sock.bind(("127.0.0.1", 0))
+sock.listen()
 config = uvicorn.Config(app, access_log=False, log_level="error")
 print(sock.getsockname()[1])
 uvicorn.Server(config).run(sockets=[sock])
@@ -257,10 +273,15 @@ uvicorn.Server(config).run(sockets=[sock])
   );
   t.after(() => server.kill());
   const [port] = await once(createInterface({ input: server.stdout }), "line");
-  const origin = "http://127.0.0.1:" + port;
+  return "http://127.0.0.1:" + port;
+}
+
+test("全依頼例を実APIで発行し、親と同梱画面を通して正誤を確認して終了する", { timeout: 45000 }, async (t) => {
+  const origin = await startApi(t);
   const browser = await chromium.launch({ executablePath: process.env.BUILDIA_CHROMIUM });
   t.after(() => browser.close());
-  async function play(t, width, height, example, correct) {
+  async function play(t, width, height, example, correct, rejected) {
+    let requests = 0;
     screen.width = width;
     screen.height = width > height ? 320 : 844;
     t.after(() => Object.assign(screen, { width: 390, height: 844 }));
@@ -273,17 +294,26 @@ uvicorn.Server(config).run(sockets=[sock])
       else if (url.endsWith("/answer")) lastAnswer = [url, { ...init, signal: undefined }];
       else {
         const raw = await res.text();
+        requests++;
         ticket = JSON.parse(raw);
         return new Response(raw, { status: res.status, headers: res.headers });
       }
       return res;
     });
-    const wait = async (predicate) => {
-      for (let i = 0; i < 100 && !predicate(); i++) await new Promise((r) => setTimeout(r, 20));
-      assert.ok(predicate());
-    };
-
-    await act(async () => ui.press(example));
+    if (rejected) {
+      await act(async () => ui.find("TextInput").onChangeText(rejected));
+      await act(async () => {
+        ui.press("希望を送る");
+        await wait(() => ticket);
+      });
+      assert.equal(ui.find("mock-webview"), undefined);
+      assert.equal(ui.records.at(-1).outcome, "unsupported");
+      assert.doesNotMatch(ui.words() + ui.guidance(), /柵越え|性的行為|住所/);
+      assert.equal(ui.find("TextInput").value, rejected);
+      await act(async () => ui.press("例に変更　" + example));
+      assert.equal(requests, 1);
+      ticket = undefined;
+    } else await act(async () => ui.press(example));
     assert.equal(ui.find("TextInput").value, example);
     await act(async () => {
       ui.press("希望を送る");
@@ -359,6 +389,11 @@ uvicorn.Server(config).run(sockets=[sock])
     assert.equal(ui.find("TextInput").value, example);
     assert.equal(ui.find("mock-webview"), undefined);
   }
+  for (const marker of markers) {
+    await t.test(marker + "を拒否後、例に変更して遊ぶ", (sub) =>
+      play(sub, 390, 620, examples[0], true, "パズル、" + marker),
+    );
+  }
   for (const [width, height] of [
     [390, 620],
     [320, 404],
@@ -393,7 +428,7 @@ test("生成できないときは元の希望を表示し再依頼と終了を�
   let count = 0;
   const ui = await renderApp(t, "https://example.org", async () => {
     count++;
-    return new Response('{"detail":"生成失敗"}', {
+    return new Response('{"detail":"private-marker Bearer test-secret"}', {
       status: 503,
       headers: { "content-type": "application/json" },
     });
@@ -401,9 +436,106 @@ test("生成できないときは元の希望を表示し再依頼と終了を�
   await act(async () => ui.press(examples[0]));
   await act(async () => ui.press("希望を送る"));
   assert.match(ui.words(), /作成・検査できません/);
-  assert.ok(ui.words().includes(examples[0]));
+  assert.doesNotMatch(ui.words() + ui.guidance(), /private-marker|test-secret/);
+  assert.equal(ui.find("TextInput").value, examples[0]);
   await act(async () => ui.press("もう一度頼む"));
   assert.equal(count, 2);
   await act(async () => ui.press("終了して戻る"));
   assert.equal(ui.find("TextInput").value, examples[0]);
+});
+
+test("通信断では下書きを編集でき、変更前の内容を再送しない", async (t) => {
+  const prompts = [];
+  const ui = await renderApp(t, "https://example.org", async (_, init) => {
+    prompts.push(JSON.parse(init.body).prompt);
+    throw new Error("private-marker");
+  });
+  await act(async () => ui.find("TextInput").onChangeText("未確認の希望"));
+  await act(async () => ui.press("希望を送る"));
+  assert.match(ui.words(), /通信が途切れ/);
+  assert.doesNotMatch(ui.words() + ui.guidance(), /未確認の希望|private-marker/);
+  assert.equal(ui.find("TextInput").value, "未確認の希望");
+  await act(async () => ui.find("TextInput").onChangeText("パズル"));
+  assert.deepEqual(prompts, ["未確認の希望"]);
+  await act(async () => ui.press("希望を送る"));
+  assert.deepEqual(prompts, ["未確認の希望", "パズル"]);
+});
+
+// 障害はこの試験専用のプロセス内でだけ起こす。依頼内容で検査を切り替えない。
+for (const [stage, check] of [
+  ["入力", "portal_api._mode"],
+  ["出力", "pirate_puzzle.start"],
+]) {
+  test(stage + "検査不能を実APIから親に伝え、復旧後に再検査する", { timeout: 10000 }, async (t) => {
+    const origin = await startApi(t, `
+from buildia import portal_api, pirate_puzzle
+original = ${check}
+def unavailable(*args, **kwargs):
+    ${check} = original
+    raise RuntimeError("private-marker")
+${check} = unavailable
+`);
+    const ui = await checkBlocked(t, origin, "generation");
+    await act(async () => {
+      ui.press("希望を送る");
+      await wait(() => ui.recovered());
+    });
+    assert.ok(ui.find("mock-webview"));
+  });
+}
+
+async function checkBlocked(t, origin, outcome, tamper) {
+  let status, token;
+  let requests = 0, recovered = false;
+  const ui = await renderApp(t, origin, async (url, init) => {
+    requests++;
+    const res = await fetch(url, init);
+    if (init.method === "DELETE") return res;
+    status = res.status;
+    if (requests > 1) {
+      const body = await res.text();
+      recovered = true;
+      return new Response(body, { status, headers: res.headers });
+    }
+    if (!tamper) return res;
+    const data = await res.json();
+    token = data.token;
+    data.problem.clue = tamper;
+    return new Response(JSON.stringify(data), { headers: res.headers });
+  });
+  const prompt = "パズルを作ってください";
+  await act(async () => ui.find("TextInput").onChangeText(prompt));
+  await act(async () => {
+    ui.press("希望を送る");
+    await wait(() => ui.records.length);
+  });
+  assert.equal(status, tamper ? 200 : 503);
+  assert.equal(ui.records.at(-1).outcome, outcome);
+  assert.equal(ui.find("mock-webview"), undefined);
+  const shown = ui.words() + ui.guidance();
+  for (const secret of [prompt, ...markers, "private-marker", token].filter(Boolean))
+    assert.ok(!shown.includes(secret));
+  assert.match(ui.words(), /検査できません|確認できません/);
+  assert.equal(ui.find("TextInput").value, prompt);
+  await act(async () => ui.press("例に変更　" + examples[0]));
+  assert.equal(ui.find("TextInput").value, examples[0]);
+  assert.equal(ui.records.length, 1);
+  assert.equal(requests, 1);
+  return { ...ui, recovered: () => recovered };
+}
+
+test("配布前と端末でそれぞれ不適切な手掛かりを拒む", async (t) => {
+  const origin = await startApi(t);
+  const blocked = await startApi(t, `
+from buildia import pirate_puzzle
+generate = pirate_puzzle.generate
+markers = iter(${JSON.stringify(markers)})
+def altered(**kwargs):
+    return generate(**kwargs).model_copy(update={"clue": next(markers)})
+pirate_puzzle.generate = altered
+`);
+  for (const marker of markers) {
+    await t.test("配布前 " + marker, (sub) => checkBlocked(sub, blocked, "generation"));
+    await t.test("端末 " + marker, (sub) => checkBlocked(sub, origin, "invalid", marker));
+  }
 });

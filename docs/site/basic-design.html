@@ -65,7 +65,7 @@
   <h1>Buildia 基本設計書</h1>
   <p class="lead">共通ポータルで遊びを作る流れと、現行の開発基盤の構成を示す。</p>
   <dl class="meta">
-    <dt>共通ポータル</dt><dd>2026-12-18・海賊の1問の生成・検査・判定のみ実装</dd>
+    <dt>共通ポータル</dt><dd>2026-12-18・海賊の1問の生成・検査・判定と検証用 API を実装</dd>
     <dt>開発基盤</dt><dd>v1.9（2026-12-08）</dd>
     <dt>基盤の状態</dt><dd><span class="badge ok">確定</span> 実装の順番は <code>notes/plan.md</code>（AI 向け）</dd>
     <dt>基盤の入力</dt><dd><a href="requirements.html">要件定義書 v1.9</a></dd>
@@ -80,7 +80,7 @@
 #235 の TestFlight の器へ JS の束を配る旧案は保留。作品として自由な生成コードを受け取らず、検査済みの構成データだけで許可部品を動かす。</p>
 <h3>依頼から答え合わせまで（P-01〜08、P-12〜15、P-17〜19）</h3>
 <ol>
-<li>ポータルは送信ごとに試行 ID を付け、準備中と表示する。サーバーは入力の安全を調べる。最初の1問は外部AIを使わず、語句と数の対応表で依頼を読む。人数、端末数、時間、音、テーマ、問数を取り出す。遊び方を左右する不足だけを聞く。</li>
+<li>ポータルは送信ごとに依頼を区別し、準備中と表示する。サーバーは受理した依頼に試行 ID を付ける。サーバーは入力の安全を調べる。最初の1問は外部AIを使わず、語句と数の対応表で依頼を読む。人数、端末数、時間、音、テーマ、問数を取り出す。遊び方を左右する不足だけを聞く。</li>
 <li>ルールで「宝箱の二択」を選ぶ。依頼に合わせて印を選び、箱への割り当てと手掛かりを作る。該当する箱を求め、正解が一つのときだけ採用する。固定見本の再生では済ませない。</li>
 <li>サーバーは構成、答えとの整合、文と素材の安全を検査する。ポータルも対応版と部品、参照を再検査する。現在の試行の合格品だけを作品別に保存領域を分けた隔離 WebView で開く。</li>
 <li>ポータルが絵の選択を受け、試行 ID・操作 ID・選択 ID をサーバーに送る。共通エンジンは未終了であること、参加資格、人数、残り時間、ターン、選択肢を確認する。初回の有効な選択で正誤と得点を確定し、終了にする。画面に正誤を返す。閉じると入力に戻る。</li>
@@ -110,12 +110,67 @@
 <p><strong>海賊の1問の処理（#271）</strong>。開発自動化から独立した <code>buildia.pirate_puzzle</code> が扱う。自然文の解釈、利用者向け API と画面は含まない。</p>
 <ol>
 <li><code>generate(attempt=&quot;a7&quot;, players=1, theme=&quot;pirate&quot;, questions=1, left=&quot;moon&quot;, target=&quot;star&quot;)</code> で配布例を作る。左の印と探す印はそれぞれ moon、star から選べる。右には左と違う印を置く。手掛かりは例の「星」またはそこを「月」に替えた文だけを使う。試行 ID と操作 ID は半角英数字、下線、ハイフンで1〜64文字とする。</li>
-<li>配布形式は <code>schemas/pirate-puzzle.schema.json</code> に示す。JSON を読み直すときは <code>Puzzle.model_validate_json</code> で整数の版と手掛かりに合う箱の数も検査する。<code>start(puzzle, icons={&quot;moon&quot;, &quot;star&quot;})</code> に利用できる検査済みの印の集合を渡す。両方がそろったときだけサーバーの初期状態を得る。背景は不要。端末へ渡すのはこの検査を通った <code>puzzle.model_dump_json()</code> だけとする。</li>
+<li>配布形式は <code>schemas/pirate-puzzle.schema.json</code> に示す。JSON を読み直すときは <code>Puzzle.model_validate_json</code> で整数の版と手掛かりに合う箱の数も検査する。<code>start(puzzle, icons={&quot;moon&quot;, &quot;star&quot;})</code> に利用できる検査済みの印の集合を渡す。両方がそろったときだけサーバーの初期状態を得る。背景は不要。作品として渡すのはこの検査を通った <code>puzzle.model_dump_json()</code> だけとする。</li>
 <li>サーバーは試行ごとに処理を直列化し、<code>state.select(attempt=&quot;a7&quot;, operation=&quot;op1&quot;, turn=1, choice=&quot;right&quot;, expired=False)</code> が返す状態を次の判定に使う。期限切れかどうかはサーバーが決める。正誤は <code>correct</code>、得点は <code>score</code>、終了は <code>finished</code> で分かる。期限内に同じ操作 ID と選択を再送すると同じ結果を返す。終了後の別操作や試行違い、手番違い、期限切れは拒否する。検査や判定で <code>ValueError</code> が起きたら配布や状態の更新をしない。</li>
 </ol>
 <p><strong>失敗と遅着</strong>。禁止内容は再掲せず変更を促す。入力・出力の安全検査不能時は開かず理由を示す。
 生成失敗、形式不備、通信断、時間切れでは待機を解き、安全な元の入力と確認済み条件を残す。
 再試行は新しい ID で再検査する。どの段階でも閉じられる。閉じた回、失敗した回、再試行前の回の通知は捨てる。回線復旧だけで開かない。</p>
+<h3 id="puzzle-api">海賊の1問を依頼・回答・終了する API（#277）</h3>
+<p><a href="adr/0071-portal-api.html">ADR 0071</a> に従い、開発管理サーバーと別に起動する。次は同じマシンからだけ接続する検証例。自動公開や配達はしない。</p>
+<pre><code class="language-bash">uv run uvicorn buildia.portal_api:app --host 127.0.0.1 --port 8791 --workers 1 --no-access-log
+</code></pre>
+<p>1プロセス限定。再起動ですべて失う。発行処理の開始から300秒で失効し、再送しても延びない。回答済みを含め最大256件。終了で削除し、次の発行時に期限切れも回収する。満杯でも有効な試行を追い出さない。</p>
+<p>基点は <code>/api/v1/portal/puzzles</code>。POST は <code>application/json</code> で8192バイト以内。余分な項目と重複キーは拒む。全応答に <code>Cache-Control: no-store</code> を付ける。型の確認には Python の <code>from buildia.portal_api import app</code> で得た <code>app.openapi()</code> を使う。仕様や管理画面を HTTP で公開しない。</p>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>入力</th>
+<th>成功</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POST 基点</td>
+<td><code>{&quot;prompt&quot;:&quot;一人で遊べるパズルを1問&quot;}</code></td>
+<td>200。上の配布例と同じ型の <code>problem</code>、表示方式 <code>mode</code>、試行専用の秘密 <code>token</code> を返す。ID は <code>problem.attempt</code>。</td>
+</tr>
+<tr>
+<td>POST 基点<code>/{attempt}/answer</code></td>
+<td><code>{&quot;operation&quot;:&quot;op1&quot;,&quot;choice&quot;:&quot;right&quot;}</code> と Bearer</td>
+<td>200。上の配布例なら <code>{&quot;attempt&quot;:&quot;a7&quot;,&quot;operation&quot;:&quot;op1&quot;,&quot;choice&quot;:&quot;right&quot;,&quot;correct&quot;:true}</code>。選択は left または right。</td>
+</tr>
+<tr>
+<td>DELETE 基点<code>/{attempt}</code></td>
+<td>Bearer。本文なし</td>
+<td>204。本文なし。未回答でも閉じられる。</td>
+</tr>
+</tbody>
+</table>
+<p><strong>依頼の範囲</strong>。入力は1〜200文字。「パズル」を必須とし、1人用の海賊の宝探し1問を無音で作る。「海賊の宝探しパズルを作って」「あと５分、１人で無音のパズルを１問。１枚ずつめくって決定」も使える。空白を除き、全角数字や漢数字の一・五も読む。1台、5分など対応する条件だけを各1回指定できる。未知の語、人数・問数の変更、表示方式の併記は生成前に拒む。</p>
+<p><strong>ネイティブ側の受け渡し</strong>。新規送信ごとに端末で世代を分け、閉じた画面や古い送信の応答は使わない。現行の試行 ID と秘密を組にしてメモリーに持つ。秘密は回答と終了の <code>Authorization: Bearer &lt;token&gt;</code> にだけ使う。本文や秘密を URL、ログ、エラー表示、WebView に渡さない。端末外へ接続するときは信頼する接続先の HTTPS に限る。</p>
+<ul>
+<li>版1・chestChoice・印・文と箱の対応・表示方式を再検査し、隔離 WebView には合格した problem と mode だけを渡す。音は出さない。既定の pair は左右に並べてタップで確定。flip は1枚ずつめくり、決定時だけ回答する。</li>
+<li>ネイティブ側で確定時に個人情報を含まない操作 ID を作る。通信断の再送では同じ ID と選択を使う。返った試行・操作・選択を照合して正誤を表示する。閉じたら終了を送り、秘密を破棄する。依頼の再送は新しい試行になる。</li>
+<li>失敗は固定文の <code>detail</code>。401 は資格なし・不一致・失効・終了済み。409 は確定後の別操作または選択変更。422 は形式不備や未対応の依頼。503 は満杯や生成検査の失敗。通信断と時間切れは端末側で区別する。</li>
+<li>300秒はサーバーの保持期限。初回送信から結果までの「あと5分」は端末でも別に計り、再依頼で戻さない。制作の見積もり、進捗、端末画面、実機での時間保証はこの API の範囲外。</li>
+</ul>
+<p><strong>接続例</strong>。起動したまま別の端末から同じマシンで次を <code>uv run python</code> に渡す。秘密を表示せず、左を選んで閉じる。</p>
+<pre><code class="language-python">import httpx
+
+with httpx.Client(base_url=&quot;http://127.0.0.1:8791&quot;, trust_env=False) as client:
+    base = &quot;/api/v1/portal/puzzles&quot;
+    issued = client.post(base, json={&quot;prompt&quot;: &quot;1人で海賊の宝探しパズルを1問&quot;}).raise_for_status().json()
+    path = base + &quot;/&quot; + issued[&quot;problem&quot;][&quot;attempt&quot;]
+    auth = {&quot;Authorization&quot;: &quot;Bearer &quot; + issued[&quot;token&quot;]}
+    try:
+        move = {&quot;operation&quot;: &quot;op1&quot;, &quot;choice&quot;: &quot;left&quot;}
+        result = client.post(path + &quot;/answer&quot;, headers=auth, json=move).raise_for_status().json()
+        print(result[&quot;correct&quot;])
+    finally:
+        client.delete(path, headers=auth).raise_for_status()
+</code></pre>
 <h3>素材をそろえる順番（P-20、P-21）</h3>
 <ol>
 <li>テーマと用途で台帳を検索する。出所・作成方法、利用範囲（表示、加工、再配布）、安全検査の結果を確認し、使えるものを再利用する。</li>

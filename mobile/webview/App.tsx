@@ -39,17 +39,20 @@ const navy = "#113b50",
 function Button({
   label,
   action,
+  hint,
   primary,
   disabled,
 }: {
   label: string;
   action: () => void;
+  hint?: string;
   primary?: boolean;
   disabled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityHint={hint}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={action}
@@ -91,6 +94,8 @@ export function App({
   record: (event: Measurement) => void;
 }) {
   const ref = useRef<ChestHandle>(null);
+  const page = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const panelTop = useRef(0);
   const [draft, setDraft] = useState("");
   const [, refresh] = useReducer((n) => n + 1, 0);
   const [p] = useState(
@@ -188,6 +193,7 @@ export function App({
         ) : (
           <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
             <ScrollView
+              ref={page}
               keyboardShouldPersistTaps="handled"
               key={p.phase === "preparing" ? "waiting" : "draft"}
               contentContainerStyle={s.page}
@@ -202,19 +208,24 @@ export function App({
                 </Text>
                 <Text style={s.white}>月と星、宝の隠れた箱はどっち？</Text>
               </View>
-              <View style={s.panel}>
+              <View
+                style={s.panel}
+                onLayout={(event) => {
+                  panelTop.current = event.nativeEvent.layout.y;
+                }}
+              >
                 {p.phase === "input" || failed ? (
                   <>
                     {error}
                     <Text style={s.heading}>どんなふうに遊びたい？</Text>
-                    <Text style={s.copy}>「パズル」を入れてください。今は無音の1問に対応しています。</Text>
+                    <Text style={s.copy}>1人用・無音・1問。探したい印や箱の選び方を書いてください。</Text>
                     <TextInput
                       multiline
                       maxLength={200}
                       value={draft}
                       onChangeText={changeDraft}
                       accessibilityLabel="遊びたい内容"
-                      placeholder="海賊の宝探しパズルを作って"
+                      placeholder="例　月の箱を探したい"
                       placeholderTextColor="#586f78"
                       style={s.input}
                       textAlignVertical="top"
@@ -225,13 +236,20 @@ export function App({
                           <Button primary label="もう一度頼む" action={() => void p.retry()} />
                         )}
                         <Text style={s.small}>
-                          {failed ? "希望を書き直すか、安全な例に変更してください。" : "依頼例をタップして入力"}
+                          {failed
+                            ? "希望を書き直すか、安全な例に変更してください。"
+                            : "例を選ぶと下書きに入ります。まだ送信されません。"}
                         </Text>
                         {examples.map((example) => (
                           <Button
                             key={example}
                             label={failed ? "例に変更　" + example : example}
-                            action={() => changeDraft(example)}
+                            hint="下書きをこの例に置き換えます。送信はしません。"
+                            action={() => {
+                              changeDraft(example);
+                              Keyboard.dismiss();
+                              page.current?.scrollTo({ y: panelTop.current, animated: false });
+                            }}
                           />
                         ))}
                       </>

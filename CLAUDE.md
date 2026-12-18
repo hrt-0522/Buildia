@@ -10,8 +10,8 @@
 |---|---|---|
 | 現在の優先順 | [プロダクトロードマップ（2026-12-17）](docs/roadmap-2026-12-17.md) | 人と AI |
 | [要件定義書](docs/requirements.md) | 共通ポータル（2026-12-18 追加・一部実装）・開発基盤（確定 v1.9、第1〜14節） | 人と AI |
-| 基本設計書 | [共通ポータル](docs/basic-design.md#portal)（[海賊の1問の API](docs/basic-design.md#puzzle-api)まで実装）・[開発基盤](docs/basic-design.md#about)（確定 v1.9） | 人と AI |
-| ネイティブ版の制作と持ち時間（未実装） | [P-25〜36](docs/requirements.md#native-flow)・[設計例](docs/basic-design.md#native-flow)・[ADR 0070](docs/adr/0070-native-creation-flow.md) | 人と AI |
+| 基本設計書 | [共通ポータル](docs/basic-design.md#portal)（[海賊の1問の API](docs/basic-design.md#puzzle-api)と親アプリを実装、実機未確認）・[開発基盤](docs/basic-design.md#about)（確定 v1.9） | 人と AI |
+| ネイティブ版の制作と持ち時間（1問に限り実装） | [P-25〜36](docs/requirements.md#native-flow)・[設計例](docs/basic-design.md#native-flow)・[ADR 0070](docs/adr/0070-native-creation-flow.md) | 人と AI |
 | 文書の一覧（32 本の標準の型） | `docs/documents.md` | 人と AI |
 | 実装計画と進み具合 | `notes/plan.md` | AI |
 | スパイクの結果 | `notes/spikes.md` | AI |
@@ -64,6 +64,7 @@
 - 評価の問題のセット（`evals/suites/<名前>/v<版>/`）は一度使ったら書き換えない。直すなら新しい版を作り、`uv run python tools/lock_suite.py <名前>@v<版>` で台帳（`evals/suites.lock.json`）に足す。`tests/evaluation/test_suites.py` が書き換えを見つける。中身は作らせるプロダクトのコードなので ruff の対象から外している
 - 型（プロファイル、`src/buildia/profiles/<名前>/v<版>/`）も一度使ったら書き換えない。直すなら新しい版を作り、`uv run python tools/lock_profile.py <名前>@v<版>` で台帳（`src/buildia/profiles/profiles.lock.json`）に足す。ひな形（`template/`）は作らせるプロダクトのコードなので ruff と mypy の対象から外し、`tests/core/test_profile_templates.py` がひな形自身の設定で検査する（ADR 0065）
 - コンテナを使うテスト（`tests/integration/`）は Docker が要る。無ければ飛ばす（CI では `BUILDIA_REQUIRE_DOCKER=1` で飛ばさない）。TLS を検査するプロキシの内側でイメージを作るときは、`BUILDIA_EXTRA_CA_CERT` に証明書のパスを入れる
+- ネイティブ版は [起動と検査](mobile/webview/README.md) に従う。Node 24 で型・WebView・実 API 結合・両 OS の書き出し・npm audit を検査する（ADR 0110）。
 - コミットの前に、CI と同じ検査を手元で通す：
 
 ```bash

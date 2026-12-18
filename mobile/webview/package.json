@@ -6,11 +6,15 @@
     "bundle": "node bundle.mjs",
     "typecheck": "npm run bundle && tsc --noEmit",
     "test": "npm run bundle && node --test test/*.mjs",
-    "prepare": "npm run bundle"
+    "prepare": "npm run bundle",
+    "start": "npm run bundle && expo start --localhost --port 8090",
+    "export": "npm run bundle && expo export --platform ios --platform android --max-workers 2 && node verify-export.mjs"
   },
   "dependencies": {
+    "expo": "58.1.4",
     "react": "19.3.0",
     "react-native": "0.88.2",
+    "react-native-safe-area-context": "5.11.1",
     "react-native-webview": "14.0.1"
   },
   "devDependencies": {
@@ -21,5 +25,11 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "main": "index.ts",
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "11.0.18"
+    }
   }
 }

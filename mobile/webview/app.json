@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Buildia 宝探し",
+    "slug": "buildia-portal",
+    "platforms": ["ios", "android"],
+    "version": "1.0.0",
+    "backgroundColor": "#113b50",
+    "android": {
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    }
+  }
+}

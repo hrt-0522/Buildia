@@ -125,6 +125,26 @@ jobs:
       - name: ワークフローの検査（actionlint）
         run: uv run actionlint
 
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: mobile/webview/package-lock.json
+
+      - name: ネイティブ版の型・宝箱・実 API との接続・両 OS のバンドル
+        working-directory: mobile/webview
+        env:
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_OFFLINE: "1"
+        run: |
+          npm ci
+          npm run typecheck
+          BUILDIA_CHROMIUM="$(../../.venv/bin/python -c 'from playwright.sync_api import sync_playwright
+          with sync_playwright() as p: print(p.chromium.executable_path)')"
+          export BUILDIA_CHROMIUM
+          npm test
+          npm run export
+
   # セキュリティの検査（オープンソースの道具だけ）。道具は版を固定する（タグは書き換えられることがあるため）
   security:
     runs-on: ubuntu-24.04
@@ -156,6 +176,10 @@ jobs:
       - name: 画面の依存の脆弱性（npm audit。画面に入るものだけ）
         run: npm audit --omit=dev --audit-level=high
         working-directory: ui
+
+      - name: ネイティブ版の依存の脆弱性（開発依存を含む）
+        run: npm audit --audit-level=high
+        working-directory: mobile/webview
 
       - name: 秘密が入っていないか（gitleaks。履歴のすべて。イメージはダイジェストで固定）
         run: >-

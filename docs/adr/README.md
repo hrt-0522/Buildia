@@ -104,3 +104,5 @@ meta:
 | [0107](0107-retention.md) | [記録に残す期間を決め、受け口の片付けで消す](0107-retention.md) | accepted | 2026-12-12 |
 | [0108](0108-hub-and-status-bar-from-evertome.md) | [アプリの画面に、概要のハブと上の状態の帯を置き、左の案内を仕事の流れの順にする](0108-hub-and-status-bar-from-evertome.md) | accepted | 2026-12-14 |
 | [0109](0109-chest-webview.md) | [宝箱の画面をネイティブアプリ内の専用 WebView で開く](0109-chest-webview.md) | accepted | 2026-12-18 |
+| [0110](0110-native-portal.md) | [海賊の1問の親アプリと宝箱を同じ Expo プロジェクトで動かす](0110-native-portal.md) | accepted | 2026-12-18 |
+| [0111](0111-compact-chest.md) | [横向きの宝箱は読み込み中の高さで操作できるようにする](0111-compact-chest.md) | accepted | 2026-12-18 |

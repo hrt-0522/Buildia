@@ -9,6 +9,7 @@ export type { Mode, Move, Problem, Result };
 export type ChestHandle = { result(reply: Result): boolean };
 type Failure = "invalid" | "timeout" | "bridge" | "webview";
 type Callbacks = {
+  onApplied?(): void;
   onReady(attempt: string): void;
   onChoose(move: Move): void;
   onClose(attempt: string): void;
@@ -17,7 +18,7 @@ type Callbacks = {
 type Props = Callbacks & { problem: Problem; mode: Mode; ref?: React.Ref<ChestHandle> };
 const source = { html, baseUrl: "about:blank" };
 
-export function ChestWebView({ problem, mode, ref, onReady, onChoose, onClose, onFailure }: Props) {
+export function ChestWebView({ problem, mode, ref, onApplied, onReady, onChoose, onClose, onFailure }: Props) {
   const input = opening(problem, mode);
   const current = React.useRef<Attempt>(null);
   React.useImperativeHandle(ref, () => ({ result: (reply) => current.current?.result(reply) ?? false }), []);
@@ -27,6 +28,7 @@ export function ChestWebView({ problem, mode, ref, onReady, onChoose, onClose, o
       input={input}
       ref={current}
       onReady={onReady}
+      onApplied={onApplied}
       onChoose={onChoose}
       onClose={onClose}
       onFailure={onFailure}
@@ -106,6 +108,7 @@ class Attempt extends Component<Callbacks & { input: ReturnType<typeof opening> 
         this.props.onChoose({ attempt: event.attempt, operation: event.operation, choice: event.choice });
         break;
       case "applied":
+        this.props.onApplied?.();
         clearTimeout(this.timer);
         break;
       case "close":

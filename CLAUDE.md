@@ -11,6 +11,7 @@
 | 現在の優先順 | [プロダクトロードマップ（2026-12-17）](docs/roadmap-2026-12-17.md) | 人と AI |
 | [要件定義書](docs/requirements.md) | 共通ポータル（2026-12-18 追加・未実装）・開発基盤（確定 v1.9、第1〜14節） | 人と AI |
 | 基本設計書 | [共通ポータル](docs/basic-design.md#portal)（未実装）・[開発基盤](docs/basic-design.md#about)（確定 v1.9） | 人と AI |
+| ネイティブ版の制作と持ち時間（未実装） | [P-25〜36](docs/requirements.md#native-flow)・[設計例](docs/basic-design.md#native-flow)・[ADR 0070](docs/adr/0070-native-creation-flow.md) | 人と AI |
 | 文書の一覧（32 本の標準の型） | `docs/documents.md` | 人と AI |
 | 実装計画と進み具合 | `notes/plan.md` | AI |
 | スパイクの結果 | `notes/spikes.md` | AI |

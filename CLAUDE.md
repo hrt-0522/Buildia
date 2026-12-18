@@ -9,8 +9,8 @@
 | もの | 場所 | 読み手 |
 |---|---|---|
 | 現在の優先順 | [プロダクトロードマップ（2026-12-17）](docs/roadmap-2026-12-17.md) | 人と AI |
-| [要件定義書](docs/requirements.md) | 共通ポータル（2026-12-18 追加・未実装）・開発基盤（確定 v1.9、第1〜14節） | 人と AI |
-| 基本設計書 | [共通ポータル](docs/basic-design.md#portal)（未実装）・[開発基盤](docs/basic-design.md#about)（確定 v1.9） | 人と AI |
+| [要件定義書](docs/requirements.md) | 共通ポータル（2026-12-18 追加・一部実装）・開発基盤（確定 v1.9、第1〜14節） | 人と AI |
+| 基本設計書 | [共通ポータル](docs/basic-design.md#portal)（[海賊の1問の API](docs/basic-design.md#puzzle-api)まで実装）・[開発基盤](docs/basic-design.md#about)（確定 v1.9） | 人と AI |
 | ネイティブ版の制作と持ち時間（未実装） | [P-25〜36](docs/requirements.md#native-flow)・[設計例](docs/basic-design.md#native-flow)・[ADR 0070](docs/adr/0070-native-creation-flow.md) | 人と AI |
 | 文書の一覧（32 本の標準の型） | `docs/documents.md` | 人と AI |
 | 実装計画と進み具合 | `notes/plan.md` | AI |
@@ -57,7 +57,8 @@
 ## コードの約束
 
 - `src/buildia/` は層に分ける。`core`（ほかに依存しない）、`agent`（コンテナの中。core だけ）、`adapters`（外の世界とのつなぎ。core だけ）、`runner`、`server`（runner と server は互いを import しない）、`evaluation`（評価の実験。runner の上に乗る。runner と server からは import しない）、`client`（入口の客。CLI と MCP。HTTP で API を呼ぶだけで、ほかの層を import しない。ADR 0100）。向きは `pyproject.toml` の import-linter の約束で検査する
-- API は `/api/v1` の 1 つ（`docs/api.md`）。答えと送る中身の型は `server/schemas.py`。変えたら `uv run python tools/build_openapi.py` で `api/openapi.json`・画面の型 `ui/src/lib/schema.ts`・客の写し `src/buildia/client/openapi.json` を作り直してコミットする。画面は API の型だけで読み、呼べる道も型（`RootRoute`・`ProductRoute`）で縛る。CLI のコマンドと MCP の道具は操作から作るので、操作を足せば出る（MCP には admin を出さない）。v1 の中では足すだけにする（型を変えたいときは新しい項目を足し、古い項目は deprecated で残す）。壊す変更は CI（oasdiff と `tools/check_api_breaking.py`）が落とす。人が壊すと決めたときだけ、`api/breaking-changes.json` に理由と PR 番号つきの行を足す（その PR の中でだけ効く）
+- 利用者向けの [パズル API](docs/basic-design.md#puzzle-api) は独立した ASGI アプリ。管理用の型生成や配達には含めない（ADR 0071）。
+- 開発基盤の API は `/api/v1` の 1 つ（`docs/api.md`）。答えと送る中身の型は `server/schemas.py`。変えたら `uv run python tools/build_openapi.py` で `api/openapi.json`・画面の型 `ui/src/lib/schema.ts`・客の写し `src/buildia/client/openapi.json` を作り直してコミットする。画面は API の型だけで読み、呼べる道も型（`RootRoute`・`ProductRoute`）で縛る。CLI のコマンドと MCP の道具は操作から作るので、操作を足せば出る（MCP には admin を出さない）。v1 の中では足すだけにする（型を変えたいときは新しい項目を足し、古い項目は deprecated で残す）。壊す変更は CI（oasdiff と `tools/check_api_breaking.py`）が落とす。人が壊すと決めたときだけ、`api/breaking-changes.json` に理由と PR 番号つきの行を足す（その PR の中でだけ効く）
 - 画面は `ui/`（React・TypeScript・Vite・Tailwind）。`npm run build` で `src/buildia/server/static/` に書き出し、それもコミットする（Mac では Node なしで動かすため。CI で作り直して食い違いを検査する）。画面のテストは本物のブラウザ（Playwright の Chromium）で、`tests/server/test_screens.py`。無ければ飛ばす（CI では `BUILDIA_REQUIRE_BROWSER=1` で飛ばさない）。ファビコンの正本は `ui/public/favicon.svg`。直したら `uv run python tools/build_favicon.py` で `favicon.ico` と `apple-touch-icon.png` も作り直す（ADR 0105）
 - 本番の設定の差分（`<root>/config/active.json`）を書くのは `adapters/proposals.py` の `adopt` と `rollback` だけで、呼ぶのはサーバーの API（人の操作）だけ。ランナーと評価は読むか、案を置くだけ（`tests/test_no_automatic_adoption.py`）
 - 評価の問題のセット（`evals/suites/<名前>/v<版>/`）は一度使ったら書き換えない。直すなら新しい版を作り、`uv run python tools/lock_suite.py <名前>@v<版>` で台帳（`evals/suites.lock.json`）に足す。`tests/evaluation/test_suites.py` が書き換えを見つける。中身は作らせるプロダクトのコードなので ruff の対象から外している

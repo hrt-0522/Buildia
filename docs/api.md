@@ -11,7 +11,7 @@ meta:
 {#about}
 ## この文書について
 
-API の設計を表す。今は決まりを先に書いた段階で、コードは M13（#115）で作っている。コードを変えた PR で一緒に直す。お手本は Textbook Creator の API と入口（docs/design/api.md）。
+ここでは開発基盤の API を扱う。利用者向けの[海賊パズル API](basic-design.md#puzzle-api) は独立したアプリで、管理用の型や操作一覧には含めない（[ADR 0071](adr/0071-portal-api.md)）。今は決まりを先に書いた段階で、コードは M13（#115）で作っている。コードを変えた PR で一緒に直す。お手本は Textbook Creator の API と入口（docs/design/api.md）。
 
 サーバーがすることは、すべて 1 つの型付きの API（`/api/v1`、OpenAPI）として約束する。入口（画面・CLI・MCP）は、どれもこの API だけを使う。入口の中に判断を置かない。画面でしかできない操作を作らない。画面が呼べる道は OpenAPI から作った型（`ui/src/lib/schema.ts` の `RootRoute`・`ProductRoute`）だけで、無い道は画面の型の検査で落ちる。fetch を呼ぶのは `ui/src/lib/api.ts` だけ（`tests/server/test_ui_uses_only_the_api.py`）。入口の形は[画面設計書](screens.md)。
 

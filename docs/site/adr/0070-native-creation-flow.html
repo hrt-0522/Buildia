@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0070：ネイティブアプリで持ち時間に合わせてゲームを組み立てる</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0070-native-creation-flow.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../roadmap-2026-12-17.html">ロードマップ</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../charter.html">憲章</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reason">理由</a></li>
+          <li><a href="#impact">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 設計判断の記録（ADR）</div>
+  <h1>ADR 0070：ネイティブアプリで持ち時間に合わせてゲームを組み立てる</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted（<a href="0069-portal-design.html">ADR 0069</a> を補う）</dd>
+    <dt>決めた日</dt><dd>2026-12-18 JST</dd>
+    <dt>出典</dt><dd><a href="https://github.com/hrt-0522/Buildia/issues/272">Issue #272</a></dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>列で「あと5分」と頼んだ人は、結果まで見てから移動したい。最初の操作までの速さだけでは足りない。
+同じルールでも、並べて比べたい人と、1枚ずつ大きく見たい人では必要な画面も操作も違う。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<ul>
+<li>iOS・Android のネイティブアプリで依頼、見積もり、進捗、編集、中断、QR 参加を完結する。作品だけを検査後に隔離 WebView で開く。</li>
+<li>Lv.1〜2 を優先する。生成AIがルール、進行、情報の公開範囲、画面、素材、操作、演出の部品を探して組み合わせる。不足分はその場で作り、隔離して検査する。</li>
+<li><a href="0069-portal-design.html">ADR 0069</a> の「用意した部品」は実行時の上限として維持する。今回専用の UI やロジックも許可部品で表せる範囲に限る。端末には検査済みの版付きデータだけを渡す。素材の来歴確認、権限の分離、サーバー同期、判断AIの候補評価とプログラムによる判定も引き継ぐ。</li>
+<li>設計後に遊べるまでの予測とプレイ時間を分けて示し、通常は自動で作り始める。進捗は実際の工程に合わせ、プレビューは検査済みの部分に限る。編集や中断で古くなった結果は捨てる。</li>
+<li>初回送信から結果発表までを持ち時間に収める。遊び方を左右する不足だけを聞く。希望が衝突するときは変更点と所要時間を示し、本人に選んでもらう。検査不能や時間不足でも安全条件を変えない。</li>
+</ul>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<p>固定画面の着せ替えだけに絞る案、毎回生成モードと承認を求める案、生成コードを端末で動かす案、試作を自動で共通部品にする案は採らない。</p>
+</section>
+
+<section id="reason">
+<h2>理由</h2>
+<p>部品の入出力と組合せを制限すれば、利用者に作り方を選ばせずに操作を変えられる。今回だけの利用と長期の保守を分ければ、共通化の審査を列で待つ必要もない。確認や作り直しを含めて時間を数えると、希望を変える前に相談できる。</p>
+</section>
+
+<section id="impact">
+<h2>影響</h2>
+<p><a href="0068-mobile-portal.html">ADR 0068</a> と<a href="../roadmap-2026-12-17.html">ロードマップ</a>で未決だった生成方式と複数台同期は 0069 で決定済み。今回は制作中の扱いを補い、旧判断の置き換えはない。
+アプリ不要のゲスト参加は今回の経路に含めず未決のまま。通信方式、終了後の保存と再開、言語、ゲームエンジン、AI の採用先、配布方法も未決。ストア適合は未確認。</p>
+<p><a href="../requirements.html#native-flow">要件</a>と<a href="../basic-design.html#native-flow">設計</a>は未実装。Lv.3〜4 は将来の拡張、Lv.5 本格3D は対象外。共通化は需要と再利用性を評価し、別 Issue、CI、レビューを経る。
+#271 は1人用海賊パズルの生成・検査・判定に限り、外部AIも QR も不要。#235 の旧配達案は保留を続け、旧 Web 導線の整理は #273 に分ける。</p>
+</section>
+
+<footer class="doc-footer">Buildia · docs/adr/0070-native-creation-flow.md</footer>
+
+</main>
+</div>
+</body>
+</html>

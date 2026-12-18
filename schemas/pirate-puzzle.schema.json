@@ -1,0 +1,101 @@
+{
+  "$defs": {
+    "Left": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "left",
+          "title": "Id",
+          "type": "string"
+        },
+        "icon": {
+          "enum": [
+            "moon",
+            "star"
+          ],
+          "title": "Icon",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "icon"
+      ],
+      "title": "Left",
+      "type": "object"
+    },
+    "Right": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "right",
+          "title": "Id",
+          "type": "string"
+        },
+        "icon": {
+          "enum": [
+            "moon",
+            "star"
+          ],
+          "title": "Icon",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "icon"
+      ],
+      "title": "Right",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "attempt": {
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "title": "Attempt",
+      "type": "string"
+    },
+    "component": {
+      "const": "chestChoice",
+      "title": "Component",
+      "type": "string"
+    },
+    "clue": {
+      "enum": [
+        "海賊の宝は月の印の箱にある。どちらかな？",
+        "海賊の宝は星の印の箱にある。どちらかな？"
+      ],
+      "title": "Clue",
+      "type": "string"
+    },
+    "choices": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/Left"
+        },
+        {
+          "$ref": "#/$defs/Right"
+        }
+      ],
+      "title": "Choices",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "attempt",
+    "component",
+    "clue",
+    "choices"
+  ],
+  "title": "Puzzle",
+  "type": "object"
+}

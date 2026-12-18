@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, Page, Route, sync_playwright
 
+from buildia.pirate_puzzle import generate, start
+
 ENTRY = Path(__file__).parents[1] / "mobile/chest/index.html"
 PUZZLE = {
     "version": 1,
@@ -178,3 +180,25 @@ def test_close_before_play(page: Page) -> None:
     page.get_by_role("button", name="閉じる").press("Enter")
     assert not page.evaluate("p => Chest.open(p,'pair')", PUZZLE)
     assert page.evaluate("events") == [{"type": "close", "attempt": None}]
+
+
+def test_generated_puzzle_round_trip(page: Page) -> None:
+    """同梱の印で開始を検査し、画面の通知をそのまま採点して結果を返す。"""
+    puzzle = generate(attempt="trip-275", players=1, theme="pirate", questions=1, left="star", target="moon")
+    icons = page.locator("svg defs #moon, svg defs #star").evaluate_all("marks => marks.map(m => m.id)")
+    state = start(puzzle, icons=set(icons))
+
+    assert page.evaluate("json => Chest.open(JSON.parse(json), 'pair')", puzzle.model_dump_json())
+    assert page.get_by_text(puzzle.clue).is_visible()
+    page.get_by_role("button", name="月の箱").tap()
+    (event,) = page.evaluate("events")
+    assert event.pop("type") == "choose"
+    state = state.select(turn=state.turn, **event)
+    assert state.finished
+    assert state.correct is True
+    assert state.score == 1
+
+    assert page.evaluate("reply => Chest.result(reply)", event | {"correct": state.correct})
+    assert page.get_by_role("status").inner_text().startswith("正解")
+    page.get_by_role("button", name="閉じる").tap()
+    assert page.evaluate("events[1]") == {"type": "close", "attempt": puzzle.attempt}

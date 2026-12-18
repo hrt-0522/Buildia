@@ -1,14 +1,16 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
-// 検査に失敗した後に前回の画面を使わせない。
-rmSync("bundle.ts", { force: true });
+// 起動した場所に関係なく、このスクリプトの隣にある前回の生成物だけを除く。
+const output = new URL("./bundle.ts", import.meta.url);
+rmSync(output, { force: true });
 
 function checked(file, digest, optional = false) {
-  const stat = lstatSync(file, { throwIfNoEntry: false });
+  const source = new URL(file, import.meta.url);
+  const stat = lstatSync(source, { throwIfNoEntry: false });
   if (!stat && optional) return null;
   if (!stat?.isFile()) throw Error("同梱元がありません " + file);
-  const bytes = readFileSync(file);
+  const bytes = readFileSync(source);
   if (createHash("sha256").update(bytes).digest("hex") !== digest)
     throw Error("許可した版と一致しません " + file);
   return bytes.toString("utf8").replaceAll("\r\n", "\n");
@@ -72,4 +74,4 @@ html = replace(
   html.match(/<meta http-equiv="Content-Security-Policy" [^>]+>/)?.[0],
   '<meta http-equiv="Content-Security-Policy" content="' + policy + '">',
 );
-writeFileSync("bundle.ts", "export const html: string = " + JSON.stringify(html) + ";\n");
+writeFileSync(output, "export const html: string = " + JSON.stringify(html) + ";\n");

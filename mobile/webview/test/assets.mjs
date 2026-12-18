@@ -28,10 +28,35 @@ function fixture(t) {
       assert.equal(existsSync(output), ok);
       if (ok) return JSON.parse(readFileSync(output, "utf8").replace(/^export const html: string = |;\n$/g, ""));
     },
+    root,
     island: join(root, "chest/island.svg"),
     ledger: join(root, "chest/assets.json"),
   };
 }
+
+test("別の場所から起動しても呼び出し元の同名ファイルを変更しない", (t) => {
+  const files = fixture(t);
+  const dummy = join(files.root, "bundle.ts");
+  const output = join(files.root, "webview/bundle.ts");
+  writeFileSync(dummy, "呼び出し元のダミー");
+  function run() {
+    const result = spawnSync(process.execPath, ["webview/bundle.mjs"], {
+      cwd: files.root,
+      encoding: "utf8",
+    });
+    assert.ok(existsSync(dummy), "呼び出し元の bundle.ts が消えた");
+    assert.equal(readFileSync(dummy, "utf8"), "呼び出し元のダミー");
+    return result;
+  }
+
+  const success = run();
+  assert.equal(success.status, 0, success.stderr);
+  assert.match(readFileSync(output, "utf8"), /^export const html:/);
+
+  files.edit("index.html", (text) => text.replace('id="moon"', ""));
+  assert.equal(run().status, 1);
+  assert.equal(existsSync(output), false);
+});
 
 for (const [file, before, after] of [
   ["index.html", 'id="chest"', ""],

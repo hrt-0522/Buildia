@@ -54,6 +54,7 @@ P-12・13 は危険な指示、性的な強要、個人情報の要求を表す�
 Chromium が別の場所にあればその実行ファイルを指定する。Playwright に対応する Chromium がインストール済みなら指定を省ける。
 `npm ci` の prepare と型検査・試験の直前に `npm run bundle` が走る。
 `../chest/` の HTML、CSS、島の SVG、JS と `bridge.js` から、単一 HTML を格納した `bundle.ts` を生成する。
+どこから起動しても、同梱元は `bundle.mjs` の位置を基準に読む。検査前に同じフォルダの `bundle.ts` だけを取り除き、合格したときだけそこに書き出す。
 生成物はコミットしない。親の Metro ビルド前にもこの生成を行い、React とネイティブ依存は親と同じ実体を使う。
 CI でも同じ検査を行う。
 

@@ -3,7 +3,7 @@ import { createInterface } from "node:readline";
 import { once } from "node:events";
 import { chromium } from "playwright-core";
 import { examples } from "../portal.ts";
-import { BackHandler } from "./native-stub.js";
+import { BackHandler, screen } from "./native-stub.js";
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -162,6 +162,15 @@ async function renderApp(t, origin, transport) {
     find,
     press,
     records,
+    headerWords: () => {
+      const bar = all(root.container).find(
+        (n) => n.type === "View" && n.children.some((c) => c.type === "Pressable"),
+      );
+      return all(bar)
+        .filter((n) => n.type === "Text")
+        .map((n) => n.children.join(""))
+        .join(" ");
+    },
     words: () =>
       all(root.container)
         .filter((n) => n.type === "Text")
@@ -188,6 +197,46 @@ test("直接入力、見込みの区別、編集とAndroidの戻る", async (t) 
   );
 });
 
+// 自動スクロールで隠れた項目を押さない。起動時と判定後の表示範囲も確認する。
+async function checkLayout(page) {
+  const problems = await page.evaluate(() => {
+    const errors = [];
+    if (
+      scrollX ||
+      scrollY ||
+      document.documentElement.scrollWidth > innerWidth ||
+      document.documentElement.scrollHeight > innerHeight
+    )
+      errors.push("scroll");
+    const seen = [];
+    for (const el of document.querySelectorAll(
+      "h1, button, #clue, #boxes > div, [role=status]:not(:empty)",
+    )) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const name = el.id || el.tagName;
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) errors.push(name);
+      if (el.matches("button") && (r.width < 44 || r.height < 44)) errors.push(name + " too small");
+      if (seen.some((b) => b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top))
+        errors.push(name + " overlap");
+      seen.push(r);
+    }
+    return errors;
+  });
+  assert.deepEqual(problems, []);
+}
+
+async function tap(page, selector) {
+  const point = await page.locator(selector).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const x = r.x + r.width / 2,
+      y = r.y + r.height / 2;
+    return !el.disabled && el.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+  });
+  assert.ok(point, selector);
+  await page.touchscreen.tap(point.x, point.y);
+}
+
 test("全依頼例を実APIで発行し、親と同梱画面を通して正誤を確認して終了する", { timeout: 45000 }, async (t) => {
   const server = spawn(
     "../../.venv/bin/python",
@@ -211,86 +260,122 @@ uvicorn.Server(config).run(sockets=[sock])
   const origin = "http://127.0.0.1:" + port;
   const browser = await chromium.launch({ executablePath: process.env.BUILDIA_CHROMIUM });
   t.after(() => browser.close());
-  let ticket, lastAnswer, closed;
-  const ui = await renderApp(t, origin, async (url, init) => {
-    const res = await fetch(url, init);
-    assert.equal(init.redirect, "error");
-    assert.equal(init.credentials, "omit");
-    if (init.method === "DELETE") closed = res.status;
-    else if (url.endsWith("/answer")) lastAnswer = [url, { ...init, signal: undefined }];
-    else {
-      const raw = await res.text();
-      ticket = JSON.parse(raw);
-      return new Response(raw, { status: res.status, headers: res.headers });
+  async function play(t, width, height, example, correct) {
+    screen.width = width;
+    screen.height = width > height ? 320 : 844;
+    t.after(() => Object.assign(screen, { width: 390, height: 844 }));
+    let ticket, lastAnswer, closed;
+    const ui = await renderApp(t, origin, async (url, init) => {
+      const res = await fetch(url, init);
+      assert.equal(init.redirect, "error");
+      assert.equal(init.credentials, "omit");
+      if (init.method === "DELETE") closed = res.status;
+      else if (url.endsWith("/answer")) lastAnswer = [url, { ...init, signal: undefined }];
+      else {
+        const raw = await res.text();
+        ticket = JSON.parse(raw);
+        return new Response(raw, { status: res.status, headers: res.headers });
+      }
+      return res;
+    });
+    const wait = async (predicate) => {
+      for (let i = 0; i < 100 && !predicate(); i++) await new Promise((r) => setTimeout(r, 20));
+      assert.ok(predicate());
+    };
+
+    await act(async () => ui.press(example));
+    assert.equal(ui.find("TextInput").value, example);
+    await act(async () => {
+      ui.press("希望を送る");
+      await wait(() => ticket);
+    });
+    const view = ui.find("mock-webview");
+    assert.ok(view);
+    let page;
+    async function receive(type) {
+      await page.waitForFunction(() => queue.length);
+      const data = await page.evaluate(() => queue.shift());
+      assert.equal(JSON.parse(data).type, type);
+      view.onMessage({ nativeEvent: { url: "about:blank", data } });
+      if (type === "choose") await wait(() => view.sent.length === 2);
+      if (type === "close") await wait(() => closed);
     }
-    return res;
-  });
-  const wait = async (predicate) => {
-    for (let i = 0; i < 100 && !predicate(); i++) await new Promise((r) => setTimeout(r, 20));
-    assert.ok(predicate());
-  };
-  for (const example of examples)
-    for (const correct of [true, false]) {
-      ticket = lastAnswer = closed = undefined;
-      await act(async () => ui.press(example));
-      assert.equal(ui.find("TextInput").value, example);
-      await act(async () => {
-        ui.press("希望を送る");
-        await wait(() => ticket);
-      });
-      const view = ui.find("mock-webview");
-      assert.ok(view);
-      const page = await browser.newPage({ viewport: { width: 390, height: 620 } });
+    const send = (i) =>
+      page.evaluate((data) => window.dispatchEvent(new MessageEvent("message", { data })), view.sent[i]);
+    const { problem, mode } = ticket;
+    await act(async () => {
+      page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
+      t.after(() => page.close());
       await page.context().setOffline(true);
       await page.evaluate(() => {
         window.queue = [];
         window.ReactNativeWebView = { postMessage: (data) => queue.push(data) };
       });
       await page.setContent(view.source.html);
-      async function receive(type) {
-        await page.waitForFunction(() => queue.length);
-        const data = await page.evaluate(() => queue.shift());
-        assert.equal(JSON.parse(data).type, type);
-        await act(async () => {
-          view.onMessage({ nativeEvent: { url: "about:blank", data } });
-          if (type === "choose") await wait(() => view.sent.length === 2);
-          if (type === "close") await wait(() => closed);
-        });
-      }
-      const send = (i) =>
-        page.evaluate((data) => window.dispatchEvent(new MessageEvent("message", { data })), view.sent[i]);
       await receive("boot");
-      const { problem, mode } = ticket;
       assert.deepEqual(JSON.parse(view.sent[0]), { problem, mode });
       assert.equal(mode, example === examples[0] ? "pair" : "flip");
       assert.match(ui.words(), /検査合格/);
       assert.doesNotMatch(ui.words(), /返答を待って/);
+      if (width > height) {
+        assert.match(ui.headerWords(), /遊ぶ時間/);
+        if (mode === "flip") assert.match(ui.headerWords(), /持ち時間/);
+      }
       await send(0);
       await receive("ready");
-      assert.equal(ui.records.at(-1).outcome, "ready");
+    });
+    assert.doesNotMatch(ui.words(), /検査合格/);
+    assert.equal(ui.records.at(-1).outcome, "ready");
+    await act(async () => {
+      await checkLayout(page);
       const star = problem.clue.includes("星");
       const right = (problem.choices[1].icon === "star") === star;
       const chooseRight = right === correct;
-      if (mode === "pair") await page.locator("#boxes button").nth(Number(chooseRight)).click();
+      if (mode === "pair")
+        await tap(page, chooseRight ? "#boxes button:last-child" : "#boxes button:first-child");
       else {
-        if (chooseRight) await page.click("#next");
-        await page.click("#confirm");
+        await tap(page, "#next");
+        assert.equal(await page.locator("#prev").isEnabled(), true);
+        if (!chooseRight) await tap(page, "#prev");
+        await tap(page, "#confirm");
       }
       await receive("choose");
+    });
+    await act(async () => {
       assert.equal(JSON.parse(view.sent[1]).correct, correct);
       await send(1);
       await receive("applied");
+    });
+    await act(async () => {
       assert.match(await page.innerText("[role=status]"), correct ? /^正解/ : /^不正解/);
-      await page.click("#close");
+      await checkLayout(page);
+      await tap(page, "#close");
       await receive("close");
-      assert.equal(closed, 204);
-      assert.ok(!JSON.stringify(ui.records).includes(ticket.token));
-      assert.ok(!JSON.stringify(ui.records).includes(example));
-      assert.equal((await fetch(...lastAnswer)).status, 401);
-      assert.equal(ui.find("TextInput").value, example);
-      assert.equal(ui.find("mock-webview"), undefined);
-      await page.close();
+    });
+    assert.equal(closed, 204);
+    assert.ok(!JSON.stringify(ui.records).includes(ticket.token));
+    assert.ok(!JSON.stringify(ui.records).includes(example));
+    assert.equal((await fetch(...lastAnswer)).status, 401);
+    assert.equal(ui.find("TextInput").value, example);
+    assert.equal(ui.find("mock-webview"), undefined);
+  }
+  for (const [width, height] of [
+    [390, 620],
+    [320, 404],
+    [480, 120],
+    [568, 150],
+    [568, 152],
+    [480, 128],
+  ]) {
+    for (const example of examples) {
+      for (const correct of [true, false]) {
+        const mode = example === examples[0] ? "pair" : "flip";
+        await t.test(`${width}×${height} ${mode} ${correct ? "正解" : "不正解"}`, (sub) =>
+          play(sub, width, height, example, correct),
+        );
+      }
     }
+  }
 });
 
 test("接続先がなければ設定の案内を出し、希望を送信しない", async (t) => {

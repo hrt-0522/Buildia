@@ -10,6 +10,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -125,6 +126,8 @@ export function App({
     update();
     return () => clearTimeout(timer);
   }, [p, p.phase]);
+  const { width, height } = useWindowDimensions();
+  const compact = !!p.game && width > height;
   const end = <Button label="終了して戻る" action={() => p.end()} />;
   const edit = <Button label="中断して編集" action={() => p.edit()} />;
   const error = p.error && (
@@ -132,32 +135,38 @@ export function App({
       {messages[p.error]}
     </Text>
   );
-  const budget = p.remaining !== undefined && p.phase !== "done" && (
-    <Text style={s.budget}>
-      持ち時間　残り {Math.floor(p.remaining / 60)} 分 {p.remaining % 60} 秒
+  const remaining = p.remaining;
+  const budget = remaining !== undefined && p.phase !== "done" && (
+    <Text
+      style={compact ? s.clock : s.budget}
+      accessibilityLabel={`持ち時間 残り${Math.floor(remaining / 60)}分${remaining % 60}秒`}
+    >
+      {compact
+        ? `持ち時間\n${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`
+        : `持ち時間　残り ${Math.floor(remaining / 60)} 分 ${remaining % 60} 秒`}
     </Text>
   );
+  const status: Partial<Record<Portal["phase"], string>> = {
+    loading: compact ? "検査合格・あと1〜10秒（仮）\n遊ぶ時間30〜60秒（仮）" : "検査合格・読み込み中",
+    answering: "判定を待っています",
+    done: "冒険の結果",
+  };
   return (
     <SafeAreaProvider>
       <SafeAreaView style={s.safe}>
         <StatusBar barStyle="light-content" />
-        {budget}
+        {!compact && budget}
         {p.game ? (
           <View style={s.fill}>
-            <View style={s.bar}>
-              <Text style={s.barTitle} accessibilityLiveRegion="polite">
-                {p.phase === "loading"
-                  ? "検査合格・読み込み中"
-                  : p.phase === "answering"
-                    ? "判定を待っています"
-                    : p.phase === "done"
-                      ? "冒険の結果"
-                      : "海賊の宝探し"}
+            <View style={[s.bar, compact && s.compactBar]}>
+              <Text style={[s.barTitle, compact && s.compactTitle]} accessibilityLiveRegion="polite">
+                {status[p.phase] ?? "海賊の宝探し"}
               </Text>
+              {compact && budget}
               {p.phase === "loading" && <Button label="編集" action={() => p.edit()} />}
               {end}
             </View>
-            {p.phase === "loading" && (
+            {!compact && p.phase === "loading" && (
               <Text numberOfLines={2} style={s.budget}>
                 遊べるまであと1〜10秒・遊ぶ時間30〜60秒（仮）
               </Text>
@@ -302,5 +311,8 @@ const s = StyleSheet.create({
   error: { fontSize: 17, color: "#902811", fontWeight: "700" },
   budget: { color: sand, textAlign: "center", padding: 6, fontWeight: "700" },
   bar: { flexDirection: "row", alignItems: "center", padding: 8, gap: 8 },
+  compactBar: { paddingVertical: 3 },
+  compactTitle: { fontSize: 14, paddingLeft: 0 },
+  clock: { color: sand, fontWeight: "700", textAlign: "center", fontVariant: ["tabular-nums"] },
   barTitle: { flex: 1, color: sand, fontWeight: "700", fontSize: 17, paddingLeft: 8 },
 });

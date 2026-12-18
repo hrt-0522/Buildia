@@ -23,3 +23,6 @@ export const BackHandler = {
     return { remove() {} };
   },
 };
+
+export const screen = { width: 390, height: 844 };
+export const useWindowDimensions = () => screen;

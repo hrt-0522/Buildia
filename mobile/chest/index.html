@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>海賊の宝箱</title>
+  <link rel="stylesheet" href="chest.css">
+  <script defer src="chest.js"></script>
+</head>
+<body>
+  <header>
+    <h1>海賊の宝箱</h1>
+    <button id="close">閉じる</button>
+  </header>
+  <main hidden>
+    <p id="clue"></p>
+    <section aria-label="宝箱">
+      <button id="prev" aria-label="前の箱">‹</button>
+      <div id="boxes" aria-live="polite"></div>
+      <button id="next" aria-label="次の箱">›</button>
+    </section>
+    <footer>
+      <button id="confirm">この箱に決定</button>
+      <div role="status"></div>
+    </footer>
+  </main>
+  <svg width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="wood" x2="0" y2="1">
+        <stop stop-color="#ffba55"/><stop offset=".25" stop-color="#d46427"/>
+        <stop offset=".48" stop-color="#73281a"/><stop offset=".51" stop-color="#ef8d32"/>
+        <stop offset="1" stop-color="#8a301a"/>
+      </linearGradient>
+      <linearGradient id="gold" x2=".2" y2="1">
+        <stop stop-color="#fff8b2"/><stop offset=".25" stop-color="#ffca46"/>
+        <stop offset=".53" stop-color="#ce651c"/><stop offset=".57" stop-color="#fff18c"/>
+        <stop offset=".84" stop-color="#ffb332"/><stop offset="1" stop-color="#ad501d"/>
+      </linearGradient>
+      <g id="band" fill="url(#gold)" stroke="#472024" stroke-width="3">
+        <path d="M29 17H54Q41 23 43 79V145H21V78Q18 25 29 17Z"/>
+        <g fill="#93461e" stroke-width="2">
+          <circle cx="33" cy="43" r="4"/><circle cx="32" cy="103" r="4"/>
+          <circle cx="32" cy="128" r="4"/>
+        </g>
+        <path d="M25 66Q24 26 32 21M25 91V133" stroke="#fff1a4"/>
+      </g>
+      <g id="chest" stroke-linejoin="round" stroke-linecap="round">
+        <ellipse cx="110" cy="149" rx="105" ry="12" fill="#943e24" opacity=".35"/>
+        <g stroke="#40202a" stroke-width="5">
+          <path fill="#5c2923" d="M18 135H53V151H18ZM167 135H202V151H167Z"/>
+          <path fill="url(#wood)" d="M13 76Q11 15 41 15H179Q209 15 207 76L201 139H19Z"/>
+          <path stroke="#642318" stroke-width="3" d="M18 36H202M14 55H206M18 103H202M18 122H202"/>
+          <path stroke="#ffb650" stroke-width="2" fill="none" d="M51 23H169M49 39H173M59 46Q98 42 126 47T179 46M51 59H167M47 106H174M43 125H175M55 132Q77 127 85 132M146 115L172 112"/>
+          <path fill="url(#gold)" d="M14 134H206V145H14Z"/>
+          <use href="#band"/><use href="#band" transform="translate(220) scale(-1 1)"/>
+          <path fill="url(#gold)" d="M10 69H210V87H10Z"/>
+          <path stroke="#fff8ba" stroke-width="3" d="M17 74H202"/>
+          <circle fill="url(#gold)" cx="110" cy="83" r="46"/>
+          <circle fill="#163751" cx="110" cy="83" r="36" stroke-width="3"/>
+          <path fill="none" stroke="#497589" stroke-width="2" d="M79 84A31 31 0 0 1 106 52"/>
+        </g>
+        <path fill="#fffddb" d="M186 2L190 18L203 22L190 25L186 41L182 25L169 22L182 18Z"/>
+      </g>
+      <path id="star" fill="#ffe474" stroke="#ffb62e" stroke-width="2" stroke-linejoin="round" d="M110 54L119 73L139 76L124 90L128 110L110 100L92 110L96 90L81 76L101 73Z"/>
+      <path id="moon" fill="#fff7bf" d="M119 56A28 28 0 1 0 137 92A23 23 0 0 1 119 56Z"/>
+    </defs>
+  </svg>
+  <template>
+    <svg viewBox="0 0 220 164" aria-hidden="true">
+      <use href="#chest"/><use class="mark"/>
+    </svg>
+    <span></span>
+  </template>
+</body>
+</html>

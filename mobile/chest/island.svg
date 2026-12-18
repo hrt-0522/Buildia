@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#136399"/><stop offset=".52" stop-color="#51cbe4"/><stop offset="1" stop-color="#fff0bd"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#086999"/><stop offset=".35" stop-color="#00acbb"/><stop offset="1" stop-color="#a0f5d4"/>
+    </linearGradient>
+    <linearGradient id="sand" x2=".15" y2="1">
+      <stop stop-color="#ffe6a2"/><stop offset=".62" stop-color="#f8c56d"/><stop offset="1" stop-color="#e69451"/>
+    </linearGradient>
+    <g id="palm">
+      <path fill="#713834" d="M-7 1Q12-51-4-97Q24-57 6 2Z"/>
+      <path fill="none" stroke="#c7723b" stroke-width="5" d="M-1 0L3-14M4-18L7-34M7-38V-55M6-58L2-75"/>
+      <path fill="#095351" d="M-2-90Q-38-132-72-89L-45-98L-51-90Q-19-101-6-86Q-56-94-54-43L-38-60L-39-68L-34-63L-5-84Q-30-58-12-31L-1-78Q19-72 37-46L36-61L46-50Q44-86 4-91Q26-100 61-81L57-92L72-83Q50-124 0-98Q15-130 33-129Q5-144-2-112Q-13-146-44-136Z"/>
+      <path fill="#39a852" d="M-3-93Q-42-130-72-89Q-44-111-3-93M2-94Q48-127 72-83Q45-109 2-94M-4-89Q-52-88-54-43Q-37-83-4-89M-2-96Q-9-146-44-136Q-15-122-2-96M5-89Q41-83 46-50Q26-81 5-89"/>
+      <path fill="#94cf50" d="M-64-98Q-37-121-12-99Q-39-113-64-98M13-102Q42-119 60-96Q40-111 13-102"/>
+      <circle cx="-4" cy="-84" r="6" fill="#57272a"/><circle cx="5" cy="-82" r="6" fill="#924229"/>
+    </g>
+    <path id="cloud" fill="#fffce0" d="M0 0Q6-16 28-15Q30-39 59-32C73-83 137-57 134-24Q163-36 169-12Q192-15 200 0Z"/>
+    <path id="wave" d="M0 0Q15 4 30 0T60 0M23 7H44" stroke="#c3fff1" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <g id="leaf">
+      <path fill="#105753" d="M0 0Q-25-47 5-94Q32-57 0 0"/>
+      <path fill="#258569" d="M0 0L5-94Q32-57 0 0"/>
+      <path stroke="#85bb60" stroke-width="2" d="M0 0L5-87"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H400V380H0Z"/>
+  <g>
+  <circle cx="254" cy="294" r="63" fill="#fff0ad" opacity=".38"/>
+  <circle cx="254" cy="294" r="45" fill="#fff6c5"/>
+  </g>
+  <use href="#cloud" x="-72" y="286"/><use href="#cloud" x="281" y="310"/>
+  <use href="#cloud" transform="translate(142 329) scale(.55 .45)"/>
+  <path d="M135 260q11-4 16 7q3-13 16-14m-2 30q6-4 11 3q2-8 10-8m100-39q6-5 11 2q3-8 11-7" fill="none" stroke="#20516a" stroke-width="3" stroke-linecap="round"/>
+  <path fill="#60b4b1" d="M0 374L31 305L46 301L77 337L101 310L154 367L200 349L258 372L326 315L346 327L400 295V383H0Z"/>
+  <path fill="url(#sea)" d="M0 367H400V570H0Z"/>
+  <path fill="#fff" opacity=".65" d="M0 368H400V371H0ZM176 378H328L229 381L297 385H208L243 388H187L275 392L180 396L238 389Z"/>
+  <path fill="#127565" d="M0 339Q12 312 22 328Q41 317 52 341Q89 329 97 370H0"/>
+  <path fill="#094956" d="M400 335Q385 302 361 339Q325 311 309 363Q285 359 277 384H400Z"/>
+  <path fill="#41a54e" d="M400 355Q377 330 355 349Q331 323 312 365Q342 346 358 363Z"/>
+  <path fill="#ffe195" d="M0 358Q93 353 133 384H0ZM400 372Q314 366 262 387H400Z"/>
+  <use href="#palm" transform="translate(65 364) rotate(14) scale(.74)"/>
+  <use href="#palm" transform="translate(343 378) rotate(-14) scale(.64)"/>
+  <use href="#palm" transform="translate(375 377) rotate(14) scale(.44)"/>
+  <!-- 沖を行く帆船 -->
+  <g transform="translate(165 385)" stroke-linejoin="round">
+    <path stroke="#4c2a29" stroke-width="3" d="M0 0V-93M-27-66H23M-35-38H30M-32-3L-57-20"/>
+    <path fill="#492535" d="M0-92Q17-102 31-91L21-86L29-80Q10-88 0-78Z"/>
+    <path stroke="#ffeec0" stroke-width="2" d="M9-92L17-86M17-93L9-85"/>
+    <path fill="#fffae0" stroke="#b56a46" d="M-26-66H22Q11-51 25-41Q0-47-31-41Q-23-51-26-66ZM-34-38H28Q23-26 37-12Q6-19-40-12Q-30-26-34-38ZM-29-59L-54-20L-40-23Z"/>
+    <path fill="#d95134" d="M-14-65H-4L-5-45L-16-44ZM-19-37H-5V-16L-23-15ZM8-37H19L25-15L10-16Z"/>
+    <path fill="#602c28" d="M-47-12Q-9-2 43-15L31 4H-30Z"/>
+    <path stroke="#ffb534" stroke-width="3" d="M-39-7Q0 0 39-9"/>
+  </g>
+  <use href="#wave" x="130" y="390"/><use href="#wave" x="22" y="402"/>
+  <use href="#wave" x="224" y="410"/><use href="#wave" x="313" y="399"/>
+  <use href="#wave" x="96" y="429"/><use href="#wave" x="265" y="450"/>
+  <path fill="#fffce3" d="M0 432Q54 478 146 463T295 480Q353 485 400 446V580H0Z"/>
+  <path fill="url(#sand)" d="M0 450Q64 486 142 476T306 490Q374 486 400 462V800H0Z"/>
+  <path stroke="#b76a34" opacity=".67" stroke-width="3" stroke-dasharray="6 9" stroke-linecap="round" fill="none" d="M26 788C41 696 186 798 207 731S120 700 169 743S291 708 329 724"/>
+  <path stroke="#b84428" stroke-width="7" stroke-linecap="round" d="M321 713L345 731M322 733L343 709"/>
+  <path stroke="#d59241" stroke-width="4" stroke-linecap="round" d="M13 502h11m9 7h7m125-7h8m165 19h18M75 699h18m5-8h6m151 74h10m14-6h3"/>
+  <use href="#leaf" transform="translate(5 811) rotate(5) scale(1.6)"/>
+  <use href="#leaf" transform="translate(5 811) rotate(35)"/>
+  <use href="#leaf" transform="translate(5 811) rotate(64) scale(1.3)"/>
+  <use href="#leaf" transform="translate(399 811) rotate(-8) scale(1.5)"/>
+  <use href="#leaf" transform="translate(399 811) rotate(-48)"/>
+</svg>

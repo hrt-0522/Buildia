@@ -31,3 +31,4 @@ export function ScrollView({ ref, ...props }) {
   React.useImperativeHandle(ref, () => ({ scrollTo: (point) => { scroll.current = point; } }));
   return React.createElement("ScrollView", { ...props, scroll });
 }
+export const getRandomValues = (bytes) => crypto.getRandomValues(bytes);

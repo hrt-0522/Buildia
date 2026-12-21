@@ -237,7 +237,7 @@ test("回答時間切れからの再送中、遅れて届く初回の判定を�
 test("配布版の互換表どおりに React とネイティブ依存を一つずつ解決する", () => {
   const { packages } = JSON.parse(readFileSync("package-lock.json"));
   const versions = JSON.parse(readFileSync("node_modules/expo/bundledNativeModules.json"));
-  for (const name of ["react", "react-native", "react-native-webview", "react-native-safe-area-context"]) {
+  for (const name of ["react", "expo-crypto", "react-native", "react-native-webview", "react-native-safe-area-context"]) {
     assert.deepEqual(
       Object.keys(packages).filter((path) => path.endsWith("node_modules/" + name)),
       ["node_modules/" + name],

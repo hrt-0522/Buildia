@@ -93,7 +93,7 @@ uv run uvicorn buildia.portal_api:app --host 127.0.0.1 --port 8791 --workers 1 -
 
 **部品の提案（#287）**。[ADR 0072](adr/0072-puzzle-composer.md) に従う。「サクッと」は短い1問の希望として読む。「月の箱を探す」「星の箱を探したい」は探す印を固定する。「1枚ずつめくって決めたい」は flip に固定する。条件の重複や読み残しは 422 で止める。
 
-開発時は [ADR 0073](adr/0073-puzzle-inference.md) の推論先を別に起動できる。準備と実測値は `notes/puzzle-benchmark.md` にある。
+開発時は [ADR 0073](adr/0073-puzzle-inference.md) の推論先を別に起動できる。[ADR 0074](adr/0074-puzzle-grammar.md) に従い、この推論先は指定の印と操作を守り、横並びとタップ、1枚表示とめくる操作をそれぞれ一組として生成する。準備と実測値は `notes/puzzle-benchmark.md` にある。
 
 既定では推論に接続しない。同じサーバー上に、外部へ転送せず、鍵なしで構造化応答を返せる OpenAI 互換の推論サーバーがある場合だけ、次のように起動できる。例の 8792 と local は待受ポートと配置済みのモデル名に替える。モデルの取得は行わない。
 

@@ -15,7 +15,7 @@
 | 文書の一覧（32 本の標準の型） | `docs/documents.md` | 人と AI |
 | 実装計画と進み具合 | `notes/plan.md` | AI |
 | スパイクの結果 | `notes/spikes.md` | AI |
-| 海賊の1問の比較手順・SmolLM2 の隔離起動（開発用、通常の検査では取得しない） | [ルールと推論の比較](notes/puzzle-benchmark.md) | AI |
+| 海賊の1問の比較・SmolLM2 の隔離起動と画面試験（開発用、通常の検査では取得しない） | [ルールと推論の比較](notes/puzzle-benchmark.md) | AI |
 
 作業を始める前に、GitHub の Issue（ラベル `段`）で、今どの段が開いているかを確かめる。段と Issue の対応は `notes/plan.md` の「進み具合」にある。
 

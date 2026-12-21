@@ -1,4 +1,4 @@
-"""#291 専用。検証済みの GGUF を 1 個だけ読み、同時に 1 問だけ処理する。"""
+"""#299 開発専用。検証済みの GGUF を 1 個だけ読み、同時に 1 問だけ処理する。"""
 
 import argparse
 import contextlib
@@ -7,31 +7,48 @@ import json
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib import import_module
+from itertools import count
 from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from buildia.puzzle_composer import Conditions, Plan, _request, _unique
+from buildia.puzzle_composer import ICONS, Conditions, Plan, _request, _unique
 
 MODEL = "smollm2-135m"
 DIGEST = "ed5fa30c487b282ec156c29062f1222e5c20875a944ac98289dbd242e947f747"
 Predict = Callable[[Conditions], str]
 
 
+def grammar(case: Conditions) -> str:
+    """GBNF の各枝は成立する1問全体。リクエストの文字列は文法に埋め込まない。"""
+    choices = []
+    for left in ICONS:
+        for target in ICONS:
+            for single in (False, True):
+                plan = Plan(
+                    version=1,
+                    component="chestChoice",
+                    left=left,
+                    target=target,
+                    layout="single" if single else "pair",
+                    action="flip" if single else "tap",
+                )
+                if plan.matches(case):
+                    choices.append(json.dumps(plan.model_dump_json()))
+    return "root ::= " + " | ".join(choices)
+
+
 def load(path: Path) -> Predict:
     with path.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != DIGEST:
             raise ValueError("GGUF SHA-256 mismatch")
-    # 開発用の隔離環境だけに入れる。文法は要求本文から組み立てない。
+    # 開発用の隔離環境だけに入れる。文法に使うのは検証済みの条件だけ。
     llama = import_module("llama_cpp")
     model = llama.Llama(model_path=str(path), n_ctx=1024, n_threads=4, n_threads_batch=4, verbose=False)
-    schema = Plan.model_json_schema()
-    # 先に希望の印を選ばせる。左右の配置に引きずられないようにする。
-    order = ["target", "left", "layout", "action", "component", "version"]
-    schema["properties"] = {key: schema["properties"][key] for key in order}
-    grammar = llama.LlamaGrammar.from_json_schema(json.dumps(schema), verbose=False)
+    seeds = count(299)
 
     def predict(case: Conditions) -> str:
+        allowed = llama.LlamaGrammar.from_string(grammar(case), verbose=False)
         prompt = (
             "<|im_start|>system\nYou are a JSON assistant. Create a pirate chest puzzle. "
             "Choose a left icon (moon or star). Use the requested target. "
@@ -40,7 +57,8 @@ def load(path: Path) -> Predict:
             f"<|im_start|>user\nMode: {case.mode or 'any'}. Target: {case.target or 'any'}.<|im_end|>\n"
             "<|im_start|>assistant\n"
         )
-        result = model(prompt, grammar=grammar, max_tokens=128, temperature=0, seed=291)
+        # 逐次処理で同じ順の試行を再現できるよう、生成ごとに seed を進める。
+        result = model(prompt, grammar=allowed, max_tokens=128, temperature=2.5, top_p=1.0, min_p=0.0, seed=next(seeds))
         choice = result["choices"][0]
         if choice["finish_reason"] != "stop":
             raise ValueError("incomplete")

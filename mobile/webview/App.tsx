@@ -14,6 +14,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { getRandomValues } from "expo-crypto";
+import { IslandWebView } from "./IslandWebView";
+import { isGroup, islandExample } from "./islands.ts";
 import { ChestWebView, type ChestHandle } from "./ChestWebView";
 import { Portal, examples, type Measurement } from "./portal";
 import type { Transport } from "./api";
@@ -28,7 +31,7 @@ const messages = {
   network: "通信が途切れました。接続を確認してください。",
   busy: "ただいま混み合っています。少し待ってお試しください。",
   invalid: "返答の形式を確認できませんでした。",
-  display: "宝箱の画面を開けませんでした。",
+  display: "作品の画面を開けませんでした。",
   unsupported: "この希望にはまだ対応していません。安全な依頼例に変更できます。",
   expired: "問題の有効期限が切れました。",
   conflict: "別の回答がすでに確定しています。",
@@ -75,7 +78,7 @@ function Estimate({ portal: p }: { portal: Portal }) {
       </Text>
       <Text style={s.copy}>
         遊べるまでの目安（仮）　{p.elapsed < 30 ? "送信から1〜30秒" : "予想より長引いています"}
-        {"\n"}遊ぶ時間（仮）　約30〜60秒
+        {"\n"}遊ぶ時間（仮）　{p.group ? "4人で約3〜4分" : "約30〜60秒"}
       </Text>
       <Text style={s.small}>送信から {p.elapsed} 秒経過　／　最長60秒</Text>
     </View>
@@ -108,6 +111,7 @@ export function App({
         refresh,
         (result) => ref.current?.result(result) ?? false,
         record,
+        () => getRandomValues(new Uint8Array(32)),
       ),
   );
   useEffect(() => {
@@ -132,7 +136,9 @@ export function App({
     return () => clearTimeout(timer);
   }, [p, p.phase]);
   const { width, height } = useWindowDimensions();
-  const compact = !!p.game && width > height;
+  const compact = !!(p.game || p.island) && width > height;
+  const group = isGroup(draft);
+  const name = group ? "5つの島と宝の地図" : "海賊の宝探し";
   const end = <Button label="終了して戻る" action={() => p.end()} />;
   const edit = <Button label="中断して編集" action={() => p.edit()} />;
   const failed = p.phase === "failed";
@@ -142,7 +148,11 @@ export function App({
   };
   const error = p.error && (
     <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={s.error}>
-      {messages[p.error]}
+      {p.cannotResume && p.error !== "budget"
+        ? "この地図は再開できません。終了して入力に戻ってください。"
+        : group && p.error === "unsupported"
+          ? "4人でスマホ1台を回す無音の謎解きに対応しています。希望を確認してください。"
+          : messages[p.error]}
     </Text>
   );
   const remaining = p.remaining;
@@ -157,8 +167,12 @@ export function App({
     </Text>
   );
   const status: Partial<Record<Portal["phase"], string>> = {
-    loading: compact ? "検査合格・あと1〜10秒（仮）\n遊ぶ時間30〜60秒（仮）" : "検査合格・読み込み中",
-    answering: "判定を待っています",
+    loading: group
+      ? "検査合格・読み込み中\n遊ぶ時間 約3〜4分（仮）"
+      : compact
+        ? "検査合格・あと1〜10秒（仮）\n遊ぶ時間30〜60秒（仮）"
+        : "検査合格・読み込み中",
+    answering: p.island && p.island.view.turn < 5 ? "手掛かりを確認中" : "判定を待っています",
     done: "冒険の結果",
   };
   return (
@@ -166,27 +180,37 @@ export function App({
       <SafeAreaView style={s.safe}>
         <StatusBar barStyle="light-content" />
         {!compact && budget}
-        {p.game ? (
+        {p.game || p.island ? (
           <View style={s.fill}>
             <View style={[s.bar, compact && s.compactBar]}>
               <Text style={[s.barTitle, compact && s.compactTitle]} accessibilityLiveRegion="polite">
-                {status[p.phase] ?? "海賊の宝探し"}
+                {status[p.phase] ?? name}
               </Text>
               {compact && budget}
-              {p.phase === "loading" && <Button label="編集" action={() => p.edit()} />}
+              {(p.phase === "loading" || (p.island && p.canEdit)) && (
+                <Button label="編集" action={() => p.edit()} />
+              )}
               {end}
             </View>
-            {!compact && p.phase === "loading" && (
+            {!group && !compact && p.phase === "loading" && (
               <Text numberOfLines={2} style={s.budget}>
                 遊べるまであと1〜10秒・遊ぶ時間30〜60秒（仮）
               </Text>
             )}
-            <ChestWebView ref={ref} {...p.game} />
+            {p.island ? (
+              <IslandWebView key={p.island.keyId} game={p.island} />
+            ) : (
+              p.game && <ChestWebView ref={ref} {...p.game} />
+            )}
             {p.phase === "resend" && (
               <ScrollView style={{ maxHeight: "45%", backgroundColor: sand }} contentContainerStyle={s.panel}>
                 {error}
-                <Text style={s.copy}>{p.prompt}</Text>
-                <Button primary label="同じ回答を再送" action={() => void p.retry()} />
+                {!p.island && <Text style={s.copy}>{p.prompt}</Text>}
+                <Button
+                  primary
+                  label={p.island ? "同じ選択を再送" : "同じ回答を再送"}
+                  action={() => void p.retry()}
+                />
               </ScrollView>
             )}
           </View>
@@ -202,11 +226,13 @@ export function App({
                 <View style={s.chest} accessible={false}>
                   <View style={s.lock} />
                 </View>
-                <Text style={s.eyebrow}>BUILDIA　／　ひとりで遊ぶ</Text>
+                <Text style={s.eyebrow}>BUILDIA　／　{group ? "4人で遊ぶ" : "1人・4人で遊ぶ"}</Text>
                 <Text accessibilityRole="header" style={s.title}>
-                  海賊の宝探し
+                  {name}
                 </Text>
-                <Text style={s.white}>月と星、宝の隠れた箱はどっち？</Text>
+                <Text style={s.white}>
+                  {group ? "4つの手掛かりで宝の島を見つけよう" : "月と星、宝の隠れた箱はどっち？"}
+                </Text>
               </View>
               <View
                 style={s.panel}
@@ -218,19 +244,24 @@ export function App({
                   <>
                     {error}
                     <Text style={s.heading}>どんなふうに遊びたい？</Text>
-                    <Text style={s.copy}>1人用・無音・1問。探したい印や箱の選び方を書いてください。</Text>
+                    <Text style={s.copy}>
+                      {group
+                        ? "4人用・無音・スマホ1台。初回送信から5分です。"
+                        : "1人用・無音・1問の宝探し、または4人で1台を回す謎解き。"}
+                    </Text>
                     <TextInput
+                      editable={!p.cannotResume}
                       multiline
                       maxLength={200}
                       value={draft}
                       onChangeText={changeDraft}
                       accessibilityLabel="遊びたい内容"
-                      placeholder="例　月の箱を探したい"
+                      placeholder={group ? "例　4人で謎解きがしたい" : "例　月の箱を探したい"}
                       placeholderTextColor="#586f78"
                       style={s.input}
                       textAlignVertical="top"
                     />
-                    {p.error !== "budget" && (
+                    {p.error !== "budget" && !p.cannotResume && (
                       <>
                         {failed && p.error !== "unsupported" && (
                           <Button primary label="もう一度頼む" action={() => void p.retry()} />
@@ -240,7 +271,7 @@ export function App({
                             ? "希望を書き直すか、安全な例に変更してください。"
                             : "例を選ぶと下書きに入ります。まだ送信されません。"}
                         </Text>
-                        {examples.map((example) => (
+                        {[islandExample, ...examples].map((example) => (
                           <Button
                             key={example}
                             label={failed ? "例に変更　" + example : example}

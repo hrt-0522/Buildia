@@ -1,0 +1,374 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+body {
+  margin: 0;
+  background: #0e829c;
+  color: #103d53;
+  font:
+    700 16px/1.35 system-ui,
+    sans-serif;
+  text-align: center;
+}
+button {
+  touch-action: manipulation;
+  cursor: pointer;
+  appearance: none;
+  border: 0;
+  font: inherit;
+  min-height: 44px;
+  min-width: 44px;
+}
+button:focus-visible {
+  outline: 3px solid #ffcb37;
+  outline-offset: 2px;
+}
+main {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse at 25% 30%, #37c6ca, transparent 60%), linear-gradient(145deg, #167fa0, #065984);
+}
+.map {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  flex: 1;
+  min-height: 146px;
+  max-height: 500px;
+}
+.sea,
+.sea svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.isle {
+  position: absolute;
+  width: 36%;
+  height: 33%;
+  padding: 0;
+  border-radius: 46%;
+  background: none;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+}
+.isle > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pair {
+  position: absolute;
+  inset: 1% 12% 36%;
+  display: flex;
+  justify-content: center;
+  filter: drop-shadow(0 2px 0 #fff7ca);
+}
+.pair svg {
+  width: 50%;
+  height: 100%;
+}
+.isle b {
+  position: absolute;
+  bottom: 4%;
+  background: #113754;
+  border: 2px solid #ffefac;
+  color: white;
+  font: 900 clamp(14px, 3vh, 22px)/1.1 system-ui;
+  min-width: 1.65em;
+  padding: 0.08em 0.25em;
+  border-radius: 40px;
+}
+#isle-A {
+  left: 23%;
+  top: 17%;
+}
+#isle-B {
+  left: 77%;
+  top: 17%;
+}
+#isle-C {
+  left: 50%;
+  top: 50%;
+}
+#isle-D {
+  left: 23%;
+  top: 83%;
+}
+#isle-E {
+  left: 77%;
+  top: 83%;
+}
+.selected {
+  background: #ffe05a;
+  box-shadow: 0 0 0 3px white;
+}
+.selected b {
+  background: #ac3720;
+}
+.treasure {
+  background: #ffd441;
+  box-shadow: 0 0 14px 4px #ffe084;
+}
+.result .selected:not(.treasure) {
+  box-shadow: none;
+  background: none;
+}
+.panel {
+  width: 100%;
+  max-width: 580px;
+  background: #fff5d8;
+  border-top: 4px solid #f4c169;
+  border-radius: 30px 30px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(7px, 2vh, 16px);
+  padding: clamp(10px, 3vh, 24px) 10px;
+}
+h1,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(17px, 5vw, 26px);
+  letter-spacing: 0.015em;
+  font-weight: 900;
+}
+p {
+  font-size: clamp(13px, 3.65vw, 18px);
+  line-height: 1.6;
+}
+.panel button,
+.hint {
+  border-radius: 20px;
+  background: #b63e26;
+  color: white;
+  width: min(92%, 350px);
+  min-height: clamp(46px, 9vh, 68px);
+  font-size: 18px;
+  font-weight: 850;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-shadow: 0 4px #74291f;
+}
+.hint {
+  color: #165573;
+  background: #ffe6a3;
+  box-shadow: none;
+  font-size: 16px;
+}
+.options,
+.proofs {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.options button {
+  width: 44%;
+  background: #fffefa;
+  color: #133b52;
+  border: 2px solid #226579;
+  box-shadow: 0 4px #135065;
+}
+.options svg {
+  width: clamp(32px, 8vh, 68px);
+}
+.panel button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.options button:active {
+  background: #ffe6a3;
+}
+.proofs span,
+.handoff b {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(38px, 9vh, 64px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 19px;
+  color: #806345;
+  border: 2px dashed #c7aa75;
+  background: #f8eac4;
+}
+.proof svg {
+  width: 92%;
+  height: 92%;
+}
+.proofs .proof {
+  background: white;
+  border: 2px solid #227971;
+}
+small {
+  position: absolute;
+  bottom: -3px;
+  left: -4px;
+  color: white;
+  background: #175668;
+  border-radius: 50%;
+  font: 800 12px/17px system-ui;
+  width: 17px;
+}
+.proofs .current,
+.handoff b {
+  background: #14576d;
+  color: white;
+  border: 2px solid #f9b743;
+}
+/* 読み順は見出しの次。見た目は「渡す」の位置と重ならない上側に置く。 */
+#receive {
+  order: -1;
+}
+.handoff {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (orientation: portrait) and (max-height: 500px) {
+  .panel {
+    padding: 9px;
+    gap: 6px;
+  }
+  h1 {
+    font-size: 17px;
+  }
+  .panel button,
+  .hint {
+    min-height: 44px;
+  }
+}
+@media (orientation: landscape) {
+  main {
+    flex-direction: row;
+  }
+  .map {
+    height: 100%;
+    max-height: 100%;
+  }
+  .panel {
+    width: 43%;
+    height: 100%;
+    padding: 6px;
+    gap: clamp(4px, 3vh, 14px);
+    border: 0;
+    border-left: 3px solid #f4c169;
+    border-radius: 20px 0 0 20px;
+  }
+  h1 {
+    font-size: clamp(14px, 3vw, 22px);
+  }
+  p,
+  .hint {
+    font-size: clamp(12px, 2.2vw, 17px);
+    line-height: 1.35;
+  }
+  .panel button,
+  .hint {
+    min-height: 44px;
+    font-size: clamp(14px, 2.8vw, 18px);
+  }
+  .options,
+  .proofs {
+    gap: 6px;
+  }
+  .options button {
+    width: 48%;
+    padding: 0;
+    gap: 1px;
+  }
+  .proofs span,
+  .handoff b {
+    width: clamp(28px, 18vh, 56px);
+    font-size: 15px;
+  }
+  .isle b {
+    bottom: 0;
+    font-size: clamp(12px, 6vh, 19px);
+    border-width: 1px;
+  }
+  .result .proofs {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 220px) {
+  .map {
+    height: 95%;
+    min-height: 0;
+  }
+  .isle {
+    width: 32%;
+    height: 48%;
+  }
+  #isle-A {
+    left: 17%;
+    top: 25%;
+  }
+  #isle-B {
+    left: 50%;
+    top: 25%;
+  }
+  #isle-C {
+    left: 83%;
+    top: 25%;
+  }
+  #isle-D {
+    left: 33%;
+    top: 75%;
+  }
+  #isle-E {
+    left: 67%;
+    top: 75%;
+  }
+  .sea svg {
+    object-fit: cover;
+  }
+  .sea svg > g,
+  .sea svg > path {
+    display: none;
+  }
+  .panel {
+    padding: 4px;
+    gap: 4px;
+  }
+  .panel button {
+    box-shadow: 0 2px #74291f;
+  }
+  .options button {
+    box-shadow: 0 2px #135065;
+  }
+}
+@media (orientation: landscape) and (max-height: 140px) {
+  .intro p {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .intro .panel {
+    gap: 2px;
+  }
+  .proofs span,
+  .handoff b {
+    width: 26px;
+  }
+  small {
+    font-size: 10px;
+    line-height: 13px;
+    width: 13px;
+  }
+}

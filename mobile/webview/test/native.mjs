@@ -19,12 +19,13 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const hooks = registerHooks({
   resolve(name, context, next) {
     if (
+      name === "expo-crypto" ||
       name === "react-native" ||
       name === "react-native-webview" ||
       name === "react-native-safe-area-context"
     )
       return { shortCircuit: true, url: new URL("./native-stub.js", import.meta.url).href };
-    if (name === "./ChestWebView") return next(name + ".tsx", context);
+    if (name === "./IslandWebView" || name === "./ChestWebView") return next(name + ".tsx", context);
     if (name === "./portal" || name === "./session" || name === "./bundle")
       return next(name + ".ts", context);
     return next(name, context);
@@ -778,4 +779,280 @@ pirate_puzzle.generate = altered
     await t.test("配布前 " + marker, (sub) => checkBlocked(sub, blocked, "generation"));
     await t.test("端末 " + marker, (sub) => checkBlocked(sub, origin, "invalid", marker));
   }
+});
+
+const islandsPrompt = "4人で5分、無音の謎解き。スマホは1台";
+test("島の依頼例は下書きだけ。複数台は変更しない", async (t) => {
+  const origin = await startApi(t);
+  let calls = 0;
+  const ui = await renderApp(t, origin, (...args) => {
+    calls++;
+    return fetch(...args);
+  });
+  await act(async () => ui.press(islandsPrompt));
+  assert.equal(ui.find("TextInput").value, islandsPrompt);
+  assert.equal(calls, 0);
+  const prompt = "4人で謎解き。スマホは2台";
+  await act(async () => ui.find("TextInput").onChangeText(prompt));
+  await act(async () => {
+    ui.press("希望を送る");
+    await wait(() => ui.records.length);
+  });
+  assert.equal(ui.find("mock-webview"), undefined);
+  assert.equal(ui.find("TextInput").value, prompt);
+  assert.match(ui.words(), /1台/);
+});
+
+test("島の実API、親とオフライン画面", async (t) => {
+  const origin = await startApi(t);
+  const browser = await chromium.launch({ executablePath: process.env.BUILDIA_CHROMIUM });
+  t.after(() => browser.close());
+  for (const [width, height, prompt, win] of [
+    [390, 620, islandsPrompt, true],
+    [320, 404, "4人で5分、声を出さずに遊べる謎解き", false],
+    [568, 180, "四人で謎解きがしたい", true],
+    [480, 150, islandsPrompt, false],
+    [480, 120, islandsPrompt, true],
+  ])
+    await t.test(width + "×" + height, async (sub) => {
+      screen.width = width;
+      screen.height = width > height ? 320 : 844;
+      sub.after(() => Object.assign(screen, { width: 390, height: 844 }));
+      let closed, latest, lost, recovered;
+      const calls = [];
+      const ui = await renderApp(sub, origin, async (url, init) => {
+        assert.ok(url.startsWith(origin + "/api/v1/portal/islands"));
+        assert.equal(init.redirect, "error");
+        assert.equal(init.credentials, "omit");
+        calls.push(init.method);
+        const response = await fetch(url, init);
+        if (init.method === "DELETE") closed = response.status;
+        else latest = await response.clone().json();
+        // サーバーが判定を確定した直後に一度だけ返答を落とす。
+        if (width === 320 && latest?.view?.correct !== undefined && url.endsWith("/moves")) {
+          if (!lost) {
+            lost = init.body;
+            throw new TypeError("offline");
+          }
+          recovered = init.body === lost;
+        }
+        return response;
+      });
+      if (prompt === islandsPrompt) await act(async () => ui.press(prompt));
+      else await act(async () => ui.find("TextInput").onChangeText(prompt));
+      assert.equal(calls.length, 0);
+      const start = performance.now();
+      await act(async () => {
+        ui.press("希望を送る");
+        await wait(() => latest?.view || ui.records.length);
+      });
+      assert.deepEqual(calls, ["POST", "PUT"]);
+      const view = ui.find("mock-webview");
+      assert.ok(view);
+      assert.equal(view.domStorageEnabled, false);
+      assert.equal(view.allowFileAccess, false);
+      assert.equal(view.mediaCapturePermissionGrantType, "deny");
+      assert.equal(view.onShouldStartLoadWithRequest({ url: "https://example.org" }), false);
+      const page = await browser.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true });
+      sub.after(() => page.close());
+      await page.context().setOffline(true);
+      const traffic = [];
+      page.on("request", () => traffic.push(1));
+      await page.evaluate(() => {
+        window.queue = [];
+        window.ReactNativeWebView = { postMessage: (data) => queue.push(data) };
+      });
+      await page.setContent(view.source.html);
+      const receive = async (type) => {
+        await page.waitForFunction(() => queue.length, null, { timeout: 2000 });
+        const data = await page.evaluate(() => queue.shift());
+        assert.equal(JSON.parse(data).type, type);
+        const n = view.sent.length;
+        await act(async () => {
+          await view.onMessage({ nativeEvent: { url: "about:blank", data } });
+          if (type === "boot") await wait(() => view.sent.length > n);
+          if (type === "close") await wait(() => closed);
+        });
+        if (type === "choose" && lost && !recovered) {
+          await act(async () => {
+            ui.press("同じ選択を再送");
+            await wait(() => recovered);
+          });
+        }
+        if (view.sent.length > n) {
+          const raw = view.sent.at(-1);
+          assert.doesNotMatch(raw, /token|retry|attempt|treasure|revision|operation|remainingMs/);
+          assert.deepEqual(JSON.parse(raw), latest.view);
+          await page.evaluate((data) => window.dispatchEvent(new MessageEvent("message", { data })), raw);
+        }
+      };
+      const layout = async () => {
+        assert.deepEqual(
+          await page.evaluate(() => {
+            const errors = [];
+            if (
+              document.documentElement.scrollWidth > innerWidth ||
+              document.documentElement.scrollHeight > innerHeight
+            )
+              errors.push("scroll");
+            const seen = [];
+            for (const button of document.querySelectorAll("button")) {
+              const b = button.getBoundingClientRect();
+              if (
+                seen.some((r) => b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top)
+              )
+                errors.push("overlap");
+              seen.push(b);
+              if (
+                b.width < 44 ||
+                b.height < 44 ||
+                b.left < 0 ||
+                b.top < 0 ||
+                b.bottom > innerHeight ||
+                b.right > innerWidth
+              )
+                errors.push(button.id);
+            }
+            return errors;
+          }),
+          [],
+        );
+      };
+      await receive("boot");
+      await receive("ready");
+      assert.match(ui.words(), /持ち時間/);
+      await layout();
+      await tap(page, "#start");
+      const ready = Math.round(performance.now() - start);
+      for (let turn = 1; turn <= 4; turn++) {
+        await layout();
+        assert.equal(await page.locator(".isle").count(), 5);
+        await tap(page, turn % 2 ? "#animal" : "#plant");
+        await receive("choose");
+        await receive("applied");
+        await layout();
+        assert.match(await page.locator("body").innerText(), /宝はない/);
+        if (turn === 4) {
+          await tap(page, "#next");
+        } else {
+          const before = await page.locator("#next").boundingBox();
+          const x = before.x + before.width / 2;
+          const y = before.y + before.height / 2;
+          for (let i = 0; i < 3; i++) await page.touchscreen.tap(x, y);
+          assert.equal(await page.locator("#receive").count(), 1, "渡す連打で受け取りを飛ばさない");
+          await layout();
+          const after = await page.locator("#receive").boundingBox();
+          assert.ok(after.y + after.height <= before.y || before.y + before.height <= after.y);
+          // DOM 置換後の読み始めを画面自身が決める。連打が余白に当たる寸法でも同じ。
+          const heading = page.locator("h1");
+          assert.match(await heading.innerText(), new RegExp((turn + 1) + "人目"));
+          assert.equal(await heading.evaluate((el) => el === document.activeElement), true);
+          assert.equal(await heading.getAttribute("tabindex"), "-1");
+          if (turn === 2) {
+            await page.keyboard.press("Tab");
+            assert.equal(await page.evaluate(() => document.activeElement.id), "receive");
+            await page.keyboard.press("Enter");
+          } else await tap(page, "#receive");
+          assert.match(await page.locator("h1").innerText(), new RegExp((turn + 1) + "人目"));
+        }
+      }
+      const { islands, clues } = latest.view;
+      const answer = islands.find((i) => clues.every((c) => i[c.kind] !== c.mark)).id;
+      assert.equal(await page.locator(".proof").count(), 4);
+      assert.equal(await page.locator(".selected").count(), 0);
+      await layout();
+      await tap(page, "#isle-" + (win ? answer : islands.find((i) => i.id !== answer).id));
+      await tap(page, "#decide");
+      await receive("choose");
+      await receive("resultApplied");
+      await layout();
+      assert.equal(latest.view.correct, win);
+      if (width === 320) assert.ok(recovered);
+      assert.match(await page.locator("body").innerText(), win ? /正解/ : /おしい/);
+      assert.match(await page.locator("body").innerText(), new RegExp(answer + "島"));
+      const elapsed = Math.round(performance.now() - start);
+      sub.diagnostic("送信から開始操作 " + ready + "ms、結果 " + elapsed + "ms");
+      assert.ok(elapsed < 300000);
+      await tap(page, "#close");
+      await receive("close");
+      assert.equal(closed, 204);
+      assert.equal(ui.find("TextInput").value, prompt);
+      assert.deepEqual(traffic, []);
+    });
+});
+
+test("島の隔離画面は送信元と手番を照合し、重複通知では進まない", async (t) => {
+  const origin = await startApi(t);
+  let moves = 0,
+    opened = false;
+  const ui = await renderApp(t, origin, async (url, init) => {
+    if (url.endsWith("/moves")) moves++;
+    const response = await fetch(url, init);
+    if (init.method === "PUT") {
+      await response.clone().text();
+      opened = true;
+    }
+    return response;
+  });
+  await act(async () => ui.press(islandsPrompt));
+  await act(async () => {
+    ui.press("希望を送る");
+    await wait(() => opened);
+  });
+  const frame = ui.find("mock-webview");
+  const send = (message, url = "null") =>
+    frame.onMessage({ nativeEvent: { url, data: JSON.stringify(message) } });
+  await act(async () => {
+    send({ type: "boot" }, "https://example.org");
+    assert.equal(frame.sent.length, 0);
+    send({ type: "boot" });
+    send({ type: "ready", turn: 1 });
+    send({ type: "choose", turn: 2, choice: "animal" });
+    send({ type: "choose", turn: 1, choice: "animal", token: "x" });
+    assert.equal(moves, 0);
+    const message = { type: "choose", turn: 1, choice: "animal" };
+    await Promise.all([send(message), send(message)]);
+  });
+  assert.equal(moves, 1);
+  await act(async () => {
+    frame.onRenderProcessGone();
+  });
+  assert.equal(ui.find("mock-webview"), undefined);
+  await act(async () => send({ type: "close" }));
+  assert.equal(ui.find("TextInput").value, islandsPrompt);
+});
+
+test("島の4人目の証拠の遅い通知を同じ手番5の結果通知に使わない", async (t) => {
+  const origin = await startApi(t);
+  let opened = false;
+  const ui = await renderApp(t, origin, async (url, init) => {
+    const response = await fetch(url, init);
+    if (init.method === "PUT") {
+      await response.clone().text();
+      opened = true;
+    }
+    return response;
+  });
+  await act(async () => ui.press(islandsPrompt));
+  await act(async () => {
+    ui.press("希望を送る");
+    await wait(() => opened);
+  });
+  const frame = ui.find("mock-webview");
+  const send = (message) =>
+    act(async () => {
+      await frame.onMessage({ nativeEvent: { url: "about:blank", data: JSON.stringify(message) } });
+    });
+  await send({ type: "boot" });
+  await send({ type: "ready", turn: 1 });
+  for (let turn = 1; turn <= 4; turn++) {
+    await send({ type: "choose", turn, choice: "animal" });
+    await send({ type: "applied", turn: turn + 1 });
+  }
+  await send({ type: "choose", turn: 5, choice: "A" });
+  assert.equal(frame.sent.length, 6);
+  await send({ type: "applied", turn: 5 });
+  assert.equal(ui.records.filter((m) => m.outcome === "applied").length, 4);
+  await send({ type: "resultApplied", turn: 5 });
+  assert.equal(ui.records.filter((m) => m.outcome === "applied").length, 5);
 });

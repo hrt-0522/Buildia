@@ -3,3 +3,4 @@ bundle.ts
 dist/
 .expo/
 .env*
+islandBundle.ts

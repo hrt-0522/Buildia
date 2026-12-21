@@ -15,7 +15,7 @@ type Notice =
   | { type: "ready" | "close"; attempt: string }
   | ({ type: "choose" | "applied" } & Move);
 
-function exact<K extends string>(value: unknown, ...keys: K[]): value is Record<K, unknown> {
+export function exact<K extends string>(value: unknown, ...keys: K[]): value is Record<K, unknown> {
   return (
     !!value &&
     typeof value === "object" &&

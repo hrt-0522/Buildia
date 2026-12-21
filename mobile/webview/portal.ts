@@ -1,4 +1,5 @@
-import { Api, endpoint, Failure } from "./api.ts";
+import { IslandRun, isGroup, type Entropy, type MapView } from "./islands.ts";
+import { Http, Api, endpoint, Failure } from "./api.ts";
 import type { Ticket, Transport } from "./api.ts";
 import type { Move, Result } from "./session.ts";
 
@@ -9,15 +10,7 @@ export const examples = [
   "あと５分、１人で無音のパズルを１問。１枚ずつめくって決定",
 ];
 type Phase =
-  | "input"
-  | "preparing"
-  | "loading"
-  | "playing"
-  | "answering"
-  | "resend"
-  | "applying"
-  | "done"
-  | "failed";
+  "input" | "preparing" | "loading" | "playing" | "answering" | "resend" | "applying" | "done" | "failed";
 type Reason = Failure["code"] | "timeout" | "budget" | "config" | "display";
 export type Measurement = {
   stage: "open" | "answer";
@@ -34,7 +27,29 @@ type Game = Pick<Ticket, "problem" | "mode"> & {
   onApplied(): void;
 };
 
+export type IslandGame = {
+  keyId: number;
+  view: MapView;
+  ready(): void;
+  choose(choice: string): Promise<void>;
+  applied(): void;
+  close(): void;
+  fail(): void;
+};
 export class Portal {
+  island?: IslandGame;
+  private run?: IslandRun;
+  private groupApi?: Http;
+  private entropy?: Entropy;
+  private deadline = Infinity;
+  cannotResume = false;
+  get group() {
+    return isGroup(this.prompt);
+  }
+  get canEdit() {
+    return !this.island || (this.island.view.turn === 1 && ["loading", "playing"].includes(this.phase));
+  }
+
   phase: Phase = "input";
   error?: Reason;
   prompt = "";
@@ -49,7 +64,7 @@ export class Portal {
   private first?: number;
   private budget = false;
   private started = 0;
-  private measurement?: { stage: Measurement["stage"]; start: number; retry: boolean };
+  private measurement?: { stage: Measurement["stage"]; start: number; deadline: number; retry: boolean };
   private pending?: Move;
   private ticket?: Ticket;
   private request?: AbortController;
@@ -63,14 +78,18 @@ export class Portal {
     render: () => void,
     apply: (r: Result) => boolean,
     record: (m: Measurement) => void,
+    entropy?: Entropy,
   ) {
     const base = endpoint(origin, dev);
-    if (base) this.api = new Api(base, transport);
-    else this.error = "config";
+    if (base) {
+      this.api = new Api(base, transport);
+      this.groupApi = new Http(base.replace(/puzzles$/, "islands"), transport);
+    } else this.error = "config";
     this.clock = clock;
     this.render = render;
     this.apply = apply;
     this.record = record;
+    this.entropy = entropy;
   }
 
   private finish(outcome: Measurement["outcome"]) {
@@ -86,7 +105,15 @@ export class Portal {
     });
   }
 
+  private discard() {
+    if (this.run) {
+      this.deadline = Math.min(this.deadline, this.run.deadline);
+      this.run.close();
+      this.run = undefined;
+    }
+  }
   private release() {
+    this.island = undefined;
     ++this.generation;
     this.request?.abort();
     this.request = undefined;
@@ -102,47 +129,63 @@ export class Portal {
 
   private fail(reason: Reason) {
     this.finish(reason);
+    if (this.run && ((!this.canEdit && this.island) || ["expired", "invalid", "conflict"].includes(reason))) {
+      this.cannotResume = true;
+    }
+    if (this.cannotResume || reason === "budget") this.discard();
     this.release();
     this.change("failed", reason);
   }
 
   edit() {
+    if (!this.canEdit || this.cannotResume) return;
     this.finish("cancelled");
     this.release();
     this.change("input", this.api ? undefined : "config");
   }
 
   end() {
+    this.cannotResume = false;
+    this.discard();
+    this.island = undefined;
+    this.deadline = Infinity;
     this.first = this.remaining = undefined;
     this.budget = false;
     this.edit();
+  }
+
+  private expires(first: number) {
+    return Math.min(first + 300000, this.deadline, this.run?.deadline ?? Infinity);
   }
 
   nextUpdate() {
     if (this.first === undefined || this.phase === "done" || this.error === "budget") return;
     const now = this.clock();
     const deadlines: number[] = [];
-    if (this.budget) deadlines.push(this.first + 300000 - now, 1000);
-    if (this.measurement) deadlines.push(this.measurement.start + this.limit() - now, 1000);
+    if (this.budget) deadlines.push(this.expires(this.first) - now, 1000);
+    if (this.measurement) deadlines.push(this.measurement.deadline - now, 1000);
     if (deadlines.length) return Math.max(1, Math.min(...deadlines));
   }
 
-  private limit() {
-    return this.measurement?.stage === "open" ? 60000 : 15000;
+  private beginAnswer(retry: boolean) {
+    const start = this.clock();
+    this.measurement = { stage: "answer", start, deadline: start + 15000, retry };
   }
 
   // タイマーが遅れても、通知を反映する直前に同じ期限を検査する。
   tick() {
     if (this.first === undefined || this.phase === "done") return;
     const now = this.clock();
-    const remaining = this.budget ? Math.max(0, Math.ceil((this.first + 300000 - now) / 1000)) : undefined;
+    const remaining = this.budget
+      ? Math.max(0, Math.ceil((this.expires(this.first) - now) / 1000))
+      : undefined;
     const elapsed = Math.floor((now - this.started) / 1000);
     const changed = this.remaining !== remaining || this.elapsed !== elapsed;
     this.remaining = remaining;
     this.elapsed = elapsed;
     if (remaining === 0) {
       if (this.error !== "budget") this.fail("budget");
-    } else if (this.measurement && now - this.measurement.start >= this.limit()) {
+    } else if (this.measurement && now >= this.measurement.deadline) {
       if (this.phase === "answering") {
         this.finish("timeout");
         this.request?.abort();
@@ -165,7 +208,9 @@ export class Portal {
 
   async retry() {
     this.tick();
-    if (this.phase === "resend") await this.answer(true);
+    if (this.cannotResume) return;
+    if (this.phase === "resend" && this.island) await this.groupMove();
+    else if (this.phase === "resend") await this.answer(true);
     else if (this.phase === "failed" && this.error !== "budget") await this.open();
   }
 
@@ -175,13 +220,26 @@ export class Portal {
     this.started = this.clock();
     const retry = this.first !== undefined;
     this.first ??= this.started;
-    this.budget ||= /[5５五]分/.test(this.prompt.replace(/\s/g, ""));
+    this.budget ||= this.group || /[5５五]分/.test(this.prompt.replace(/\s/g, ""));
     this.tick();
     if (id !== this.generation || this.remaining === 0) return;
-    this.measurement = { stage: "open", start: this.started, retry };
+    this.measurement = { stage: "open", start: this.started, deadline: this.started + 60000, retry };
     const request = (this.request = new AbortController());
     this.change("preparing");
     try {
+      if (this.group) {
+        if (!this.entropy) throw new Failure("invalid");
+        this.run ??= new IslandRun(
+          this.groupApi!,
+          this.entropy,
+          this.clock,
+          Math.min(this.first + 300000, this.deadline),
+        );
+        const view = await this.run.open(this.prompt, request.signal);
+        if (this.active(id)) this.mountGroup(id, view);
+        return;
+      }
+      this.discard();
       const ticket = await api.issue(this.prompt, request.signal);
       if (!this.active(id)) {
         void api.close(ticket);
@@ -191,6 +249,56 @@ export class Portal {
       this.mount(id, ticket.problem, ticket.mode);
     } catch (error) {
       if (this.active(id)) this.fail(error instanceof Failure ? error.code : "invalid");
+    }
+  }
+
+  private mountGroup(id: number, view: MapView) {
+    this.island = {
+      keyId: id,
+      view,
+      ready: () => {
+        if (!this.active(id) || this.phase !== "loading") return;
+        this.finish("ready");
+        this.change("playing");
+      },
+      choose: async (choice) => {
+        if (!this.active(id) || this.phase !== "playing" || !this.island?.view.choices.includes(choice))
+          return;
+        await this.groupMove(choice);
+      },
+      applied: () => {
+        if (!this.active(id) || this.phase !== "applying") return;
+        this.finish("applied");
+        this.change(this.island?.view.correct === undefined ? "playing" : "done");
+      },
+      close: () => {
+        if (id === this.generation) this.end();
+      },
+      fail: () => {
+        if (this.active(id)) this.fail("display");
+      },
+    };
+    this.change("loading");
+  }
+
+  private async groupMove(choice?: string) {
+    const id = this.generation;
+    const request = (this.request = new AbortController());
+    this.beginAnswer(choice === undefined);
+    this.change("answering");
+    try {
+      const accept = await this.run!.play(request.signal, choice);
+      if (!this.active(id) || request !== this.request) return;
+      // 通信は期限内に完了。計測の起点と5分の総枠はそのまま、表示通知だけを待つ。
+      this.island = { ...this.island!, view: accept() };
+      this.measurement!.deadline = this.clock() + 10000;
+      this.change("applying");
+    } catch (error) {
+      if (!this.active(id) || request !== this.request) return;
+      if (error instanceof Failure && error.code === "network") {
+        this.finish("network");
+        this.change("resend", "network");
+      } else this.fail(error instanceof Failure ? error.code : "invalid");
     }
   }
 
@@ -226,7 +334,7 @@ export class Portal {
   private async answer(retry: boolean) {
     const id = this.generation;
     const request = (this.request = new AbortController());
-    this.measurement = { stage: "answer", start: this.clock(), retry };
+    this.beginAnswer(retry);
     this.change("answering");
     try {
       const result = await this.api!.answer(this.ticket!, this.pending!, request.signal);

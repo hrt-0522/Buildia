@@ -18,7 +18,16 @@ type Callbacks = {
 type Props = Callbacks & { problem: Problem; mode: Mode; ref?: React.Ref<ChestHandle> };
 const source = { html, baseUrl: "about:blank" };
 
-export function ChestWebView({ problem, mode, ref, onApplied, onReady, onChoose, onClose, onFailure }: Props) {
+export function ChestWebView({
+  problem,
+  mode,
+  ref,
+  onApplied,
+  onReady,
+  onChoose,
+  onClose,
+  onFailure,
+}: Props) {
   const input = opening(problem, mode);
   const current = React.useRef<Attempt>(null);
   React.useImperativeHandle(ref, () => ({ result: (reply) => current.current?.result(reply) ?? false }), []);
@@ -128,39 +137,46 @@ class Attempt extends Component<Callbacks & { input: ReturnType<typeof opening> 
         ref={this.view}
         source={source}
         onMessage={({ nativeEvent }) => this.message(nativeEvent.url, nativeEvent.data)}
-        onError={this.stopped}
-        onHttpError={this.stopped}
-        onContentProcessDidTerminate={this.stopped}
-        onRenderProcessGone={this.stopped}
-        onFileDownload={this.stopped}
-        // リスト外を Linking.openURL に渡す既定処理を避け、全 URL をここで判定する。
-        originWhitelist={["*"]}
-        onShouldStartLoadWithRequest={({ url }) => allowNavigation(url)}
-        onLoadStart={({ nativeEvent }) => {
-          if (!allowNavigation(nativeEvent.url)) this.stopped();
-        }}
-        javaScriptCanOpenWindowsAutomatically={false}
-        setSupportMultipleWindows
-        onOpenWindow={this.stopped}
-        allowsLinkPreview={false}
-        allowsBackForwardNavigationGestures={false}
-        dataDetectorTypes="none"
-        mixedContentMode="never"
-        allowFileAccess={false}
-        allowFileAccessFromFileURLs={false}
-        allowUniversalAccessFromFileURLs={false}
-        geolocationEnabled={false}
-        mediaCapturePermissionGrantType="deny"
-        allowsProtectedMedia={false}
-        paymentRequestEnabled={false}
-        webviewDebuggingEnabled={false}
-        incognito={Platform.OS === "ios"}
-        sharedCookiesEnabled={false}
-        thirdPartyCookiesEnabled={false}
-        domStorageEnabled={false}
-        cacheEnabled={false}
-        cacheMode="LOAD_NO_CACHE"
+        {...isolation(this.stopped)}
       />
     );
   }
+}
+
+// 両作品で同じ拒否設定を使う。表示元とメッセージの受け口は各作品に固定する。
+export function isolation(stop: () => void) {
+  return {
+    onError: stop,
+    onHttpError: stop,
+    onContentProcessDidTerminate: stop,
+    onRenderProcessGone: stop,
+    onFileDownload: stop,
+    // リスト外を Linking.openURL に渡す既定処理を避け、全 URL をここで判定する。
+    originWhitelist: ["*"],
+    onShouldStartLoadWithRequest: ({ url }: { url: string }) => allowNavigation(url),
+    onLoadStart: ({ nativeEvent }: { nativeEvent: { url: string } }) => {
+      if (!allowNavigation(nativeEvent.url)) stop();
+    },
+    javaScriptCanOpenWindowsAutomatically: false,
+    setSupportMultipleWindows: true,
+    onOpenWindow: stop,
+    allowsLinkPreview: false,
+    allowsBackForwardNavigationGestures: false,
+    dataDetectorTypes: "none" as const,
+    mixedContentMode: "never" as const,
+    allowFileAccess: false,
+    allowFileAccessFromFileURLs: false,
+    allowUniversalAccessFromFileURLs: false,
+    geolocationEnabled: false,
+    mediaCapturePermissionGrantType: "deny" as const,
+    allowsProtectedMedia: false,
+    paymentRequestEnabled: false,
+    webviewDebuggingEnabled: false,
+    incognito: Platform.OS === "ios",
+    sharedCookiesEnabled: false,
+    thirdPartyCookiesEnabled: false,
+    domStorageEnabled: false,
+    cacheEnabled: false,
+    cacheMode: "LOAD_NO_CACHE" as const,
+  };
 }

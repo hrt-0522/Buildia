@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0115：島の通信と描画の期限を分け、交代の連打を防ぐ</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0115-island-handoff.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../roadmap-2026-12-17.html">ロードマップ</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../charter.html">憲章</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 設計判断の記録（ADR）</div>
+  <h1>ADR 0115：島の通信と描画の期限を分け、交代の連打を防ぐ</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted（<a href="0114-native-islands.html">ADR 0114</a> を補う）</dd>
+    <dt>決めた日</dt><dd>2026-12-21 UTC</dd>
+    <dt>出典</dt><dd><a href="https://github.com/hrt-0522/Buildia/issues/292">Issue #292</a></dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<h2>背景</h2>
+<p>操作から14,999ミリ秒で証拠を受理しても、描画通知が15秒を過ぎると地図を失った。4人目の証拠の通知は最終結果の通知と同じ手番で区別できなかった。また、端末を渡すボタンの位置を続けて押すと受け取りまで進んだ。</p>
+<h2>決めたこと</h2>
+<p>通信は各送信から15秒未満で受理する。受理後は表示の通知を最大10秒待つ。初回からの300秒は常に優先し、操作の計測は送信から表示まで続ける。証拠の通知と最終結果の通知を分ける。渡す操作は案内の下、受け取る操作は上に置く。</p>
+<h2>選ばなかったもの</h2>
+<p>通信期限を一律に延ばす方法と、受け取りを一定時間禁止する方法は見送った。</p>
+<h2>理由</h2>
+<p>確定した操作を描画の遅れで再送せずに済む。ボタンの位置を分ければ、次の人は待たずにタッチやキーボードで受け取れる。</p>
+<h2>影響</h2>
+<p>親と同梱画面の通知を一緒に更新する。サーバーの契約と1人版の期限は変えない。画面が応答しない場合、試行を閉じて遅い通知を破棄する。</p>
+
+<footer class="doc-footer">Buildia · docs/adr/0115-island-handoff.md</footer>
+
+</main>
+</div>
+</body>
+</html>

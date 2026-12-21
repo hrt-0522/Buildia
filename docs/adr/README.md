@@ -112,3 +112,6 @@ meta:
 | [0111](0111-compact-chest.md) | [横向きの宝箱は読み込み中の高さで操作できるようにする](0111-compact-chest.md) | accepted | 2026-12-18 |
 | [0112](0112-safe-guidance.md) | [依頼の原文は本人が編集する入力欄だけに残す](0112-safe-guidance.md) | accepted | 2026-12-18 |
 | [0113](0113-chest-assets.md) | [宝箱の絵を同梱前に照合し、遊ぶ間は固定する](0113-chest-assets.md) | accepted | 2026-12-18 |
+| [0114](0114-native-islands.md) | [4人の島探しで親が時間と操作を管理し、地図だけを渡す](0114-native-islands.md) | accepted | 2026-12-21 |
+| [0115](0115-island-handoff.md) | [島の通信と描画の期限を分け、交代の連打を防ぐ](0115-island-handoff.md) | accepted | 2026-12-21 |
+| [0116](0116-island-focus.md) | [島の交代時に次の人の見出しから操作を始める](0116-island-focus.md) | accepted | 2026-12-21 |

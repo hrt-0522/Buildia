@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bundle": "node bundle.mjs",
+    "bundle": "node bundle.mjs && node bundle-islands.mjs",
     "typecheck": "npm run bundle && tsc --noEmit",
     "test": "npm run bundle && node --test test/*.mjs",
     "test:local": "npm run bundle && node --test --test-name-pattern=実モデルの画面試験 test/native.mjs",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "expo": "58.1.4",
+    "expo-crypto": "58.0.9",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "5.11.1",

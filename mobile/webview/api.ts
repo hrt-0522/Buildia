@@ -59,7 +59,7 @@ function decode(raw: string) {
   return invalid();
 }
 
-export class Api {
+export class Http {
   private base: string;
   private transport: Transport;
   constructor(base: string, transport: Transport) {
@@ -67,26 +67,36 @@ export class Api {
     this.transport = transport;
   }
 
-  private async request(path: string, signal: AbortSignal, body?: object, token?: string) {
+  async request(
+    path: string,
+    signal: AbortSignal,
+    body?: object,
+    token?: string,
+    method = body ? "POST" : "DELETE",
+  ) {
     const headers: Record<string, string> = {};
     if (token) headers.Authorization = "Bearer " + token;
     if (body) headers["Content-Type"] = "application/json";
     try {
       const response = await this.transport(this.base + path, {
-        method: body ? "POST" : "DELETE",
+        method,
         headers,
         signal,
         credentials: "omit",
         redirect: "error",
         body: JSON.stringify(body),
       });
-      if (!body && response.status === 204) return {} as Record<string, unknown>;
+      if (method === "DELETE" && response.status === 204) return {} as Record<string, unknown>;
       if (response.status === 401) throw new Failure("expired");
       if (response.status === 409) throw new Failure("conflict");
-      if (response.status === 422 && !token) throw new Failure("unsupported");
-      if (!body || !/^application\/json(?:;|$)/i.test(response.headers.get("content-type") ?? "")) invalid();
+      if (response.status === 422 && (!token || method === "PUT")) throw new Failure("unsupported");
+      if (
+        method === "DELETE" ||
+        !/^application\/json(?:;|$)/i.test(response.headers.get("content-type") ?? "")
+      )
+        invalid();
       const data = decode(await response.text());
-      if (response.status === 503 && !token)
+      if (response.status === 503 && (!token || method === "PUT"))
         throw new Failure(data.detail === "混雑しています。時間を置いてください。" ? "busy" : "generation");
       if (response.status !== 200) invalid();
       return data;
@@ -94,7 +104,9 @@ export class Api {
       throw error instanceof Failure ? error : new Failure("network");
     }
   }
+}
 
+export class Api extends Http {
   async issue(prompt: string, signal: AbortSignal): Promise<Ticket> {
     const data = await this.request("", signal, { prompt });
     const { problem, mode, token } = data;

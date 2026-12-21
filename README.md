@@ -1,6 +1,6 @@
 # Buildia
 
-[要件定義書](docs/requirements.md) は待ち時間に使う共通ポータル（2026-12-18 追加・一部実装）と開発基盤（確定 v1.9）を扱う。[ポータルの基本設計](docs/basic-design.md#portal)で生成・素材再利用・判断AI・QR参加を説明する。試す順番は[ロードマップ](docs/roadmap-2026-12-17.md)を参照。[ネイティブ版の制作と持ち時間](docs/basic-design.md#native-flow)には[受入条件 P-25〜36](docs/requirements.md#native-flow)がある。[海賊の1問の API と接続例](docs/basic-design.md#puzzle-api)は検証用。[iOS・Android 親アプリの起動と検査](mobile/webview/README.md)も参照。実機は未確認。以下は現行の開発基盤の説明。
+[要件定義書](docs/requirements.md) は待ち時間に使う共通ポータル（2026-12-18 追加・一部実装）と開発基盤（確定 v1.9）を扱う。[ポータルの基本設計](docs/basic-design.md#portal)で生成・素材再利用・判断AI・QR参加を説明する。試す順番は[ロードマップ](docs/roadmap-2026-12-17.md)を参照。[ネイティブ版の制作と持ち時間](docs/basic-design.md#native-flow)には[受入条件 P-25〜36](docs/requirements.md#native-flow)がある。[海賊の1問の API と接続例](docs/basic-design.md#puzzle-api)は検証用。[親アプリでの頼み方](mobile/README.md)と[iOS・Android 親アプリの起動と検査](mobile/webview/README.md)も参照。実機は未確認。以下は現行の開発基盤の説明。
 
 人が決めた新機能を、要求定義から main へのマージまで、AI エージェントの自律的なループで実装し続けるオーケストレーションシステム。
 運用で見つかった問題も、エージェントが自分で起票して直し続ける。

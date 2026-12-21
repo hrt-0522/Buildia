@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0113：宝箱の絵を同梱前に照合し、遊ぶ間は固定する</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0113-chest-assets.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../roadmap-2026-12-17.html">ロードマップ</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../charter.html">憲章</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+        <ol class="page-toc">
+          <li><a href="#background">背景</a></li>
+          <li><a href="#decision">決めたこと</a></li>
+          <li><a href="#alternatives">選ばなかったもの</a></li>
+          <li><a href="#reason">理由</a></li>
+          <li><a href="#impact">影響</a></li>
+        </ol>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 設計判断の記録（ADR）</div>
+  <h1>ADR 0113：宝箱の絵を同梱前に照合し、遊ぶ間は固定する</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted（<a href="0069-portal-design.html">ADR 0069</a>・<a href="0109-chest-webview.html">0109</a> を補う）</dd>
+    <dt>決めた日</dt><dd>2026-12-18 UTC</dd>
+    <dt>出典</dt><dd><a href="https://github.com/hrt-0522/Buildia/issues/288">Issue #288</a></dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<section id="background">
+<h2>背景</h2>
+<p>箱の印が入れ替わると、手掛かりを読んでも正しい箱を選べない。以前は印の名前が残っていれば、絵を交換しても同梱できた。一方、島の絵がないと同梱に失敗した。</p>
+</section>
+
+<section id="decision">
+<h2>決めたこと</h2>
+<p>海賊の1問で使う4点を版1の台帳にまとめる。#275 の記録では、この画面用に描いた絵で外部素材は使っていない。ここでの表示と加工は内部検証での配置と合成に限る。外部への再配布許諾は未確認で、再配布には使わない。</p>
+<p>同梱処理に台帳の SHA-256 を固定する。台帳の利用範囲と検査結果を読み、確認済みのファイルと同じ内容だけを使う。箱、印、色、参照先、合成の型を含む HTML 全体を照合する。表示と操作の CSS・JS、親との橋渡しも照合する。</p>
+<p>島のファイルがないときだけ無地にする。島があれば検査した SVG を直接 HTML に含める。遊んでいる画面には後から絵を渡さない。</p>
+</section>
+
+<section id="alternatives">
+<h2>選ばなかったもの</h2>
+<p>印の名前だけの確認、読み込んだファイルから毎回許可リストを作る方法、開始後に背景を読み直す方法は採らない。</p>
+</section>
+
+<section id="reason">
+<h2>理由</h2>
+<p>対象が固定の4点なら、確認した絵と処理を丸ごと照合できる。台帳と絵を一緒に書き換えても通らない。通信も新しい絵の生成も要らない。</p>
+</section>
+
+<section id="impact">
+<h2>影響</h2>
+<p>絵や配置、操作を変えるときは、差分と利用範囲を再確認し、該当する版とハッシュを更新する。ハッシュは内容の一致を確かめるもので、権利の証明には使えない。正解と得点は引き続きサーバーが扱う。問題と判定の形式は変わらない。</p>
+</section>
+
+<footer class="doc-footer">Buildia · docs/adr/0113-chest-assets.md</footer>
+
+</main>
+</div>
+</body>
+</html>

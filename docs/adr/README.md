@@ -108,3 +108,4 @@ meta:
 | [0110](0110-native-portal.md) | [海賊の1問の親アプリと宝箱を同じ Expo プロジェクトで動かす](0110-native-portal.md) | accepted | 2026-12-18 |
 | [0111](0111-compact-chest.md) | [横向きの宝箱は読み込み中の高さで操作できるようにする](0111-compact-chest.md) | accepted | 2026-12-18 |
 | [0112](0112-safe-guidance.md) | [依頼の原文は本人が編集する入力欄だけに残す](0112-safe-guidance.md) | accepted | 2026-12-18 |
+| [0113](0113-chest-assets.md) | [宝箱の絵を同梱前に照合し、遊ぶ間は固定する](0113-chest-assets.md) | accepted | 2026-12-18 |

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "source": "Buildia #275 (864c079) mobile/chest。宝探し用に描いたSVG。外部素材なし。docs/handoff/20261218T105952Z-275-codex.md",
+  "scope": "海賊の1問の内部検証に限る。外部への許諾は未確認",
+  "use": { "display": true, "compose": true, "redistribute": false },
+  "inspection": { "passed": true, "review": "静止画で参照先は同じSVG内。箱と印の組み合わせは固定のテンプレートを使う" },
+  "required": ["index.html#chest", "index.html#moon", "index.html#star"],
+  "decoration": "island.svg",
+  "compositions": [["chest", "moon"], ["chest", "star"]],
+  "sha256": {
+    "index.html": "4043801f2546c527e898393daa36724eb3b2aea15e2ba68f670bae9bb9a53902",
+    "island.svg": "b68eb5ecad904eb6466ec1a1e7b7e34b1ed476ef739fc0211a09a0f23687d100",
+    "chest.js": "7b4b7a4d1f3eb150cc706219dc79926358a05311499f96cca60e8a38332cb185",
+    "chest.css": "adfdad554c37343594f0f8ca3500ecd8c2dcaadc27df9db08df1c407c0965f5a"
+  }
+}

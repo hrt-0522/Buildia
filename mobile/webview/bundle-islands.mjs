@@ -6,8 +6,8 @@ rmSync(dest, { force: true });
 // Buildia #292。画面・印・処理の全てが自作で表示、合成、同梱配布用。変更時は絵と処理を再確認する。
 const assets = {
   "art.js": "08a35dea7ce11b1869e41917a4b52ff9356e46f8ebbea2764f122f659f0dafc6",
-  "map.css": "b1f5839784d51e414fd4c712a071e4c815e0b598529c05aeac44f63f92790b8d",
-  "play.js": "320ecbbd3d19edb90b6aa59e102aeefa91f823628cce2edc551164560081dccb",
+  "map.css": "bc620ef42d405c79439e27a915f2b7bad4dede18ab19409416fbb585bdb86ba2",
+  "play.js": "702ac8f5b326ffa49dca9356acef4084e9609b8140369a0f9b8cca2dcfbc2efb",
 };
 function checked(name) {
   const file = new URL("../islands/" + name, import.meta.url);

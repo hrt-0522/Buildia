@@ -232,6 +232,10 @@ small {
   color: white;
   border: 2px solid #f9b743;
 }
+/* 読み順は見出しの次。見た目は「渡す」の位置と重ならない上側に置く。 */
+#receive {
+  order: -1;
+}
 .handoff {
   display: flex;
   align-items: center;

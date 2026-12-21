@@ -80,8 +80,8 @@
         );
       case "pass":
         return (
-          action("receive", "受け取った") +
-          `<div class="handoff"><b>${turn}</b> / 4</div><h1>${turn}人目の番です</h1>`
+          `<div class="handoff"><b>${turn}</b> / 4</div><h1 tabindex="-1">${turn}人目の番です</h1>` +
+          action("receive", "受け取った")
         );
       case "final":
         return (
@@ -97,6 +97,9 @@
         );
     }
   }
+  function focusHandoff() {
+    main.querySelector("h1").focus({ preventScroll: true });
+  }
   function draw(next) {
     step = next;
     const answer =
@@ -106,10 +109,16 @@
     main.className = step;
     main.innerHTML = `<section class="map" aria-label="5つの島"><div class="sea">${sea}</div>${state.islands.map((i) => island(i, answer)).join("")}</section><section class="panel" aria-live="polite">${panel(answer)}</section>`;
     main.inert = false;
+    if (step === "pass") focusHandoff();
   }
   main.addEventListener("click", (event) => {
+    if (main.inert) return;
     const button = event.target.closest("button");
-    if (!button || main.inert) return;
+    if (!button) {
+      // 交代直後の連打が余白に当たっても、次の Tab の起点を見出しに戻す。
+      if (step === "pass") focusHandoff();
+      return;
+    }
     const id = button.id;
     if (id === "start" || id === "receive") draw("search");
     else if (id === "next") draw(state.turn === 5 ? "final" : "pass");

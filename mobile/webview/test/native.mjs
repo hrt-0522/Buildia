@@ -943,6 +943,11 @@ test("島の実API、親とオフライン画面", async (t) => {
           await layout();
           const after = await page.locator("#receive").boundingBox();
           assert.ok(after.y + after.height <= before.y || before.y + before.height <= after.y);
+          // DOM 置換後の読み始めを画面自身が決める。連打が余白に当たる寸法でも同じ。
+          const heading = page.locator("h1");
+          assert.match(await heading.innerText(), new RegExp((turn + 1) + "人目"));
+          assert.equal(await heading.evaluate((el) => el === document.activeElement), true);
+          assert.equal(await heading.getAttribute("tabindex"), "-1");
           if (turn === 2) {
             await page.keyboard.press("Tab");
             assert.equal(await page.evaluate(() => document.activeElement.id), "receive");

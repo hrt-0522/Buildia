@@ -80,8 +80,8 @@
         );
       case "pass":
         return (
-          `<div class="handoff"><b>${turn}</b> / 4</div><h1>${turn}人目の番です</h1>` +
-          action("receive", "受け取った")
+          action("receive", "受け取った") +
+          `<div class="handoff"><b>${turn}</b> / 4</div><h1>${turn}人目の番です</h1>`
         );
       case "final":
         return (
@@ -140,7 +140,9 @@
         const b = main.querySelector("button"),
           r = b.getBoundingClientRect();
         if (!b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) return fail();
-        send({ type: opening ? "ready" : "applied", turn: view.turn });
+        // 最後の証拠と判定はどちらも手番5なので通知を区別する。
+        const type = opening ? "ready" : step === "result" ? "resultApplied" : "applied";
+        send({ type, turn: view.turn });
       }),
     );
   }

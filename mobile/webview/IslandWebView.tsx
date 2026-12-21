@@ -10,7 +10,8 @@ import type { IslandGame } from "./portal";
 const source = { html, baseUrl: "about:blank" };
 export class IslandWebView extends Component<{ game: IslandGame }> {
   private frame = createRef<WebView<unknown>>();
-  private stage: "boot" | "ready" | "play" | "wait" | "applied" | "done" | "closed" = "boot";
+  private stage: "boot" | "ready" | "play" | "wait" | "applied" | "resultApplied" | "done" | "closed" =
+    "boot";
   private timer?: ReturnType<typeof setTimeout>;
   componentDidMount() {
     this.watch();
@@ -19,7 +20,8 @@ export class IslandWebView extends Component<{ game: IslandGame }> {
     this.stop();
   }
   componentDidUpdate(previous: { game: IslandGame }) {
-    if (previous.game.view !== this.props.game.view && this.stage === "wait") this.post("applied");
+    if (previous.game.view !== this.props.game.view && this.stage === "wait")
+      this.post(this.props.game.view.correct === undefined ? "applied" : "resultApplied");
   }
   private watch() {
     clearTimeout(this.timer);
@@ -34,7 +36,7 @@ export class IslandWebView extends Component<{ game: IslandGame }> {
     this.stop();
     this.props.game.fail();
   };
-  private post(stage: "ready" | "applied") {
+  private post(stage: "ready" | "applied" | "resultApplied") {
     try {
       if (!this.frame.current) return this.fail();
       this.stage = stage;
@@ -67,7 +69,10 @@ export class IslandWebView extends Component<{ game: IslandGame }> {
         game.close();
       } else if (msg.type === "failure") this.fail();
     } else if (exact(msg, "type", "turn") && msg.turn === game.view.turn) {
-      if ((msg.type === "ready" || msg.type === "applied") && msg.type === this.stage) {
+      if (
+        msg.type === this.stage &&
+        (this.stage === "ready" || this.stage === "applied" || this.stage === "resultApplied")
+      ) {
         clearTimeout(this.timer);
         this.stage = game.view.correct === undefined ? "play" : "done";
         if (msg.type === "ready") game.ready();

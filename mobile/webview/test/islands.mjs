@@ -303,3 +303,54 @@ test("タイマーより先に15秒後の応答が届いても同じ操作を再
   assert.equal(moves.length, 2);
   assert.equal(moves[0], moves[1]);
 });
+
+async function awaitingPaint(start = 0) {
+  let deliver;
+  const context = setup((method, body) => {
+    if (body?.retry) return Response.json(ticket);
+    if (method === "PUT") return ok();
+    return new Promise((resolve) => (deliver = resolve));
+  });
+  const { p, time } = context;
+  await p.send(prompt);
+  p.island.ready();
+  time(start);
+  const pending = p.island.choose("animal");
+  time(start + 14999);
+  deliver(ok(second, 2));
+  await pending;
+  assert.equal(p.phase, "applying");
+  return context;
+}
+
+test("14999ms に受理した証拠を15032ms に表示しても進行と通算計測を保つ", async () => {
+  const { p, time, records } = await awaitingPaint();
+  time(15032);
+  assert.equal(p.phase, "applying");
+  p.island.applied();
+  assert.equal(p.phase, "playing");
+  assert.deepEqual(p.island.view, second);
+  assert.equal(records.at(-1).ms, 15032);
+  assert.equal(p.remaining, 285);
+});
+
+test("描画が10秒途絶えたら終了し、古い反映通知では復帰しない", async () => {
+  const { p, time, calls } = await awaitingPaint();
+  const late = p.island.applied;
+  time(24998);
+  assert.equal(p.phase, "applying");
+  time(24999);
+  late();
+  assert.equal(p.phase, "failed");
+  assert.equal(p.island, undefined);
+  assert.equal(calls.at(-1).method, "DELETE");
+});
+
+test("描画待ちも最初の送信から300秒で打ち切る", async () => {
+  const { p, time } = await awaitingPaint(285000);
+  const late = p.island.applied;
+  time(300000);
+  late();
+  assert.equal(p.error, "budget");
+  assert.equal(p.island, undefined);
+});

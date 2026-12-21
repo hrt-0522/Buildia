@@ -7,7 +7,7 @@ rmSync(dest, { force: true });
 const assets = {
   "art.js": "08a35dea7ce11b1869e41917a4b52ff9356e46f8ebbea2764f122f659f0dafc6",
   "map.css": "b1f5839784d51e414fd4c712a071e4c815e0b598529c05aeac44f63f92790b8d",
-  "play.js": "bb29d45a4a8ec301613833e986aee7b8564aa495ad3736902c43a72c87c7ce90",
+  "play.js": "320ecbbd3d19edb90b6aa59e102aeefa91f823628cce2edc551164560081dccb",
 };
 function checked(name) {
   const file = new URL("../islands/" + name, import.meta.url);

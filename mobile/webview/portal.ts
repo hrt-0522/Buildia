@@ -64,7 +64,7 @@ export class Portal {
   private first?: number;
   private budget = false;
   private started = 0;
-  private measurement?: { stage: Measurement["stage"]; start: number; retry: boolean };
+  private measurement?: { stage: Measurement["stage"]; start: number; deadline: number; retry: boolean };
   private pending?: Move;
   private ticket?: Ticket;
   private request?: AbortController;
@@ -163,12 +163,13 @@ export class Portal {
     const now = this.clock();
     const deadlines: number[] = [];
     if (this.budget) deadlines.push(this.expires(this.first) - now, 1000);
-    if (this.measurement) deadlines.push(this.measurement.start + this.limit() - now, 1000);
+    if (this.measurement) deadlines.push(this.measurement.deadline - now, 1000);
     if (deadlines.length) return Math.max(1, Math.min(...deadlines));
   }
 
-  private limit() {
-    return this.measurement?.stage === "open" ? 60000 : 15000;
+  private beginAnswer(retry: boolean) {
+    const start = this.clock();
+    this.measurement = { stage: "answer", start, deadline: start + 15000, retry };
   }
 
   // タイマーが遅れても、通知を反映する直前に同じ期限を検査する。
@@ -184,7 +185,7 @@ export class Portal {
     this.elapsed = elapsed;
     if (remaining === 0) {
       if (this.error !== "budget") this.fail("budget");
-    } else if (this.measurement && now - this.measurement.start >= this.limit()) {
+    } else if (this.measurement && now >= this.measurement.deadline) {
       if (this.phase === "answering") {
         this.finish("timeout");
         this.request?.abort();
@@ -222,7 +223,7 @@ export class Portal {
     this.budget ||= this.group || /[5５五]分/.test(this.prompt.replace(/\s/g, ""));
     this.tick();
     if (id !== this.generation || this.remaining === 0) return;
-    this.measurement = { stage: "open", start: this.started, retry };
+    this.measurement = { stage: "open", start: this.started, deadline: this.started + 60000, retry };
     const request = (this.request = new AbortController());
     this.change("preparing");
     try {
@@ -283,12 +284,14 @@ export class Portal {
   private async groupMove(choice?: string) {
     const id = this.generation;
     const request = (this.request = new AbortController());
-    this.measurement = { stage: "answer", start: this.clock(), retry: choice === undefined };
+    this.beginAnswer(choice === undefined);
     this.change("answering");
     try {
       const accept = await this.run!.play(request.signal, choice);
       if (!this.active(id) || request !== this.request) return;
+      // 通信は期限内に完了。計測の起点と5分の総枠はそのまま、表示通知だけを待つ。
       this.island = { ...this.island!, view: accept() };
+      this.measurement!.deadline = this.clock() + 10000;
       this.change("applying");
     } catch (error) {
       if (!this.active(id) || request !== this.request) return;
@@ -331,7 +334,7 @@ export class Portal {
   private async answer(retry: boolean) {
     const id = this.generation;
     const request = (this.request = new AbortController());
-    this.measurement = { stage: "answer", start: this.clock(), retry };
+    this.beginAnswer(retry);
     this.change("answering");
     try {
       const result = await this.api!.answer(this.ticket!, this.pending!, request.signal);

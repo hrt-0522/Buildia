@@ -932,10 +932,23 @@ test("島の実API、親とオフライン画面", async (t) => {
         await receive("applied");
         await layout();
         assert.match(await page.locator("body").innerText(), /宝はない/);
-        await tap(page, "#next");
-        if (turn < 4) {
+        if (turn === 4) {
+          await tap(page, "#next");
+        } else {
+          const before = await page.locator("#next").boundingBox();
+          const x = before.x + before.width / 2;
+          const y = before.y + before.height / 2;
+          for (let i = 0; i < 3; i++) await page.touchscreen.tap(x, y);
+          assert.equal(await page.locator("#receive").count(), 1, "渡す連打で受け取りを飛ばさない");
           await layout();
-          await tap(page, "#receive");
+          const after = await page.locator("#receive").boundingBox();
+          assert.ok(after.y + after.height <= before.y || before.y + before.height <= after.y);
+          if (turn === 2) {
+            await page.keyboard.press("Tab");
+            assert.equal(await page.evaluate(() => document.activeElement.id), "receive");
+            await page.keyboard.press("Enter");
+          } else await tap(page, "#receive");
+          assert.match(await page.locator("h1").innerText(), new RegExp((turn + 1) + "人目"));
         }
       }
       const { islands, clues } = latest.view;
@@ -946,7 +959,7 @@ test("島の実API、親とオフライン画面", async (t) => {
       await tap(page, "#isle-" + (win ? answer : islands.find((i) => i.id !== answer).id));
       await tap(page, "#decide");
       await receive("choose");
-      await receive("applied");
+      await receive("resultApplied");
       await layout();
       assert.equal(latest.view.correct, win);
       if (width === 320) assert.ok(recovered);
@@ -1002,4 +1015,39 @@ test("島の隔離画面は送信元と手番を照合し、重複通知では�
   assert.equal(ui.find("mock-webview"), undefined);
   await act(async () => send({ type: "close" }));
   assert.equal(ui.find("TextInput").value, islandsPrompt);
+});
+
+test("島の4人目の証拠の遅い通知を同じ手番5の結果通知に使わない", async (t) => {
+  const origin = await startApi(t);
+  let opened = false;
+  const ui = await renderApp(t, origin, async (url, init) => {
+    const response = await fetch(url, init);
+    if (init.method === "PUT") {
+      await response.clone().text();
+      opened = true;
+    }
+    return response;
+  });
+  await act(async () => ui.press(islandsPrompt));
+  await act(async () => {
+    ui.press("希望を送る");
+    await wait(() => opened);
+  });
+  const frame = ui.find("mock-webview");
+  const send = (message) =>
+    act(async () => {
+      await frame.onMessage({ nativeEvent: { url: "about:blank", data: JSON.stringify(message) } });
+    });
+  await send({ type: "boot" });
+  await send({ type: "ready", turn: 1 });
+  for (let turn = 1; turn <= 4; turn++) {
+    await send({ type: "choose", turn, choice: "animal" });
+    await send({ type: "applied", turn: turn + 1 });
+  }
+  await send({ type: "choose", turn: 5, choice: "A" });
+  assert.equal(frame.sent.length, 6);
+  await send({ type: "applied", turn: 5 });
+  assert.equal(ui.records.filter((m) => m.outcome === "applied").length, 4);
+  await send({ type: "resultApplied", turn: 5 });
+  assert.equal(ui.records.filter((m) => m.outcome === "applied").length, 5);
 });

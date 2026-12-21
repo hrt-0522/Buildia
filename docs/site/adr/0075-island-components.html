@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0075：4人の島探しで全経路を検査し、初回の時間枠を共有する</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0075-island-components.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../roadmap-2026-12-17.html">ロードマップ</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../charter.html">憲章</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 設計判断の記録（ADR）</div>
+  <h1>ADR 0075：4人の島探しで全経路を検査し、初回の時間枠を共有する</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted（<a href="0071-portal-api.html">ADR 0071</a> を補う）</dd>
+    <dt>決めた日</dt><dd>2026-12-21 UTC</dd>
+    <dt>出典</dt><dd><a href="https://github.com/hrt-0522/Buildia/issues/302">Issue #302</a></dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<h2>背景</h2>
+<p>第2段では4人が1台を回す。どの絵を選んでも4人目まで出番があり、最後に全員で答えたい。通信の再試行や編集に使った時間も5分に含める。</p>
+<h2>決めたこと</h2>
+<p>利用者の ASGI アプリに<a href="../basic-design.html#island-api">島探しの API</a> を加える。1人用の契約は維持する。サーバーは島ごとに動物と植物を一つずつ置き、宝のない4島を調べる順に並べる。各手番の二択は同じ島の別の印を示す。全16通りで消去と判定を試してから公開する。</p>
+<p>親は初回送信で時計を始める。最初に時間枠を確保し、その枠の中で出題、編集、操作、再取得、終了を行う。試行ごとの変更番号と操作 ID を照合する。親だけが資格を持ち、画面には公開用の型だけを渡す。</p>
+<h2>選ばなかったもの</h2>
+<p>各手番で独立に印を抽選する案、正解を含む地図を端末で採点する案、編集のたびに新しい5分を発行する案を見送った。</p>
+<h2>理由</h2>
+<p>同じ島を二度消すと答えが一つに決まらない。印を選んでから該当する島を一つずつ消せば、4人全員の証拠が必要になる。公開データの範囲を固定し、再送時にも最新の進行だけを返すと、古い応答による巻き戻しを防ぎやすい。</p>
+<h2>影響</h2>
+<p>1プロセスで検証する。再起動で試行は失われる。1台の資格で4手番を進めるため、実際に端末を渡したかは判別できない。端末の送信時刻からサーバー到着までの計測と結果表示の締切は親が担当する。画面、実機での計測、複数台の参加は今回の範囲外。</p>
+
+<footer class="doc-footer">Buildia · docs/adr/0075-island-components.md</footer>
+
+</main>
+</div>
+</body>
+</html>

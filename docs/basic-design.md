@@ -4,7 +4,7 @@ kicker: BUILDIA · 基本設計書
 lead: 共通ポータルで遊びを作る流れと、現行の開発基盤の構成を示す。
 numbered: true
 meta:
-  - [共通ポータル, 2026-12-18・海賊の1問の生成・検査・判定と検証用 API・親アプリを実装]
+  - [共通ポータル, 2026-12-21・海賊の1問の API と親アプリ、4人の島探しの部品と API を実装]
   - [開発基盤, v1.9（2026-12-08）]
   - [基盤の状態, '<span class="badge ok">確定</span> 実装の順番は `notes/plan.md`（AI 向け）']
   - [基盤の入力, '[要件定義書 v1.9](requirements.md)']
@@ -130,6 +130,92 @@ with httpx.Client(base_url="http://127.0.0.1:8791", trust_env=False) as client:
         print(result["correct"])
     finally:
         client.delete(path, headers=auth).raise_for_status()
+```
+
+{#island-api}
+### 5つの島と宝の地図（第2段、#302）
+
+4人が1台を回す無音の謎解き。[ADR 0075](adr/0075-island-components.md) に従い、サーバーの部品と API を実装した。親アプリの画面は別に作る。[海賊の1問](#puzzle-api) と同じ起動方法、本文の上限、重複の拒否、キャッシュ禁止を使う。4人用は推論を呼ばない。
+
+**版1の部品**。`islands.py` がルールを持つ。`island_api.py` が依頼を読み、資格と期限を確認する。
+
+| 部品 | 入力と結果 |
+|---|---|
+| 地図 | A〜E の5島に動物（cat、dog、fox、bear、rabbit）と植物（rose、pine、palm、cactus、sunflower）を重複なく割り当てる。両方の配置と島順を毎回独立に抽選する。最後の島に宝を置く。 |
+| 手番と絵の二択 | 1〜4人目が動物か植物を選ぶ。調べる島は抽選順で決まっている。選んだ種類の印だけを証拠にする。 |
+| 証拠と消去 | 例えば動物を選んで `{"kind":"animal","mark":"fox"}` が増えたら、キツネの島に宝はない。公開済みの証拠を順に残す。全16経路で候補数が5→4→3→2→1と減り、宝の島だけが残ることを検査する。 |
+| 全員の回答 | 手番5で全員が相談し、1台で1島を指す。5島のどれも選べる。サーバーが1回だけ採点する。 |
+
+**依頼**。「4人で5分、無音の謎解き。スマホは1台」「4人で5分、声を出さずに遊べる謎解き」「四人で謎解きがしたい」など。1〜200文字で、4人と謎解きが必要。条件を一つずつ許可語句で読む。1台を回す遊びだけなので台数の省略時に聞き返さない。複数台の指定、異なる時間、重複、読み残しは拒否する。入力を残して本人に変更を選んでもらう。
+
+**接続**。基点は `/api/v1/portal/islands`。以下の「試行」は基点に `/{attempt}` を付けたもの。初回の POST 以外はすべて `Authorization: Bearer <token>` が必要。本文は JSON。版、変更番号、手番、残りミリ秒は整数。操作 ID は半角英数字とハイフン、下線で1〜64文字。
+
+| 操作 | 本文の例 | 成功 |
+|---|---|---|
+| POST 基点 | `version` は1、`remainingMs` は1〜300000、`retry` は親が初回だけ作る秘密の乱数32バイトを小文字の16進64桁にしたもの | 200。親専用の `attempt`、`token`、`remainingMs`。まだ出題しない。 |
+| PUT 試行 | `{"version":1,"revision":0,"prompt":"4人で5分、無音の謎解き。スマホは1台"}` | 200。出題する。最初の手を選ぶ前まで、最新の変更番号で編集できる。 |
+| GET 試行 | なし | 200。現在の進行を返す。 |
+| POST 試行`/moves` | `{"version":1,"revision":1,"turn":1,"operation":"m1","choice":"animal"}` | 200。1〜4手は animal または plant。編集なしなら最後は `{"version":1,"revision":5,"turn":5,"operation":"all","choice":"C"}`。 |
+| DELETE 試行 | なし | 204。途中でも閉じられる。再度閉じると401。 |
+
+PUT、GET、操作の成功時は `revision`、`remainingMs`、`view` を返す。変更番号は0から始まり、出題・編集・操作の確定ごとに1増える。出題前は `view` が null。次は出題直後の表示例。
+
+```json
+{
+  "version": 1,
+  "islands": [
+    {"id":"A","animal":"dog","plant":"rose"},
+    {"id":"B","animal":"fox","plant":"pine"},
+    {"id":"C","animal":"bear","plant":"cactus"},
+    {"id":"D","animal":"cat","plant":"sunflower"},
+    {"id":"E","animal":"rabbit","plant":"palm"}
+  ],
+  "turn": 1, "choices": ["animal","plant"], "clues": []
+}
+```
+
+親は版・手番・印・選択肢・証拠を照合し、合格した `view` だけを隔離画面に渡す。手番5で `choices` が `["A","B","C","D","E"]` になる。判定後は手番5のまま空配列になり、初めて `correct`（真偽）が付く。音、外部素材、自由なコードは使わない。資格、再送用の乱数、依頼、応答をログに残さない。
+
+**時計と復帰**。初回送信で親の単調時計を開始する。300000ミリ秒から経過を引き、初回 POST に渡す。サーバーも受付時にその残りで期限を固定する。以降は親の初回からの残りと応答の残りの小さい方を上限にする。60秒後なら最大240000ミリ秒。確認・通信・編集・再接続・結果発表を含む。端末の時計を復元できないときや時間切れでは開かない。自動で短縮版や延長に切り替えない。
+
+- 通信断では同じ本文を再送する。初回 POST は同じ枠を返す。直近の PUT と確定済みの操作の再送は進行を戻さず最新状態を返す。中断済み、編集前、表示中より古い応答は破棄する。
+- エラー本文は `{"detail":"…"}`。409 は変更番号、手番、選択、確定後の操作、同じ ID での別操作などの競合。試行があれば GET で照合する。401 は資格不一致、終了、期限切れなど。画面と資格を破棄し、入力に戻る。
+- 422 は形式か依頼の誤り。503 は混雑か検査不能。失敗した編集は反映しない。古い作品を勝手に開かず、入力を残す。残り時間内の再試行か終了を選べる。閉じるときは先に表示を止め、DELETE の応答が失われても再表示しない。
+- メモリー上に4人用を最大256件保持する。期限切れは次の枠の発行時に回収する。再送用の乱数のハッシュは元の期限からさらに300秒まで再発行の拒否に使う。失効記録が4096件以上なら新規発行を止める。再起動や期限後に古い依頼を再送しない。
+
+**接続例**。上記の起動方法で同じマシンから試す。ここでは順に4回調べ、全員で C を選んだ場合の正誤だけを表示して閉じる。
+
+```python
+import secrets
+import time
+
+import httpx
+
+base = "/api/v1/portal/islands"
+with httpx.Client(base_url="http://127.0.0.1:8791") as client:
+    start = time.monotonic()
+    budget = {"version": 1, "retry": secrets.token_hex(32), "remainingMs": 300000}
+    ticket = client.post(base, json=budget).raise_for_status().json()
+    path = base + "/" + ticket["attempt"]
+    client.headers["Authorization"] = "Bearer " + ticket["token"]
+    try:
+        order = {"version": 1, "revision": 0, "prompt": "4人で5分、声を出さずに遊べる謎解き"}
+        state = client.put(path, json=order).raise_for_status().json()
+        for turn, choice in enumerate(("animal", "plant", "plant", "animal", "C"), 1):
+            if time.monotonic() - start >= 300 or state["remainingMs"] <= 0:
+                raise TimeoutError
+            move = {
+                "version": 1,
+                "operation": f"m{turn}",
+                "turn": turn,
+                "revision": state["revision"],
+                "choice": choice,
+            }
+            state = client.post(path + "/moves", json=move).raise_for_status().json()
+        if time.monotonic() - start < 300 and state["remainingMs"] > 0:
+            print(state["view"]["correct"])
+    finally:
+        client.delete(path).raise_for_status()
 ```
 
 ### 素材をそろえる順番（P-20、P-21）

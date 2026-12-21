@@ -1,4 +1,4 @@
-"""1人用の海賊パズルを試す独立の ASGI アプリ（ADR 0071）。"""
+"""利用者のパズルを試す独立の ASGI アプリ（ADR 0071）。"""
 
 import json
 import re
@@ -16,7 +16,7 @@ from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
-from buildia import pirate_puzzle
+from buildia import island_api, pirate_puzzle
 from buildia.pirate_puzzle import Icon, Identifier, Puzzle, Side, State
 from buildia.puzzle_composer import ICONS, Conditions, LocalComposer, Mode, Plan, compose
 
@@ -233,6 +233,7 @@ def create_app(*, capacity: int = 256, clock: Callable[[], float] = time.monoton
             del attempts[attempt]
         return Response(status_code=204)
 
+    island_api.register(portal, capacity, clock, Error)
     return portal
 
 

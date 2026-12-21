@@ -178,7 +178,10 @@ def test_contract(client: TestClient) -> None:
     schema = portal_api.app.openapi()
     paths = schema["paths"]
     item = URL + "/{attempt}"
-    assert set(paths) == {URL, item, item + "/answer"}
+    islands = "/api/v1/portal/islands"
+    game = islands + "/{attempt}"
+    assert set(paths) == {URL, item, item + "/answer", islands, game, game + "/moves"}
+    assert set(paths[game]) == {"put", "get", "delete"}
     for route in (URL, item + "/answer"):
         post = paths[route]["post"]
         assert "$ref" in post["requestBody"]["content"]["application/json"]["schema"]

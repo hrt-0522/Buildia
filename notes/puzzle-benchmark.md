@@ -156,3 +156,117 @@ Python 3.12.14、llama-cpp-python 0.3.38、SmolLM2 135M Instruct Q4_K_M（105,45
 - 温度0で同じ条件を繰り返した。40件を独立した未知の問題として採用率を一般化できない。
   出題・採点の成功率はフォールバック込み。ルールより待ち時間が増えた。Cloud の負荷や CPU によって時間は変わる。
   同時利用、実機の P-16、他のモデルの性能は未測定。
+
+## 成立する組に絞った実測（#299、2026-12-21 UTC）
+
+[ADR 0074](../docs/adr/0074-puzzle-grammar.md) に従い、生成前に指定された印と操作で候補を絞る。
+GBNF の各選択肢は1問分の JSON 全体で、配置と操作は pair＋tap または single＋flip。
+左の印は常に2通りあり、未指定の印や操作もモデルが生成する。応答の書き換えと再試行はしない。
+上の #291 は変更前の記録。現在の手順では次の設定を使う。
+
+### 再現する順序
+
+通常は上記の `uv sync --locked` を使う。#299 の Cloud では `actionlint-py` のビルド中に取得先が HTTP 403 を返した。
+この場合は `uv sync --locked --no-install-package actionlint-py` でその1件だけを除外し、下記のように
+`.venv/bin/python` で実行した。`uv run` では再同期で同じ取得を試みることがある。
+
+この同期だけではワークフローの検査は済まない。今回は同じ `uv.lock` で準備済みの前回の作業ツリーから
+`../Buildia/.venv/bin/actionlint` を今回のリポジトリ直下で実行した。利用できる同じ版がなければ、
+取得制限やロックを変更せず、未実施と明記して GitHub CI の結果を確認する。
+
+1. 上記の公式 GGUF と隔離環境を用意して推論先を起動する。温度2.5、top_p 1.0、min_p 0、seed は起動後299から1件ずつ進む。途中で他の要求を入れない。
+2. 別の端末でリポジトリの直下から以下を順に実行する。最初の40件は既存の出題 API の比較、次の90件は提案だけの集計。集計には問題本文や個々の回答を出さない。
+3. 最後の画面試験は Node.js 24 と Chromium を用意して実行する。推論先を停止し、設定を解除して一時領域を破棄する。
+
+```bash
+export BUILDIA_PUZZLE_PORT=8792 BUILDIA_PUZZLE_MODEL=smollm2-135m
+.venv/bin/python tools/puzzle_benchmark.py --local --repeat 10
+.venv/bin/python - <<'PY'
+import asyncio
+from collections import Counter
+from itertools import product
+from buildia.puzzle_composer import Conditions, LocalComposer
+
+async def measure():
+    client = LocalComposer.configured()
+    if client is None:
+        raise SystemExit("設定なし")
+    cases = [Conditions(t, m, False, False)
+             for t, m in product((None, "moon", "star"), (None, "pair", "flip"))]
+    plans = {c: Counter() for c in cases}
+    for _ in range(10):
+        for c in cases:
+            p = await client.propose(c)
+            if p and p.matches(c):
+                plans[c][p] += 1
+    print("valid, distinct, left_star, target_star, flip")
+    for counts in plans.values():
+        items = list(counts.elements())
+        print(len(items), len(counts), sum(p.left == "star" for p in items),
+              sum(p.target == "star" for p in items), sum(p.mode == "flip" for p in items))
+
+asyncio.run(measure())
+PY
+(cd mobile/webview && npm ci && BUILDIA_CHROMIUM=/usr/bin/chromium npm run test:local)
+unset BUILDIA_PUZZLE_PORT BUILDIA_PUZZLE_MODEL
+```
+
+### 同じ4条件での比較
+
+基準 `272c6e4b`、Cloud の AMD EPYC 9V74（CPU 上限4個相当）、Python 3.12.14。
+SmolLM2 135M Instruct Q4_K_M と llama-cpp-python 0.3.38、スレッド数・文脈・出力上限は #291 と同じ。
+起動後の初回から計測。時間は出題 API の server_ms で、UI・採点・モデル起動を含まない。
+
+| 経路 | 出題 | 提案 | 有効・採用 | 却下 | 採用後の違反 | 出題失敗 | 正誤とも一致 | 合計 ms | 平均 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| rule | 40/40 | 対象外 | 対象外 | 対象外 | 0 | 0 | 40/40 | 91.612 | 2.290 |
+| local | 40/40 | 40/40 | 40/40 (100%) | 0 | 0 | 0 | 40/40 | 35034.439 | 875.861 |
+
+#291 で10件あった配置と操作の矛盾は0件。指定違反、その他の却下、案なしも各0件。
+ルールより時間がかかる。全件採用は今回の条件での結果であり、遅延や不通では引き続きルールへ戻る。
+
+### 指定の有無と偏り
+
+上記の集計は各行10回。案の種類は左の印・探す印・配置と操作の組を合わせて区別した。
+採用前の提案を `LocalComposer.propose` で受け、型と条件を通ったものだけを数えた。採用件数には加えていない。
+
+| 探す印 | 操作 | 有効 | 案の種類 / 許容数 | 左が星 | 探す印が星 | めくる |
+|---|---|---:|---:|---:|---:|---:|
+| 未指定 | 未指定 | 10 | 5/8 | 3 | 6 | 5 |
+| 未指定 | 並べる | 10 | 3/4 | 2 | 1 | 0 |
+| 未指定 | めくる | 10 | 3/4 | 1 | 6 | 10 |
+| 月 | 未指定 | 10 | 4/4 | 3 | 0 | 6 |
+| 月 | 並べる | 10 | 2/2 | 5 | 0 | 0 |
+| 月 | めくる | 10 | 2/2 | 4 | 0 | 10 |
+| 星 | 未指定 | 10 | 3/4 | 9 | 10 | 7 |
+| 星 | 並べる | 10 | 2/2 | 6 | 10 | 0 |
+| 星 | めくる | 10 | 2/2 | 5 | 10 | 10 |
+
+90件すべてが有効で、9条件すべてで同じ依頼から複数の案を得た。左が星は38/90件（42.2%）。
+探す印が未指定のとき星は13/30件、操作が未指定のときめくる案は18/30件。
+条件別には左が星の割合が1/10から9/10まで開いた。許容集合の全列挙は文法の試験で確認した。
+実測で全候補が出たわけではなく、均等性や他のモデルでの性能は保証できない。
+
+調整前の温度1.2でも比較40件はすべて採用（ルール計112.054 ms、推論計33888.633 ms）。
+同じ順の追加90件では左が星は11件で、月とめくる操作を指定した10件はすべて同じ案だった。
+この偏りを見て温度を2.5に上げ、推論先を再起動して全手順を繰り返した。調整と評価に同じ条件を使っている。
+
+### 実モデルから画面まで
+
+Node.js 24.22.3、Chromium 156.0.8078.79、390×620 CSS ピクセル。明示した `npm run test:local` で
+実 API をループバックに起動し、React 親アプリで例を選んで送信した。OS と WebView の受け渡し部分は試験用。
+オフライン Chromium で同梱 HTML をタップし、回答 API の結果と画面を照合した。閉じた後の削除応答、
+回答の再送拒否、入力欄への復帰も検査した。実機の P-16、読み上げ、端末固有の挙動は対象外。
+
+- 横並びとめくる操作で正解・不正解を各1回、計4回完了。採用4件、ルール復帰0件。
+- 試験専用プロセスで提案と選択結果のオブジェクトの同一性を毎回確認する。同じ値の複製は採用に数えない。
+  試行ごとに観測1件と採用を要求し、最後に完了・採用・復帰の件数を表示する。
+- 推論先を停止した対照では4件とも遊べたが採用0件、復帰4件で試験は意図どおり失敗した。
+  通常の `npm test` はローカルモデルを起動せず、模擬応答で採否の観測を検査する。
+
+### 推論期限を超える模擬応答の検査（PR #301 追補）
+
+通常の `npm test` ではループバックの模擬先が有効な案の送信を3秒遅らせる。推論の2秒制限で接続が閉じ、
+ルールで出題した後、試験用の API で出題応答だけをさらに250ミリ秒遅らせる。画面試験でこの出題を待つ枠は5秒。
+採用0件・復帰1件と、採点から閉じて入力に戻るまでを確認する。製品の期限や他の応答待ちは変えない。
+`npm run test:local` は引き続き4件すべてで実提案の採用を要求する。

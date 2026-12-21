@@ -247,8 +247,10 @@ async function tap(page, selector) {
   await page.touchscreen.tap(point.x, point.y);
 }
 
-async function wait(predicate) {
-  for (let i = 0; i < 100 && !predicate(); i++) await new Promise((r) => setTimeout(r, 20));
+async function wait(predicate, timeoutMs = 2000) {
+  const intervalMs = 20;
+  for (let i = 0; i * intervalMs < timeoutMs && !predicate(); i++)
+    await new Promise((r) => setTimeout(r, intervalMs));
   assert.ok(predicate());
 }
 
@@ -299,13 +301,40 @@ test("希望を自分で書ける。例を選んで編集しても本人が送�
   assert.ok(!(ui.words() + ui.guidance()).includes(edited));
 });
 
-async function startApi(t, setup = "", modelPort) {
+// 試験だけの子プロセスで、実際の propose と compose の戻り値を同一性で照合する。
+// HTTP 応答には何も足さず、標準出力には採否だけを渡す。
+const observeSelection = `
+from contextvars import ContextVar
+from buildia import portal_api
+from buildia.puzzle_composer import LocalComposer
+
+compose = portal_api.compose
+
+candidate = ContextVar("candidate", default=None)
+propose = LocalComposer.propose
+
+async def record(self, conditions):
+    plan = await propose(self, conditions)
+    candidate.set(plan)
+    return plan
+
+async def observe(conditions, composer):
+    candidate.set(None)
+    selected = await compose(conditions, composer)
+    print("accepted" if selected is candidate.get() else "fallback")
+    return selected
+
+LocalComposer.propose = record
+portal_api.compose = observe
+`;
+
+async function startApi(t, setup = "", modelPort, observations, model = "test") {
   const env = { ...process.env };
   delete env.BUILDIA_PUZZLE_PORT;
   delete env.BUILDIA_PUZZLE_MODEL;
   if (modelPort) {
     env.BUILDIA_PUZZLE_PORT = String(modelPort);
-    env.BUILDIA_PUZZLE_MODEL = "test";
+    env.BUILDIA_PUZZLE_MODEL = model;
   }
   const server = spawn(
     "../../.venv/bin/python",
@@ -316,6 +345,7 @@ async function startApi(t, setup = "", modelPort) {
 import socket, uvicorn
 from buildia.portal_api import app
 ${setup}
+${observations ? observeSelection : ""}
 sock = socket.socket()
 sock.bind(("127.0.0.1", 0))
 sock.listen()
@@ -327,15 +357,14 @@ uvicorn.Server(config).run(sockets=[sock])
     { env, stdio: ["ignore", "pipe", "inherit"] },
   );
   t.after(() => server.kill());
-  const [port] = await once(createInterface({ input: server.stdout }), "line");
+  const lines = createInterface({ input: server.stdout });
+  const [port] = await once(lines, "line");
+  if (observations) lines.on("line", (value) => observations.push(value));
   return "http://127.0.0.1:" + port;
 }
 
-test("全依頼例を実APIで発行し、親と同梱画面を通して正誤を確認して終了する", { timeout: 90000 }, async (t) => {
-  const origin = await startApi(t);
-  const browser = await chromium.launch({ executablePath: process.env.BUILDIA_CHROMIUM });
-  t.after(() => browser.close());
-  async function play(t, width, height, example, correct, rejected, api = origin) {
+function makePlay(browser, origin) {
+  return async function play(t, width, height, example, correct, rejected, api = origin) {
     let requests = 0;
     screen.width = width;
     screen.height = width > height ? 320 : 844;
@@ -375,7 +404,8 @@ test("全依頼例を実APIで発行し、親と同梱画面を通して正誤�
     assert.equal(ui.find("TextInput").value, example);
     await act(async () => {
       ui.press("希望を送る");
-      await wait(() => ticket);
+      // 推論の2秒が過ぎてからルールで出題する時間も、ここだけ待つ。
+      await wait(() => ticket, 5000);
     });
     assert.equal(requests, rejected ? 2 : 1);
     const view = ui.find("mock-webview");
@@ -453,7 +483,90 @@ test("全依頼例を実APIで発行し、親と同梱画面を通して正誤�
     assert.equal(ui.find("TextInput").value, example);
     assert.equal(ui.find("mock-webview"), undefined);
     return problem.choices[0].icon;
-  }
+  };
+}
+
+// npm run test:local だけで起動する。通常の npm test では接続設定があっても実行しない。
+if (process.env.npm_lifecycle_event === "test:local") {
+  test("実モデルの画面試験", { timeout: 60000 }, async (t) => {
+    const observations = [];
+    const origin = await startApi(t, "", 8792, observations, "smollm2-135m");
+    const browser = await chromium.launch({ executablePath: process.env.BUILDIA_CHROMIUM });
+    t.after(() => browser.close());
+    const play = makePlay(browser, origin);
+    let completed = 0;
+    for (const example of [moon, star]) {
+      for (const correct of [true, false]) {
+        await t.test("試行 " + (completed + 1), async (sub) => {
+          try {
+            await play(sub, 390, 620, example, correct);
+          } catch {
+            // assertion の実値には問題や試行情報が含まれ得る。
+            throw new Error("出題から入力への復帰までの検査に失敗");
+          }
+          completed++;
+          assert.equal(observations.length, completed);
+          assert.equal(observations.at(-1), "accepted");
+        });
+      }
+    }
+    const accepted = observations.filter((value) => value === "accepted").length;
+    const fallback = observations.filter((value) => value === "fallback").length;
+    t.diagnostic(`completed=${completed} accepted=${accepted} fallback=${fallback}`);
+    assert.equal(completed, 4);
+    assert.equal(accepted, 4);
+    assert.equal(fallback, 0);
+  });
+}
+
+test("推論が時間切れでもルールで出題し、採点後に入力へ戻る", { timeout: 15000 }, async (t) => {
+  let calls = 0;
+  let cancelled = 0;
+  const model = createServer((req, res) => {
+    calls++;
+    req.resume();
+    // 期限までに届けば採用できる案を、実際の推論期限（2秒）より遅く返す。
+    const timer = setTimeout(() => {
+      const plan = {
+        version: 1, component: "chestChoice", left: "star", target: "star", layout: "single", action: "flip",
+      };
+      const message = { role: "assistant", content: JSON.stringify(plan) };
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ finish_reason: "stop", message }] }));
+    }, 3000);
+    res.once("close", () => {
+      clearTimeout(timer);
+      if (!res.writableEnded) cancelled++;
+    });
+  });
+  model.listen(0, "127.0.0.1");
+  await once(model, "listening");
+  t.after(() => model.close());
+  const observations = [];
+  // ルール復帰後の出題応答にも時間がかかる状況を再現する。
+  const origin = await startApi(t, `
+import asyncio
+@app.middleware("http")
+async def delay_issue(request, call_next):
+    response = await call_next(request)
+    if request.url.path.endswith("/puzzles"):
+        await asyncio.sleep(0.25)
+    return response
+`, model.address().port, observations);
+  const browser = await chromium.launch({ executablePath: process.env.BUILDIA_CHROMIUM });
+  t.after(() => browser.close());
+  const play = makePlay(browser, origin);
+  await play(t, 390, 620, star, true);
+  assert.equal(calls, 1);
+  assert.equal(cancelled, 1);
+  assert.deepEqual(observations, ["fallback"]);
+});
+
+test("全依頼例を実APIで発行し、親と同梱画面を通して正誤を確認して終了する", { timeout: 90000 }, async (t) => {
+  const origin = await startApi(t);
+  const browser = await chromium.launch({ executablePath: process.env.BUILDIA_CHROMIUM });
+  t.after(() => browser.close());
+  const play = makePlay(browser, origin);
 
   await t.test("HTTPで推論なし・提案採用・印の指定違反からの復帰を区別する", async (sub) => {
     const calls = [];
@@ -479,15 +592,28 @@ from buildia import puzzle_composer
 puzzle_composer.secrets = SimpleNamespace(choice=lambda icons: "moon")
 `;
     const rules = await startApi(sub, fixed);
-    const configured = await startApi(sub, fixed, model.address().port);
+    const observations = [];
+    const configured = await startApi(sub, fixed, model.address().port, observations);
     const left = (api) => play(sub, 390, 620, star, true, undefined, api);
     assert.equal(await left(rules), "moon");
     assert.equal(calls.length, 0);
     assert.equal(await left(configured), "star");
     assert.equal(calls.length, 1);
+    // 同じ値の別オブジェクトを選んでも採用に数えないことを、試験用の対照で確認する。
+    const copied = [];
+    const copy = await startApi(sub, `
+from buildia import portal_api
+original = portal_api.compose
+async def choose_copy(conditions, composer):
+    return (await original(conditions, composer)).model_copy()
+portal_api.compose = choose_copy
+`, model.address().port, copied);
+    assert.equal(await left(copy), "star");
+    assert.deepEqual(copied, ["fallback"]);
     target = "moon";
     assert.equal(await left(configured), "moon");
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
+    assert.deepEqual(observations, ["accepted", "fallback"]);
     for (const [method, path, body] of calls) {
       assert.equal(method, "POST");
       assert.equal(path, "/v1/chat/completions");

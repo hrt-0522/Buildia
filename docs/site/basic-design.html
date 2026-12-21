@@ -153,7 +153,7 @@
 </table>
 <p><strong>依頼の範囲</strong>。入力は1〜200文字。「パズル」「宝探し」または月か星の箱を探す依頼を受け、1人用の海賊の宝探し1問を無音で作る。「海賊の宝探しパズルを作って」「あと５分、１人で無音のパズルを１問。１枚ずつめくって決定」も使える。空白を除き、全角数字や漢数字の一・五も読む。1台、5分など対応する条件だけを各1回指定できる。未知の語、人数・問数の変更、表示方式の併記は生成前に拒む。</p>
 <p><strong>部品の提案（#287）</strong>。<a href="adr/0072-puzzle-composer.html">ADR 0072</a> に従う。「サクッと」は短い1問の希望として読む。「月の箱を探す」「星の箱を探したい」は探す印を固定する。「1枚ずつめくって決めたい」は flip に固定する。条件の重複や読み残しは 422 で止める。</p>
-<p>開発時は <a href="adr/0073-puzzle-inference.html">ADR 0073</a> の推論先を別に起動できる。準備と実測値は <code>notes/puzzle-benchmark.md</code> にある。</p>
+<p>開発時は <a href="adr/0073-puzzle-inference.html">ADR 0073</a> の推論先を別に起動できる。<a href="adr/0074-puzzle-grammar.html">ADR 0074</a> に従い、この推論先は指定の印と操作を守り、横並びとタップ、1枚表示とめくる操作をそれぞれ一組として生成する。準備と実測値は <code>notes/puzzle-benchmark.md</code> にある。</p>
 <p>既定では推論に接続しない。同じサーバー上に、外部へ転送せず、鍵なしで構造化応答を返せる OpenAI 互換の推論サーバーがある場合だけ、次のように起動できる。例の 8792 と local は待受ポートと配置済みのモデル名に替える。モデルの取得は行わない。</p>
 <pre><code class="language-bash">BUILDIA_PUZZLE_PORT=8792 BUILDIA_PUZZLE_MODEL=local uv run uvicorn buildia.portal_api:app --host 127.0.0.1 --port 8791 --workers 1 --no-access-log
 </code></pre>

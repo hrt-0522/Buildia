@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADR 0074：海賊の1問で成立する組だけを生成する</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head>
+<body>
+<!-- docs/adr/0074-puzzle-grammar.md から tools/build_docs.py で作った。直接書き換えない -->
+<div class="site">
+<aside class="sidebar">
+  <a class="site-title" href="../index.html">Buildia<span>設計文書</span></a>
+  <nav aria-label="文書">
+    <ol class="site-nav">
+      <li><a href="../index.html">ホーム</a></li>
+      <li><a href="../roadmap-2026-12-17.html">ロードマップ</a></li>
+      <li><a href="../requirements.html">要件定義書</a></li>
+      <li><a href="../basic-design.html">基本設計書</a></li>
+      <li><a href="../documents.html">文書の一覧</a></li>
+      <li><a href="../stakeholders.html">利用者と関係者</a></li>
+      <li><a href="../constraints.html">制約</a></li>
+      <li><a href="../crosscutting.html">横断の考え方</a></li>
+      <li><a href="../charter.html">憲章</a></li>
+      <li><a href="../security.html">セキュリティ</a></li>
+      <li><a href="../api.html">API の設計</a></li>
+      <li><a href="../screens.html">画面設計書</a></li>
+      <li><a href="../observability.html">観測の設計</a></li>
+      <li><a href="../evaluation.html">評価の設計</a></li>
+      <li><a href="../quality.html">品質の要件</a></li>
+      <li><a href="../testing.html">テストの方針</a></li>
+      <li><a href="../slo.html">監視の目標</a></li>
+      <li><a href="../operations.html">運用の手順</a></li>
+      <li><a href="../postmortems.html">障害の振り返り</a></li>
+      <li><a href="../manual.html">使い方</a></li>
+      <li><a href="../dependencies.html">依存とライセンス</a></li>
+      <li><a href="../glossary.html">用語集</a></li>
+      <li class="current"><a href="../adr/index.html" aria-current="page">設計判断の記録（ADR）</a>
+      </li>
+    </ol>
+  </nav>
+</aside>
+
+<main class="content">
+
+<header class="doc-header">
+  <div class="kicker">BUILDIA · 設計判断の記録（ADR）</div>
+  <h1>ADR 0074：海賊の1問で成立する組だけを生成する</h1>
+  <dl class="meta">
+    <dt>状態</dt><dd>accepted（<a href="0073-puzzle-inference.html">ADR 0073</a> を補う）</dd>
+    <dt>決めた日</dt><dd>2026-12-21 UTC</dd>
+    <dt>出典</dt><dd><a href="https://github.com/hrt-0522/Buildia/issues/299">Issue #299</a></dd>
+    <dt>一覧</dt><dd><a href="index.html">設計判断の記録（ADR）</a></dd>
+  </dl>
+</header>
+
+<h2>背景</h2>
+<p>開発用モデルに項目別の型を指定しても、40件中10件で配置と操作が矛盾した。ルールへの復帰で遊べた問題もあるので、画面を操作できたことだけでは提案の採用を確認できない。</p>
+<h2>決めたこと</h2>
+<p>開発用の推論先で左の印2通り、探す印2通り、配置と操作の組2通りを列挙する。横並びならタップ、1枚ずつならめくる。印と操作の希望を満たす案だけを、1問分の JSON ごとに生成文法（GBNF）の選択肢にする。</p>
+<p>左の印と指定のない項目はモデルが選ぶ。生成結果は補正せず、<a href="0072-puzzle-composer.html">従来の検査</a>を通す。画面試験の子プロセスでは、提案と選択結果が同じオブジェクトかを試行ごとに確かめる。</p>
+<h2>選ばなかったもの</h2>
+<p>矛盾を生成後に直す方法、希望の説明だけで矛盾を防ぐ方法、ルールと同じ値なら採用と数える方法は採らない。</p>
+<h2>理由</h2>
+<p>候補は最大8通りで、許容集合の過不足をすべての条件で検査できる。応答が壊れたときも、出題の成功と提案の採用を区別できる。</p>
+<h2>影響</h2>
+<p><a href="../basic-design.html#puzzle-api">出題 API</a> の既定値、制限、検査、採点は維持する。実モデルの画面試験は明示して起動する。部品が増えたら、列挙する件数と生成時間を再評価する。</p>
+
+<footer class="doc-footer">Buildia · docs/adr/0074-puzzle-grammar.md</footer>
+
+</main>
+</div>
+</body>
+</html>

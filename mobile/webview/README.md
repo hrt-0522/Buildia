@@ -44,6 +44,8 @@ npm audit
 書き出しは `dist/metadata.json` が指す両 OS の Hermes バンドルの存在とサイズを検査する。
 結合試験ではルートの `.venv/bin/python` でループバックに実 API を起動する。親の通信処理を Node の fetch で動かし、React のテスト環境で OS 部分を置き換え、実際の同梱 HTML をオフライン Chromium で操作する。
 
+実推論での確認は [開発用の手順](../../notes/puzzle-benchmark.md) に従い、推論先を起動してから `BUILDIA_CHROMIUM=/usr/bin/chromium npm run test:local` を実行する。通常の `npm test` は実モデルを使わない。
+
 [小さい画面の回帰試験](../../docs/adr/0111-compact-chest.md)では、WebView の表示領域を縦390×620・320×404、横568×150・568×152・480×128・480×120 CSS ピクセルに固定する。
 各寸法で並べる・めくるの正解と不正解を試す。ボタンは縦横44以上で、画面外へのはみ出しや重なりがないことを確かめる。自動スクロールを使わず中心座標をタップし、判定を見て閉じ、元の入力に戻るまで確認する。
 

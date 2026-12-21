@@ -6,6 +6,7 @@
     "bundle": "node bundle.mjs",
     "typecheck": "npm run bundle && tsc --noEmit",
     "test": "npm run bundle && node --test test/*.mjs",
+    "test:local": "npm run bundle && node --test --test-name-pattern=実モデルの画面試験 test/native.mjs",
     "prepare": "npm run bundle",
     "start": "npm run bundle && expo start --localhost --port 8090",
     "export": "npm run bundle && expo export --platform ios --platform android --max-workers 2 && node verify-export.mjs"

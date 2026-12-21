@@ -247,8 +247,10 @@ async function tap(page, selector) {
   await page.touchscreen.tap(point.x, point.y);
 }
 
-async function wait(predicate) {
-  for (let i = 0; i < 100 && !predicate(); i++) await new Promise((r) => setTimeout(r, 20));
+async function wait(predicate, timeoutMs = 2000) {
+  const intervalMs = 20;
+  for (let i = 0; i * intervalMs < timeoutMs && !predicate(); i++)
+    await new Promise((r) => setTimeout(r, intervalMs));
   assert.ok(predicate());
 }
 
@@ -402,7 +404,8 @@ function makePlay(browser, origin) {
     assert.equal(ui.find("TextInput").value, example);
     await act(async () => {
       ui.press("希望を送る");
-      await wait(() => ticket);
+      // 推論の2秒が過ぎてからルールで出題する時間も、ここだけ待つ。
+      await wait(() => ticket, 5000);
     });
     assert.equal(requests, rejected ? 2 : 1);
     const view = ui.find("mock-webview");
@@ -515,6 +518,49 @@ if (process.env.npm_lifecycle_event === "test:local") {
     assert.equal(fallback, 0);
   });
 }
+
+test("推論が時間切れでもルールで出題し、採点後に入力へ戻る", { timeout: 15000 }, async (t) => {
+  let calls = 0;
+  let cancelled = 0;
+  const model = createServer((req, res) => {
+    calls++;
+    req.resume();
+    // 期限までに届けば採用できる案を、実際の推論期限（2秒）より遅く返す。
+    const timer = setTimeout(() => {
+      const plan = {
+        version: 1, component: "chestChoice", left: "star", target: "star", layout: "single", action: "flip",
+      };
+      const message = { role: "assistant", content: JSON.stringify(plan) };
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ finish_reason: "stop", message }] }));
+    }, 3000);
+    res.once("close", () => {
+      clearTimeout(timer);
+      if (!res.writableEnded) cancelled++;
+    });
+  });
+  model.listen(0, "127.0.0.1");
+  await once(model, "listening");
+  t.after(() => model.close());
+  const observations = [];
+  // ルール復帰後の出題応答にも時間がかかる状況を再現する。
+  const origin = await startApi(t, `
+import asyncio
+@app.middleware("http")
+async def delay_issue(request, call_next):
+    response = await call_next(request)
+    if request.url.path.endswith("/puzzles"):
+        await asyncio.sleep(0.25)
+    return response
+`, model.address().port, observations);
+  const browser = await chromium.launch({ executablePath: process.env.BUILDIA_CHROMIUM });
+  t.after(() => browser.close());
+  const play = makePlay(browser, origin);
+  await play(t, 390, 620, star, true);
+  assert.equal(calls, 1);
+  assert.equal(cancelled, 1);
+  assert.deepEqual(observations, ["fallback"]);
+});
 
 test("全依頼例を実APIで発行し、親と同梱画面を通して正誤を確認して終了する", { timeout: 90000 }, async (t) => {
   const origin = await startApi(t);

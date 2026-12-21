@@ -13,7 +13,6 @@ export const View = "View",
   StatusBar = "StatusBar",
   SafeAreaProvider = "Provider",
   SafeAreaView = "SafeArea",
-  ScrollView = "ScrollView",
   KeyboardAvoidingView = "KeyboardAvoidingView";
 export const StyleSheet = { create: (s) => s };
 export const Keyboard = { dismiss() {} };
@@ -26,3 +25,9 @@ export const BackHandler = {
 
 export const screen = { width: 390, height: 844 };
 export const useWindowDimensions = () => screen;
+
+export function ScrollView({ ref, ...props }) {
+  const scroll = React.useRef(null);
+  React.useImperativeHandle(ref, () => ({ scrollTo: (point) => { scroll.current = point; } }));
+  return React.createElement("ScrollView", { ...props, scroll });
+}

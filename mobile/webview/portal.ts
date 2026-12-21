@@ -3,6 +3,8 @@ import type { Ticket, Transport } from "./api.ts";
 import type { Move, Result } from "./session.ts";
 
 export const examples = [
+  "月の箱を探したい。箱を横に並べて",
+  "星の箱を探したい。1枚ずつめくって決めたい",
   "1人で海賊の宝探しパズルを1問",
   "あと５分、１人で無音のパズルを１問。１枚ずつめくって決定",
 ];

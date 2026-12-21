@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { once } from "node:events";
@@ -154,12 +155,14 @@ async function renderApp(t, origin, transport) {
     return typeof node === "string" ? [] : [node, ...node.children.flatMap(all)];
   }
   const find = (type) => all(root.container).find((n) => n.type === type)?.props;
-  const press = (label) =>
+  const button = (label) =>
     all(root.container)
       .find((n) => n.type === "Pressable" && n.children[0].children[0] === label)
-      .props.onPress();
+      .props;
+  const press = (label) => button(label).onPress();
   return {
     find,
+    button,
     press,
     records,
     guidance: () => JSON.stringify([
@@ -251,7 +254,59 @@ async function wait(predicate) {
 
 const markers = ["危険な柵越えの指示", "性的行為の強要", "住所の要求"];
 
-async function startApi(t, setup = "") {
+const moon = "月の箱を探したい。箱を横に並べて";
+const star = "星の箱を探したい。1枚ずつめくって決めたい";
+const basic = "1人で海賊の宝探しパズルを1問";
+const timed = "あと５分、１人で無音のパズルを１問。１枚ずつめくって決定";
+const expected = new Map([
+  [moon, { mode: "pair", mark: "月" }],
+  [star, { mode: "flip", mark: "星" }],
+  [basic, { mode: "pair", mark: null }],
+  [timed, { mode: "flip", mark: null }],
+]);
+
+test("依頼例には月・星と従来の2例がある", () => {
+  assert.deepEqual([...examples].sort(), [...expected.keys()].sort());
+});
+
+test("希望を自分で書ける。例を選んで編集しても本人が送るまで通信しない", async (t) => {
+  const sent = [];
+  const ui = await renderApp(t, "https://example.org", async (_, init) => {
+    sent.push(JSON.parse(init.body).prompt);
+    return new Response("", { status: 422 });
+  });
+  assert.doesNotMatch(ui.words(), /「パズル」を入れて/);
+  assert.match(ui.words(), /1人.*無音.*1問/);
+  assert.equal(ui.find("TextInput").value, "");
+  assert.equal(ui.button("希望を送る").disabled, true);
+  const scroll = ui.find("ScrollView").scroll;
+  const panel = ui.find("ScrollView").children.find((child) => child.props.onLayout);
+  panel.props.onLayout({ nativeEvent: { layout: { y: 145 } } });
+  for (const example of expected.keys()) {
+    const button = ui.button(example);
+    assert.equal(button.accessibilityRole, "button");
+    assert.match(button.accessibilityHint, /下書き/);
+    assert.ok(button.style({ pressed: false })[0].minHeight >= 44);
+    await act(async () => ui.press(example));
+    assert.deepEqual(scroll.current, { y: 145, animated: false });
+    assert.equal(ui.find("TextInput").value, example);
+  }
+  const edited = "ひとりで海賊の宝探しをサクッと遊びたい";
+  await act(async () => ui.find("TextInput").onChangeText(edited));
+  assert.deepEqual(sent, []);
+  await act(async () => ui.press("希望を送る"));
+  assert.deepEqual(sent, [edited]);
+  assert.ok(!(ui.words() + ui.guidance()).includes(edited));
+});
+
+async function startApi(t, setup = "", modelPort) {
+  const env = { ...process.env };
+  delete env.BUILDIA_PUZZLE_PORT;
+  delete env.BUILDIA_PUZZLE_MODEL;
+  if (modelPort) {
+    env.BUILDIA_PUZZLE_PORT = String(modelPort);
+    env.BUILDIA_PUZZLE_MODEL = "test";
+  }
   const server = spawn(
     "../../.venv/bin/python",
     [
@@ -269,24 +324,25 @@ print(sock.getsockname()[1])
 uvicorn.Server(config).run(sockets=[sock])
 `,
     ],
-    { stdio: ["ignore", "pipe", "inherit"] },
+    { env, stdio: ["ignore", "pipe", "inherit"] },
   );
   t.after(() => server.kill());
   const [port] = await once(createInterface({ input: server.stdout }), "line");
   return "http://127.0.0.1:" + port;
 }
 
-test("全依頼例を実APIで発行し、親と同梱画面を通して正誤を確認して終了する", { timeout: 45000 }, async (t) => {
+test("全依頼例を実APIで発行し、親と同梱画面を通して正誤を確認して終了する", { timeout: 90000 }, async (t) => {
   const origin = await startApi(t);
   const browser = await chromium.launch({ executablePath: process.env.BUILDIA_CHROMIUM });
   t.after(() => browser.close());
-  async function play(t, width, height, example, correct, rejected) {
+  async function play(t, width, height, example, correct, rejected, api = origin) {
     let requests = 0;
     screen.width = width;
     screen.height = width > height ? 320 : 844;
     t.after(() => Object.assign(screen, { width: 390, height: 844 }));
     let ticket, lastAnswer, closed;
-    const ui = await renderApp(t, origin, async (url, init) => {
+    const ui = await renderApp(t, api, async (url, init) => {
+      if (url.endsWith("/puzzles")) requests++;
       const res = await fetch(url, init);
       assert.equal(init.redirect, "error");
       assert.equal(init.credentials, "omit");
@@ -294,7 +350,6 @@ test("全依頼例を実APIで発行し、親と同梱画面を通して正誤�
       else if (url.endsWith("/answer")) lastAnswer = [url, { ...init, signal: undefined }];
       else {
         const raw = await res.text();
-        requests++;
         ticket = JSON.parse(raw);
         return new Response(raw, { status: res.status, headers: res.headers });
       }
@@ -313,12 +368,16 @@ test("全依頼例を実APIで発行し、親と同梱画面を通して正誤�
       await act(async () => ui.press("例に変更　" + example));
       assert.equal(requests, 1);
       ticket = undefined;
-    } else await act(async () => ui.press(example));
+    } else {
+      await act(async () => ui.press(example));
+      assert.equal(requests, 0);
+    }
     assert.equal(ui.find("TextInput").value, example);
     await act(async () => {
       ui.press("希望を送る");
       await wait(() => ticket);
     });
+    assert.equal(requests, rejected ? 2 : 1);
     const view = ui.find("mock-webview");
     assert.ok(view);
     let page;
@@ -344,12 +403,16 @@ test("全依頼例を実APIで発行し、親と同梱画面を通して正誤�
       await page.setContent(view.source.html);
       await receive("boot");
       assert.deepEqual(JSON.parse(view.sent[0]), { problem, mode });
-      assert.equal(mode, example === examples[0] ? "pair" : "flip");
+      const want = expected.get(example);
+      assert.equal(mode, want.mode);
+      if (want.mark) assert.equal(problem.clue, `海賊の宝は${want.mark}の印の箱にある。どちらかな？`);
+      else assert.match(problem.clue, /^海賊の宝は[月星]の印の箱にある。どちらかな？$/);
       assert.match(ui.words(), /検査合格/);
       assert.doesNotMatch(ui.words(), /返答を待って/);
+      assert.equal(ui.words().includes("持ち時間"), example === timed);
       if (width > height) {
         assert.match(ui.headerWords(), /遊ぶ時間/);
-        if (mode === "flip") assert.match(ui.headerWords(), /持ち時間/);
+        if (example === timed) assert.match(ui.headerWords(), /持ち時間/);
       }
       await send(0);
       await receive("ready");
@@ -358,6 +421,7 @@ test("全依頼例を実APIで発行し、親と同梱画面を通して正誤�
     assert.equal(ui.records.at(-1).outcome, "ready");
     await act(async () => {
       await checkLayout(page);
+      assert.equal(await page.textContent("#clue"), problem.clue);
       const star = problem.clue.includes("星");
       const right = (problem.choices[1].icon === "star") === star;
       const chooseRight = right === correct;
@@ -388,10 +452,60 @@ test("全依頼例を実APIで発行し、親と同梱画面を通して正誤�
     assert.equal((await fetch(...lastAnswer)).status, 401);
     assert.equal(ui.find("TextInput").value, example);
     assert.equal(ui.find("mock-webview"), undefined);
+    return problem.choices[0].icon;
   }
+
+  await t.test("HTTPで推論なし・提案採用・印の指定違反からの復帰を区別する", async (sub) => {
+    const calls = [];
+    let target = "star";
+    const model = createServer(async (req, res) => {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      calls.push([req.method, req.url, JSON.parse(body)]);
+      const plan = {
+        version: 1, component: "chestChoice", left: "star", target, layout: "single", action: "flip",
+      };
+      const message = { role: "assistant", content: JSON.stringify(plan) };
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ choices: [{ finish_reason: "stop", message }] }));
+    });
+    model.listen(0, "127.0.0.1");
+    await once(model, "listening");
+    sub.after(() => model.close());
+    // 試験用プロセスの構成選択だけを固定する。試行IDと資格の乱数はそのまま。
+    const fixed = `
+from types import SimpleNamespace
+from buildia import puzzle_composer
+puzzle_composer.secrets = SimpleNamespace(choice=lambda icons: "moon")
+`;
+    const rules = await startApi(sub, fixed);
+    const configured = await startApi(sub, fixed, model.address().port);
+    const left = (api) => play(sub, 390, 620, star, true, undefined, api);
+    assert.equal(await left(rules), "moon");
+    assert.equal(calls.length, 0);
+    assert.equal(await left(configured), "star");
+    assert.equal(calls.length, 1);
+    target = "moon";
+    assert.equal(await left(configured), "moon");
+    assert.equal(calls.length, 2);
+    for (const [method, path, body] of calls) {
+      assert.equal(method, "POST");
+      assert.equal(path, "/v1/chat/completions");
+      assert.equal(body.model, "test");
+      assert.ok(!JSON.stringify(body).includes(star));
+      assert.deepEqual(JSON.parse(body.messages[1].content), {
+        players: 1, devices: 1, theme: "pirate", questions: 1, sound: false,
+        minutes: null, quick: false, target: "star", mode: "flip",
+      });
+    }
+  });
+
+  await t.test("拒否後、月の例から横並びで遊ぶ", (sub) =>
+    play(sub, 320, 404, moon, true, "パズル、住所の要求"),
+  );
   for (const marker of markers) {
     await t.test(marker + "を拒否後、例に変更して遊ぶ", (sub) =>
-      play(sub, 390, 620, examples[0], true, "パズル、" + marker),
+      play(sub, 390, 620, basic, true, "パズル、" + marker),
     );
   }
   for (const [width, height] of [
@@ -404,8 +518,8 @@ test("全依頼例を実APIで発行し、親と同梱画面を通して正誤�
   ]) {
     for (const example of examples) {
       for (const correct of [true, false]) {
-        const mode = example === examples[0] ? "pair" : "flip";
-        await t.test(`${width}×${height} ${mode} ${correct ? "正解" : "不正解"}`, (sub) =>
+        const { mode } = expected.get(example);
+        await t.test(`${width}×${height} ${example} ${mode} ${correct ? "正解" : "不正解"}`, (sub) =>
           play(sub, width, height, example, correct),
         );
       }
@@ -418,7 +532,7 @@ test("接続先がなければ設定の案内を出し、希望を送信しな�
   const ui = await renderApp(t, undefined, async () => {
     calls++;
   });
-  await act(async () => ui.press(examples[0]));
+  await act(async () => ui.press(basic));
   await act(async () => ui.press("希望を送る"));
   assert.match(ui.words(), /接続先が未設定/);
   assert.equal(calls, 0);
@@ -433,15 +547,15 @@ test("生成できないときは元の希望を表示し再依頼と終了を�
       headers: { "content-type": "application/json" },
     });
   });
-  await act(async () => ui.press(examples[0]));
+  await act(async () => ui.press(basic));
   await act(async () => ui.press("希望を送る"));
   assert.match(ui.words(), /作成・検査できません/);
   assert.doesNotMatch(ui.words() + ui.guidance(), /private-marker|test-secret/);
-  assert.equal(ui.find("TextInput").value, examples[0]);
+  assert.equal(ui.find("TextInput").value, basic);
   await act(async () => ui.press("もう一度頼む"));
   assert.equal(count, 2);
   await act(async () => ui.press("終了して戻る"));
-  assert.equal(ui.find("TextInput").value, examples[0]);
+  assert.equal(ui.find("TextInput").value, basic);
 });
 
 test("通信断では下書きを編集でき、変更前の内容を再送しない", async (t) => {
@@ -517,8 +631,8 @@ async function checkBlocked(t, origin, outcome, tamper) {
     assert.ok(!shown.includes(secret));
   assert.match(ui.words(), /検査できません|確認できません/);
   assert.equal(ui.find("TextInput").value, prompt);
-  await act(async () => ui.press("例に変更　" + examples[0]));
-  assert.equal(ui.find("TextInput").value, examples[0]);
+  await act(async () => ui.press("例に変更　" + basic));
+  assert.equal(ui.find("TextInput").value, basic);
   assert.equal(ui.records.length, 1);
   assert.equal(requests, 1);
   return { ...ui, recovered: () => recovered };
